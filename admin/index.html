@@ -422,6 +422,23 @@ body.seq-aberto{ overflow:hidden; }
 .passos-piscina{ margin:8px 0 10px 20px; line-height:1.6; }
 .b-padrao.igual{ border-color:var(--borda); background:transparent; color:var(--texto-claro); font-weight:500; }
 .b-padrao.igual:hover{ background:var(--borda); color:var(--texto); }
+/* Modo tempo (botão "⏱️ Tempo das tarefas"): só pendentes, com cronômetro, detalhes e Concluir */
+.tempo-topo{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between; background:var(--ciano-claro); border:1.5px solid #7DD3FC; border-radius:14px; padding:12px 14px; margin:6px 0 12px; }
+.tempo-topo b{ font-size:16px; }
+.tempo-card{ border:1.5px solid var(--borda); border-left:5px solid var(--ciano); border-radius:14px; padding:12px; margin:10px 0; background:var(--branco); }
+.tempo-card.s-atrasada{ border-left-color:#F43F5E; }
+.tempo-card.saindo{ opacity:0; transform:translateX(30px); transition:opacity .3s, transform .3s; }
+.tempo-card .tc-nome{ font-weight:700; font-size:16px; }
+.tempo-card .tc-info{ font-size:13px; color:var(--texto-claro); margin-top:2px; }
+.tempo-linha{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+.tempo-linha input{ width:80px; font-size:18px; text-align:center; padding:7px; }
+.tempo-rel{ font-size:20px; font-weight:700; color:#BE123C; font-variant-numeric:tabular-nums; }
+.tempo-st{ font-size:12px; color:var(--texto-claro); }
+.tempo-dif{ font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; }
+.tempo-dif.mais{ background:#FFE4E6; color:#9F1239; } .tempo-dif.menos{ background:#DCFCE7; color:#166534; }
+.b.parar{ background:#E11D48; color:#fff; border-color:#E11D48; }
+.b.concluir{ background:#16A34A; color:#fff; border-color:#16A34A; }
+.tempo-card .info-tarefa{ margin:10px 0 0; }
 .info-tarefa{ grid-column:1 / -1; margin:6px 8px 4px 30px; background:var(--branco); border:1.5px solid #7DD3FC; border-radius:14px; padding:14px 16px; }
 .info-tarefa .campos-tarefa{ margin:6px 0 10px; gap:12px 14px; }
 .info-tarefa .campo textarea{ min-height:90px; }
@@ -880,7 +897,7 @@ body.seq-aberto{ overflow:hidden; }
 
         var quem = document.getElementById("quem");
         if (d.modo === "senha") {
-            quem.innerHTML = '<a href="/admin/tempos/">⏱️ Tempo das tarefas</a> · <a href="#" id="sair">Sair do painel</a>';
+            quem.innerHTML = '<a href="' + linkTempo() + '" id="link-tempo">⏱️ Tempo das tarefas</a> · <a href="#" id="sair">Sair do painel</a>';
             document.getElementById("sair").addEventListener("click", sair);
         } else if (d.email) {
             quem.innerHTML = 'Entrou como <b>' + esc(d.email) + '</b><br><a href="/cdn-cgi/access/logout">Sair</a>';
@@ -918,7 +935,7 @@ body.seq-aberto{ overflow:hidden; }
             : '<h2 class="titulo-lista">Escolha um evento</h2>' +
               '<aside class="caixa lateral">' +
                 '<div class="topo-lista"><button class="b cheio largo" data-acao="novo">＋ Novo evento</button>' +
-                  '<a class="b largo" href="/admin/tempos/" style="margin-top:8px;text-align:center;text-decoration:none">⏱️ Tempo das tarefas</a></div>' +
+                  '<a class="b largo" href="' + linkTempo() + '" style="margin-top:8px;text-align:center;text-decoration:none">⏱️ Tempo das tarefas</a></div>' +
                 '<div class="itens">' + listaHTML() + '</div>' +
               '</aside>' +
               '<p class="nota-lista">Toque em um evento para ver os detalhes, os convidados, as compras e as tarefas dele.</p>';
@@ -1410,6 +1427,10 @@ body.seq-aberto{ overflow:hidden; }
     /* Filtro da lista: a tela principal mostra só o que ainda não foi feito; as outras ficam nos botões. */
     var FILTROS_TAREFA = [["pendentes", "⏳ Pendentes"], ["atrasadas", "🔴 Atrasadas"], ["concluidas", "✅ Concluídas"], ["todas", "📋 Todas"]];
     var filtroTarefas = "pendentes", ultimaConcluida = null, timerConcluida = null;
+    /* Modo tempo: /admin/?aba=tarefas&tempo=1#evento (botão "⏱️ Tempo das tarefas").
+       Os minutos ficam na chave "tempos" (/api/admin/tempos), separados do evento. */
+    var modoTempo = new URLSearchParams(location.search).get("tempo") === "1";
+    var temposEv = {}, temposCarregados = false, tempoFechada = {}, tempoTimers = {}, tempoRelogio = null;
     function passaFiltro(t, a, f) {
         if (f === "pendentes") return !t.feito;
         if (f === "atrasadas") return situacaoTarefa(t, a) === "atrasada";
@@ -1860,7 +1881,95 @@ body.seq-aberto{ overflow:hidden; }
     }
     function horasTexto(min) { var h = Math.floor(min / 60), m = min % 60; return h + "h" + (m ? dois(m) : ""); }
 
+    /* Botão "⏱️ Tempo das tarefas": abre o próximo evento no modo tempo */
+    function linkTempo() {
+        var h = diaISO(new Date()), evs = estado.eventos.slice().sort(function (a, b) { return (a.data || "").localeCompare(b.data || ""); });
+        var ev = evs.filter(function (e) { return (e.data || "") >= h; })[0] || evs[evs.length - 1];
+        return ev ? "/admin/?aba=tarefas&tempo=1#" + encodeURIComponent(ev.id) : "/admin/tempos/";
+    }
+    function tempoFmt(m) {
+        if (m == null) return "—";
+        m = Math.round(m);
+        var h = Math.floor(Math.abs(m) / 60), r = Math.abs(m) % 60;
+        return (m < 0 ? "-" : "") + (h ? h + "h" + (r ? dois(r) : "") : r + " min");
+    }
+    function tempoPlan(t) { var i = minutos(t.ini), f = minutos(t.fim); return i != null && f != null && f > i ? f - i : null; }
+    function tempoDifHTML(t, x) {
+        var p = tempoPlan(t);
+        if (!x || x.min == null || p == null) return "";
+        var d = x.min - p;
+        if (Math.abs(d) < 1) return '<span class="tempo-dif">no tempo certo</span>';
+        return '<span class="tempo-dif ' + (d > 0 ? "mais" : "menos") + '">' + (d > 0 ? "+" + tempoFmt(d) + " a mais" : tempoFmt(-d) + " a menos") + '</span>';
+    }
+    function carregarTempos() {
+        fetch("/api/admin/tempos", { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) { if (!d) return; temposEv = d.tempos || {}; temposCarregados = true; if (aba === "tarefas") redesenharTarefas(); })
+            .catch(function () {});
+    }
+    function tempoDe(ev, id) { return (temposEv[ev.id] || {})[id]; }
+    function salvarTempo(ev, t, x) {
+        var m = temposEv[ev.id] = temposEv[ev.id] || {};
+        if (x && (x.min != null || x.rodando)) m[t.id] = x; else { delete m[t.id]; x = null; }
+        var st = painel.querySelector('[data-tempo-st="' + t.id + '"]');
+        if (st) st.textContent = "salvando…";
+        (function enviar() {
+            fetch("/api/admin/tempos", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ evento: ev.id, id: t.id, min: x ? x.min : null, rodando: x ? x.rodando : null, t: t.t, plan: tempoPlan(t) }) })
+            .then(function (r) { if (!r.ok) throw 0; var s2 = painel.querySelector('[data-tempo-st="' + t.id + '"]'); if (s2) s2.textContent = "✓ salvo"; })
+            .catch(function () { var s2 = painel.querySelector('[data-tempo-st="' + t.id + '"]'); if (s2) s2.textContent = "⚠ sem internet, tento de novo"; setTimeout(enviar, 8000); });
+        })();
+    }
+    function tempoLigarRelogio() {
+        clearInterval(tempoRelogio);
+        function passo() {
+            var els = painel.querySelectorAll("[data-tempo-rel]");
+            els.forEach(function (el) { var s = Math.max(0, Math.floor((Date.now() - +el.getAttribute("data-tempo-rel")) / 1000)); el.textContent = Math.floor(s / 60) + ":" + dois(s % 60); });
+            if (!els.length) clearInterval(tempoRelogio);
+        }
+        passo(); tempoRelogio = setInterval(passo, 1000);
+    }
+    function tempoHTML(ev) {
+        var c0 = cronograma(ev), a = agora();
+        if (!temposCarregados) carregarTempos();
+        var itens = tarefasVisiveis(ev, c0).filter(function (t) { return !t.feito; }).sort(ordemTarefa);
+        var feitas = tarefasVisiveis(ev, c0).filter(function (t) { return t.feito; }).length;
+        var html = '<div class="tempo-topo"><span><b>⏱️ Tempo das tarefas</b><br><small>' + plural(itens.length, "pendente", "pendentes") + ' · ' + plural(feitas, "concluída", "concluídas") + '</small></span>' +
+            '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="b pequeno" href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>' +
+            '<a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(ev.id) + '">Sair do modo tempo</a></span></div>' +
+            '<p style="margin:0 0 6px;color:var(--texto-claro);font-size:14px">Aperte <b>▶ Começar</b> ao iniciar e <b>⏹ Parar</b> ao terminar (ou escreva os minutos). Quando acabar, aperte <b>✓ Concluir</b>: a tarefa é concluída no evento e sai desta lista.</p>';
+        if (!itens.length) return html + '<p style="margin-top:18px">🎉 Nenhuma tarefa pendente. Tudo feito! Veja o <a href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>.</p>';
+        var diaAt = null;
+        itens.forEach(function (t) {
+            if (t.dia !== diaAt) {
+                if (diaAt !== null) html += '</div>';
+                diaAt = t.dia;
+                html += '<div class="dia-tarefas' + (t.dia === ev.data ? " festa" : "") + '"><h3>' + diaCurto(t.dia) + '<small>' + quandoRelativo(t.dia, ev) + '</small>' + (t.dia === a.dia ? '<span class="hj">hoje</span>' : "") + '</h3>';
+            }
+            var antes = tarefaAntes(ev, t), lg = antes ? null : ligacoes(ev, t), x = tempoDe(ev, t.id) || {}, p = tempoPlan(t), s = situacaoTarefa(t, a);
+            var aberta = lg && !tempoFechada[t.id];
+            html += '<div class="tempo-card s-' + s + '" data-tempo-card="' + t.id + '">' +
+                '<div class="tc-nome">' + esc(t.t) + '</div>' +
+                '<div class="tc-info">' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") + ' · Planejado: ' + (t.ini ? esc(t.ini) + (t.fim ? " às " + esc(t.fim) : "") : "sem horário") + (p != null ? " (" + tempoFmt(p) + ")" : "") +
+                    (s === "atrasada" ? ' · <span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? ' · <span class="selo-t agora">Agora</span>' : "") +
+                    (lg && lg.resumo ? '<br>' + esc(lg.resumo) : "") + '</div>' +
+                (antes ? '<div class="tc-info">🔒 Faça antes: <b>' + esc(antes.t) + '</b></div>' : "") +
+                '<div class="tempo-linha"><label>Gastei <input type="number" inputmode="numeric" min="0" step="1" data-tempo="min" data-id="' + t.id + '" value="' + (x.min != null ? x.min : "") + '" placeholder="0"> min</label>' +
+                    (x.rodando ? '<button class="b parar" data-acao="tempo-parar" data-id="' + t.id + '">⏹ Parar</button><span class="tempo-rel" data-tempo-rel="' + x.rodando + '"></span>'
+                               : '<button class="b cheio" data-acao="tempo-comecar" data-id="' + t.id + '">▶ Começar</button>') +
+                    '<span class="tempo-st" data-tempo-st="' + t.id + '"></span>' + tempoDifHTML(t, x) + '</div>' +
+                '<div class="tempo-linha"><button class="b concluir" data-acao="tempo-concluir" data-id="' + t.id + '">✓ Concluir</button>' +
+                    (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="tempo-info" data-id="' + t.id + '">' + (aberta ? "Esconder detalhes ▴" : lg.botao + " ▾") + '</button>' : "") + '</div>' +
+                (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : "") +
+            '</div>';
+        });
+        html += '</div>';
+        setTimeout(tempoLigarRelogio, 0);
+        return html;
+    }
+
     function tarefasHTML(ev) {
+        if (modoTempo) return tempoHTML(ev);
         var c0 = cronograma(ev), itens = tarefasVisiveis(ev, c0), a = agora();
         var c = { base: c0.base, itens: itens, escondidas: c0.itens.filter(function (t) { return itens.indexOf(t) < 0; }) };
         var n = { feita: 0, pendente: 0, agora: 0, atrasada: 0 };
@@ -3624,6 +3733,12 @@ body.seq-aberto{ overflow:hidden; }
         var ev = atual && evento(atual);
         if (!ev) return;
         var el = e.target, c = el.getAttribute("data-c");
+        if (el.hasAttribute("data-tempo")) {
+            var idM = el.getAttribute("data-id");
+            clearTimeout(tempoTimers[idM]);
+            tempoTimers[idM] = setTimeout(function () { gravarMinutos(ev, el); }, 700);
+            return;
+        }
 
         /* Tarefas: o texto muda na hora; dia e horários reorganizam a lista ao sair do campo */
         if (el.hasAttribute("data-tf")) {
@@ -3754,9 +3869,22 @@ body.seq-aberto{ overflow:hidden; }
         var ev = atual && evento(atual);
         if (ev && e.target.getAttribute && e.target.getAttribute("data-c") === "titulo") tituloAoEntrar = ev.titulo;
     });
+    function gravarMinutos(ev, el) {
+        var t = tarefa(ev, el.getAttribute("data-id")), v = el.value.trim();
+        if (!t) return;
+        var x = Object.assign({}, tempoDe(ev, t.id) || {}), novo = v === "" ? null : Math.max(0, Math.round(+v));
+        if (v !== "" && !isFinite(novo)) return;
+        if ((x.min == null ? null : x.min) === novo) return;
+        if (novo === null) delete x.min; else x.min = novo;
+        salvarTempo(ev, t, x);
+        var card = el.closest(".tempo-card"), d = card && card.querySelector(".tempo-dif");
+        if (d) d.remove();
+        if (card) card.querySelector(".tempo-linha").insertAdjacentHTML("beforeend", tempoDifHTML(t, x));
+    }
     painel.addEventListener("change", function (e) {
         var ev = atual && evento(atual), el = e.target;
         if (!ev) return;
+        if (el.hasAttribute("data-tempo")) { clearTimeout(tempoTimers[el.getAttribute("data-id")]); gravarMinutos(ev, el); return; }
         if (el.getAttribute("data-c") === "titulo" && tituloAoEntrar !== null) {
             descricaoSegueTitulo(ev, tituloAoEntrar);
             tituloAoEntrar = ev.titulo;
@@ -4034,6 +4162,42 @@ body.seq-aberto{ overflow:hidden; }
 
             case "sequencia-agradecer":
                 abrirSequencia(ev, "agradecer");
+                break;
+
+            case "tempo-info":
+                var idTi = alvo.getAttribute("data-id");
+                if (tempoFechada[idTi]) delete tempoFechada[idTi]; else tempoFechada[idTi] = true;
+                redesenharTarefas();
+                break;
+
+            case "tempo-comecar":
+            case "tempo-parar":
+                var tTp = tarefa(ev, alvo.getAttribute("data-id"));
+                if (!tTp) break;
+                var xTp = Object.assign({}, tempoDe(ev, tTp.id) || {});
+                if (alvo.getAttribute("data-acao") === "tempo-comecar") xTp.rodando = Date.now();
+                else { xTp.min = (xTp.min || 0) + Math.max(1, Math.round((Date.now() - xTp.rodando) / 60000)); delete xTp.rodando; }
+                (temposEv[ev.id] = temposEv[ev.id] || {})[tTp.id] = xTp;
+                redesenharTarefas();
+                salvarTempo(ev, tTp, xTp);
+                break;
+
+            case "tempo-concluir":
+                var tCo = tarefa(ev, alvo.getAttribute("data-id"));
+                if (!tCo) break;
+                var xCo = tempoDe(ev, tCo.id);
+                if (xCo && xCo.rodando) {   // cronômetro ligado: para e anota antes de concluir
+                    xCo = Object.assign({}, xCo);
+                    xCo.min = (xCo.min || 0) + Math.max(1, Math.round((Date.now() - xCo.rodando) / 60000)); delete xCo.rodando;
+                    temposEv[ev.id][tCo.id] = xCo;
+                    salvarTempo(ev, tCo, xCo);
+                }
+                if (ev._ini) ev._ini.cron = false;
+                tCo.feito = true;
+                marcarSujo();
+                salvar("✅ " + tCo.t + " concluída");
+                var card = alvo.closest(".tempo-card");
+                if (card) { card.classList.add("saindo"); setTimeout(redesenharTarefas, 350); } else redesenharTarefas();
                 break;
 
             case "info-abrir":
