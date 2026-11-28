@@ -1089,7 +1089,7 @@ body.seq-aberto{ overflow:hidden; }
         cadeirasPorMesa: 4,
         coposDesc: 4, coposDescAlm: 5,
         guardanapos: 5, guardanaposAlm: 8,
-        laranjaKgPorLitro: 2,                                    // kg de laranja pera para 1 litro de suco (média)
+        laranjaKgPorLitro: 2,                                    // kg de laranja pera rio para 1 litro de suco (média)
         gelo: 2,                                                 // kg por pessoa (bebida gelada e caixa térmica no calor)
         pessoasPorPapelToalha: 10,                               // 1 rolo de papel-toalha a cada 10 pessoas
         reservaDesc: 0.2,                                        // 20% a mais de talher descartável (cai, quebra)
@@ -1257,9 +1257,9 @@ body.seq-aberto{ overflow:hidden; }
             (tem.refri ? '<div class="item-compra"><h3>🥤 Refrigerante</h3><div class="qtd">' + c.refriGarrafas + ' <small>' + (c.refriGarrafas === 1 ? "garrafa" : "garrafas") + ' de 2 litros</small></div>' +
                 '<p class="conta">' + litros(c.refriMl) + ' no total: ' + B.refri.adulto + ' ml por adulto e ' + B.refri.grande + ' ml por criança de 6 anos ou mais' + (dosDois ? ' (o resto é suco)' : ' (só refri na festa)') + sAlm + '.</p></div>' : '') +
             (tem.suco ? '<div class="item-compra"><h3>🧃 Suco</h3><div class="qtd">' + c.sucoLitros + ' <small>' + (c.sucoLitros === 1 ? "litro" : "litros") + '</small></div>' +
-                '<p class="laranja">🍊 Laranja para o suco: <b>' + fmt(c.laranjaKg) + ' kg</b> de laranja pera</p>' +
+                '<p class="laranja">🍊 Laranja para o suco: <b>' + fmt(c.laranjaKg) + ' kg</b> de laranja pera rio</p>' +
                 '<p class="conta">' + litros(c.sucoMl) + ' no total: ' + (B.suco.adulto === B.suco.grande ? B.suco.adulto + ' ml por adulto e criança de 6+' : B.suco.adulto + ' ml por adulto, ' + B.suco.grande + ' ml por criança de 6+') +
-                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. Laranja: média de ' + R.laranjaKgPorLitro + ' kg de laranja pera por litro de suco, arredondado para cima.</p></div>' : '') +
+                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. Laranja: média de ' + R.laranjaKgPorLitro + ' kg de laranja pera rio por litro de suco, arredondado para cima.</p></div>' : '') +
             (alm ? '<div class="item-compra"><h3>🍛 Almoço</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
                 '<p class="conta">' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo (arroz, feijão, carne, salada...). Arredondado para cima em meio quilo.</p></div>' : '') +
             (tem.churrasco ? '<div class="item-compra"><h3>🍖 Churrasco</h3><div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' +
@@ -1330,7 +1330,7 @@ body.seq-aberto{ overflow:hidden; }
             plural(lista.length, "pessoa", "pessoas") + (baseCompras === "vai" ? " confirmadas" : " (confirmados + quem não respondeu)") + ": " +
             g.adulto + " adultos, " + g.grande + " crianças 6+, " + g.pequena + " crianças de 1 a 5, " + g.bebe + " bebês\n\n" +
             (tem.refri ? "🥤 Refrigerante: " + c.refriGarrafas + " garrafas de 2 L\n" : "") +
-            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera)\n" : "") +
+            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)\n" : "") +
             (alm ? "🍛 Almoço: " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
             (tem.churrasco ? "🍖 Carne: " + fmt(c.carneKg) + " kg • Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
             (tem.bolo ? "🎂 Bolo: " + fmt(c.boloKg) + " kg (" + c.fatias + " fatias)\n" : "") +
@@ -2749,7 +2749,7 @@ body.seq-aberto{ overflow:hidden; }
         var c = cc.c, tem = cc.tem, alm = tem.almoco, l = [];
         function add(cond, rot, val) { if (cond) l.push([rot, val]); }
         var refri = function () { add(tem.refri, "🥤 Refrigerante", plural(c.refriGarrafas, "garrafa", "garrafas") + " de 2 L"); };
-        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros") + " (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera)"); };
+        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros") + " (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)"); };
         var carne = function () { add(tem.churrasco, "🥩 Carne para o churrasco", fmt(c.carneKg) + " kg"); };
         var carvao = function () { add(tem.churrasco, "🔥 Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + REGRAS.sacoCarvao + " kg)"); };
         var gelo = function () { add(true, "🧊 Gelo", fmt(c.geloKg) + " kg (" + plural(c.geloSacos, "saco", "sacos") + " de 5 kg)"); };
