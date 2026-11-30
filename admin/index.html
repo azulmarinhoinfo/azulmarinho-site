@@ -348,7 +348,19 @@ body.seq-aberto{ overflow:hidden; }
 .selo-t.trancada{ background:#EEF2F7; color:#475569; white-space:normal; }
 .padrao-t{ margin-top:26px; padding:14px 16px; border:1px dashed var(--borda); border-radius:12px; font-size:14px; color:var(--texto); }
 .padrao-t p{ margin:0 0 10px; }
-.padrao-t div{ display:flex; gap:8px; flex-wrap:wrap; }
+.padrao-t .botoes-padrao{ display:flex; gap:8px; flex-wrap:wrap; }
+.padrao-t .botoes-padrao .b.ativo{ background:var(--marinho); color:#fff; border-color:var(--marinho); }
+.resumo-padrao{ color:var(--texto); }
+.igual-padrao{ color:#15803D; font-weight:500; }
+.dif-padrao{ margin-top:14px; padding:14px 16px; border:1.5px solid var(--ciano); border-radius:12px; background:var(--branco); }
+.dif-titulo{ font:700 16px "Montserrat",sans-serif; color:var(--marinho); margin:0 0 10px !important; }
+.dif-bloco{ margin:0 0 10px; }
+.dif-bloco ul{ margin:6px 0 0; padding-left:20px; max-height:260px; overflow:auto; }
+.dif-bloco li{ margin:3px 0; }
+.dif-bloco li small{ color:var(--texto-claro); margin-left:4px; }
+.dif-nota{ color:var(--texto-claro); margin:6px 0 10px !important; }
+.dif-acoes{ display:flex; gap:8px; flex-wrap:wrap; }
+.b.perigo-cheio{ background:#BE123C; border-color:#BE123C; color:#fff; }
 .grupo-linha{ display:grid; grid-template-columns:190px 1fr 70px; gap:12px; align-items:center; font-size:15px; padding:6px 0; }
 .grupo-linha .barra-resp{ margin:0; height:12px; }
 .grupo-linha b{ text-align:right; color:var(--marinho); font-weight:500; }
@@ -562,7 +574,8 @@ body.seq-aberto{ overflow:hidden; }
 .barra .wrap{ display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px 0; }
 .barra .estado{ font-size:15px; }
 .barra .estado.erro{ color:#FDA4AF; }
-.barra .b{ background:var(--ciano); color:#fff; border-color:var(--ciano); }
+.barra .b{ background:var(--ciano); color:#fff; border-color:var(--ciano); display:none; }
+.barra.com-erro .b{ display:inline-flex; }
 
 @media (max-width:900px){
     .painel{ grid-template-columns:1fr; }
@@ -603,7 +616,7 @@ body.seq-aberto{ overflow:hidden; }
 <div class="barra" id="barra">
     <div class="wrap">
         <span class="estado" id="estado">Alterações não salvas</span>
-        <button class="b" id="salvar">Salvar alterações</button>
+        <button class="b" id="salvar">Salvar agora</button>
     </div>
 </div>
 
@@ -653,7 +666,7 @@ body.seq-aberto{ overflow:hidden; }
         }
         caixa.querySelector(".previa-nota").textContent = ev.rascunho
             ? "Assim os convidados vão ver (mesmo sem salvar). É rascunho: fica fora da lista de eventos, só abre pelo link do convite."
-            : "Assim vai ficar. Os convidados só veem depois de tocar em Salvar alterações.";
+            : "Assim vai ficar. Salva sozinho em instantes e os convidados já veem.";
         caixa.querySelector("iframe").src = "/eventos/evento?previa=1&id=" + encodeURIComponent(ev.id) + "&t=" + Date.now();
         caixa.classList.add("aberta");
         document.body.style.overflow = "hidden";
@@ -760,21 +773,27 @@ body.seq-aberto{ overflow:hidden; }
     function editorConviteHTML(ev) {
         var mudou = !!String(ev.conviteTexto || "").trim();
         return '<details class="editar-convite"' + (mudou ? " open" : "") + '><summary>✏️ Editar o convite' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
-            '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Depois toque em <b>Salvar alterações</b>.</p>' +
+            '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Salva sozinho.</p>' +
             '<textarea data-c="conviteTexto" rows="13" aria-label="Texto do convite">' + esc(mudou ? ev.conviteTexto : modeloConvite(ev)) + '</textarea>' +
             '<p class="nota-info">⚠️ Depois de mudar o texto, mudar a data, o local ou o que vai ter na festa <b>não muda mais o convite sozinho</b>. Para voltar ao texto automático, toque no botão abaixo.</p>' +
             '<div class="acoes-info"><button class="b pequeno" data-acao="convite-auto">↩️ Voltar ao texto automático</button></div></details>';
     }
 
+    /* Mexeu em algo: salva sozinho (ver "Salvar (sozinho)" lá embaixo) */
     function marcarSujo() {
-        sujo = true;
-        mostrarBarra("Alterações não salvas", false);
+        sujo = true; mudancas++;
+        agendarSalvar(digitando() ? 8000 : 1200);
     }
-    function mostrarBarra(texto, erro) {
+    var barraInfo = null;     // último aviso mostrado (para não sumir com o "Salvando...")
+    function mostrarBarra(texto, erro, doSalvar) {
         var b = document.getElementById("barra"), e = document.getElementById("estado");
+        /* Agora tudo salva sozinho: tira o "Clique em Salvar" dos avisos */
+        texto = String(texto).replace(/\s*(Clique|clique|Toque|toque) em Salvar( alterações)?( para [^.]*)?\.?/g, "").replace(/\s*Mude o que quiser e$/, " Mude o que quiser.");
         e.textContent = texto;
         e.className = "estado" + (erro ? " erro" : "");
+        b.classList.toggle("com-erro", !!erro);
         b.classList.add("visivel");
+        if (!doSalvar && !erro) barraInfo = { texto: texto, em: Date.now() };
     }
 
     /* Limpa campos vazios antes de salvar */
@@ -883,6 +902,7 @@ body.seq-aberto{ overflow:hidden; }
 
     function iniciar(d) {
         var primeiraVez = !Array.isArray(d.eventos);
+        baseSalva = montarDados(fonteServidor(d));      // como está no servidor (para juntar com outro aparelho)
         estado.eventos = primeiraVez ? copia(DO_ARQUIVO) : d.eventos;
         estado.convidados = d.convidados || {};
         estado.tarefas = d.tarefas || {};
@@ -915,10 +935,10 @@ body.seq-aberto{ overflow:hidden; }
         corrigirDescricaoAoAbrir(atual && evento(atual));
         carregarPiscina();
         carregarAvisoCel();
-        if (novas) mostrarBarra(novas + (novas === 1 ? " convidado respondeu" : " convidados responderam") + " pelo link do convite (já marcado na lista).", false);
+        if (novas) { marcarSujo(); mostrarBarra(novas + (novas === 1 ? " convidado respondeu" : " convidados responderam") + " pelo link do convite (já marcado na lista).", false); }
         if (primeiraVez) {
             marcarSujo();
-            mostrarBarra("Primeira vez: carreguei os " + estado.eventos.length + " eventos do site. Clique em Salvar para guardar no painel.", false);
+            mostrarBarra("Primeira vez: carreguei os " + estado.eventos.length + " eventos do site e já guardei no painel.", false);
         }
     }
 
@@ -969,7 +989,7 @@ body.seq-aberto{ overflow:hidden; }
         var ev = atual && evento(atual);
         if (!ev) {
             return '<div class="aviso"><h2>Escolha um evento</h2><p>Clique em um evento da lista para editar os detalhes e os convidados, ou em <b>Novo evento</b> para criar um.</p>' +
-                '<p style="color:var(--texto-claro)">Depois de mexer, clique em <b>Salvar alterações</b> na barra de baixo. O site atualiza em até 1 minuto.</p></div>';
+                '<p style="color:var(--texto-claro)">Tudo o que você mexe salva sozinho. O site atualiza em até 1 minuto.</p></div>';
         }
         var qtd = convidados(ev.id).length;
         return '<div class="editor-topo"><h2>' + esc(ev.titulo || "Novo evento") + '</h2><div class="acoes">' + acoesTopoHTML(ev) + '</div></div>' + avisoConferirHTML(ev) +
@@ -1318,7 +1338,7 @@ body.seq-aberto{ overflow:hidden; }
             '<li>Marcando <b>Almoço</b>: entra a comida, os salgados diminuem (viram entrada), a bebida aumenta (a festa fica mais longa) e entram pratos, garfos e facas de almoço. O bolo não muda.</li>' +
             '<li>Marcando <b>Churrasco</b>: entra a carne (crua) e o carvão. Essas quantidades também aparecem nas tarefas de comprar carne e carvão.</li>' +
             '<li>As quantidades seguem as médias usadas em festa de aniversário de umas 4 horas, já com uma pequena sobra.</li>' +
-            '<li>Ao confirmar mais gente, a conta muda sozinha. As caixinhas de <b>Vai ter na festa</b> ficam guardadas no evento (depois de Salvar), valendo em todos os aparelhos.</li>' +
+            '<li>Ao confirmar mais gente, a conta muda sozinha. As caixinhas de <b>Vai ter na festa</b> ficam guardadas no evento, valendo em todos os aparelhos.</li>' +
         '</ul>';
         return html;
     }
@@ -1680,6 +1700,125 @@ body.seq-aberto{ overflow:hidden; }
             (s === "igual" ? "Esta tarefa está igual no padrão" : s === "fora" ? "Colocar esta tarefa no padrão dos próximos eventos" : "Levar o que você mudou aqui para o padrão dos próximos eventos") + '">' +
             (s === "igual" ? "✓ Igual ao padrão" : s === "fora" ? "⭐ Pôr no padrão" : "⭐ Atualizar no padrão") + '</button>';
     }
+
+    /* ---- Este evento comparado com o padrão ----
+       Os botões do padrão só aparecem quando há diferença; ao tocar, primeiro mostra o que vai mudar. */
+    var padraoPedido = null;     // "guardar" | "completar" | "recomecar" | "original" (mostrando o que vai mudar)
+    function linhaDoEvento(ev, t) {
+        return { k: [t.t, t.p].filter(Boolean).map(chaveNome), nome: String(t.t || "").trim(), g: t.g || "Outras",
+            d: difDias(t.dia, ev.data), ini: t.ini || "", fim: t.fim || "", feito: !!t.feito };
+    }
+    function linhaDoPadrao(ev, x) {
+        var h = horasEvento(ev).ini;
+        var ini = typeof x[3] === "number" ? hhmm(h + x[3]) : x[3] || "";
+        var fim = typeof x[4] === "number" ? hhmm(minutos(ini) + x[4]) : x[4] || "";
+        return { k: [chaveNome(x[1])], nome: String(x[1] || "").trim(), g: x[0] || "Outras", d: x[2], ini: ini, fim: fim };
+    }
+    /* De "atuais" para "novos": o que entra, o que sai e o que muda (dia, horário, nome ou grupo) */
+    function diferencas(atuais, novos) {
+        var usados = {}, r = { entram: [], saem: [], mudam: [] };
+        atuais.forEach(function (a) {
+            var j = -1;
+            for (var i = 0; i < novos.length && j < 0; i++) if (!usados[i] && novos[i].k.some(function (k) { return a.k.indexOf(k) >= 0; })) j = i;
+            if (j < 0) { r.saem.push(a); return; }
+            usados[j] = true;
+            var n = novos[j], o = [];
+            if (n.nome !== a.nome) o.push("nome: " + a.nome + " → " + n.nome);
+            if (n.d !== a.d) o.push("dia: " + diasDaFesta(a.d) + " → " + diasDaFesta(n.d));
+            if (n.ini !== a.ini || n.fim !== a.fim) o.push("horário: " + (horarioTexto(a) || "sem horário") + " → " + (horarioTexto(n) || "sem horário"));
+            if (n.g !== a.g) o.push("grupo: " + a.g + " → " + n.g);
+            if (o.length) r.mudam.push({ a: a, n: n, o: o });
+        });
+        novos.forEach(function (n, i) { if (!usados[i]) r.entram.push(n); });
+        r.total = r.entram.length + r.saem.length + r.mudam.length;
+        return r;
+    }
+    function diasDaFesta(d) { return d === 0 ? "no dia da festa" : d === -1 ? "na véspera" : d < 0 ? -d + " dias antes" : d === 1 ? "1 dia depois" : d + " dias depois"; }
+    function horarioTexto(l) { return l.ini ? l.ini + (l.fim ? " às " + l.fim : "") : ""; }
+    function comparacaoPadrao(ev) {
+        var sab = ehSabado(ev), meu = sab ? estado.tarefasPadraoSabado : estado.tarefasPadrao;
+        var noEvento = cronograma(ev).itens.filter(function (t) { return !t.pis && String(t.t || "").trim(); }).sort(ordemTarefa).map(function (t) { return linhaDoEvento(ev, t); });
+        var noPadrao = padraoAtual(ev).map(function (x) { return linhaDoPadrao(ev, x); });
+        /* Tarefa que só mudou de horário porque no horário do padrão tem a piscina: conta como igual ao padrão */
+        var piscinas = cronograma(ev).itens.filter(function (t) { return t.pis; });
+        function soPelaPiscina(lp, m) {
+            if (m.o.length !== 1 || m.o[0].indexOf("horário:") !== 0 || !lp.ini) return false;
+            var dia = somarDias(ev.data, lp.d), fp = faixa({ ini: lp.ini, fim: lp.fim });
+            return piscinas.some(function (x) { var fx = faixa(x); return x.dia === dia && fx.i < fp.f && fp.i < fx.f; });
+        }
+        function semPiscina(r, ladoPadrao) {
+            r.mudam = r.mudam.filter(function (m) { return !soPelaPiscina(m[ladoPadrao], m); });
+            r.total = r.entram.length + r.saem.length + r.mudam.length;
+            return r;
+        }
+        var r = { sab: sab, meu: meu, paraPadrao: semPiscina(diferencas(noPadrao, noEvento), "a"), doPadrao: semPiscina(diferencas(noEvento, noPadrao), "n"),
+            feitas: noEvento.filter(function (l) { return l.feito; }).length };
+        if (meu) {
+            var sug = (sab ? padraoSabadoSugerido(ev) : TAREFAS_PADRAO).map(function (x) { return linhaDoPadrao(ev, x); });
+            r.original = diferencas(meu.map(function (x) { return linhaDoPadrao(ev, x); }), sug);
+        }
+        return r;
+    }
+    function listaDif(titulo, l, f) {
+        if (!l.length) return "";
+        return '<div class="dif-bloco"><b>' + titulo + ' (' + l.length + ')</b><ul>' + l.map(function (x) { return '<li>' + f(x) + '</li>'; }).join("") + '</ul></div>';
+    }
+    function linhaDif(l) { return esc(l.nome) + ' <small>' + diasDaFesta(l.d) + (l.ini ? ", " + horarioTexto(l) : "") + '</small>'; }
+    function mudancaDif(m) { return esc(m.a.nome) + ' <small>' + esc(m.o.join(" · ")) + '</small>'; }
+    function previaPadraoHTML(ev, cp, qual) {
+        var dia = cp.sab ? "sábado" : "domingo", titulo, corpo, botao;
+        if (qual === "guardar") {
+            titulo = "⭐ O padrão do " + dia + " vai ficar igual a este evento";
+            corpo = listaDif("Entram no padrão", cp.paraPadrao.entram, linhaDif) + listaDif("Mudam no padrão", cp.paraPadrao.mudam, mudancaDif) +
+                listaDif("Saem do padrão", cp.paraPadrao.saem, linhaDif) +
+                '<p class="dif-nota">Vale para os próximos eventos de ' + dia + '. Os eventos que já têm tarefas não mudam.</p>';
+            botao = ["tarefas-guardar-padrao", "⭐ Sim, usar como padrão"];
+        } else if (qual === "completar") {
+            titulo = "➕ Estas tarefas do padrão vão entrar neste evento";
+            corpo = listaDif("Entram neste evento", cp.doPadrao.entram, linhaDif) + '<p class="dif-nota">As outras tarefas do evento não mudam.</p>';
+            botao = ["tarefas-completar", "➕ Sim, trazer"];
+        } else if (qual === "recomecar") {
+            titulo = "↺ Este evento vai ficar igual ao padrão do " + dia;
+            corpo = listaDif("Saem deste evento (não estão no padrão)", cp.doPadrao.saem, linhaDif) + listaDif("Voltam a ficar como no padrão", cp.doPadrao.mudam, mudancaDif) +
+                listaDif("Entram neste evento", cp.doPadrao.entram, linhaDif) +
+                (cp.feitas ? '<p class="dif-nota">⚠️ ' + plural(cp.feitas, "tarefa marcada como feita volta", "tarefas marcadas como feitas voltam") + ' a ficar pendente.</p>' : "");
+            botao = ["tarefas-recomecar", "↺ Sim, recomeçar"];
+        } else {
+            titulo = "O padrão do " + dia + " vai voltar a ser o sugerido";
+            corpo = listaDif("Entram no padrão", cp.original.entram, linhaDif) + listaDif("Mudam no padrão", cp.original.mudam, mudancaDif) +
+                listaDif("Saem do padrão", cp.original.saem, linhaDif) + '<p class="dif-nota">Vale para os próximos eventos. Este evento não muda.</p>';
+            botao = ["tarefas-padrao-original", "Sim, voltar ao sugerido"];
+        }
+        return '<div class="dif-padrao"><p class="dif-titulo">' + titulo + '</p>' + corpo +
+            '<div class="dif-acoes"><button class="b cheio pequeno' + (qual === "recomecar" || qual === "original" ? " perigo-cheio" : "") + '" data-acao="' + botao[0] + '">' + botao[1] + '</button>' +
+            '<button class="b pequeno" data-acao="padrao-cancelar">Cancelar</button></div></div>';
+    }
+    function padraoBoxHTML(ev) {
+        var cp = comparacaoPadrao(ev), sab = cp.sab, meu = cp.meu, dia = sab ? "sábado" : "domingo";
+        var difPadrao = cp.paraPadrao.total, faltam = cp.doPadrao.entram.length, difOriginal = meu && cp.original.total;
+        var botoes = [];
+        if (difPadrao) botoes.push(["guardar", "⭐ Usar esta lista como padrão do " + dia, ""]);
+        if (faltam) botoes.push(["completar", "➕ Trazer as tarefas do padrão que faltam (" + faltam + ")", ""]);
+        if (cp.doPadrao.total) botoes.push(["recomecar", "↺ Recomeçar este evento do padrão", ""]);
+        if (difOriginal) botoes.push(["original", "Voltar ao padrão sugerido do " + dia, " perigo"]);
+        if (padraoPedido && !botoes.some(function (x) { return x[0] === padraoPedido; })) padraoPedido = null;
+        var resumo = difPadrao
+            ? 'Este evento tem <b>' + [cp.doPadrao.saem.length ? plural(cp.doPadrao.saem.length, "tarefa que não está", "tarefas que não estão") + ' no padrão' : "",
+                    cp.doPadrao.mudam.length ? plural(cp.doPadrao.mudam.length, "tarefa diferente", "tarefas diferentes") + ' do padrão' : "",
+                    faltam ? plural(faltam, "tarefa do padrão faltando", "tarefas do padrão faltando") : ""].filter(Boolean).join(", ") + '</b>.'
+            : '<span class="igual-padrao">✓ Este evento está igual ao padrão do ' + dia + '.</span>';
+        return '<div class="padrao-t"><p><b>Cronograma padrão</b>: todo evento novo já começa com as tarefas padrão, nos dias e horários certos em relação à data da festa. ' +
+                'São <b>dois padrões</b>: um para festa no <b>domingo</b> e outro para festa no <b>sábado</b>. ' +
+                (sab ? 'Este evento é no <b>sábado</b>, então usa o <b>padrão do sábado</b>' + (meu ? ' (o seu, ' + meu.length + ' tarefas).' :
+                        ' sugerido: montado do padrão do domingo, só os dois últimos dias mudam: as tarefas do dia da festa ficam no sábado e as que eram de sábado vão para os horários livres do sábado ou de segunda a sexta depois das 18h. As outras ficam nas mesmas datas de uma festa no domingo.')
+                     : 'Este evento usa o <b>padrão do domingo</b>' + (meu ? ' (o seu, ' + meu.length + ' tarefas).' : ' (o sugerido, ' + TAREFAS_PADRAO.length + ' tarefas).')) + '</p>' +
+                '<p class="resumo-padrao">' + resumo + '</p>' +
+                (botoes.length ? '<div class="botoes-padrao">' + botoes.map(function (x) {
+                    return '<button class="b pequeno' + x[2] + (padraoPedido === x[0] ? " ativo" : "") + '" data-acao="padrao-ver" data-v="' + x[0] + '">' + x[1] + '</button>';
+                }).join("") + '</div>' : "") +
+                (padraoPedido ? previaPadraoHTML(ev, cp, padraoPedido) : "") +
+            '</div>';
+    }
     function montarTarefas(ev) {
         var h = horasEvento(ev).ini;
         return padraoAtual(ev).map(function (x) {
@@ -1693,7 +1832,7 @@ body.seq-aberto{ overflow:hidden; }
         if (!c) {
             c = estado.tarefas[ev.id] = { base: ev.data, itens: montarTarefas(ev) };
             marcarSujo();
-            mostrarBarra("Montei o cronograma padrão deste evento. Mude o que quiser e clique em Salvar.", false);
+            mostrarBarra("Montei o cronograma padrão deste evento. Mude o que quiser.", false);
         }
         sincronizarPiscina(ev, c);
         return c;
@@ -1719,7 +1858,7 @@ body.seq-aberto{ overflow:hidden; }
         if (n) mostrarBarra("📅 Mudei também " + plural(n, "tarefa", "tarefas") + " " + Math.abs(dd) + (Math.abs(dd) === 1 ? " dia" : " dias") +
             (dd > 0 ? " para frente" : " para trás") + ", cada uma com a mesma distância da festa." +
             (trocouPadrao ? " A festa agora é " + (ehSabado(ev) ? "no SÁBADO" : "fora do sábado") + ": para usar o padrão " + (ehSabado(ev) ? "do sábado" : "do domingo") +
-                ", vá em Tarefas e clique em \"↺ Recomeçar este evento do padrão\"." : "") + " Clique em Salvar.", false);
+                ", vá em Tarefas e clique em \"↺ Recomeçar este evento do padrão\"." : "") + "", false);
     }
 
     /* ---------------- Piscina: a rotina de limpeza entra nas tarefas da semana da festa ----------------
@@ -1748,7 +1887,7 @@ body.seq-aberto{ overflow:hidden; }
                 '<li>Toque em <b>Mandar aviso de teste</b> aqui embaixo e veja se chegou.</li></ol>' +
                 '<div>Na hora em que cada tarefa começa chega um aviso com o nome da tarefa e do evento. Tarefas do mesmo horário vêm juntas. ' +
                 'Tarefas já concluídas não avisam. As da piscina já têm o aviso da /piscina/ e não repetem aqui. ' +
-                'Mudou o horário? Vale o novo, se mudar com pelo menos 1 hora de antecedência e clicar em Salvar.</div>' +
+                'Mudou o horário? Vale o novo, se mudar com pelo menos 1 hora de antecedência.</div>' +
                 '<div class="acoes"><button class="b cheio pequeno" data-acao="aviso-cel-teste">📲 Mandar aviso de teste</button>' +
                 '<label><input type="checkbox" data-avisocel="ligar"' + (on ? " checked" : "") + '> Avisos ligados</label>' +
                 '<span class="st" role="status">' + esc(avisoCelSt) + '</span></div>';
@@ -1840,7 +1979,7 @@ body.seq-aberto{ overflow:hidden; }
         if (novas.length) mostrarBarra("🏊 Coloquei " + plural(novas.length, "tarefa da piscina", "tarefas da piscina") + " na semana da festa (" +
             diaCurto(novas[0].dia) + (novas.length > 1 ? " a " + diaCurto(novas[novas.length - 1].dia) : "") + ")" +
             (movidas.length ? ". Para não bater com a piscina, mudei o horário de: " + movidas.map(function (t) { return t.t + " (" + t.ini + ")"; }).join(", ") : "") +
-            ". Clique em Salvar.", false);
+            ".", false);
     }
     function ligacaoPiscina(ev, t) {
         var x = PISCINA && PISCINA.mod.tarefasDoDia(t.pis, PISCINA.cfg.inicioSemana1 || PISCINA.mod.INICIO_PADRAO);
@@ -2070,17 +2209,7 @@ body.seq-aberto{ overflow:hidden; }
                     '</li>';
                 }).join("") + '</ul></div>';
         }).join("");
-        var sab = ehSabado(ev), meu = sab ? estado.tarefasPadraoSabado : estado.tarefasPadrao;
-        html += '<div class="padrao-t"><p><b>Cronograma padrão</b>: todo evento novo já começa com as tarefas padrão, nos dias e horários certos em relação à data da festa. ' +
-                'São <b>dois padrões</b>: um para festa no <b>domingo</b> e outro para festa no <b>sábado</b>. ' +
-                (sab ? 'Este evento é no <b>sábado</b>, então usa o <b>padrão do sábado</b>' + (meu ? ' (o seu, ' + meu.length + ' tarefas).' :
-                        ' sugerido: montado do padrão do domingo, só os dois últimos dias mudam: as tarefas do dia da festa ficam no sábado e as que eram de sábado vão para os horários livres do sábado ou de segunda a sexta depois das 18h. As outras ficam nas mesmas datas de uma festa no domingo.')
-                     : 'Este evento usa o <b>padrão do domingo</b>' + (meu ? ' (o seu, ' + meu.length + ' tarefas).' : ' (o sugerido, ' + TAREFAS_PADRAO.length + ' tarefas).')) + '</p><div>' +
-                '<button class="b pequeno" data-acao="tarefas-guardar-padrao">⭐ Usar esta lista como padrão do ' + (sab ? 'sábado' : 'domingo') + '</button>' +
-                '<button class="b pequeno" data-acao="tarefas-completar">➕ Trazer as tarefas do padrão que faltam</button>' +
-                '<button class="b pequeno" data-acao="tarefas-recomecar">↺ Recomeçar este evento do padrão</button>' +
-                (meu ? '<button class="b pequeno perigo" data-acao="tarefas-padrao-original">Voltar ao padrão sugerido do ' + (sab ? 'sábado' : 'domingo') + '</button>' : "") +
-            '</div></div>';
+        html += padraoBoxHTML(ev);
         return html;
     }
 
@@ -3171,7 +3300,7 @@ body.seq-aberto{ overflow:hidden; }
         aplicarTema(ev, chave);
         redesenharTarefas();
         var st2 = document.getElementById("tema-status");
-        if (st2) st2.innerHTML = '✅ Tema <b>' + window.TEMAS[chave].emoji + " " + esc(window.TEMAS[chave].nome) + '</b> aplicado na página do evento e no convite. Clique em <b>Salvar</b> para publicar.';
+        if (st2) st2.innerHTML = '✅ Tema <b>' + window.TEMAS[chave].emoji + " " + esc(window.TEMAS[chave].nome) + '</b> aplicado na página do evento e no convite.';
     }
     function copiarTexto(t) {
         if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
@@ -3317,7 +3446,7 @@ body.seq-aberto{ overflow:hidden; }
             if (ci) ci.value = d.caminho;
             if (pv) pv.innerHTML = previaCapa(d.caminho);
             marcarSujo(); atualizarPrevias(ev); atualizarLista();
-            mostrarBarra("Foto de capa pronta ✓ Clique em Salvar para publicar.", false);
+            mostrarBarra("Foto de capa pronta ✓", false);
         }).catch(function (e) {
             if (pv) pv.innerHTML = '<span class="nota-info">⚠️ Não consegui usar essa foto' + (e && e.message && !/^(img|blob)$/.test(e.message) ? " (" + esc(e.message) + ")" : "") + '. Tente outra foto.</span>' + (ev.capa ? previaCapa(ev.capa) : "");
         });
@@ -3465,7 +3594,7 @@ body.seq-aberto{ overflow:hidden; }
                 ? '<div class="seq-inicio parado"><span><b>Enviar em sequência</b><small>' +
                     (lista.some(function (p) { return numero(p.whats); })
                         ? 'Todos os convidados com WhatsApp já estão marcados como <b>Convidado</b>. Para mandar de novo, desmarque Convidado de quem quiser (ou use Desmarcar todos, lá embaixo).'
-                        : 'Nenhum convidado tem WhatsApp cadastrado. Coloque o número com DDD ao lado do nome e salve.') +
+                        : 'Nenhum convidado tem WhatsApp cadastrado. Coloque o número com DDD ao lado do nome.') +
                     '</small></span></div>'
                 : "") +
             (function () {
@@ -3999,6 +4128,8 @@ body.seq-aberto{ overflow:hidden; }
     }
 
     function abrir(id) {
+        /* Saiu do evento novo: daqui em diante o link (id) dele não muda mais com o título */
+        estado.eventos.forEach(function (ev) { if (ev.id !== id && ev._novo && !sujo) { delete ev._novo; delete ev._ini; } });
         atual = id;
         /* Descrição com a frase antiga ("bolo, salgadinhos...") passa a seguir o que está marcado em Compras */
         corrigirDescricaoAoAbrir(id && evento(id));
@@ -4087,12 +4218,12 @@ body.seq-aberto{ overflow:hidden; }
         if (alvo.hasAttribute("data-esquecer")) {
             var ct = CONTATOS_ABERTOS[+alvo.getAttribute("data-esquecer")], k = chaveNome(ct.nome);
             var nomesEv = ct.eventos.map(function (id) { var o = evento(id); return "• " + (o ? o.titulo : id); }).join("\n");
-            if (confirm("Tirar " + ct.nome + " de todos os eventos?\n\n" + nomesEv + "\n\nIsso só vale depois de Salvar.")) {
+            if (confirm("Tirar " + ct.nome + " de todos os eventos?\n\n" + nomesEv + "")) {
                 Object.keys(estado.convidados).forEach(function (id) {
                     estado.convidados[id] = estado.convidados[id].filter(function (p) { return chaveNome(p.nome) !== k; });
                 });
                 marcarSujo(); desenhar();
-                mostrarBarra(ct.nome + " foi tirado(a) de todos os eventos. Clique em Salvar.", false);
+                mostrarBarra(ct.nome + " foi tirado(a) de todos os eventos.", false);
             }
             return;
         }
@@ -4162,7 +4293,7 @@ body.seq-aberto{ overflow:hidden; }
                 break;
 
             case "excluir":
-                if (!confirm("Excluir o evento \"" + (ev.titulo || ev.id) + "\" e a lista de convidados dele?\n\nIsso só vale depois de Salvar.")) return;
+                if (!confirm("Excluir o evento \"" + (ev.titulo || ev.id) + "\" e a lista de convidados dele?")) return;
                 estado.eventos = estado.eventos.filter(function (x) { return x !== ev; });
                 delete estado.convidados[ev.id];
                 delete estado.tarefas[ev.id];
@@ -4325,7 +4456,7 @@ body.seq-aberto{ overflow:hidden; }
                     var c = CONTATOS_ABERTOS[+cb.getAttribute("data-contato")];
                     if (c && adicionar(c.nome, c.whats, c)) qtdC++;
                 });
-                if (qtdC) { marcarSujo(); desenhar(); mostrarBarra(qtdC + (qtdC === 1 ? " convidado adicionado" : " convidados adicionados") + ". Clique em Salvar.", false); }
+                if (qtdC) { marcarSujo(); desenhar(); mostrarBarra(qtdC + (qtdC === 1 ? " convidado adicionado" : " convidados adicionados") + ".", false); }
                 break;
 
             case "add-varios":
@@ -4394,7 +4525,7 @@ body.seq-aberto{ overflow:hidden; }
                 marcarSujo(); redesenharTarefas();
                 mostrarBarra((ip >= 0 ? "Atualizei no padrão: " : "Coloquei no padrão: ") + "\"" + nova[1] + "\" (" +
                     (dN === 0 ? "no dia da festa" : dN < 0 ? (dN === -1 ? "na véspera" : -dN + " dias antes") : (dN === 1 ? "1 dia depois" : dN + " dias depois")) +
-                    (tp.ini ? ", " + tp.ini + (tp.fim ? " às " + tp.fim : "") : "") + ")" + (ehSabado(ev) ? " no padrão do SÁBADO. Os próximos eventos de sábado" : ". Os próximos eventos") + " já vêm assim. Clique em Salvar.", false);
+                    (tp.ini ? ", " + tp.ini + (tp.fim ? " às " + tp.fim : "") : "") + ")" + (ehSabado(ev) ? " no padrão do SÁBADO. Os próximos eventos de sábado" : ". Os próximos eventos") + " já vêm assim.", false);
                 break;
             }
             case "tarefa-remover":
@@ -4424,21 +4555,34 @@ body.seq-aberto{ overflow:hidden; }
                 break;
 
             case "tarefas-guardar-padrao":
-                if (!confirm("Usar as tarefas deste evento como padrão para os próximos eventos " + (ehSabado(ev) ? "de SÁBADO" : "de DOMINGO") + "?\n\nOs dias ficam contados a partir da data da festa (ex.: 3 dias antes). Os eventos que já têm cronograma não mudam.\n\nIsso só vale depois de Salvar.")) break;
+                padraoPedido = null;
                 guardarPadrao(ev, cronograma(ev).itens.filter(function (t) { return !t.pis; }).sort(ordemTarefa).map(function (t) {
                     return [t.g || "Outras", t.t, difDias(t.dia, ev.data), t.ini || "", t.fim || ""];
                 }));
                 marcarSujo(); redesenharTarefas();
-                mostrarBarra("Pronto: esta lista vai ser o padrão dos próximos eventos " + (ehSabado(ev) ? "de sábado" : "de domingo") + ". Clique em Salvar.", false);
+                mostrarBarra("Pronto: esta lista vai ser o padrão dos próximos eventos " + (ehSabado(ev) ? "de sábado" : "de domingo") + ".", false);
                 break;
 
             case "tarefas-padrao-original":
-                if (!confirm("Voltar a usar o padrão sugerido para os próximos eventos " + (ehSabado(ev) ? "de SÁBADO" : "de DOMINGO") + "?\n\nIsso só vale depois de Salvar.")) break;
+                padraoPedido = null;
                 guardarPadrao(ev, null);
                 marcarSujo(); redesenharTarefas();
                 break;
 
+            case "padrao-ver":
+                padraoPedido = padraoPedido === alvo.getAttribute("data-v") ? null : alvo.getAttribute("data-v");
+                redesenharTarefas();
+                var dp = painel.querySelector(".dif-padrao");
+                if (dp) dp.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                break;
+
+            case "padrao-cancelar":
+                padraoPedido = null;
+                redesenharTarefas();
+                break;
+
             case "tarefas-completar": {
+                padraoPedido = null;
                 /* Acrescenta só as tarefas do padrão que este evento ainda não tem (pelo nome), sem mexer nas outras */
                 var cr = cronograma(ev), tem = {};
                 cr.itens.forEach(function (t) { tem[chaveNome(t.t)] = true; if (t.p) tem[chaveNome(t.p)] = true; });
@@ -4446,11 +4590,11 @@ body.seq-aberto{ overflow:hidden; }
                 if (!novas.length) { mostrarBarra("Este evento já tem todas as tarefas do padrão.", false); break; }
                 cr.itens = cr.itens.concat(novas).sort(ordemTarefa);
                 marcarSujo(); redesenharTarefas();
-                mostrarBarra(novas.length === 1 ? "Acrescentei 1 tarefa do padrão. Clique em Salvar." : "Acrescentei " + novas.length + " tarefas do padrão. Clique em Salvar.", false);
+                mostrarBarra(novas.length === 1 ? "Acrescentei 1 tarefa do padrão." : "Acrescentei " + novas.length + " tarefas do padrão.", false);
                 break;
             }
             case "tarefas-recomecar":
-                if (!confirm("Trocar as tarefas deste evento pelas do padrão?\n\nAs tarefas que você criou ou mudou aqui (e as marcas de feita) serão perdidas.\n\nIsso só vale depois de Salvar.")) break;
+                padraoPedido = null;
                 estado.tarefas[ev.id] = { base: ev.data, itens: montarTarefas(ev) };
                 calRef = null;
                 marcarSujo(); redesenharTarefas();
@@ -4490,7 +4634,7 @@ body.seq-aberto{ overflow:hidden; }
                 break;
 
             case "limpar-envios":
-                if (!confirm("Tirar as marcas de Convidado, Confirmado e Não vai de todos desta lista?\n\nIsso só vale depois de Salvar.")) return;
+                if (!confirm("Tirar as marcas de Convidado, Confirmado e Não vai de todos desta lista?")) return;
                 convidados(ev.id).forEach(function (p) { delete p.enviado; delete p.confirmado; delete p.naoVai; });
                 marcarSujo(); desenhar();
                 break;
@@ -4526,23 +4670,55 @@ body.seq-aberto{ overflow:hidden; }
         }
     });
 
-    /* ---------------- Salvar ---------------- */
+    /* ---------------- Salvar (sozinho) ----------------
+       Tudo salva sozinho, sem precisar do botão:
+       - clicou, marcou ou escolheu algo: salva logo em seguida (menos de 1 segundo);
+       - escreveu num campo: salva quando sai do campo (ou depois de alguns segundos parado).
+       Se outro aparelho salvou no meio (ex.: a Nayane marcou uma tarefa), o painel JUNTA as duas versões
+       antes de salvar: o que só um lado mudou fica; se os dois mudaram a mesma coisa, vale o deste aparelho.
+       O botão "Salvar agora" só aparece quando algo deu errado (ex.: sem internet). */
 
-    var salvando = false, salvarDeNovo = null;
-    function salvar(silencioso) {
-        /* Se já está salvando (ex.: convites em sequência), salva de novo logo depois */
-        if (salvando) { if (silencioso) salvarDeNovo = silencioso; return; }
-        var erro = "";
-        estado.eventos.forEach(function (ev) {
-            if (!erro && !String(ev.titulo || "").trim()) erro = "Falta o título de um evento.";
-            if (!erro && !/^\d{4}-\d{2}-\d{2}$/.test(ev.data || "")) erro = "Falta a data do evento \"" + ev.titulo + "\".";
-        });
-        if (erro) { mostrarBarra(erro, true); return; }
+    var salvando = false, salvarDeNovo = null, timerAuto = null, mudancas = 0;
+    var baseSalva = null;              // como os dados estavam no servidor na última vez que carregou ou salvou
+    var redesenharPendente = false;    // juntou com outro aparelho enquanto você escrevia: redesenha quando sair do campo
+    var AUTO = { auto: true };
 
+    function campoDeTexto(el) {
+        if (!el || !el.tagName) return false;
+        if (el.tagName === "TEXTAREA") return true;
+        return el.tagName === "INPUT" && !/^(checkbox|radio|button|submit|file|color|range|reset)$/i.test(el.type || "");
+    }
+    function digitando() { var a = document.activeElement; return campoDeTexto(a) && painel.contains(a); }
+    function agendarSalvar(ms) {
+        clearTimeout(timerAuto);
+        timerAuto = setTimeout(function () { if (sujo) salvar(AUTO); }, ms);
+    }
+    /* Saiu de um campo de texto: salva o que escreveu */
+    document.addEventListener("focusout", function (e) {
+        if (!campoDeTexto(e.target)) return;
+        if (sujo) agendarSalvar(250);
+        if (redesenharPendente) setTimeout(function () { if (redesenharPendente && !digitando()) { redesenharPendente = false; desenhar(); } }, 300);
+    }, true);
+    /* Foi para outro app ou fechou a aba no celular: salva na hora */
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden" && sujo) salvar(AUTO); });
+
+    /* Os dados no formato em que são guardados (sem linhas vazias e sem campos de trabalho do painel) */
+    function fonteEstado() {
+        return { eventos: estado.eventos, convidados: estado.convidados, tarefas: estado.tarefas, tarefasPadrao: estado.tarefasPadrao,
+            tarefasPadraoSabado: estado.tarefasPadraoSabado, fornecedores: estado.fornecedores, agenda: estado.agenda };
+    }
+    function fonteServidor(d) {
+        return { eventos: Array.isArray(d.eventos) ? d.eventos : [], convidados: d.convidados || {}, tarefas: d.tarefas || {},
+            tarefasPadrao: Array.isArray(d.tarefasPadrao) ? d.tarefasPadrao : null,
+            tarefasPadraoSabado: Array.isArray(d.tarefasPadraoSabado) ? d.tarefasPadraoSabado : null,
+            fornecedores: d.fornecedores && typeof d.fornecedores === "object" ? d.fornecedores : {},
+            agenda: Array.isArray(d.agendaFornecedores) ? d.agendaFornecedores : [] };
+    }
+    function montarDados(s) {
         /* Tira convidados de eventos que não existem mais e linhas sem nome */
         var conv = {};
-        estado.eventos.forEach(function (ev) {
-            var l = (estado.convidados[ev.id] || []).filter(function (p) { return String(p.nome || "").trim(); })
+        s.eventos.forEach(function (ev) {
+            var l = (s.convidados[ev.id] || []).filter(function (p) { return String(p.nome || "").trim(); })
                 .map(function (p) { var o = { nome: String(p.nome).trim() }; if (p.whats) o.whats = String(p.whats).trim(); if (p.enviado) o.enviado = true;
                     if (p.confirmado) o.confirmado = true;
                     if (p.naoVai) o.naoVai = true;
@@ -4559,19 +4735,19 @@ body.seq-aberto{ overflow:hidden; }
                     return o; });
             if (l.length) conv[ev.id] = l;
         });
-        var eventos = estado.eventos.map(function (ev) { var o = copia(ev); delete o._novo; delete o._ini; return limpo(o); });
+        var eventos = s.eventos.map(function (ev) { var o = copia(ev); delete o._novo; delete o._ini; return limpo(o); });
         var tarefas = {};
-        estado.eventos.forEach(function (ev) {
-            var c = estado.tarefas[ev.id];
-            if (!c) return;
+        s.eventos.forEach(function (ev) {
+            var c = s.tarefas[ev.id];
+            if (!c || !Array.isArray(c.itens)) return;
             tarefas[ev.id] = { base: c.base || ev.data, itens: c.itens.filter(function (t) { return String(t.t || "").trim() && /^\d{4}-\d{2}-\d{2}$/.test(t.dia || ""); })
                 .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
-            if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = c.tem;
+            if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = copia(c.tem);
         });
 
         var forn = {};
-        estado.eventos.forEach(function (ev) {
-            var l = (estado.fornecedores[ev.id] || []).filter(function (f) { return String(f.nome || "").trim(); }).map(function (f) {
+        s.eventos.forEach(function (ev) {
+            var l = (s.fornecedores[ev.id] || []).filter(function (f) { return String(f.nome || "").trim(); }).map(function (f) {
                 var o = { tipo: String(f.tipo || "Outros"), nome: String(f.nome).trim() };
                 ["whats", "obs", "valor"].forEach(function (x) { if (String(f[x] || "").trim()) o[x] = String(f[x]).trim(); });
                 if (f.pago) o.pago = true;
@@ -4579,37 +4755,166 @@ body.seq-aberto{ overflow:hidden; }
             });
             if (l.length) forn[ev.id] = l;
         });
-        var agenda = estado.agenda.filter(function (f) { return String(f.nome || "").trim(); }).map(function (f) {
+        var agenda = (s.agenda || []).filter(function (f) { return String(f.nome || "").trim(); }).map(function (f) {
             var o = { tipo: String(f.tipo || "Outros"), nome: String(f.nome).trim() };
             if (String(f.whats || "").trim()) o.whats = String(f.whats).trim();
             return o;
         });
+        return { eventos: eventos, convidados: conv, tarefas: tarefas,
+            tarefasPadrao: s.tarefasPadrao ? copia(s.tarefasPadrao) : null, tarefasPadraoSabado: s.tarefasPadraoSabado ? copia(s.tarefasPadraoSabado) : null,
+            fornecedores: forn, agendaFornecedores: agenda };
+    }
 
+    /* ---- Juntar o que este aparelho mudou com o que outro aparelho salvou ----
+       base = como estava quando os dois começaram; meu = este aparelho; deles = o que está salvo agora. */
+    function estavel(x) {
+        if (Array.isArray(x)) return "[" + x.map(estavel).join(",") + "]";
+        if (x && typeof x === "object") return "{" + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ":" + estavel(x[k]); }).join(",") + "}";
+        return JSON.stringify(x === undefined ? null : x);
+    }
+    function igual(a, b) { return estavel(a) === estavel(b); }
+    function ehObjeto(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
+    /* Como reconhecer o mesmo item nos dois aparelhos: evento e tarefa pelo id, convidado pelo código do link, fornecedor pelo nome */
+    function chaveItem(x) {
+        if (!ehObjeto(x)) return null;
+        if (x.id) return "id:" + x.id;
+        if (x.c) return "c:" + x.c;
+        if (x.nome) return "n:" + chaveNome(x.nome) + "|" + (x.tipo === "adulto" || x.tipo === "crianca" ? "" : x.tipo || "");
+        return null;
+    }
+    function juntar(b, m, t) {
+        if (igual(m, t)) return m;
+        if (igual(m, b)) return t;
+        if (igual(t, b)) return m;
+        if (Array.isArray(m) && Array.isArray(t)) return juntarLista(Array.isArray(b) ? b : [], m, t);
+        if (ehObjeto(m) && ehObjeto(t)) {
+            var bb = ehObjeto(b) ? b : {}, r = {};
+            Object.keys(m).concat(Object.keys(t).filter(function (k) { return !(k in m); })).forEach(function (k) {
+                var em = k in m, et = k in t, eb = k in bb;
+                if (em && et) r[k] = juntar(bb[k], m[k], t[k]);
+                else if (em) { if (!(eb && igual(m[k], bb[k]))) r[k] = m[k]; }      // o outro apagou: some, a não ser que eu tenha mudado
+                else { if (!(eb && igual(t[k], bb[k]))) r[k] = t[k]; }             // eu apaguei: some, a não ser que o outro tenha mudado
+            });
+            return r;
+        }
+        return m;      // os dois mudaram a mesma coisa: vale o deste aparelho
+    }
+    function juntarLista(b, m, t) {
+        function mapa(l) {
+            var o = {};
+            for (var i = 0; i < l.length; i++) { var k = chaveItem(l[i]); if (!k || o[k]) return null; o[k] = l[i]; }
+            return o;
+        }
+        var mb = mapa(b), mm = mapa(m), mt = mapa(t);
+        if (!mb || !mm || !mt) return m;   // sem como casar item com item: vale a lista deste aparelho
+        var r = [];
+        m.forEach(function (x) {
+            var k = chaveItem(x);
+            if (mt[k]) r.push(juntar(mb[k], x, mt[k]));
+            else if (!mb[k] || !igual(x, mb[k])) r.push(x);
+        });
+        t.forEach(function (x) {
+            var k = chaveItem(x);
+            if (mm[k]) return;
+            if (!mb[k] || !igual(x, mb[k])) r.push(x);    // novo do outro aparelho (ou mudou o que eu apaguei)
+        });
+        return r;
+    }
+    function aplicarJuntado(j) {
+        var antes = {};
+        estado.eventos.forEach(function (ev) { antes[ev.id] = ev; });
+        estado.eventos = j.eventos.map(function (ev) {
+            var a = antes[ev.id];
+            if (a && a._novo) ev._novo = a._novo;
+            if (a && a._ini) ev._ini = a._ini;
+            return ev;
+        });
+        estado.convidados = j.convidados;
+        estado.tarefas = j.tarefas;
+        estado.tarefasPadrao = j.tarefasPadrao;
+        estado.tarefasPadraoSabado = j.tarefasPadraoSabado;
+        estado.fornecedores = j.fornecedores;
+        estado.agenda = j.agendaFornecedores;
+        window.EVENTOS = estado.eventos;
+        if (atual && !evento(atual)) atual = null;
+    }
+    function redesenharSeguro() {
+        if (seq) return;                                         // envio em sequência aberto: redesenha quando fechar
+        if (digitando()) { redesenharPendente = true; return; }  // não tira o cursor de onde você está escrevendo
+        desenhar();
+    }
+    /* Busca o que está salvo agora, junta com o deste aparelho e deixa pronto para salvar de novo */
+    function juntarComServidor() {
+        return fetch("/api/admin/dados", { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); })
+            .then(function (d) {
+                if (d._status !== 200) throw new Error(d.erro || "Erro " + d._status);
+                var deles = montarDados(fonteServidor(d));
+                var junto = juntar(baseSalva || deles, montarDados(fonteEstado()), deles);
+                aplicarJuntado(copia(junto));
+                baseSalva = deles;
+                estado.versao = d.versao || "";
+                aplicarRespostas(d.respostas || {});
+                redesenharSeguro();
+            });
+    }
+
+    function salvar(silencioso, tentativa) {
+        var auto = silencioso === AUTO;
+        /* Se já está salvando (ex.: convites em sequência), salva de novo logo depois */
+        if (salvando) { salvarDeNovo = !salvarDeNovo || salvarDeNovo === AUTO ? silencioso || AUTO : salvarDeNovo; return; }
+        clearTimeout(timerAuto);
+        var erro = "", novoIncompleto = false;
+        estado.eventos.forEach(function (ev) {
+            var e2 = !String(ev.titulo || "").trim() ? "Falta o título de um evento." :
+                !/^\d{4}-\d{2}-\d{2}$/.test(ev.data || "") ? "Falta a data do evento \"" + ev.titulo + "\"." : "";
+            if (e2 && !erro) { erro = e2; novoIncompleto = !!ev._novo; }
+        });
+        if (erro) {
+            /* Evento novo ainda sem título: salva sozinho assim que tiver título e data */
+            if (auto && novoIncompleto) return;
+            mostrarBarra(erro + " Sem isso não dá para salvar.", true);
+            return;
+        }
+
+        var enviado = montarDados(fonteEstado()), mudouAte = mudancas;
         salvando = true;
         var botao = document.getElementById("salvar");
         botao.disabled = true;
-        mostrarBarra("Salvando...", false);
+        var recente = barraInfo && Date.now() - barraInfo.em < 5000 ? barraInfo.texto : "";   // aviso que acabou de aparecer (ex.: "Mudei 5 tarefas...")
+        if (!recente) mostrarBarra("Salvando...", false, true);
 
         fetch("/api/admin/dados", {
             method: "PUT", credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ eventos: eventos, convidados: conv, tarefas: tarefas, tarefasPadrao: estado.tarefasPadrao, tarefasPadraoSabado: estado.tarefasPadraoSabado, fornecedores: forn, agendaFornecedores: agenda, versao: estado.versao })
+            body: JSON.stringify(Object.assign({}, enviado, { versao: estado.versao }))
         })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); })
         .then(function (d) {
+            if (d._status === 409 && /^conflito/.test(d.codigo || "") && (tentativa || 0) < 3) {
+                /* Outro aparelho salvou no meio: junta e salva de novo */
+                return juntarComServidor().then(function () { return "juntar"; });
+            }
             if (d._status !== 200) throw new Error(d.erro || "Erro " + d._status);
             estado.versao = d.versao;
-            estado.eventos.forEach(function (ev) { delete ev._novo; delete ev._ini; });
-            sujo = false;
-            mostrarBarra(typeof silencioso === "string" ? silencioso : silencioso ? "Convite marcado como enviado ✓" : "Tudo salvo ✓ O site atualiza em até 1 minuto.", false);
-            setTimeout(function () { if (!sujo) document.getElementById("barra").classList.remove("visivel"); }, 4000);
+            baseSalva = enviado;
+            estado.eventos.forEach(function (ev) { if (ev.id !== atual) { delete ev._novo; delete ev._ini; } });
+            sujo = mudancas !== mudouAte;
+            var msg = typeof silencioso === "string" ? silencioso : silencioso === true ? "Convite marcado como enviado ✓" :
+                recente ? recente + " · Salvo ✓" : "Salvo ✓";
+            mostrarBarra(msg, false, true);
+            setTimeout(function () { if (!sujo && !salvando) document.getElementById("barra").classList.remove("visivel"); }, recente || typeof silencioso === "string" ? 5000 : 1800);
         })
         .catch(function (err) {
-            mostrarBarra("Não salvou: " + err.message, true);
+            sujo = true;
+            mostrarBarra("Não salvou: " + err.message + (navigator.onLine === false ? " (sem internet)" : "") + ". Tento de novo sozinho, ou toque em Salvar agora.", true);
+            agendarSalvar(15000);
         })
-        .then(function () {
+        .then(function (r) {
             salvando = false; botao.disabled = false;
+            if (r === "juntar") { salvar(silencioso, (tentativa || 0) + 1); return; }
             if (salvarDeNovo) { var s = salvarDeNovo; salvarDeNovo = null; salvar(s); }
+            else if (sujo && !digitando()) agendarSalvar(700);
         });
     }
 
