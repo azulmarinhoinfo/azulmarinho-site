@@ -51,6 +51,18 @@ No painel você:
   fica no KV (`resposta:<evento>:<código>`, via `functions/eventos/confirmar.js`) e, ao abrir o
   painel, o convidado já aparece como **Confirmado** ou **Não vai** ("📩 respondeu pelo link").
   Convites enviados antes desta função não têm o link pessoal: reenvie se quiser a confirmação.
+- **família no convite**: em cada convidado, o botão **👨‍👩‍👧 Vincular família** abre uma caixa para
+  ligar a criança ao pai, à mãe ou a outro responsável, e o adulto ao esposo(a)/parceiro(a) e aos filhos
+  (dá para escolher alguém da lista ou cadastrar uma pessoa nova ali mesmo). Campos: `resp` na criança
+  (`[{ c, t: "pai"|"mae"|"outro" }]`) e `parc` no adulto (código do outro, gravado nos dois).
+  A família de alguém = esposo(a) + crianças dele ou do esposo(a). O convite cita os nomes
+  ("O convite também vale para sua esposa Nayane e seus filhos Heitor e Helena") e, no link,
+  a pessoa marca **Vai / Não vai** para cada um. Quem já respondeu aparece respondido para os outros
+  da família ("Nayane já respondeu"); a resposta guarda quem respondeu (`por`) e o painel mostra
+  "📩 respondido por Nayane pelo link". No convite editado à mão, `[família]` marca onde entra a frase
+  (sem ela, a frase entra antes do parágrafo do link). Ao enviar o convite para um adulto, as crianças
+  da família sem WhatsApp ficam marcadas como **Convidado**. Convidados trazidos de outro evento vêm
+  com a família já vinculada, se os parentes também estiverem na lista. Sem família vinculada, nada muda.
 - aba **Respostas** (em cada evento): totais de quem **vai**, **não vai** e **não respondeu**
   (com % e uma tabela por adultos, crianças, homens e mulheres) e as três listas com nomes,
   com filtro Homens/Mulheres e Adultos/Crianças. Só no painel.
@@ -283,3 +295,28 @@ Mudou o `sw.js`? Troque a `VERSAO` no topo dele para limpar as cópias antigas n
   Cada tarefa avisa uma vez (KV `tarefas:aviso:<evento>:<id>`, guarda dia+hora: mudou o horário, avisa de novo).
 - Tópico padrão no código; variável `NTFY_TOPICO_TAREFAS` no Cloudflare troca. Ligar/desligar e teste: caixa 🔔 na aba Tarefas (KV `tarefas:avisos`).
 - Tarefas da Piscina ficam de fora (a /piscina/ já avisa). O toque abre `/admin/?aba=tarefas#<evento>`.
+
+---
+
+## Login único e acesso de operador(a) (`/entrar/`)
+
+- No menu do site tem o botão **🔑 Entrar**. Usuário e senha; depois de entrar, o aparelho fica
+  liberado por 30 dias para o painel de eventos (`/admin/`) e para a Piscina (`/piscina/`), sem
+  pedir senha de novo. No domínio oficial o login vale também em `eventos.`, `piscina.` e
+  `informatica.azulmarinhoinfo.com.br`. Entrou, o botão mostra o nome (ex.: **👤 Farley**).
+- **Administrador**: usuário `farley` + a senha `ADMIN_SENHA` (o mesmo de antes). Pode tudo.
+  (Para trocar o usuário ou o nome mostrado: `ADMIN_USUARIO` / `ADMIN_NOME` no Cloudflare.)
+- **Operador(a)**: o administrador cadastra no painel, em **👤 Acessos** (no alto, ao lado de Sair).
+  O usuário é o nome em minúsculas e sem acento (Nayane → `nayane`). Fica no KV `usuarios`,
+  só com o resumo da senha. Trocar a senha ou tirar o acesso desconecta a pessoa na hora.
+- O que o operador pode (conferido no servidor, em `lib/operador.js`):
+  - vê tudo (eventos, convidados, compras, tarefas, fornecedores, piscina);
+  - adiciona convidados e tarefas; só muda os convidados e as tarefas que ele mesmo criou;
+  - marca tarefas como feitas (e só desmarca o que ele marcou);
+  - não remove nada, não muda evento, fornecedores, Compras, padrões, capa, piscina, nem as
+    tarefas do administrador/padrão (nome, dia e horário);
+  - tarefa nova não pode cair num dia e horário em que já existe outra tarefa (de qualquer
+    evento): o painel avisa e não deixa, e o servidor recusa também.
+- No painel do administrador aparece quem fez: "✍️ criada por Nayane", "✅ marcada por Nayane",
+  "✍️ Nayane adicionou". Se a Nayane salvar enquanto o painel do administrador está aberto,
+  ao salvar ele junta as novidades dela sozinho (não precisa recarregar).
