@@ -740,13 +740,18 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     function temAlmoco(ev) { return !!(ev && ev.id && itensCompras(ev).almoco); }
     function linhaChurrasco(ev) { return temAlmoco(ev) ? FRASE_CHURRASCO + "\n" : ""; }
     /* Festa simples: o convite e a descrição só falam de bolo, salgados e doces quando estão marcados em Compras ("Vai ter na festa") */
+    /* Regra do Farley: quando a festa só tem bolo (sem salgados, doces e almoço), toda mensagem diz que é só um bolinho, coisa simples */
+    function soBolo(ev) {
+        var tem = itensCompras(ev);
+        return !!(tem.bolo && !tem.salgados && !tem.doces && !tem.almoco);
+    }
     function fraseFesta(ev) {
         /* No diminutivo, fica mais íntimo. Só bolo = "só um bolinho". */
         var tem = itensCompras(ev), it = [];
         if (tem.bolo) it.push("bolinho");
         if (tem.salgados) it.push("salgadinho");
         if (tem.doces) it.push("docinho");
-        if (it.length === 1 && tem.bolo) return "Vai ser só um bolinho, feito com muito carinho.";
+        if (soBolo(ev)) return "Vai ser só um bolinho, uma coisa simples, feita com muito carinho.";
         var lista = it.length > 1 ? it.slice(0, -1).join(", ") + " e " + it[it.length - 1] : it[0];
         return "Vai ser uma festa simples" + (lista ? ", com " + lista : "") + ", feita com muito carinho.";
     }
@@ -769,6 +774,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
        Sem outras mudanças pendentes, já salva sozinho (a página dos convidados muda na hora). */
     function corrigirDescricaoAoAbrir(ev) {
         if (!ev || ev._novo) return;
+        if (ev.data && ev.data < agora().dia) return;   // festa que já passou fica como está
         var pendente = sujo;
         if (!descricaoSegueItens(ev)) return;
         if (pendente) marcarSujo();
@@ -790,8 +796,19 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Convite editado à mão (campo conviteTexto): [nome] vira o primeiro nome e [link] o link de confirmação de cada um.
        Sem [link] no texto, o link entra no final (sem ele a pessoa não consegue confirmar). */
     function conviteEditado(ev, nome, link, fam) {
-        var t = comFamilia(String(ev.conviteTexto), fam || "").split("[nome]").join(nome);
+        var t = comFamilia(garantirBolinho(ev, String(ev.conviteTexto)), fam || "").split("[nome]").join(nome);
         return t.indexOf("[link]") >= 0 ? t.split("[link]").join(link) : t.replace(/\s+$/, "") + "\n\n👉 Confirme sua presença aqui:\n" + link;
+    }
+    /* Convite editado à mão numa festa só com bolo: se o texto não fala do "bolinho", a frase entra sozinha antes do link */
+    function faltaBolinho(ev, t) {
+        return soBolo(ev) && !/bolinho/i.test(String(t || ""));
+    }
+    function garantirBolinho(ev, t) {
+        if (!faltaBolinho(ev, t)) return t;
+        var linha = linhaFesta(ev).replace(/\n$/, ""), i = t.indexOf("[link]");
+        if (i < 0) return t.replace(/\s+$/, "") + "\n\n" + linha;
+        var j = t.lastIndexOf("\n\n", i);
+        return j < 0 ? linha + "\n\n" + t : t.slice(0, j) + "\n\n" + linha + t.slice(j);
     }
     /* Texto que aparece no "Editar o convite" quando ele ainda não foi mudado */
     function modeloConvite(ev) {
@@ -925,6 +942,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return '<details class="editar-convite"' + (mudou ? " open" : "") + '><summary>✏️ Editar o convite' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
             '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Onde estiver <b>[família]</b> entram o esposo(a) e os filhos vinculados (para quem não tem família vinculada, essa linha some). Depois toque em <b>Salvar alterações</b>.</p>' +
             '<textarea data-c="conviteTexto" rows="13" aria-label="Texto do convite">' + esc(mudou ? ev.conviteTexto : modeloConvite(ev)) + '</textarea>' +
+            (mudou && faltaBolinho(ev, ev.conviteTexto) ? '<p class="nota-info">🎂 A festa só tem bolo e o seu texto não fala do bolinho: o convite vai sair com esta frase antes do link: <b>' + esc(fraseFesta(ev)) + '</b></p>' : '') +
             '<p class="nota-info">⚠️ Depois de mudar o texto, mudar a data, o local ou o que vai ter na festa <b>não muda mais o convite sozinho</b>. Para voltar ao texto automático, toque no botão abaixo.</p>' +
             '<div class="acoes-info"><button class="b pequeno" data-acao="convite-auto">↩️ Voltar ao texto automático</button></div></details>';
     }
@@ -2857,6 +2875,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             "Passando para lembrar: " + quandoFesta(ev, dia) + " é *" + ev.titulo + "*" + (ev.hora ? ", às " + ev.hora : "") + ".\n\n" +
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
             ((ev.local || ev.endereco || ev.mapa) ? "🗺️ Como chegar: " + EV.linkMapa(ev) + "\n" : "") +
+            (soBolo(ev) ? linhaFesta(ev) : "") +
             (temAlmoco(ev) ? "🍖 Não esqueça: o almoço é *churrasco americano*, traga a sua carne e a sua bebida para partilhar!\n" : "") +
             "\nTodos os detalhes e a previsão do tempo:\n" + linkEvento(ev, p) + "\n\nTe espero lá! 🎉";
     }
@@ -2950,6 +2969,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return (ev.data ? "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" : "") +
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : ev.endereco ? "📍 " + ev.endereco + "\n" : "") +
             ((ev.local || ev.endereco || ev.mapa) ? "🗺️ Como chegar: " + EV.linkMapa(ev) + "\n" : "") +
+            linhaFesta(ev) +
             linhaChurrasco(ev);
     }
     /* Descrição do grupo (fica fixa para consultar a qualquer hora). WhatsApp aceita até 2048 letras. */
