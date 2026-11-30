@@ -17,7 +17,7 @@
      agendaFornecedores  agenda fixa de fornecedores, que não some quando um evento é excluído: [ { tipo, nome, whats } ]
      versao      marca da última gravação (evita sobrescrever
                  o que foi salvo em outro aparelho)
-     backup:...  cópia anterior de cada gravação (guardada por 90 dias)
+     backup:...  cópia de antes das gravações, no máximo uma a cada 10 minutos (guardada por 90 dias)
    ========================================================= */
 
 import { conferirAcesso, json } from "../../../lib/acesso.js";

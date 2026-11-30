@@ -131,7 +131,37 @@ body{ background:var(--fundo-suave); }
 /* Convidados */
 .add-conv{ display:grid; grid-template-columns:1.4fr 1fr auto; gap:10px; }
 .linhas{ list-style:none; margin-top:18px; border-top:1px solid var(--borda); }
-.linha-conv{ display:grid; grid-template-columns:28px 1.4fr 1fr auto auto; gap:10px; align-items:center; padding:9px 0; border-bottom:1px dashed var(--borda); }
+.linha-conv{ display:grid; grid-template-columns:28px 1.4fr 1fr auto auto; gap:10px; align-items:center; padding:10px 12px 12px 8px;
+    border:1px solid var(--borda); border-left:6px solid #CBD5E1; border-radius:12px; background:var(--branco); margin-bottom:10px; }
+.linha-conv[hidden]{ display:none; }
+.linha-conv:nth-child(even){ background:#F8FAFD; }
+.linha-conv.st-vai{ border-left-color:#22C55E; }
+.linha-conv.st-nao{ border-left-color:#F43F5E; }
+.linha-conv.st-sem{ border-left-color:#F59E0B; }
+.linha-conv input[data-c="nome"]{ font-weight:600; color:var(--marinho); }
+.selo-conv{ display:inline-flex; align-items:center; font-size:13px; font-weight:600; border-radius:999px; padding:4px 10px; white-space:nowrap; background:#F1F5F9; color:#475569; }
+.st-vai .selo-conv{ background:#DCFCE7; color:#14532D; }
+.st-nao .selo-conv{ background:#FFE4E6; color:#881337; }
+.st-sem .selo-conv{ background:#FEF3C7; color:#78350F; }
+.painel-conv{ margin-bottom:16px; }
+.totais.totais-conv{ grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:10px; }
+.totais-conv .total{ font:inherit; text-align:left; cursor:pointer; padding:10px 14px; }
+.totais-conv .total b{ font-size:28px; }
+.totais-conv .total.fora{ border-color:#CBD5E1; background:#F8FAFC; }
+.totais-conv .total.filtrando{ box-shadow:0 0 0 3px var(--ciano); }
+.painel-conv-nota{ font-size:14px; color:var(--texto-claro); margin:8px 0 10px; }
+.link-btn{ border:0; background:none; color:var(--ciano-escuro); text-decoration:underline; cursor:pointer; font:inherit; padding:0; }
+.atalhos-conv{ display:flex; gap:8px; flex-wrap:wrap; }
+.nao-resp{ flex-wrap:wrap; }
+.lista-nao-resp{ list-style:none; margin:4px 0 0; padding:0; width:100%; display:grid; gap:6px; }
+.lista-nao-resp li{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; background:var(--branco); border:1px solid #FDE68A; border-radius:10px; padding:7px 10px; }
+.lista-nao-resp .nm{ font-weight:600; color:var(--marinho); }
+.lista-nao-resp small{ font-weight:400; color:var(--texto-claro); }
+.resp-botoes{ display:flex; gap:6px; }
+.resp-botoes .sim{ border-color:#16A34A; color:#15803D; }
+.resp-botoes .sim:hover{ background:#16A34A; color:#fff; }
+.resp-botoes .nao{ border-color:#E11D48; color:#BE123C; }
+.resp-botoes .nao:hover{ background:#E11D48; color:#fff; }
 .linha-conv .n{ color:var(--texto-claro); font-size:14px; text-align:right; }
 .linha-conv input{ padding:7px 10px; font-size:15px; }
 .convite{
@@ -590,7 +620,8 @@ body.seq-aberto{ overflow:hidden; }
     .linha-conv input[data-c="nome"], .linha-conv input[data-c="whats"]{ grid-column:2 / span 2; }
     .quem{ text-align:left; }
     .linha-conv .convite{ grid-column:2; justify-self:start; }
-    .marcas{ grid-column:1 / -1; padding-left:32px; }
+    .marcas{ grid-column:1 / -1; padding-left:6px; }
+    .totais.totais-conv{ grid-template-columns:1fr 1fr; }
 }
 </style>
 </head>
@@ -1025,7 +1056,9 @@ body.seq-aberto{ overflow:hidden; }
         var naoEnviados = lista.filter(function (p) { return situacao(p) === "sem" && !p.enviado; }).length;
 
         /* Totais */
-        var html = '<div class="subtitulo-resp">Totais</div>' +
+        var html = '<div class="atalhos-conv" style="margin-bottom:14px"><button class="b pequeno" data-aba="convidados">👥 Ir para a lista de convidados</button>' +
+                (sem ? '<button class="b pequeno" data-aba="convidados" data-filtro-conv="sem">⏳ Marcar quem não respondeu</button>' : "") + '</div>' +
+            '<div class="subtitulo-resp">Totais</div>' +
             '<div class="totais">' +
                 '<div class="total vai"><b>' + vai + '</b><span>✅ Vão</span><small>' + pct(vai) + '% da lista</small></div>' +
                 '<div class="total nao"><b>' + nao + '</b><span>❌ Não vão</span><small>' + pct(nao) + '% da lista</small></div>' +
@@ -3572,6 +3605,52 @@ body.seq-aberto{ overflow:hidden; }
         if (r) r.textContent = resumoConv(convidados(ev.id));
     }
 
+
+    /* ---- Convidados: situação de cada pessoa, resumo no topo (filtra a lista) e quem não respondeu ---- */
+    var filtroConv = "";
+    var SITUACOES_CONV = { vai: "✅ Vai", nao: "❌ Não vai", sem: "⏳ Sem resposta", fora: "✉️ Ainda sem convite" };
+    function situacaoConv(p) { return p.confirmado ? "vai" : p.naoVai ? "nao" : p.enviado ? "sem" : "fora"; }
+    function painelConvHTML(ev, lista) {
+        var l = lista.filter(function (p) { return String(p.nome || "").trim(); });
+        if (!l.length) return "";
+        var n = { vai: 0, nao: 0, sem: 0, fora: 0 };
+        l.forEach(function (p) { n[situacaoConv(p)]++; });
+        if (filtroConv && !n[filtroConv]) filtroConv = "";
+        function caixa(k, classe, rotulo) {
+            return '<button type="button" class="total' + classe + (filtroConv && filtroConv === k ? " filtrando" : "") + '" data-acao="filtro-conv" data-v="' + k + '" aria-pressed="' + (filtroConv === k) + '">' +
+                '<b>' + (k ? n[k] : l.length) + '</b><span>' + rotulo + '</span></button>';
+        }
+        var conf = l.filter(function (p) { return p.confirmado; });
+        var ad = conf.filter(function (p) { return p.tipo === "adulto"; }).length, cr = conf.filter(function (p) { return p.tipo === "crianca"; }).length;
+        return '<div class="painel-conv">' +
+            '<div class="totais totais-conv">' + caixa("", "", "👥 Na lista") + caixa("vai", " vai", "✅ Vão") + caixa("nao", " nao", "❌ Não vão") +
+                caixa("sem", " sem", "⏳ Sem resposta") + (n.fora ? caixa("fora", " fora", "✉️ Sem convite") : "") + '</div>' +
+            '<p class="painel-conv-nota">' + (filtroConv ? 'Mostrando só <b>' + SITUACOES_CONV[filtroConv].replace(/^\S+ /, "") + '</b>. <button type="button" class="link-btn" data-acao="filtro-conv" data-v="">Mostrar todos</button>'
+                    : 'Toque num número para ver só essas pessoas.') +
+                (conf.length && (ad || cr) ? ' · Confirmados: ' + plural(ad, "adulto", "adultos") + ' e ' + plural(cr, "criança", "crianças") + '.' : "") + '</p>' +
+            '<div class="atalhos-conv"><button class="b pequeno" data-aba="respostas">📊 Ver todas as respostas</button>' +
+                '<button class="b pequeno" data-aba="compras">🛒 Compras para os confirmados</button>' +
+                '<button class="b pequeno" data-aba="tarefas">📋 Tarefas</button></div>' +
+            '</div>';
+    }
+    /* Quem recebeu o convite e ainda não respondeu: aparece aqui com os botões para marcar a resposta na hora */
+    function naoResponderamHTML(ev) {
+        var l = [];
+        convidados(ev.id).forEach(function (p, i) { if (String(p.nome || "").trim() && situacaoConv(p) === "sem") l.push(i); });
+        if (!l.length) return "";
+        var nc = filaCobrar(ev).length, lista = convidados(ev.id);
+        return '<div class="seq-inicio cobrar nao-resp"><span><b>' + l.length + (l.length === 1 ? ' convidado recebeu o convite e ainda não respondeu' : ' convidados receberam o convite e ainda não responderam') + '</b>' +
+                '<small>Se a pessoa já respondeu por mensagem ou pessoalmente, toque em <b>Vai</b> ou <b>Não vai</b> ao lado do nome' +
+                (nc ? '. Para mandar um pedido de confirmação um por um, use o botão verde.' : '.') + '</small></span>' +
+                (nc ? '<button class="b verde" data-acao="sequencia-cobrar">' + I.whats + 'Pedir confirmação</button>' : '') +
+                '<ul class="lista-nao-resp">' + l.map(function (i) {
+                    var p = lista[i];
+                    return '<li><span class="nm">' + esc(p.nome) + (p.tipo === "crianca" ? ' <small>criança' + (p.idade !== undefined && p.idade !== "" ? ", " + esc(p.idade) + " anos" : "") + '</small>' : "") +
+                        (p.cobrado ? ' <small>· pedido enviado ' + esc(p.cobrado.split("-").reverse().slice(0, 2).join("/")) + '</small>' : "") + '</span>' +
+                        '<span class="resp-botoes"><button class="b pequeno sim" data-acao="resp-rapida" data-i="' + i + '" data-v="vai">✅ Vai</button>' +
+                        '<button class="b pequeno nao" data-acao="resp-rapida" data-i="' + i + '" data-v="nao">❌ Não vai</button></span></li>';
+                }).join("") + '</ul></div>';
+    }
     function convidadosHTML(ev) {
         var lista = convidados(ev.id);
         var enviados = lista.filter(function (p) { return p.enviado; }).length;
@@ -3581,11 +3660,11 @@ body.seq-aberto{ overflow:hidden; }
                 (p[campo] === v ? ' class="ativa" aria-pressed="true"' : ' aria-pressed="false"') + '>' + texto + '</button>';
         }
         var selec = ev.data && tarefaAntes(ev, { t: "Enviar o convite" });
-        if (selec) return '<div class="seq-inicio parado"><span><b>👥 Primeiro: selecionar os convidados</b><small>Monte a lista de quem vai ser convidado (abaixo). ' +
+        if (selec) return painelConvHTML(ev, lista) + '<div class="seq-inicio parado"><span><b>👥 Primeiro: selecionar os convidados</b><small>Monte a lista de quem vai ser convidado (abaixo). ' +
                 'Quando terminar, marque a tarefa <b>Selecionar os convidados</b> lá em cima: aí aparecem o <b>Enviar o convite</b> e o <b>Enviar em sequência</b>.</small></span></div>' +
             convidadosLista(ev, lista, enviados, opcao);
         var faltam = filaEnvio(ev).length, semWhats = lista.filter(function (p) { return !p.enviado && String(p.nome || "").trim() && !numero(p.whats); }).length;
-        return (faltam
+        return painelConvHTML(ev, lista) + (faltam
                 ? '<div class="seq-inicio"><span><b>' + faltam + (faltam === 1 ? ' convidado ainda sem convite' : ' convidados ainda sem convite') + '</b>' +
                     '<small>Abre o WhatsApp de um por um, com o convite pronto. Você só toca em Enviar.' +
                     (semWhats ? ' (' + semWhats + (semWhats === 1 ? ' sem WhatsApp fica de fora.)' : ' sem WhatsApp ficam de fora.)') : '') + '</small></span>' +
@@ -3597,12 +3676,7 @@ body.seq-aberto{ overflow:hidden; }
                         : 'Nenhum convidado tem WhatsApp cadastrado. Coloque o número com DDD ao lado do nome.') +
                     '</small></span></div>'
                 : "") +
-            (function () {
-                var nc = filaCobrar(ev).length;
-                return nc ? '<div class="seq-inicio cobrar"><span><b>' + nc + (nc === 1 ? ' convidado recebeu o convite e ainda não respondeu' : ' convidados receberam o convite e ainda não responderam') + '</b>' +
-                    '<small>Manda um pedido de confirmação (mensagem diferente do convite, explicando por que a resposta é importante), um por um.</small></span>' +
-                    '<button class="b verde" data-acao="sequencia-cobrar">' + I.whats + 'Pedir confirmação</button></div>' : "";
-            })() + convidadosLista(ev, lista, enviados, opcao);
+            naoResponderamHTML(ev) + convidadosLista(ev, lista, enviados, opcao);
     }
     function convidadosLista(ev, lista, enviados, opcao) {
         return '<div class="add-conv">' +
@@ -3622,11 +3696,13 @@ body.seq-aberto{ overflow:hidden; }
                         ? '<a class="convite' + (p.enviado ? " enviado" : "") + '" data-i="' + i + '" href="https://wa.me/' + n + '?text=' + encodeURIComponent(textoConvite(ev, p)) + '" target="_blank" rel="noopener">' +
                             I.whats + (p.enviado ? "✓ Enviado · Enviar de novo" : "Enviar convite") + '</a>'
                         : '<span class="convite inativo">sem WhatsApp</span>';
-                    return '<li class="linha-conv"><span class="n">' + (i + 1) + '.</span>' +
+                    var st = situacaoConv(p);
+                    return '<li class="linha-conv st-' + st + '"' + (filtroConv && filtroConv !== st ? " hidden" : "") + '><span class="n">' + (i + 1) + '.</span>' +
                         '<input data-i="' + i + '" data-c="nome" value="' + esc(p.nome) + '" aria-label="Nome">' +
                         '<input data-i="' + i + '" data-c="whats" value="' + esc(p.whats || "") + '" placeholder="WhatsApp" inputmode="tel" aria-label="WhatsApp">' +
                         botao + '<button class="remover" data-remover="' + i + '" title="Remover" aria-label="Remover ' + esc(p.nome) + '">×</button>' +
                         '<div class="marcas">' +
+                            '<span class="selo-conv">' + SITUACOES_CONV[st] + '</span>' +
                             '<label class="marca" title="O convite já foi enviado"><input type="checkbox" data-i="' + i + '" data-m="enviado"' + (p.enviado ? " checked" : "") + '>Convidado</label>' +
                             '<label class="marca conf" title="A pessoa confirmou presença"><input type="checkbox" data-i="' + i + '" data-m="confirmado"' + (p.confirmado ? " checked" : "") + '>Confirmado</label>' +
                             '<label class="marca nao" title="A pessoa avisou que não vai"><input type="checkbox" data-i="' + i + '" data-m="naoVai"' + (p.naoVai ? " checked" : "") + '>Não vai</label>' +
@@ -3850,6 +3926,10 @@ body.seq-aberto{ overflow:hidden; }
             b.setAttribute("aria-pressed", on ? "true" : "false");
         });
         li.querySelector(".idade").classList.toggle("visivel", p.tipo === "crianca");
+        var st = situacaoConv(p);
+        li.className = "linha-conv st-" + st;
+        var selo = li.querySelector(".selo-conv");
+        if (selo) selo.textContent = SITUACOES_CONV[st];
         var conv = li.querySelector("a.convite");
         if (conv) { conv.classList.toggle("enviado", !!p.enviado); conv.innerHTML = I.whats + (p.enviado ? "✓ Enviado · Enviar de novo" : "Enviar convite"); }
         atualizarResumo(ev);
@@ -4164,7 +4244,15 @@ body.seq-aberto{ overflow:hidden; }
         if (!alvo) return;
 
         if (alvo.hasAttribute("data-abrir")) return abrir(alvo.getAttribute("data-abrir"));
-        if (alvo.hasAttribute("data-aba")) { aba = alvo.getAttribute("data-aba"); calRef = null; return desenhar(); }
+        if (alvo.hasAttribute("data-aba")) {
+            aba = alvo.getAttribute("data-aba"); calRef = null;
+            if (alvo.hasAttribute("data-filtro-conv")) filtroConv = alvo.getAttribute("data-filtro-conv");
+            /* Atalho de dentro da aba (ex.: "Ver todas as respostas"): sobe para o começo da aba nova */
+            var deDentro = !alvo.closest(".abas");
+            desenhar();
+            if (deDentro) { var ab = painel.querySelector(".abas"); if (ab) ab.scrollIntoView({ block: "start" }); }
+            return;
+        }
         if (alvo.hasAttribute("data-base")) {
             baseCompras = alvo.getAttribute("data-base");
             var yb = window.scrollY;
@@ -4575,6 +4663,22 @@ body.seq-aberto{ overflow:hidden; }
                 var dp = painel.querySelector(".dif-padrao");
                 if (dp) dp.scrollIntoView({ block: "nearest", behavior: "smooth" });
                 break;
+
+            case "filtro-conv":
+                filtroConv = alvo.getAttribute("data-v") === filtroConv ? "" : alvo.getAttribute("data-v");
+                var yc = window.scrollY; desenhar(); window.scrollTo(0, yc);
+                break;
+
+            case "resp-rapida": {
+                var pr = convidados(ev.id)[+alvo.getAttribute("data-i")];
+                if (!pr) break;
+                pr.enviado = true;
+                if (alvo.getAttribute("data-v") === "vai") { pr.confirmado = true; delete pr.naoVai; } else { pr.naoVai = true; delete pr.confirmado; }
+                marcarSujo();
+                var yr = window.scrollY; desenhar(); window.scrollTo(0, yr);
+                mostrarBarra(primeiroNome(pr) + (pr.confirmado ? " vai ✅" : " não vai ❌"), false);
+                break;
+            }
 
             case "padrao-cancelar":
                 padraoPedido = null;
