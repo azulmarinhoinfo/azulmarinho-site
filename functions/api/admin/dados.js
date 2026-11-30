@@ -17,6 +17,8 @@
                  sem ele, o painel usa o padrão que vem no admin/index.html
      fornecedores  fornecedores de cada evento: { "id-do-evento": [ { tipo, nome, whats, obs, valor, pago } ] }
      agendaFornecedores  agenda fixa de fornecedores, que não some quando um evento é excluído: [ { tipo, nome, whats } ]
+     ajustes     ajustes do organizador que valem para os próximos eventos:
+                 { obs: { "nome-da-tarefa": "observação" }, sucos: [ sabores de suco ], fatores: { item: multiplicador das contas de Compras } }
      usuarios    quem tem acesso de operador (functions/api/admin/usuarios.js; aqui só os nomes)
                  Convidado ou tarefa criado por um operador leva "por": <id dele>;
                  tarefa marcada como feita por ele leva "feitoPor". Regras em lib/operador.js.
@@ -76,6 +78,12 @@ function validarFornecedores(f) {
     return "";
 }
 
+function validarAjustes(a) {
+    if (a === undefined || a === null) return "";
+    if (typeof a !== "object" || Array.isArray(a)) return "Ajustes inválidos.";
+    return "";
+}
+
 function validarAgenda(a) {
     if (a === undefined) return "";
     if (!Array.isArray(a)) return "Agenda de fornecedores inválida.";
@@ -125,6 +133,7 @@ export async function onRequestGet(context) {
         tarefasPadraoSabado: await lerJSON(p.kv, "tarefasPadraoSabado", null),
         fornecedores: await lerJSON(p.kv, "fornecedores", {}),
         agendaFornecedores: await lerJSON(p.kv, "agendaFornecedores", null),
+        ajustes: await lerJSON(p.kv, "ajustes", null),
         versao: (await p.kv.get("versao")) || ""
     });
 }
@@ -136,7 +145,7 @@ export async function onRequestPut(context) {
     var corpo;
     try { corpo = await context.request.json(); } catch (e) { return json({ erro: "Dados inválidos." }, 400); }
 
-    var erro = validar(corpo.eventos, corpo.convidados || {}) || validarTarefas(corpo.tarefas, corpo.tarefasPadrao) || validarTarefas(undefined, corpo.tarefasPadraoSabado) || validarFornecedores(corpo.fornecedores) || validarAgenda(corpo.agendaFornecedores);
+    var erro = validar(corpo.eventos, corpo.convidados || {}) || validarTarefas(corpo.tarefas, corpo.tarefasPadrao) || validarTarefas(undefined, corpo.tarefasPadraoSabado) || validarFornecedores(corpo.fornecedores) || validarAgenda(corpo.agendaFornecedores) || validarAjustes(corpo.ajustes);
     if (erro) return json({ erro: erro }, 400);
 
     var atual = (await p.kv.get("versao")) || "";
@@ -153,7 +162,8 @@ export async function onRequestPut(context) {
     var antes = { eventos: await lerJSON(p.kv, "eventos", null), convidados: await lerJSON(p.kv, "convidados", {}),
         tarefas: await lerJSON(p.kv, "tarefas", {}), tarefasPadrao: await lerJSON(p.kv, "tarefasPadrao", null),
         tarefasPadraoSabado: await lerJSON(p.kv, "tarefasPadraoSabado", null),
-        fornecedores: await lerJSON(p.kv, "fornecedores", {}), agendaFornecedores: await lerJSON(p.kv, "agendaFornecedores", null) };
+        fornecedores: await lerJSON(p.kv, "fornecedores", {}), agendaFornecedores: await lerJSON(p.kv, "agendaFornecedores", null),
+        ajustes: await lerJSON(p.kv, "ajustes", null) };
 
     /* O painel salva sozinho a cada clique: para não gastar o limite grátis de gravações do KV (1.000 por dia),
        só grava o que mudou, e a cópia de segurança é no máximo uma a cada 10 minutos (a de antes da 1ª mudança). */
@@ -171,6 +181,7 @@ export async function onRequestPut(context) {
     trocar("tarefasPadraoSabado", corpo.tarefasPadraoSabado === undefined ? undefined : corpo.tarefasPadraoSabado || null);
     trocar("fornecedores", corpo.fornecedores);
     trocar("agendaFornecedores", corpo.agendaFornecedores);
+    trocar("ajustes", corpo.ajustes === undefined ? undefined : corpo.ajustes || null);
     var chaves = Object.keys(mudou);
     if (!chaves.length) return json({ ok: true, versao: atual, nada: true });
 
