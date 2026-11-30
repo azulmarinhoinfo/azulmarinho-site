@@ -283,6 +283,7 @@ body.seq-aberto{ overflow:hidden; }
 .item-compra ul{ list-style:none; margin:8px 0 0; padding:0; }
 .item-compra li{ padding:5px 0; border-top:1px dashed var(--borda); font-size:15px; display:flex; justify-content:space-between; gap:10px; }
 .item-compra li b{ color:var(--marinho); white-space:nowrap; }
+.item-compra .laranja{ margin-top:6px; font-size:15px; }
 .item-compra .conta{ margin-top:8px; font-size:13px; color:var(--texto-claro); }
 .marcas-compras{ display:flex; gap:8px; flex-wrap:wrap; }
 .marcas-compras label{ display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--borda); border-radius:999px; padding:5px 12px; font-size:14px; cursor:pointer; background:var(--branco); color:var(--texto-claro); }
@@ -1088,6 +1089,7 @@ body.seq-aberto{ overflow:hidden; }
         cadeirasPorMesa: 4,
         coposDesc: 4, coposDescAlm: 5,
         guardanapos: 5, guardanaposAlm: 8,
+        laranjaKgPorLitro: 2,                                    // kg de laranja pera rio para 1 litro de suco (média)
         gelo: 2,                                                 // kg por pessoa (bebida gelada e caixa térmica no calor)
         pessoasPorPapelToalha: 10,                               // 1 rolo de papel-toalha a cada 10 pessoas
         reservaDesc: 0.2,                                        // 20% a mais de talher descartável (cai, quebra)
@@ -1169,7 +1171,7 @@ body.seq-aberto{ overflow:hidden; }
         return {
             comem: comem, bebem: bebem, B: B, pratinhosPorPessoa: pratinhosPorPessoa,
             refriMl: refri, refriGarrafas: Math.ceil(refri / 2000),
-            sucoMl: suco, sucoLitros: Math.ceil(suco / 1000),
+            sucoMl: suco, sucoLitros: Math.ceil(suco / 1000), laranjaKg: Math.ceil(Math.ceil(suco / 1000) * R.laranjaKgPorLitro),
             salgados: salgados, salgadosEncomenda: Math.ceil(salgados / 50) * 50,
             almocoG: almoco, almocoKg: Math.ceil(almoco / 500) / 2,
             carneG: carne, carneKg: carneKg, carvaoKg: carvaoKg, carvaoSacos: Math.ceil(carvaoKg / R.sacoCarvao),
@@ -1255,8 +1257,9 @@ body.seq-aberto{ overflow:hidden; }
             (tem.refri ? '<div class="item-compra"><h3>🥤 Refrigerante</h3><div class="qtd">' + c.refriGarrafas + ' <small>' + (c.refriGarrafas === 1 ? "garrafa" : "garrafas") + ' de 2 litros</small></div>' +
                 '<p class="conta">' + litros(c.refriMl) + ' no total: ' + B.refri.adulto + ' ml por adulto e ' + B.refri.grande + ' ml por criança de 6 anos ou mais' + (dosDois ? ' (o resto é suco)' : ' (só refri na festa)') + sAlm + '.</p></div>' : '') +
             (tem.suco ? '<div class="item-compra"><h3>🧃 Suco</h3><div class="qtd">' + c.sucoLitros + ' <small>' + (c.sucoLitros === 1 ? "litro" : "litros") + '</small></div>' +
+                '<p class="laranja">🍊 Laranja para o suco: <b>' + fmt(c.laranjaKg) + ' kg</b> de laranja pera rio</p>' +
                 '<p class="conta">' + litros(c.sucoMl) + ' no total: ' + (B.suco.adulto === B.suco.grande ? B.suco.adulto + ' ml por adulto e criança de 6+' : B.suco.adulto + ' ml por adulto, ' + B.suco.grande + ' ml por criança de 6+') +
-                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '.</p></div>' : '') +
+                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. Laranja: média de ' + R.laranjaKgPorLitro + ' kg de laranja pera rio por litro de suco, arredondado para cima.</p></div>' : '') +
             (alm ? '<div class="item-compra"><h3>🍛 Almoço</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
                 '<p class="conta">' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo (arroz, feijão, carne, salada...). Arredondado para cima em meio quilo.</p></div>' : '') +
             (tem.churrasco ? '<div class="item-compra"><h3>🍖 Churrasco</h3><div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' +
@@ -1327,7 +1330,7 @@ body.seq-aberto{ overflow:hidden; }
             plural(lista.length, "pessoa", "pessoas") + (baseCompras === "vai" ? " confirmadas" : " (confirmados + quem não respondeu)") + ": " +
             g.adulto + " adultos, " + g.grande + " crianças 6+, " + g.pequena + " crianças de 1 a 5, " + g.bebe + " bebês\n\n" +
             (tem.refri ? "🥤 Refrigerante: " + c.refriGarrafas + " garrafas de 2 L\n" : "") +
-            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L\n" : "") +
+            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)\n" : "") +
             (alm ? "🍛 Almoço: " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
             (tem.churrasco ? "🍖 Carne: " + fmt(c.carneKg) + " kg • Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
             (tem.bolo ? "🎂 Bolo: " + fmt(c.boloKg) + " kg (" + c.fatias + " fatias)\n" : "") +
@@ -2762,7 +2765,7 @@ body.seq-aberto{ overflow:hidden; }
         var c = cc.c, tem = cc.tem, alm = tem.almoco, l = [];
         function add(cond, rot, val) { if (cond) l.push([rot, val]); }
         var refri = function () { add(tem.refri, "🥤 Refrigerante", plural(c.refriGarrafas, "garrafa", "garrafas") + " de 2 L"); };
-        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros")); };
+        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros") + " (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)"); };
         var carne = function () { add(tem.churrasco, "🥩 Carne para o churrasco", fmt(c.carneKg) + " kg"); };
         var carvao = function () { add(tem.churrasco, "🔥 Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + REGRAS.sacoCarvao + " kg)"); };
         var gelo = function () { add(true, "🧊 Gelo", fmt(c.geloKg) + " kg (" + plural(c.geloSacos, "saco", "sacos") + " de 5 kg)"); };
