@@ -17,12 +17,18 @@
                  sem ele, o painel usa o padrão que vem no admin/index.html
      fornecedores  fornecedores de cada evento: { "id-do-evento": [ { tipo, nome, whats, obs, valor, pago } ] }
      agendaFornecedores  agenda fixa de fornecedores, que não some quando um evento é excluído: [ { tipo, nome, whats } ]
+     usuarios    quem tem acesso de operador (functions/api/admin/usuarios.js; aqui só os nomes)
+                 Convidado ou tarefa criado por um operador leva "por": <id dele>;
+                 tarefa marcada como feita por ele leva "feitoPor". Regras em lib/operador.js.
+     versaoAdmin a versão do administrador de antes da 1ª gravação de um operador (some quando o administrador salva);
+                 com ela o painel sabe que foi um operador que salvou no meio (o painel junta sozinho de qualquer jeito)
      versao      marca da última gravação (evita sobrescrever
                  o que foi salvo em outro aparelho)
      backup:...  cópia de antes das gravações, no máximo uma a cada 10 minutos (guardada por 90 dias)
    ========================================================= */
 
-import { conferirAcesso, json } from "../../../lib/acesso.js";
+import { conferirAcesso, lerUsuarios, nomeAdmin, json } from "../../../lib/acesso.js";
+import { mesclarOperador } from "../../../lib/operador.js";
 
 var ID_OK = /^[a-z0-9][a-z0-9-]{0,79}$/;
 var DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -101,9 +107,16 @@ async function preparar(context) {
 export async function onRequestGet(context) {
     var p = await preparar(context);
     if (p.resposta) return p.resposta;
+    var pessoas = {};
+    (await lerUsuarios(context.env)).forEach(function (u) { pessoas[u.id] = u.nome; });
     return json({
         email: p.acesso.email,
         modo: p.acesso.modo,
+        papel: p.acesso.papel || "admin",
+        nome: p.acesso.nome || "",
+        uid: p.acesso.uid || "",
+        nomeAdmin: nomeAdmin(context.env),
+        pessoas: pessoas,
         eventos: await lerJSON(p.kv, "eventos", null),
         convidados: await lerJSON(p.kv, "convidados", {}),
         respostas: await lerRespostas(p.kv),
@@ -127,7 +140,13 @@ export async function onRequestPut(context) {
     if (erro) return json({ erro: erro }, 400);
 
     var atual = (await p.kv.get("versao")) || "";
-    if ((corpo.versao || "") !== atual) {
+    var operador = p.acesso.papel === "operador";
+    /* O operador só acrescenta (convidados, tarefas, marcas de feita), comparado com o que está salvo agora:
+       não precisa recarregar quando o administrador salvou antes. */
+    if (!operador && (corpo.versao || "") !== atual) {
+        /* Só um operador salvou depois que o administrador abriu: o painel dele traz as novidades e salva de novo sozinho */
+        var doAdmin = (await p.kv.get("versaoAdmin")) || "";
+        if (doAdmin && corpo.versao === doAdmin) return json({ erro: "Um operador salvou novidades. Juntando...", codigo: "conflito-operador" }, 409);
         return json({ erro: "Os dados foram alterados em outro aparelho. Recarregue a página antes de salvar.", codigo: "conflito" }, 409);
     }
 
@@ -160,6 +179,21 @@ export async function onRequestPut(context) {
         if (!(await p.kv.get(bloco))) await p.kv.put(bloco, JSON.stringify(antes), { expirationTtl: 60 * 60 * 24 * 90 });
     }
 
+    /* Operador: só entra o que as regras deixam (lib/operador.js); o resto fica como estava */
+    if (operador) {
+        var m = mesclarOperador(antes, corpo, p.acesso);
+        if (m.erro) return json({ erro: m.erro, codigo: m.codigo || "operador" }, 403);
+        if (!m.mudou) return json({ ok: true, versao: atual, nada: true });
+        var vo = Date.now().toString(36);
+        /* Guarda a versão do administrador de antes (para o painel dele juntar as novidades sozinho) */
+        if (!(await p.kv.get("versaoAdmin")) && atual) await p.kv.put("versaoAdmin", atual);
+        /* Só grava o que mudou (limite grátis de gravações do KV) */
+        if (JSON.stringify(m.convidados) !== JSON.stringify(antes.convidados)) await p.kv.put("convidados", JSON.stringify(m.convidados));
+        if (JSON.stringify(m.tarefas) !== JSON.stringify(antes.tarefas)) await p.kv.put("tarefas", JSON.stringify(m.tarefas));
+        await p.kv.put("versao", vo);
+        return json({ ok: true, versao: vo, recarregar: true });
+    }
+
     var versao = Date.now().toString(36);
     for (var i = 0; i < chaves.length; i++) {
         var k = chaves[i];
@@ -167,5 +201,7 @@ export async function onRequestPut(context) {
         else await p.kv.put(k, JSON.stringify(mudou[k]));
     }
     await p.kv.put("versao", versao);
+    /* O administrador salvou: não tem mais novidade de operador para juntar (apaga só se existir, para não gastar gravação) */
+    if (await p.kv.get("versaoAdmin")) await p.kv.delete("versaoAdmin");
     return json({ ok: true, versao: versao });
 }
