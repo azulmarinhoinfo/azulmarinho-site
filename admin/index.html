@@ -327,6 +327,27 @@ body.seq-aberto{ overflow:hidden; }
 .item-compra li{ padding:5px 0; border-top:1px dashed var(--borda); font-size:15px; display:flex; justify-content:space-between; gap:10px; }
 .item-compra li b{ color:var(--marinho); white-space:nowrap; }
 .item-compra .laranja{ margin-top:6px; font-size:15px; }
+.realoc{ align-items:flex-start; }
+.realoc-lista{ list-style:none; margin:6px 0 0; padding:0; }
+.realoc-lista li{ display:flex; gap:8px; align-items:center; justify-content:space-between; flex-wrap:wrap; padding:4px 0; border-top:1px dashed #BAE6FD; font-size:14px; }
+.tab-sobras{ border-collapse:collapse; width:100%; margin:6px 0; font-size:14px; }
+.tab-sobras th, .tab-sobras td{ padding:6px; border-bottom:1px solid var(--borda); text-align:left; vertical-align:top; }
+.tab-sobras small{ display:block; color:var(--texto-claro); font-size:12px; }
+.tab-sobras input{ width:90px; padding:5px 6px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
+.tab-sobras .novo-fator input{ width:64px; }
+.sabores{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+.sabores .rotulo{ font-weight:600; font-size:14px; }
+.sabores label{ border:1.5px solid var(--borda); border-radius:999px; padding:4px 10px; font-size:14px; cursor:pointer; background:var(--branco); }
+.sabores label.on{ border-color:#F59E0B; background:#FEF3C7; }
+.lista-sabores{ list-style:none; padding:0; margin:6px 0; }
+.lista-sabores li{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; justify-content:space-between; padding:6px 0; border-bottom:1px dashed var(--borda); font-size:15px; }
+.sab-valor{ display:flex; gap:8px; align-items:center; }
+.sab-valor input[type=text]{ width:100px; padding:5px 8px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
+.sab-total{ font-size:14px; margin:6px 0; }
+.sab-medias{ margin-top:8px; font-size:14px; }
+.sab-medias table{ border-collapse:collapse; margin-top:6px; }
+.sab-medias td, .sab-medias th{ padding:3px 6px; text-align:left; font-weight:normal; }
+.sab-medias input{ width:80px; padding:4px 6px; border:1px solid var(--borda); border-radius:8px; }
 .item-compra .conta{ margin-top:8px; font-size:13px; color:var(--texto-claro); }
 .marcas-compras{ display:flex; gap:8px; flex-wrap:wrap; }
 .marcas-compras label{ display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--borda); border-radius:999px; padding:5px 12px; font-size:14px; cursor:pointer; background:var(--branco); color:var(--texto-claro); }
@@ -492,6 +513,7 @@ body.seq-aberto{ overflow:hidden; }
 .tempo-linha{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
 .tempo-linha input{ width:80px; font-size:18px; text-align:center; padding:7px; }
 .tempo-rel{ font-size:20px; font-weight:700; color:#BE123C; font-variant-numeric:tabular-nums; }
+.tempo-rel.pausado{ color:var(--texto-claro); font-size:16px; }
 .tempo-st{ font-size:12px; color:var(--texto-claro); }
 .tempo-dif{ font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; }
 .tempo-dif.mais{ background:#FFE4E6; color:#9F1239; } .tempo-dif.menos{ background:#DCFCE7; color:#166534; }
@@ -506,6 +528,11 @@ body.seq-aberto{ overflow:hidden; }
 .ajuste-linha input{ width:80px; font-size:17px; text-align:center; padding:6px; }
 .ajuste-linha.mudou{ background:#FEF9C3; }
 .aj-medido{ font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; background:#E0F2FE; color:#075985; }
+.obs-tarefa{ grid-column:1 / -1; margin:4px 8px 4px 30px; background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:14px; padding:10px 14px; }
+.obs-tarefa textarea{ width:100%; min-height:70px; font:inherit; font-size:15px; border:1px solid var(--borda); border-radius:10px; padding:8px 10px; box-sizing:border-box; }
+.obs-tarefa small{ display:block; color:var(--texto-claro); margin-bottom:6px; }
+.ver-obs{ margin:5px 0 0 6px; border:1.5px solid #F59E0B; background:var(--branco); color:#B45309; border-radius:999px; padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; }
+.ver-obs.tem{ background:#FEF3C7; }
 .info-tarefa{ grid-column:1 / -1; margin:6px 8px 4px 30px; background:var(--branco); border:1.5px solid #7DD3FC; border-radius:14px; padding:14px 16px; }
 .info-tarefa .campos-tarefa{ margin:6px 0 10px; gap:12px 14px; }
 .info-tarefa .campo textarea{ min-height:90px; }
@@ -699,7 +726,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     var esc = EV.esc, I = window.ICONES;
     var DO_ARQUIVO = (window.EVENTOS || []).slice();
 
-    var estado = { eventos: [], convidados: {}, tarefas: {}, tarefasPadrao: null, tarefasPadraoSabado: null, fornecedores: {}, agenda: [], versao: "" };
+    var estado = { eventos: [], convidados: {}, tarefas: {}, tarefasPadrao: null, tarefasPadraoSabado: null, fornecedores: {}, agenda: [], ajustes: {}, versao: "" };
     var atual = null;          // id do evento aberto
     var aba = "detalhes";
     var sujo = false;
@@ -827,7 +854,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Convite automático, com o nome e o link de quem vai receber */
     function conviteAuto(ev, nome, link, comCodigo, fam) {
         return "Olá, " + nome + "! " + emojiConvite(ev) + "\n" +
-            "Você está convidado(a) para *" + ev.titulo + "*.\n\n" +
+            (festaDe(ev).tipo === "outro" ? "Você está convidado(a) para *" + ev.titulo + "*.\n\n"
+                : "Você está convidado(a) para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉\n\n") +
             "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
             linhaFesta(ev) +
@@ -1126,8 +1154,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         iniciarAgenda(d.agendaFornecedores);
         estado.tarefasPadrao = Array.isArray(d.tarefasPadrao) ? d.tarefasPadrao : null;
         estado.tarefasPadraoSabado = Array.isArray(d.tarefasPadraoSabado) ? d.tarefasPadraoSabado : null;
+        estado.ajustes = ehObjeto(d.ajustes) ? d.ajustes : {};
+        aplicarFatores();
         incluirSelecionarConvidados();
         incluirNotificacaoNoPadrao();
+        atualizarPadraoAudios();
         estado.versao = d.versao || "";
         PAPEL = d.papel === "operador" ? "operador" : "admin";
         EU = { uid: d.uid || "", nome: d.nome || "" };
@@ -1348,6 +1379,125 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         reservaDesc: 0.2,                                        // 20% a mais de talher descartável (cai, quebra)
         folgaReutilizavel: 0.1                                   // 10% a mais de louça, para quebra e reposição
     };
+    /* ---- Sobras e médias (áudio de 28/nov): o que comprou x o que sobrou, em cada evento ----
+       Tarefa "Registrar sobras" (dia seguinte): para cada item, quanto comprou e quanto sobrou.
+       Fica em tarefas[id].sobras = { pessoas, em, itens: { refri: { calc, comprou, sobrou, fator } } }.
+       Na aba Compras, "📊 Sobras e médias" junta todos os eventos e sugere o novo tamanho da conta de cada item
+       (em % da conta original). Só muda depois de Confirmar; vale para os próximos eventos (estado.ajustes.fatores). */
+    var REGRAS_BASE = copia(REGRAS);
+    var ITENS_SOBRA = [
+        ["refri", "🥤 Refrigerante", "garrafas de 2 L", function (c, tem) { return tem.refri ? c.refriGarrafas : null; }],
+        ["suco", "🧃 Suco", "litros", function (c, tem) { return tem.suco ? c.sucoLitros : null; }],
+        ["salgados", "🥟 Salgadinhos", "unidades", function (c, tem) { return tem.salgados ? c.salgados : null; }],
+        ["doces", "🍬 Docinhos", "unidades", function (c, tem) { return tem.doces ? c.doces : null; }],
+        ["bolo", "🎂 Bolo", "kg", function (c, tem) { return tem.bolo ? c.boloKg : null; }],
+        ["carne", "🥩 Carne", "kg", function (c, tem) { return tem.churrasco ? c.carneKg : null; }],
+        ["carvao", "🔥 Carvão", "kg", function (c, tem) { return tem.churrasco ? c.carvaoKg : null; }],
+        ["almoco", "🍛 Almoço", "kg", function (c, tem) { return tem.almoco ? c.almocoKg : null; }],
+        ["gelo", "🧊 Gelo", "kg", function (c, tem) { return tem.refri || tem.suco ? c.geloKg : null; }],
+        ["guardanapos", "🧻 Guardanapos", "unidades", function (c) { return c.desc.guardanapos; }],
+        ["copos", "🥤 Copos descartáveis", "unidades", function (c) { return c.desc.copos; }],
+        ["papelToalha", "🧻 Papel-toalha", "rolos", function (c) { return c.papelToalha; }]
+    ];
+    /* Quanto cada fator muda nas regras (1 = a conta original) */
+    function escala(o, f) { var r = {}; Object.keys(o).forEach(function (k) { r[k] = o[k] * f; }); return r; }
+    function aplicarFatores() {
+        var f = (estado.ajustes && estado.ajustes.fatores) || {}, R = copia(REGRAS_BASE);
+        function fa(k) { var v = +f[k]; return isFinite(v) && v >= 0 && f[k] !== undefined && f[k] !== null ? v : 1; }
+        Object.keys(R.bebida).forEach(function (b) { R.bebida[b].refri = escala(R.bebida[b].refri, fa("refri")); R.bebida[b].suco = escala(R.bebida[b].suco, fa("suco")); });
+        R.salgados = escala(R.salgados, fa("salgados")); R.salgadosAlm = escala(R.salgadosAlm, fa("salgados"));
+        R.doces = escala(R.doces, fa("doces")); R.bolo *= fa("bolo"); R.carne = escala(R.carne, fa("carne"));
+        R.carvaoPorKgCarne *= fa("carvao"); R.almoco = escala(R.almoco, fa("almoco")); R.gelo *= fa("gelo");
+        R.guardanapos *= fa("guardanapos"); R.guardanaposAlm *= fa("guardanapos");
+        R.coposDesc *= fa("copos"); R.coposDescAlm *= fa("copos");
+        R.pessoasPorPapelToalha = fa("papelToalha") > 0 ? R.pessoasPorPapelToalha / fa("papelToalha") : 1e9;
+        REGRAS = R;
+    }
+    function fatorAtual(k) { var f = (estado.ajustes && estado.ajustes.fatores) || {}; return f[k] != null && isFinite(+f[k]) ? +f[k] : 1; }
+    function pct(f) { return Math.round(f * 100) + "%"; }
+    /* Registro de sobras do evento (cria na hora com o que a conta mandava comprar) */
+    function sobrasDoEvento(ev) {
+        var cron = cronograma(ev);
+        if (!ehObjeto(cron.sobras)) cron.sobras = { itens: {} };
+        if (!ehObjeto(cron.sobras.itens)) cron.sobras.itens = {};
+        return cron.sobras;
+    }
+    function itensSobraDoEvento(ev) {
+        var cc = contaCompras(ev, "vai"), r = [];
+        ITENS_SOBRA.forEach(function (it) { var q = it[3](cc.c, cc.tem); if (q != null) r.push({ it: it, calc: q }); });
+        return { lista: r, pessoas: cc.n };
+    }
+    function sobrasTarefaHTML(ev) {
+        var reg = (estado.tarefas[ev.id] || {}).sobras, itens = (reg && reg.itens) || {}, x = itensSobraDoEvento(ev);
+        return '<p class="nota-info">Anote o que sobrou da festa. Em <b>Comprou</b> já vem o que a conta mandava; mude se comprou diferente. ' +
+            'Se não usou nada de um item (ex.: guardanapo), coloque em <b>Sobrou</b> o mesmo que comprou. Nada muda sozinho: as médias ficam em <b>Compras → 📊 Sobras e médias</b>, onde você confirma.</p>' +
+            '<table class="tab-sobras"><thead><tr><th>Item</th><th>Comprou</th><th>Sobrou</th></tr></thead><tbody>' + x.lista.map(function (q) {
+                var r = itens[q.it[0]] || {};
+                return '<tr><td>' + q.it[1] + '<small>' + q.it[2] + ' · conta: ' + fmt(q.calc) + '</small></td>' +
+                    '<td><input type="number" min="0" step="any" data-sobra="' + q.it[0] + '" data-campo="comprou" value="' + (r.comprou != null ? r.comprou : "") + '" placeholder="' + fmt(q.calc).replace(/\./g, "") + '"></td>' +
+                    '<td><input type="number" min="0" step="any" data-sobra="' + q.it[0] + '" data-campo="sobrou" value="' + (r.sobrou != null ? r.sobrou : "") + '" placeholder="0"></td></tr>';
+            }).join("") + '</tbody></table>' +
+            '<p class="nota-info">Conta feita com ' + plural(x.pessoas, "confirmado", "confirmados") + '.</p>';
+    }
+    function gravarSobra(ev, item, campo, v) {
+        var reg = sobrasDoEvento(ev), x = itensSobraDoEvento(ev), q = x.lista.filter(function (y) { return y.it[0] === item; })[0];
+        var r = reg.itens[item] = reg.itens[item] || {};
+        var n = v === "" ? null : Math.max(0, +String(v).replace(",", "."));
+        if (n == null || !isFinite(n)) delete r[campo]; else r[campo] = n;
+        if (q) { r.calc = q.calc; r.fator = fatorAtual(item); }
+        if (r.comprou == null && r.sobrou == null) delete reg.itens[item];
+        reg.pessoas = x.pessoas; reg.em = agora().dia;
+        marcarSujo();
+    }
+    /* Médias de todos os eventos: quanto foi usado em relação à conta (já com o fator da época) */
+    function mediasSobras() {
+        var m = {};
+        estado.eventos.forEach(function (ev) {
+            var reg = (estado.tarefas[ev.id] || {}).sobras;
+            if (!reg || !ehObjeto(reg.itens)) return;
+            Object.keys(reg.itens).forEach(function (k) {
+                var r = reg.itens[k], comprou = r.comprou != null ? r.comprou : r.calc;
+                if (r.sobrou == null || !r.calc || comprou == null) return;
+                var usado = Math.max(0, comprou - r.sobrou);
+                var x = m[k] = m[k] || { n: 0, soma: 0, ultimo: null };
+                x.n++; x.soma += (r.fator != null ? r.fator : 1) * usado / r.calc;
+                x.ultimo = { ev: ev, comprou: comprou, sobrou: r.sobrou, usado: usado, calc: r.calc };
+            });
+        });
+        Object.keys(m).forEach(function (k) { m[k].sug = Math.round(m[k].soma / m[k].n * 100) / 100; });
+        return m;
+    }
+    var ajusteSobra = {};   // item -> % que está sendo editado (aparece depois de "Reajustar")
+    function mediasSobrasHTML() {
+        var m = mediasSobras(), ks = ITENS_SOBRA.filter(function (it) { return m[it[0]]; });
+        var html = '<div class="subtitulo-resp" id="sobras-medias">📊 Sobras e médias para os próximos eventos</div>';
+        if (!ks.length) return html + '<p class="nota-compras">Ainda não tem sobra registrada. No dia seguinte da festa, a tarefa <b>Registrar sobras</b> pede o que sobrou de cada item; aqui aparecem as médias de todos os eventos para reajustar as contas.</p>';
+        html += '<p class="nota-compras">Média de tudo o que sobrou nos eventos. <b>Reajustar</b> sugere o novo tamanho da conta (dá para mudar o número) e <b>Confirmar</b> passa a valer nos próximos eventos. A cada evento novo com sobras, as médias são refeitas.</p>' +
+            '<div class="acoes-info" style="margin-bottom:8px"><button class="b pequeno" data-acao="sobra-reajustar-todos">🔁 Reajustar todos</button>' +
+            (Object.keys(ajusteSobra).length ? '<button class="b cheio pequeno" data-acao="sobra-confirmar-todos">✅ Confirmar todos</button>' : '') + '</div>' +
+            '<table class="tab-sobras medias"><thead><tr><th>Item</th><th>Último evento</th><th>Média</th><th>Conta</th><th></th></tr></thead><tbody>' +
+            ks.map(function (it) {
+                var x = m[it[0]], u = x.ultimo, at = fatorAtual(it[0]), ed = ajusteSobra[it[0]];
+                return '<tr><td>' + it[1] + '<small>' + it[2] + '</small></td>' +
+                    '<td>comprou ' + fmt(u.comprou) + ', sobrou ' + fmt(u.sobrou) + '<small>usou ' + fmt(Math.round(u.usado * 10) / 10) + ' (' + esc(u.ev.titulo) + ')</small></td>' +
+                    '<td>' + pct(x.sug) + ' da conta original<small>' + plural(x.n, "evento", "eventos") + '</small></td>' +
+                    '<td>hoje ' + pct(at) + (ed != null ? '<br><label class="novo-fator">novo <input type="number" min="0" step="5" data-sobra-fator="' + it[0] + '" value="' + ed + '">%</label>' : '') + '</td>' +
+                    '<td>' + (ed != null ? '<button class="b cheio pequeno" data-acao="sobra-confirmar" data-v="' + it[0] + '">✅ Confirmar</button>'
+                        : '<button class="b pequeno" data-acao="sobra-reajustar" data-v="' + it[0] + '">🔁 Reajustar</button>') + '</td></tr>';
+            }).join("") + '</tbody></table>' +
+            '<p class="nota-compras">Ex.: 50% = a conta passa a pedir metade do que pedia no começo; 0% = não compra mais (ex.: gelo, se não precisar). ' +
+            '<button class="b pequeno" data-acao="sobra-voltar">↩️ Voltar todas as contas ao original</button></p>';
+        return html;
+    }
+    function confirmarFator(k, v) {
+        var a = estado.ajustes = estado.ajustes || {}, f = a.fatores = ehObjeto(a.fatores) ? a.fatores : {};
+        var n = Math.max(0, +String(v).replace(",", ".")) / 100;
+        if (!isFinite(n)) return;
+        if (Math.abs(n - 1) < 0.001) delete f[k]; else f[k] = Math.round(n * 100) / 100;
+        delete ajusteSobra[k];
+        aplicarFatores();
+        marcarSujo();
+    }
     var baseCompras = "vai";
     var ITENS_COMPRA = [["refri", "🥤 Refri"], ["suco", "🧃 Suco"], ["bolo", "🎂 Bolo"], ["salgados", "🥟 Salgados"], ["almoco", "🍛 Almoço"], ["churrasco", "🍖 Churrasco"], ["doces", "🍬 Doces"], ["lembrancinhas", "🎁 Lembrancinhas"], ["personalizados", "🎨 Personalizados"]];
 
@@ -1463,6 +1613,79 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         });
     }
 
+    /* ---- Suco por sabor (áudio de 28/nov) ----
+       Sabores prontos: acerola, maracujá, abacaxi e laranja; dá para adicionar outro.
+       O suco total (litros) é dividido igualmente entre os sabores marcados; cada sabor mostra litros, quilos de fruta
+       e, quando faz sentido, unidades. Médias por litro de suco: dá para mudar em "⚙️ Médias dos sabores" (estado.ajustes.sucos).
+       No evento: tarefas[id].sucos = { laranja: { valor, pago }, ... } (só os marcados). Sem nada guardado = só laranja. */
+    var SUCOS_PADRAO = [
+        { id: "laranja", nome: "Laranja", emoji: "🍊", fruta: "laranja pera rio", kgL: 2 },
+        { id: "acerola", nome: "Acerola", emoji: "🍒", fruta: "acerola", kgL: 0.25 },
+        { id: "maracuja", nome: "Maracujá", emoji: "🟡", fruta: "maracujá", kgL: 0.5, unL: 3 },
+        { id: "abacaxi", nome: "Abacaxi", emoji: "🍍", fruta: "abacaxi", kgL: 0.6, unL: 0.4 }
+    ];
+    function saboresCatalogo() {
+        var aj = (estado.ajustes && Array.isArray(estado.ajustes.sucos)) ? estado.ajustes.sucos : [], por = {};
+        aj.forEach(function (x) { if (x && x.id) por[x.id] = x; });
+        var l = SUCOS_PADRAO.map(function (x) { return Object.assign({}, x, por[x.id] || {}); });
+        aj.forEach(function (x) { if (x && x.id && !SUCOS_PADRAO.some(function (y) { return y.id === x.id; })) l.push(Object.assign({ emoji: "🧃" }, x)); });
+        return l;
+    }
+    function saboresEvento(ev) {
+        var c = estado.tarefas[ev.id], m = c && ehObjeto(c.sucos) ? c.sucos : { laranja: {} };
+        return m;
+    }
+    function meioArred(x) { return Math.ceil(x * 2 - 1e-9) / 2; }
+    /* Conta de cada sabor marcado, a partir dos ml de suco da festa */
+    function contaSabores(ev, c) {
+        var m = saboresEvento(ev), cat = saboresCatalogo().filter(function (x) { return m[x.id]; });
+        if (!cat.length || !c.sucoMl) return [];
+        var porSabor = c.sucoMl / cat.length;
+        return cat.map(function (x) {
+            var L = meioArred(porSabor / 1000);
+            return { s: x, litros: L, kg: x.kgL ? meioArred(L * x.kgL) : 0, un: x.unL ? Math.ceil(L * x.unL - 1e-9) : 0,
+                valor: (m[x.id] || {}).valor || "", pago: !!(m[x.id] || {}).pago };
+        });
+    }
+    function textoSabor(q) {
+        return q.s.emoji + " " + q.s.nome + ": " + fmt(q.litros) + " L" +
+            (q.kg ? " = " + fmt(q.kg) + " kg de " + (q.s.fruta || q.s.nome.toLowerCase()) : "") + (q.un ? (q.kg ? " ou " : " = ") + plural(q.un, "unidade", "unidades") : "");
+    }
+    function resumoSabores(ev, c) { return contaSabores(ev, c).map(textoSabor).join("; "); }
+    function saborCompras(ev) {
+        var cron = cronograma(ev);
+        if (!ehObjeto(cron.sucos)) cron.sucos = { laranja: {} };
+        return cron.sucos;
+    }
+    function sucoHTML(ev, c) {
+        var m = saboresEvento(ev), cat = saboresCatalogo(), qs = contaSabores(ev, c), tot = 0, pg = 0;
+        qs.forEach(function (q) { var v = valorReais(q.valor); tot += v; if (q.pago) pg += v; });
+        return '<div class="sabores"><span class="rotulo">Sabores:</span>' + cat.map(function (x) {
+                return '<label' + (m[x.id] ? ' class="on"' : '') + '><input type="checkbox" data-sabor="' + esc(x.id) + '"' + (m[x.id] ? ' checked' : '') + '> ' + x.emoji + ' ' + esc(x.nome) + '</label>';
+            }).join("") + '<button class="b pequeno" data-acao="sabor-novo">+ Novo sabor</button></div>' +
+            (qs.length ? '<ul class="lista-sabores">' + qs.map(function (q) {
+                return '<li><span class="sab-conta">' + esc(textoSabor(q)) + '</span>' +
+                    '<span class="sab-valor"><input type="text" inputmode="decimal" data-sabor-valor="' + esc(q.s.id) + '" value="' + esc(q.valor) + '" placeholder="R$ gasto" aria-label="Valor gasto com ' + esc(q.s.nome) + '">' +
+                    '<label><input type="checkbox" data-sabor-pago="' + esc(q.s.id) + '"' + (q.pago ? ' checked' : '') + '> Pago</label></span></li>';
+            }).join("") + '</ul>' +
+            '<p class="sab-total" data-sab-total>' + (tot ? '💰 Suco: <b>' + reais(tot) + '</b> no total · pago ' + reais(pg) + (tot - pg > 0.004 ? ' · falta ' + reais(tot - pg) : ' ✓') : 'Coloque o valor de cada fruta: ele soma no total do suco (cada uma pode ser de um fornecedor e ser paga separada).') + '</p>'
+            : '<p class="conta">Marque pelo menos um sabor.</p>') +
+            '<details class="sab-medias"><summary>⚙️ Médias dos sabores (por litro de suco)</summary><table><thead><tr><th>Sabor</th><th>kg de fruta por litro</th><th>unidades por litro</th></tr></thead><tbody>' +
+                cat.map(function (x) {
+                    return '<tr><td>' + x.emoji + ' ' + esc(x.nome) + '</td><td><input type="number" min="0" step="0.05" data-sabor-media="' + esc(x.id) + '" data-campo="kgL" value="' + (x.kgL != null ? x.kgL : "") + '"></td>' +
+                        '<td><input type="number" min="0" step="0.1" data-sabor-media="' + esc(x.id) + '" data-campo="unL" value="' + (x.unL != null ? x.unL : "") + '" placeholder="—"></td></tr>';
+                }).join("") + '</tbody></table><p class="conta">Vale para as próximas contas. Deixe em branco o que não se usa (ex.: suco que você compra pronto em litro).</p></details>';
+    }
+    function mudarMediaSabor(id, campo, v) {
+        var a = estado.ajustes = estado.ajustes || {}, l = a.sucos = Array.isArray(a.sucos) ? a.sucos : [];
+        var x = l.filter(function (y) { return y.id === id; })[0];
+        if (!x) { x = { id: id }; l.push(x); }
+        var n = v === "" ? null : Math.max(0, +String(v).replace(",", "."));
+        if (n == null || !isFinite(n) || n === 0) delete x[campo]; else x[campo] = n;
+        if (n === 0) x[campo] = 0;
+        marcarSujo();
+    }
+
     function comprasHTML(ev) {
         var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), R = REGRAS, B = c.B;
         function botao(v, texto) {
@@ -1510,9 +1733,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             (tem.refri ? '<div class="item-compra"><h3>🥤 Refrigerante</h3><div class="qtd">' + c.refriGarrafas + ' <small>' + (c.refriGarrafas === 1 ? "garrafa" : "garrafas") + ' de 2 litros</small></div>' +
                 '<p class="conta">' + litros(c.refriMl) + ' no total: ' + B.refri.adulto + ' ml por adulto e ' + B.refri.grande + ' ml por criança de 6 anos ou mais' + (dosDois ? ' (o resto é suco)' : ' (só refri na festa)') + sAlm + '.</p></div>' : '') +
             (tem.suco ? '<div class="item-compra"><h3>🧃 Suco</h3><div class="qtd">' + c.sucoLitros + ' <small>' + (c.sucoLitros === 1 ? "litro" : "litros") + '</small></div>' +
-                '<p class="laranja">🍊 Laranja para o suco: <b>' + fmt(c.laranjaKg) + ' kg</b> de laranja pera rio</p>' +
+                sucoHTML(ev, c) +
                 '<p class="conta">' + litros(c.sucoMl) + ' no total: ' + (B.suco.adulto === B.suco.grande ? B.suco.adulto + ' ml por adulto e criança de 6+' : B.suco.adulto + ' ml por adulto, ' + B.suco.grande + ' ml por criança de 6+') +
-                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. Laranja: média de ' + R.laranjaKgPorLitro + ' kg de laranja pera rio por litro de suco, arredondado para cima.</p></div>' : '') +
+                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. O total é dividido igualmente entre os sabores marcados (arredondado em meio litro e meio quilo). Se tiver refri, ele já está na conta junto.</p></div>' : '') +
             (alm ? '<div class="item-compra"><h3>🍛 Almoço</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
                 '<p class="conta">' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo (arroz, feijão, carne, salada...). Arredondado para cima em meio quilo.</p></div>' : '') +
             (tem.churrasco ? '<div class="item-compra"><h3>🍖 Churrasco</h3><div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' +
@@ -1564,6 +1787,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     'Papel-toalha: 1 rolo a cada ' + R.pessoasPorPapelToalha + ' pessoas (mínimo 2), para a cozinha, a churrasqueira e o que derramar. Bebês não entram na conta.</p></div>' +
             '</div>';
 
+        html += mediasSobrasHTML();
         html += '<div class="subtitulo-resp">Como a conta é feita</div><ul class="regras-compras">' +
             '<li>Com <b>refri e suco</b> marcados, a bebida de cada pessoa é dividida entre os dois e você compra <b>os dois</b>. Com só um marcado, ele leva a bebida toda.</li>' +
             '<li>Só criança <b>acima de 5 anos</b> bebe refri; de 1 a 5 anos, só suco.</li>' +
@@ -1583,7 +1807,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             plural(lista.length, "pessoa", "pessoas") + (baseCompras === "vai" ? " confirmadas" : " (confirmados + quem não respondeu)") + ": " +
             g.adulto + " adultos, " + g.grande + " crianças 6+, " + g.pequena + " crianças de 1 a 5, " + g.bebe + " bebês\n\n" +
             (tem.refri ? "🥤 Refrigerante: " + c.refriGarrafas + " garrafas de 2 L\n" : "") +
-            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)\n" : "") +
+            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L\n" + contaSabores(ev, c).map(function (q) { return "   " + textoSabor(q) + "\n"; }).join("") : "") +
             (alm ? "🍛 Almoço: " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
             (tem.churrasco ? "🍖 Carne: " + fmt(c.carneKg) + " kg • Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
             (tem.bolo ? "🎂 Bolo: " + fmt(c.boloKg) + " kg (" + c.fatias + " fatias)\n" : "") +
@@ -1633,6 +1857,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Planejamento", "Quem olha as crianças na piscina", -3, "19:30", "20:00"],
         ["Planejamento", "Combinar fotos e envio para o álbum", -3, "20:00", "20:30"],
         ["Casa", "Ligar congelador", -2, "07:00", "07:15"],
+        ["Casa", "Separar os litros e encher de água", -2, "07:15", "07:30"],
         ["Limpeza", "Limpar laboratório", -2, "18:30", "20:00"],
         ["Compras", "Comprar carvão", -2, "20:00", "20:30"],
         ["Casa", "Separar caixa de primeiros socorros", -2, "20:30", "21:00"],
@@ -1656,10 +1881,10 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Limpeza", "Banheiro: papel higiênico e sabonete", -1, "20:00", "20:45"],
         ["Montagem", "Testar o som e a playlist", -1, "20:45", "21:15"],
         ["Montagem", "Carregar a caixa de som", -1, "21:15", "21:30"],
-        ["Limpeza", "Separar lixeiras e sacos de lixo", -1, "21:30", "22:00"],
+        ["Limpeza", "Esvaziar e limpar as 4 lixeiras", -1, "21:30", "22:00"],
         ["Casa", "Pôr as bebidas para gelar no congelador", 0, "07:00", "07:30"],
         ["Compras", "Comprar gelo", 0, "07:30", "08:00"],
-        ["Limpeza", "Limpar lixeira", 0, "08:00", "08:30"],
+        ["Limpeza", "Conferir sacos nas lixeiras e papel higiênico", 0, "08:00", "08:15"],
         ["Montagem", "Instalar cadeiras e mesas", 0, "08:30", "10:30"],
         ["Limpeza", "Limpar a área da festa e em volta da piscina", 0, "10:30", "11:00"],
         ["Encomendas", "Pagar bolo", 0, -240, 15],
@@ -1674,6 +1899,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Depois", "Recolher e levar o lixo", 1, "08:00", "09:00"],
         ["Depois", "Arrumar a casa", 1, "09:00", "12:00"],
         ["Depois", "Devolver o que foi emprestado", 1, "14:00", "15:30"],
+        ["Depois", "Registrar sobras", 1, "12:00", "12:30"],
         ["Depois", "Agradecer com o link das fotos", 1, "19:00", "19:30"]
     ];
     var GRUPOS_TAREFA = [["Planejamento", "💡"], ["Convites", "💌"], ["Encomendas", "🎂"], ["Compras", "🛒"], ["Limpeza", "🧹"], ["Piscina", "🏊"],
@@ -1906,6 +2132,28 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
 
     /* "Criar notificação do evento" entra só nos PADRÕES guardados (domingo e sábado), como primeira tarefa.
        Os eventos que já existem NÃO ganham a tarefa (o Farley pediu: vale só para os próximos eventos). */
+    /* Pedidos dos áudios (28/nov): muda o padrão GUARDADO também (vale para os próximos eventos; os cronogramas já montados não mudam).
+       Lixeiras: limpar antes e só conferir no dia; nova tarefa de encher os litros de água; nova tarefa "Registrar sobras". */
+    function atualizarPadraoAudios() {
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (!Array.isArray(pd)) return;
+            pd.forEach(function (x) {
+                var k = chaveNome(x[1]);
+                if (k === "separar lixeiras e sacos de lixo") x[1] = "Esvaziar e limpar as 4 lixeiras";
+                if (k === "limpar lixeira") { x[1] = "Conferir sacos nas lixeiras e papel higiênico"; if (x[3] === "08:00" && x[4] === "08:30") x[4] = "08:15"; }
+            });
+            var tem = function (re) { return pd.some(function (x) { return re.test(chaveNome(x[1])); }); };
+            if (!tem(/encher de agua/)) {
+                var i = pd.findIndex(function (x) { return /ligar congelador/.test(chaveNome(x[1])); });
+                var c = i >= 0 ? pd[i] : null, ini = c && typeof c[4] === "string" ? c[4] : "07:15";
+                pd.splice(i >= 0 ? i + 1 : pd.length, 0, ["Casa", "Separar os litros e encher de água", c ? c[2] : -2, ini, hhmm((minutos(ini) || 435) + 15)]);
+            }
+            if (!tem(/registrar sobras/)) {
+                var j = pd.findIndex(function (x) { return /agradecer/.test(chaveNome(x[1])); });
+                pd.splice(j >= 0 ? j : pd.length, 0, ["Depois", "Registrar sobras", 1, "12:00", "12:30"]);
+            }
+        });
+    }
     function incluirNotificacaoNoPadrao() {
         var nome = "Criar notificação do evento", re = /notificacao/;
         [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
@@ -2299,6 +2547,16 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             .catch(function () {});
     }
     function tempoDe(ev, id) { return (temposEv[ev.id] || {})[id]; }
+    /* Cronômetro com pausa: "seg" guarda os segundos já somados (as pausas não zeram nada).
+       Pausar soma o trecho que estava rodando; Continuar volta a contar de onde parou. */
+    function tempoSeg(x) { return x ? (x.seg != null ? x.seg : (x.min || 0) * 60) : 0; }
+    function tempoPausar(x) {
+        if (!x.rodando) return x;
+        x.seg = tempoSeg(x) + Math.max(1, Math.round((Date.now() - x.rodando) / 1000));
+        x.min = Math.max(1, Math.round(x.seg / 60));
+        delete x.rodando;
+        return x;
+    }
     function salvarTempo(ev, t, x) {
         var m = temposEv[ev.id] = temposEv[ev.id] || {};
         if (x && (x.min != null || x.rodando)) m[t.id] = x; else { delete m[t.id]; x = null; }
@@ -2306,7 +2564,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (st) st.textContent = "salvando…";
         (function enviar() {
             fetch("/api/admin/tempos", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ evento: ev.id, id: t.id, min: x ? x.min : null, rodando: x ? x.rodando : null, t: t.t, plan: tempoPlan(t) }) })
+                body: JSON.stringify({ evento: ev.id, id: t.id, min: x ? x.min : null, seg: x && x.seg != null ? x.seg : null, rodando: x ? x.rodando : null, t: t.t, plan: tempoPlan(t) }) })
             .then(function (r) { if (!r.ok) throw 0; var s2 = painel.querySelector('[data-tempo-st="' + t.id + '"]'); if (s2) s2.textContent = "✓ salvo"; })
             .catch(function () { var s2 = painel.querySelector('[data-tempo-st="' + t.id + '"]'); if (s2) s2.textContent = "⚠ sem internet, tento de novo"; setTimeout(enviar, 8000); });
         })();
@@ -2315,7 +2573,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         clearInterval(tempoRelogio);
         function passo() {
             var els = painel.querySelectorAll("[data-tempo-rel]");
-            els.forEach(function (el) { var s = Math.max(0, Math.floor((Date.now() - +el.getAttribute("data-tempo-rel")) / 1000)); el.textContent = Math.floor(s / 60) + ":" + dois(s % 60); });
+            els.forEach(function (el) { var s = (+el.getAttribute("data-tempo-base") || 0) + Math.max(0, Math.floor((Date.now() - +el.getAttribute("data-tempo-rel")) / 1000)); el.textContent = Math.floor(s / 60) + ":" + dois(s % 60); });
             if (!els.length) clearInterval(tempoRelogio);
         }
         passo(); tempoRelogio = setInterval(passo, 1000);
@@ -2347,11 +2605,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     (lg && lg.resumo ? '<br>' + esc(lg.resumo) : "") + '</div>' +
                 (antes ? '<div class="tc-info">🔒 Faça antes: <b>' + esc(antes.t) + '</b></div>' : "") +
                 '<div class="tempo-linha"><label>Gastei <input type="number" inputmode="numeric" min="0" step="1" data-tempo="min" data-id="' + t.id + '" value="' + (x.min != null ? x.min : "") + '" placeholder="0"> min</label>' +
-                    (x.rodando ? '<button class="b parar" data-acao="tempo-parar" data-id="' + t.id + '">⏹ Parar</button><span class="tempo-rel" data-tempo-rel="' + x.rodando + '"></span>'
-                               : '<button class="b cheio" data-acao="tempo-comecar" data-id="' + t.id + '">▶ Começar</button>') +
+                    (x.rodando ? '<button class="b parar" data-acao="tempo-parar" data-id="' + t.id + '">⏸ Pausar</button><span class="tempo-rel" data-tempo-base="' + tempoSeg(x) + '" data-tempo-rel="' + x.rodando + '"></span>'
+                               : '<button class="b cheio" data-acao="tempo-comecar" data-id="' + t.id + '">' + (tempoSeg(x) ? '▶ Continuar' : '▶ Começar') + '</button>' +
+                                 (tempoSeg(x) ? '<span class="tempo-rel pausado" title="Pausado">⏸ ' + Math.floor(tempoSeg(x) / 60) + ':' + dois(tempoSeg(x) % 60) + '</span>' : '')) +
                     '<span class="tempo-st" data-tempo-st="' + t.id + '"></span>' + tempoDifHTML(t, x) + '</div>' +
                 '<div class="tempo-linha"><button class="b concluir" data-acao="tempo-concluir" data-id="' + t.id + '">✓ Concluir</button>' +
-                    (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="tempo-info" data-id="' + t.id + '">' + (aberta ? "Esconder detalhes ▴" : lg.botao + " ▾") + '</button>' : "") + '</div>' +
+                    (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="tempo-info" data-id="' + t.id + '">' + (aberta ? "Esconder detalhes ▴" : lg.botao + " ▾") + '</button>' : "") + botaoObs(t) + '</div>' +
+                obsHTML(t) +
                 (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : "") +
             '</div>';
         });
@@ -2382,6 +2642,51 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             .filter(function (t) { return tp[t.id] && tp[t.id].min != null; })[0];
         return t ? tp[t.id].min : null;
     }
+    /* Média do tempo medido em TODOS os eventos (pelo nome da tarefa). A cada evento novo cronometrado, a média muda. */
+    function mediaDoPadrao(x) {
+        var k = chaveNome(x[1]), l = [];
+        Object.keys(temposEv).forEach(function (evId) {
+            var tp = temposEv[evId] || {}, achou = null;
+            Object.keys(tp).forEach(function (id) { var y = tp[id]; if (!achou && y && y.min != null && chaveNome(y.t) === k) achou = y.min; });
+            if (achou != null) l.push(achou);
+        });
+        if (!l.length) return null;
+        return { min: Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length), n: l.length };
+    }
+    /* Encaixe sem choque: muda o fim de uma tarefa e empurra (ou puxa) as seguintes do mesmo dia.
+       lista: [{ k, i, f }] (minutos), alvo: k da tarefa mudada, f0/f1: fim antes/depois.
+       Aumentou: empurra só o que passa a bater, em cascata. Diminuiu: puxa para mais cedo as que vinham logo em seguida (coladas). */
+    function encaixar(lista, alvo, i0, f0, f1) {
+        var out = [], resto = lista.filter(function (x) { return x.k !== alvo && x.i >= i0; }).sort(function (a, b) { return a.i - b.i || a.f - b.f; });
+        if (f1 > f0) {
+            var cur = f1;
+            for (var j = 0; j < resto.length; j++) {
+                var x = resto[j];
+                if (x.i >= cur) break;
+                var d = cur - x.i;
+                out.push({ k: x.k, i: x.i, f: x.f, ni: x.i + d, nf: x.f + d });
+                cur = x.f + d;
+            }
+        } else if (f1 < f0) {
+            var cur0 = f0, cur1 = f1;
+            for (var m = 0; m < resto.length; m++) {
+                var y = resto[m];
+                if (y.i !== cur0) break;
+                out.push({ k: y.k, i: y.i, f: y.f, ni: cur1, nf: cur1 + (y.f - y.i) });
+                cur0 = y.f; cur1 = cur1 + (y.f - y.i);
+            }
+        }
+        return out.filter(function (x) { return x.nf <= 24 * 60 - 1 && x.ni >= 0; });
+    }
+    /* No padrão: as tarefas do mesmo dia com horário fixo (as do dia da festa contadas pelo horário do evento ficam como estão) */
+    function encaixarPadrao(pd, i, novaDur) {
+        var x = pd[i];
+        if (typeof x[3] !== "string" || minutos(x[3]) == null) return [];
+        var ini = minutos(x[3]), f0 = ini + (duracaoPadrao(x) || 0), f1 = ini + novaDur;
+        var lista = pd.map(function (y, j) { return { k: j, y: y }; }).filter(function (o) { return o.y[2] === x[2] && typeof o.y[3] === "string" && typeof o.y[4] === "string" && minutos(o.y[3]) != null && minutos(o.y[4]) != null && o.y[0] !== "Piscina"; })
+            .map(function (o) { return { k: o.k, i: minutos(o.y[3]), f: minutos(o.y[4]) }; });
+        return encaixar(lista, i, ini, f0, f1);
+    }
     function quandoPadrao(x) {
         var d = x[2], ini = typeof x[3] === "number" ? (x[3] < 0 ? tempoFmt(-x[3]) + " antes da festa" : x[3] ? tempoFmt(x[3]) + " depois do início" : "no início da festa") : (x[3] || "sem horário");
         return (d === 0 ? "Dia da festa" : d === -1 ? "Véspera" : d < 0 ? -d + " dias antes" : d === 1 ? "1 dia depois" : d + " dias depois") + ", " + ini;
@@ -2389,7 +2694,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     function ajusteHTML(ev) {
         if (!temposCarregados) carregarTempos();
         var pd = padraoAtual(ev), sab = ehSabado(ev), qual = sab ? "do SÁBADO" : "do DOMINGO";
-        var linhas = pd.map(function (x, i) { return { x: x, i: i, dur: duracaoPadrao(x), med: medidoDoPadrao(ev, x) }; })
+        var linhas = pd.map(function (x, i) { return { x: x, i: i, dur: duracaoPadrao(x), med: medidoDoPadrao(ev, x), media: mediaDoPadrao(x) }; })
             .filter(function (l) { return l.x[0] !== "Piscina"; });
         var comMed = linhas.filter(function (l) { return l.med != null && l.med !== l.dur; }).length;
         var mudou = Object.keys(ajusteNovo).filter(function (i) { return ajusteNovo[i] !== duracaoPadrao(pd[i]); }).length;
@@ -2398,20 +2703,73 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             '<a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(ev.id) + '">Sair</a></span></div>';
         html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">' +
             '<button class="b cheio" data-acao="ajuste-todos"' + (comMed ? "" : " disabled") + '>⏱️ Usar todos os tempos medidos (' + comMed + ')</button>' +
-            '<button class="b" data-acao="ajuste-limpar"' + (mudou ? "" : " disabled") + '>↶ Desfazer as mudanças</button></div>';
+            (linhas.some(function (l) { return l.media && l.media.n > 1 && l.media.min !== l.dur; }) ? '<button class="b" data-acao="ajuste-medias">📊 Usar todas as médias dos eventos</button>' : '') +
+            '<button class="b" data-acao="ajuste-limpar"' + (mudou ? "" : " disabled") + '>↶ Desfazer as mudanças</button></div>' +
+            '<p class="nota-info" style="margin:0 0 10px">Ao guardar, se uma tarefa ficar mais longa e bater na seguinte, eu mostro antes quais tarefas vão ser empurradas (e, se ficar mais curta, puxo para mais cedo as que vinham logo depois).</p>';
         if (!sab && estado.tarefasPadraoSabado) html += '<label style="display:block;margin:0 0 8px;font-size:14px"><input type="checkbox" data-ajuste-sab' + (ajusteSabado ? " checked" : "") + '> Mudar também no padrão do sábado (mesmas tarefas)</label>';
         html += linhas.map(function (l) {
             var novo = ajusteNovo[l.i] != null ? ajusteNovo[l.i] : l.dur, dif = novo !== l.dur;
             return '<div class="ajuste-linha' + (dif ? " mudou" : "") + '">' +
                 '<span class="aj-nome">' + iconeGrupo(l.x[0]) + " " + esc(l.x[1]) + '</span>' +
-                (l.med != null ? '<span class="aj-medido">medido: ' + tempoFmt(l.med) + '</span>' : '<span></span>') +
+                (l.med != null || l.media ? '<span class="aj-medido">' + (l.med != null ? 'medido: ' + tempoFmt(l.med) : '') + (l.media ? (l.med != null ? ' · ' : '') + 'média: ' + tempoFmt(l.media.min) + ' <small>(' + plural(l.media.n, "evento", "eventos") + ')</small>' : '') + '</span>' : '<span></span>') +
                 '<span class="aj-info">' + esc(quandoPadrao(l.x)) + ' · hoje dura <b>' + (l.dur != null ? tempoFmt(l.dur) : "—") + '</b>' + (dif ? ' → fica <b>' + tempoFmt(novo) + '</b>' : "") + '</span>' +
                 '<span class="aj-ctl"><label>Duração <input type="number" inputmode="numeric" min="1" step="1" data-ajuste="' + l.i + '" value="' + (novo != null ? novo : "") + '"> min</label>' +
                     (l.med != null && l.med !== novo ? '<button class="b pequeno" data-acao="ajuste-medido" data-i="' + l.i + '">Usar o medido (' + tempoFmt(l.med) + ')</button>' : "") +
+                    (l.media && l.media.n > 1 && l.media.min !== novo ? '<button class="b pequeno" data-acao="ajuste-media" data-i="' + l.i + '">Usar a média (' + tempoFmt(l.media.min) + ')</button>' : "") +
                 '</span></div>';
         }).join("");
         html += '<div style="position:sticky;bottom:70px;margin-top:14px"><button class="b concluir largo" data-acao="ajuste-guardar"' + (mudou ? "" : " disabled") + '>💾 Guardar no padrão (' + plural(mudou, "tarefa", "tarefas") + ')</button></div>';
         return html;
+    }
+
+    /* ---- Mudou o horário de uma tarefa: mostra o que vai bater e sugere realocar as seguintes (áudio de 28/nov) ----
+       Nada muda sozinho: aparece a lista do que vai mudar, com "Ajustar todas", "Ajustar" uma por uma ou "Deixar como está". */
+    var realoc = null;
+    function proporRealocar(ev, t, antes) {
+        if (!antes || antes.dia !== t.dia || t.feito || t.pis) return null;
+        var oi = minutos(antes.ini), of = minutos(antes.fim), ni = minutos(t.ini), nf = minutos(t.fim);
+        if (oi == null || of == null || ni == null || nf == null || of <= oi) return null;
+        var itens = [], f1 = nf, proprio = null;
+        if (ni !== oi && nf === of) {          // mudou só o começo: sugere manter a duração
+            f1 = Math.min(ni + (of - oi), 24 * 60 - 1);
+            if (f1 !== nf) proprio = { id: t.id, nome: t.t, ini: t.ini, fim: t.fim, ni: hhmm(ni), nf: hhmm(f1), dur: true };
+        }
+        if (f1 <= ni) return null;
+        var lista = cronograma(ev).itens.filter(function (x) { return x.dia === t.dia && !x.feito && !x.pis && minutos(x.ini) != null && minutos(x.fim) != null && minutos(x.fim) > minutos(x.ini); })
+            .map(function (x) { return { k: x.id, i: minutos(x.ini), f: minutos(x.fim), x: x }; });
+        encaixar(lista, t.id, Math.min(oi, ni), of, f1).forEach(function (o) {
+            var x = tarefa(ev, o.k);
+            if (x) itens.push({ id: x.id, nome: x.t, ini: x.ini, fim: x.fim, ni: hhmm(o.ni), nf: hhmm(o.nf) });
+        });
+        if (proprio) itens.unshift(proprio);
+        if (!itens.length) return null;
+        return { ev: ev.id, alvo: t.id, nome: t.t, mais: f1 > of, dif: Math.abs(f1 - of), itens: itens };
+    }
+    function realocHTML(ev) {
+        if (!realoc || realoc.ev !== ev.id || !realoc.itens.length) return "";
+        var r = realoc;
+        return '<div class="faixa-azul realoc"><div><b>' + (r.mais ? '⚠️ “' + esc(r.nome) + '” ficou ' + tempoFmt(r.dif) + ' mais longa e vai bater ' + (r.itens.filter(function (x) { return !x.dur; }).length === 1 ? 'na tarefa seguinte' : 'nas tarefas seguintes') + '.'
+                : '🕐 “' + esc(r.nome) + '” liberou ' + tempoFmt(r.dif) + '. Quer puxar as tarefas seguintes para mais cedo?') + '</b>' +
+            '<br><small>Veja o que muda. Nada muda até você confirmar.</small>' +
+            '<ul class="realoc-lista">' + r.itens.map(function (x) {
+                return '<li><span>' + (x.dur ? '⏱️ Manter a duração de “' + esc(x.nome) + '”' : esc(x.nome)) + ': ' + esc(x.ini) + '–' + esc(x.fim) + ' → <b>' + x.ni + '–' + x.nf + '</b></span>' +
+                    '<button class="b pequeno" data-acao="realoc-um" data-id="' + x.id + '">Ajustar</button></li>';
+            }).join("") + '</ul></div>' +
+            '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="b cheio pequeno" data-acao="realoc-todas">✅ Ajustar todas</button>' +
+            '<button class="b pequeno" data-acao="realoc-fechar">Deixar como está</button></span></div>';
+    }
+    function aplicarRealoc(ev, ids) {
+        if (!realoc) return;
+        realoc.itens = realoc.itens.filter(function (x) {
+            if (ids && ids.indexOf(x.id) < 0) return true;
+            var t = tarefa(ev, x.id);
+            if (t) { t.ini = x.ni; t.fim = x.nf; }
+            return false;
+        });
+        if (!realoc.itens.length) realoc = null;
+        if (ev._ini) ev._ini.cron = false;
+        marcarSujo();
+        redesenharTarefas();
     }
 
     function tarefasHTML(ev) {
@@ -2433,6 +2791,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="b cheio pequeno" data-acao="tarefas-mover">Mover as tarefas</button>' +
                 '<button class="b pequeno" data-acao="tarefas-manter">Deixar como está</button></span></div>';
         }
+        html += realocHTML(ev);
         html += '<div class="totais">' +
                 '<div class="total vai"><b>' + n.feita + '</b><span>✅ Feitas</span><small>' + pct + '% do cronograma</small></div>' +
                 '<div class="total pend"><b>' + (n.pendente + n.agora) + '</b><span>⏳ Pendentes</span><small>' + (n.agora ? n.agora + " para fazer agora" : "dentro do prazo") + '</small></div>' +
@@ -2499,7 +2858,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                             '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") +
                                 (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
                                 (t.feito && t.feitoPor ? ' · <span class="selo-por">✅ marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
-                            (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') +
+                            (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') + botaoObs(t) +
                             (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + '</span>' +
                         '<span class="quando">' +
                             (antes ? '<span class="selo-t trancada" title="Faça antes: ' + esc(antes.t) + '">🔒 depois de ' + esc(antes.t) + '</span>' : "") +
@@ -2512,6 +2871,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                             '<input type="time" data-tf="fim" data-id="' + t.id + '" value="' + esc(t.fim || "") + '" aria-label="Termina"' + tranca + '>' +
                         '</span>' +
                         (t.pis ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="tarefa-remover" data-id="' + t.id + '" title="Apagar tarefa" aria-label="Apagar ' + esc(t.t) + '">×</button>') +
+                        obsHTML(t) +
                         (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : '') +
                     '</li>';
                 }).join("") + '</ul></div>';
@@ -2650,6 +3010,28 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
        os fornecedores do tipo certo e campos que preenchem o evento (tema, data, local...) na hora. */
 
     var infoAberta = {};      // tarefas com o quadro aberto (por id)
+    /* Observação da tarefa: fica guardada pelo NOME da tarefa (estado.ajustes.obs) e aparece de novo
+       na mesma tarefa dos próximos eventos, para lembrar o que aprendeu (ex.: "3 extensões bastaram"). */
+    var obsAberta = {};
+    function chaveObs(t) { return chaveNome(t.p || t.t); }
+    function obsDe(t) { var o = estado.ajustes && estado.ajustes.obs; return (o && o[chaveObs(t)]) || ""; }
+    function botaoObs(t) {
+        if (ehOperador() || t.pis) return "";
+        var o = obsDe(t);
+        return '<button class="ver-obs' + (o ? ' tem' : '') + '" data-acao="obs-abrir" data-id="' + t.id + '" title="' + (o ? esc(o) : 'Anotar algo para a próxima festa') + '">📝 ' + (o ? 'Observação' + (obsAberta[t.id] ? ' ▴' : ' ▾') : 'Anotar') + '</button>';
+    }
+    function obsHTML(t) {
+        if (!obsAberta[t.id] || ehOperador()) return "";
+        return '<div class="obs-tarefa"><small>📝 Observação desta tarefa. Fica guardada e aparece de novo nesta tarefa nos próximos eventos.</small>' +
+            '<textarea data-obs data-id="' + t.id + '" placeholder="Ex.: separei 3 extensões e o filtro de linha do laboratório, ficam perto da mangueira. Ver se bastaram.">' + esc(obsDe(t)) + '</textarea></div>';
+    }
+    function gravarObs(t, v) {
+        var a = estado.ajustes = estado.ajustes || {}, o = a.obs = a.obs || {}, k = chaveObs(t);
+        v = String(v || "").trim();
+        if ((o[k] || "") === v) return;
+        if (v) o[k] = v; else delete o[k];
+        marcarSujo();
+    }
     var COPIAS = {};          // textos dos botões "Copiar" do desenho atual
 
     /* Tipos de fornecedor: [nome, emoji, tarefas em que aparece (pelo nome da tarefa)] */
@@ -2816,6 +3198,32 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     function nomeCurtoTema(chave) {
         var t = window.TEMAS[chave] || window.TEMAS.padrao;
         return String(t.nome).replace(/\s*\(.*\)\s*/g, " ").trim();
+    }
+    /* Mensagens mais pessoais (áudio do Farley, 28/nov): pelo título o painel reconhece o tipo do evento
+       e escreve "o 3º mesversário do Heitor" em vez de só repetir o título ("*3 Meses Super Mario*").
+       Devolve { o: artigo ("o"/"a"), nome, tipo: "mesversario"|"aniversario"|"batizado"|"outro", tema: " (tema X)" ou "" } */
+    function quemFesteja(tit) {
+        var palavras = String(tit || "").replace(/[^\wÀ-ÿ ]/g, " ").split(/\s+/).filter(Boolean);
+        var achado = palavras.filter(function (w) { return chaveNome(w) === chaveNome(ANIVERSARIANTE); })[0];
+        if (achado) return "do " + achado;
+        var p1 = palavras.filter(function (w) { return /^[A-ZÀ-Ý][a-zà-ÿ]+$/.test(w) && !/^(festa|meses|mes|anos|ano|aninho|aniversario|mesversario|batizado|batismo|do|da|de|tema)$/.test(chaveNome(w)); })[0];
+        return p1 && palavras.indexOf(p1) === 0 ? "de " + p1 : "do " + ANIVERSARIANTE;
+    }
+    function festaDe(ev) {
+        var tit = String(ev.titulo || "").trim(), k = chaveNome(tit), n = mesesDoTitulo(tit);
+        var tm = ev.tema && ev.tema !== "padrao" && window.TEMAS[ev.tema] ? " (tema " + nomeCurtoTema(ev.tema) + ")" : "";
+        if (/batiz|batism/.test(k)) return { o: "o", nome: "batizado " + quemFesteja(tit), tipo: "batizado", tema: "" };
+        if ((n && n < 12) || /mesversario/.test(k)) return { o: "o", nome: (n ? n + "º " : "") + "mesversário " + quemFesteja(tit), tipo: "mesversario", tema: tm };
+        if (n || /aniversario/.test(k)) {
+            var anos = n ? Math.round(n / 12) : null;
+            return { o: "o", nome: "aniversário" + (anos ? " de " + anos + (anos === 1 ? " aninho" : " anos") : "") + " " + quemFesteja(tit), tipo: "aniversario", tema: tm };
+        }
+        return { o: "a", nome: "*" + tit + "*", tipo: "outro", tema: "" };
+    }
+    /* "o 3º mesversário do Heitor" / "a *Festa Junina*"; com de/para: "do 3º mesversário..." */
+    function aFesta(ev, prep) {
+        var f = festaDe(ev), art = prep === "de" ? (f.o === "o" ? "do" : "da") : prep === "em" ? (f.o === "o" ? "no" : "na") : f.o;
+        return art + " " + f.nome;
     }
     function mesesDoTitulo(titulo) {
         var m = chaveNome(titulo).match(/(\d+)\s*(meses|mes|anos|ano)\b/);
@@ -3021,7 +3429,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Convite para o grupo de WhatsApp ou para copiar (sem nome e sem link pessoal) */
     function textoConviteGeral(ev) {
         if (String(ev.conviteTexto || "").trim()) return conviteEditado(ev, "pessoal", linkEvento(ev));
-        return "Olá! " + emojiConvite(ev) + "\nVocês estão convidados para *" + (ev.titulo || "") + "*.\n\n" +
+        return "Olá! " + emojiConvite(ev) + "\n" + (festaDe(ev).tipo === "outro" ? "Vocês estão convidados para *" + (ev.titulo || "") + "*.\n\n"
+                : "Vocês estão convidados para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉\n\n") +
             "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
             linhaFesta(ev) +
@@ -3034,7 +3443,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     function textoLembrete(ev, p, dia) {
         return (p ? "Oi, " + primeiroNome(p) + "! 😊" : "Oi, pessoal! 😊") + "\n" +
-            "Passando para lembrar: " + quandoFesta(ev, dia) + " é *" + ev.titulo + "*" + (ev.hora ? ", às " + ev.hora : "") + ".\n\n" +
+            (festaDe(ev).tipo === "outro" ? "Passando para lembrar: " + quandoFesta(ev, dia) + " é *" + ev.titulo + "*" + (ev.hora ? ", às " + ev.hora : "") + ".\n\n"
+                : "Passando para lembrar: " + quandoFesta(ev, dia) + " é o dia de comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉" + (ev.hora ? " Começa às " + ev.hora + "." : "") + "\n\n") +
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
             ((ev.local || ev.endereco || ev.mapa) ? "🗺️ Como chegar: " + EV.linkMapa(ev) + "\n" : "") +
             (soBolo(ev) ? linhaFesta(ev) : "") +
@@ -3059,7 +3469,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     function textoCobranca(ev, p) {
         return "Oi, " + primeiroNome(p) + "! Tudo bem? 😊\n" +
-            "Estou fechando os preparativos da *" + ev.titulo + "* (" + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + ") e ainda não recebi a sua confirmação.\n\n" +
+            "Estou fechando os preparativos " + aFesta(ev, "de") + " (" + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + ") e ainda não recebi a sua confirmação.\n\n" +
             "Sua resposta é muito importante: é com ela que eu " + oQueDependeDaResposta(ev) + ", para não faltar nada para ninguém (e não sobrar também). 🙏\n\n" +
             "👉 É só tocar em *Vou* ou *Não vou* neste link (leva 5 segundos):\n" + linkEvento(ev, p) + "\n\nObrigado! Conto com você. 💙";
     }
@@ -3068,11 +3478,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var fotos = ev.album || ev.albumGoogle ? "📸 As fotos já estão aqui" + (p ? " (e dá para colocar as suas também)" : " (quem tiver fotos da festa, coloca lá também!)") + ":\n" +
             (ev.album ? "iPhone: " + ev.album + "\n" : "") + (ev.albumGoogle ? "Android: " + ev.albumGoogle + "\n" : "") + "\n" : "";
         if (p) return "Oi, " + primeiroNome(p) + "! 💙\n" +
-            "Muito obrigado por ter vindo na *" + ev.titulo + "*! Foi tudo muito bom, e a sua presença fez toda a diferença: o dia só foi tão especial porque você estava lá. 🥰\n" +
+            "Muito obrigado por ter vindo comemorar " + aFesta(ev) + "! Foi tudo muito bom, e a sua presença fez toda a diferença: o dia só foi tão especial porque você estava lá. 🥰\n" +
             "É sempre muito bom estar com você!\n\n" +
             fotos + "Tudo da festa continua neste link:\n" + linkEvento(ev, p) + "\n\nVamos nos reencontrar em breve! Um abraço. 🎉";
         return "Oi, pessoal! 💙\n" +
-            "Passando para agradecer a todos que vieram na *" + ev.titulo + "*! Foi tudo muito bom, e a presença de cada um de vocês fez toda a diferença: a festa só foi tão especial porque vocês estavam lá. 🥰\n" +
+            "Passando para agradecer a todos que vieram comemorar " + aFesta(ev) + "! Foi tudo muito bom, e a presença de cada um de vocês fez toda a diferença: a festa só foi tão especial porque vocês estavam lá. 🥰\n" +
             "É sempre muito bom estar com vocês! Obrigado também a quem não pôde ir e mandou carinho.\n\n" +
             fotos + "Tudo da festa continua aqui:\n" + linkEvento(ev) + "\n\nVamos nos reencontrar em breve! Um abraço a todos. 🎉";
     }
@@ -3147,7 +3557,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     function mensagemGrupoWhats(ev) {
         var tm = window.TEMAS[ev.tema] || window.TEMAS.padrao;
         return "Oi, pessoal! " + grupoTema(ev)[0] + "\n\n" +
-            "Criei este grupo para a *" + (ev.titulo || "") + "*. " + (tm.frase || "Venha comemorar com a gente! 🎉") + "\n\n" +
+            "Criei este grupo para " + (festaDe(ev).tipo === "outro" ? "a *" + (ev.titulo || "") + "*" : "a gente comemorar " + aFesta(ev)) + ". " + (tm.frase || "Venha comemorar com a gente! 🎉") + "\n\n" +
             infoEventoWhats(ev) +
             "\n👉 Se ainda não confirmou, toque em *Vou* ou *Não vou* aqui (leva 5 segundos):\n" + linkEvento(ev) + "\n" +
             "Lá também tem o mapa, a previsão do tempo e a playlist da festa. 🎶\n\n" +
@@ -3197,13 +3607,16 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Quantidades da aba Compras (mesma conta). Sem ninguém confirmado, usa quem ainda não respondeu. */
     function contaCompras(ev, base) {
         var lista = pessoasCompras(ev, base), tem = itensCompras(ev);
-        return { n: lista.length, tem: tem, c: calcularCompras(gruposCompras(lista), tem) };
+        return { n: lista.length, tem: tem, c: calcularCompras(gruposCompras(lista), tem), ev: ev };
     }
     function linhasCompra(k, cc) {
         var c = cc.c, tem = cc.tem, alm = tem.almoco, l = [];
         function add(cond, rot, val) { if (cond) l.push([rot, val]); }
         var refri = function () { add(tem.refri, "🥤 Refrigerante", plural(c.refriGarrafas, "garrafa", "garrafas") + " de 2 L"); };
-        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros") + " (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)"); };
+        var suco = function () {
+            add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros"));
+            if (tem.suco && cc.ev) contaSabores(cc.ev, c).forEach(function (q) { var t = textoSabor(q); add(true, "   " + t.split(":")[0], t.split(": ").slice(1).join(": ")); });
+        };
         var carne = function () { add(tem.churrasco, "🥩 Carne para o churrasco", fmt(c.carneKg) + " kg"); };
         var carvao = function () { add(tem.churrasco, "🔥 Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + REGRAS.sacoCarvao + " kg)"); };
         var gelo = function () { add(true, "🧊 Gelo", fmt(c.geloKg) + " kg (" + plural(c.geloSacos, "saco", "sacos") + " de 5 kg)"); };
@@ -3251,11 +3664,15 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         [/carvao e gas/, "Veja se dá para o dia todo (se faltar, ainda dá tempo de comprar):",
             ["Carvão: sacos suficientes (a quantidade certa está abaixo)", "Gás do fogão/cooktop: botijão cheio ou um reserva", "Acendedor da churrasqueira"]],
         [/extens|iluminac/, "Teste tudo ligado na tomada, de dia, para dar tempo de comprar o que faltar:",
-            ["Extensões e filtros de linha (quantos e onde)", "Tomadas da área da festa funcionando", "Lâmpadas queimadas trocadas", "Luzes da área da piscina e do jardim", "Cordão de luz / decoração ligada", "Lanterna ou luz de emergência"]],
+            ["Extensões e filtros de linha: 3 extensões + o filtro de linha do laboratório, perto da mangueira (veja se bastaram e anote em 📝)", "Tomadas da área da festa funcionando", "Lâmpadas queimadas trocadas", "Luzes da área da piscina e do jardim", "Cordão de luz / decoração ligada", "Lanterna ou luz de emergência"]],
         [/automac/, "Deixe os aparelhos programados para a festa rodar sozinha:",
             ["Tomadas inteligentes com os horários da festa", "Luzes: cenas e horários (acender ao escurecer)", "Som / Alexa: playlist e volume", "Bomba e luz da piscina", "Câmeras e portão", "Testar tudo pelo celular (e pela voz)"]],
-        [/lixeiras/, "Espalhe as lixeiras pela festa e deixe sacos de reserva:",
-            ["Lixeira perto da mesa de comida", "Lixeira perto da churrasqueira", "Lixeira na área da piscina", "Lixeira no banheiro", "Sacos de lixo grandes de reserva", "Lugar para juntar o lixo no fim"]],
+        [/conferir sacos nas lixeiras|^limpar lixeira$/, "No dia é só conferir, rapidinho (as lixeiras já foram limpas antes):",
+            ["Saco de lixo na lixeira do banheiro de dentro", "Saco de lixo na lixeira do banheiro de fora", "Papel higiênico nos dois banheiros", "As 4 lixeiras no lugar"]],
+        [/lixeiras/, "Só 4 lixeiras, vazias, limpas e no lugar (não precisa separar sacolas: no fim tudo vai para a sacola grande):",
+            ["Banheiro de dentro (com saco de lixo)", "Banheiro de fora (com saco de lixo)", "Lixeira grande na varanda, perto da churrasqueira e da cozinha (atende o gramado também)", "Lixeira menor perto de onde ficam os convidados", "Sacola grande perto da churrasqueira, para juntar todo o lixo no fim"]],
+        [/encher.*agua|garrafas.*agua/, "Água gelada para a festa (no lugar de comprar gelo):",
+            ["Separar as garrafas (litros) limpas", "Encher de água, sem encher até a boca (a água cresce ao congelar)", "Tampar bem", "Pôr no congelador já ligado"]],
         [/copos, pratos e talheres/, "Deixe tudo à mão, perto da comida e das bebidas (quantidades abaixo):", ["Copos", "Pratinhos e pratos", "Garfinhos, garfos e facas", "Guardanapos", "Papel-toalha"]],
         [/posicionar tudo/, "Antes de começar, cada coisa no seu lugar:",
             ["Mesa do bolo e dos doces montada", "Salgados e comida na mesa (ou no forno para esquentar)", "Bebidas geladas no congelador/caixa térmica", "Copos, pratos e talheres na mesa", "Cadeiras e mesas arrumadas", "Lixeiras no lugar", "Decoração e personalizados na mesa"]],
@@ -3275,7 +3692,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var key = id + ":" + (n++), txt = previa(tipo, ev, t);
             COPIAS[key] = txt;
             return '<pre class="texto-pronto" data-previa="' + tipo + '" data-tid="' + id + '" data-k="' + key + '">' + esc(txt) + '</pre>' +
-                '<div class="acoes-info"><button class="b cheio pequeno" data-acao="copiar-texto" data-k="' + key + '" data-rot="📋 Copiar o texto">📋 Copiar o texto</button>';
+                '<div class="acoes-info"><button class="b cheio pequeno" data-acao="copiar-texto" data-k="' + key + '" data-rot="📋 Copiar o texto">📋 Copiar o texto</button>' +
+                (/^(convite|lembrete|agradecer|grupo-msg)$/.test(tipo) ? '<button class="b verde pequeno" data-acao="mandar-grupo" data-k="' + key + '" title="Abre o WhatsApp com a mensagem pronta: é só escolher o grupo e enviar">' + I.whats + '📣 Mandar no grupo</button>' : '');
         }
         function irAba(a, texto) { if (a === aba) return ""; return '<button class="b pequeno" data-acao="ir-aba" data-v="' + a + '">' + texto + '</button>'; }
         function campos(lista) { return '<div class="campos campos-tarefa">' + lista.join("") + '</div>'; }
@@ -3463,6 +3881,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             botao = "📸 Colocar os álbuns"; resumo = (ev.album || ev.albumGoogle) ? "Álbum já está no site ✓" : "Ainda sem álbum no site";
             partes.push(nomeAlbumHTML(ev) + campos([campo("album", "Álbum do iPhone (iCloud)", ev.album || "", { cls: "m3", ph: "https://www.icloud.com/sharedalbum/...", dica: "Álbum compartilhado com \"Site Público\" ligado." }),
                 campo("albumGoogle", "Álbum do Android (Google Fotos)", ev.albumGoogle || "", { cls: "m3", ph: "https://photos.app.goo.gl/...", dica: "Álbum compartilhado com \"Colaborar\" ligado." })]));
+        }
+        else if (/registrar sobras/.test(k)) {
+            var regS = (estado.tarefas[ev.id] || {}).sobras, nS = regS && regS.itens ? Object.keys(regS.itens).length : 0;
+            botao = "📝 Anotar o que sobrou"; resumo = nS ? plural(nS, "item anotado", "itens anotados") : "Comprou x sobrou de cada item";
+            partes.push(sobrasTarefaHTML(ev) + '<div class="acoes-info">' + irAba("compras", "📊 Ver as médias e reajustar") + '</div>');
         }
         else if (LISTAS_CONFERIR.some(function (x) { return x[0].test(k); })) {
             var lcf = LISTAS_CONFERIR.filter(function (x) { return x[0].test(k); })[0];
@@ -4362,6 +4785,15 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             return;
         }
 
+        if (el.hasAttribute("data-sobra-fator")) { ajusteSobra[el.getAttribute("data-sobra-fator")] = el.value; return; }
+        if (el.hasAttribute("data-obs")) {
+            var tObs = tarefa(ev, el.getAttribute("data-id"));
+            if (tObs) gravarObs(tObs, el.value);
+            var bo = painel.querySelector('[data-acao="obs-abrir"][data-id="' + el.getAttribute("data-id") + '"]');
+            if (bo) bo.classList.toggle("tem", !!el.value.trim());
+            return;
+        }
+
         /* Tarefas: o texto muda na hora; dia e horários reorganizam a lista ao sair do campo */
         if (el.hasAttribute("data-tf")) {
             if (ev._ini) ev._ini.cron = false;   // mexeu nas tarefas: não monto de novo
@@ -4506,7 +4938,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var x = Object.assign({}, tempoDe(ev, t.id) || {}), novo = v === "" ? null : Math.max(0, Math.round(+v));
         if (v !== "" && !isFinite(novo)) return;
         if ((x.min == null ? null : x.min) === novo) return;
-        if (novo === null) delete x.min; else x.min = novo;
+        if (novo === null) { delete x.min; delete x.seg; } else { x.min = novo; x.seg = novo * 60; }
         salvarTempo(ev, t, x);
         var card = el.closest(".tempo-card"), d = card && card.querySelector(".tempo-dif");
         if (d) d.remove();
@@ -4568,6 +5000,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     return redesenharTarefas();
                 }
             }
+            if ((tf === "ini" || tf === "fim") && !ehOperador()) realoc = proporRealocar(ev, tt, tarefaAntesOp[tt.id]) || (realoc && realoc.alvo === tt.id ? null : realoc);
             if (tf !== "t") tarefaMudou = true;
             return;
         }
@@ -4579,6 +5012,30 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (el.getAttribute("data-c") === "data") {
             moverTarefasComAData(ev);
             if (aba === "tarefas") { redesenharTarefas(); return; }
+        }
+        if (el.hasAttribute("data-sobra")) {
+            gravarSobra(ev, el.getAttribute("data-sobra"), el.getAttribute("data-campo"), el.value);
+            return;
+        }
+        /* Suco por sabor */
+        if (el.hasAttribute("data-sabor") || el.hasAttribute("data-sabor-pago") || el.hasAttribute("data-sabor-valor") || el.hasAttribute("data-sabor-media")) {
+            var sm = saborCompras(ev);
+            if (el.hasAttribute("data-sabor")) {
+                var sid = el.getAttribute("data-sabor");
+                if (el.checked) sm[sid] = sm[sid] || {}; else delete sm[sid];
+            } else if (el.hasAttribute("data-sabor-pago")) {
+                var sp = sm[el.getAttribute("data-sabor-pago")] = sm[el.getAttribute("data-sabor-pago")] || {};
+                if (el.checked) sp.pago = true; else delete sp.pago;
+            } else if (el.hasAttribute("data-sabor-valor")) {
+                var sv = sm[el.getAttribute("data-sabor-valor")] = sm[el.getAttribute("data-sabor-valor")] || {};
+                if (el.value.trim()) sv.valor = el.value.trim(); else delete sv.valor;
+            } else mudarMediaSabor(el.getAttribute("data-sabor-media"), el.getAttribute("data-campo"), el.value);
+            marcarSujo();
+            var ys = window.scrollY, abertoM = !!painel.querySelector(".sab-medias[open]");
+            desenhar();
+            if (abertoM) { var dm = painel.querySelector(".sab-medias"); if (dm) dm.open = true; }
+            window.scrollTo(0, ys);
+            return;
         }
         if (el.hasAttribute("data-item-compra")) {
             marcarItemCompra(ev, el.getAttribute("data-item-compra"), el.checked);
@@ -4833,6 +5290,17 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 redesenharTarefas();
                 break;
             }
+            case "ajuste-media": {
+                var pdMe = padraoAtual(ev), iMe = +alvo.getAttribute("data-i"), mMe = mediaDoPadrao(pdMe[iMe]);
+                if (mMe) ajusteNovo[iMe] = mMe.min;
+                redesenharTarefas();
+                break;
+            }
+            case "ajuste-medias": {
+                padraoAtual(ev).forEach(function (x, i) { if (x[0] === "Piscina") return; var m = mediaDoPadrao(x); if (m && m.n > 1) ajusteNovo[i] = m.min; });
+                redesenharTarefas();
+                break;
+            }
             case "ajuste-todos": {
                 var pdT = padraoAtual(ev);
                 pdT.forEach(function (x, i) { if (x[0] === "Piscina") return; var m = medidoDoPadrao(ev, x); if (m != null) ajusteNovo[i] = m; });
@@ -4853,8 +5321,16 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 if (!confirm("Guardar no padrão " + (ehSabado(ev) ? "do SÁBADO" : "do DOMINGO") + "?\n\n" +
                     mud.map(function (m) { return "• " + m.nome + ": " + tempoFmt(m.de) + " → " + tempoFmt(m.para); }).join("\n") +
                     "\n\nVale para os próximos eventos. Este evento não muda.")) break;
-                var novoPd = pdG.map(function (x) { return x.slice(); });
-                mud.forEach(function (m) { novoPd[m.i] = comDuracao(novoPd[m.i], m.para); });
+                var novoPd = pdG.map(function (x) { return x.slice(); }), movidas = [];
+                mud.sort(function (a, b) { return (minutos(pdG[a.i][3]) || 0) - (minutos(pdG[b.i][3]) || 0); }).forEach(function (m) {
+                    encaixarPadrao(novoPd, m.i, m.para).forEach(function (o) {
+                        if (mud.some(function (z) { return z.i === o.k; })) return;
+                        movidas.push(novoPd[o.k][1] + ": " + novoPd[o.k][3] + " → " + hhmm(o.ni));
+                        novoPd[o.k] = [novoPd[o.k][0], novoPd[o.k][1], novoPd[o.k][2], hhmm(o.ni), hhmm(o.nf)];
+                    });
+                    novoPd[m.i] = comDuracao(novoPd[m.i], m.para);
+                });
+                if (movidas.length && !confirm("Para não bater uma na outra, também vou mudar o horário destas tarefas do padrão:\n\n• " + movidas.join("\n• ") + "\n\nOK para guardar assim?")) break;
                 guardarPadrao(ev, novoPd);
                 if (!ehSabado(ev) && ajusteSabado && Array.isArray(estado.tarefasPadraoSabado)) {
                     var porNome = {};
@@ -4880,7 +5356,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 if (!tTp) break;
                 var xTp = Object.assign({}, tempoDe(ev, tTp.id) || {});
                 if (alvo.getAttribute("data-acao") === "tempo-comecar") xTp.rodando = Date.now();
-                else { xTp.min = (xTp.min || 0) + Math.max(1, Math.round((Date.now() - xTp.rodando) / 60000)); delete xTp.rodando; }
+                else tempoPausar(xTp);
                 (temposEv[ev.id] = temposEv[ev.id] || {})[tTp.id] = xTp;
                 redesenharTarefas();
                 salvarTempo(ev, tTp, xTp);
@@ -4892,7 +5368,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 var xCo = tempoDe(ev, tCo.id);
                 if (xCo && xCo.rodando) {   // cronômetro ligado: para e anota antes de concluir
                     xCo = Object.assign({}, xCo);
-                    xCo.min = (xCo.min || 0) + Math.max(1, Math.round((Date.now() - xCo.rodando) / 60000)); delete xCo.rodando;
+                    tempoPausar(xCo);
                     temposEv[ev.id][tCo.id] = xCo;
                     salvarTempo(ev, tCo, xCo);
                 }
@@ -4903,6 +5379,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 salvar("✅ " + tCo.t + " concluída");
                 var card = alvo.closest(".tempo-card");
                 if (card) { card.classList.add("saindo"); setTimeout(redesenharTarefas, 350); } else redesenharTarefas();
+                break;
+
+            case "obs-abrir":
+                var idObs = alvo.getAttribute("data-id");
+                if (obsAberta[idObs]) delete obsAberta[idObs]; else obsAberta[idObs] = true;
+                redesenharTarefas();
+                if (obsAberta[idObs]) { var ta = painel.querySelector('textarea[data-obs][data-id="' + idObs + '"]'); if (ta) ta.focus(); }
                 break;
 
             case "info-abrir":
@@ -4941,6 +5424,57 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 painel.querySelectorAll('[data-c="conviteTexto"]').forEach(function (el) { el.value = modeloConvite(ev); });
                 painel.querySelectorAll(".editar-convite summary small").forEach(function (el) { el.remove(); });
                 break;
+            /* WhatsApp não deixa o site mandar direto num grupo: abre o WhatsApp com o texto pronto e você escolhe o grupo */
+            case "sobra-reajustar":
+            case "sobra-reajustar-todos":
+                var mS = mediasSobras();
+                (alvo.getAttribute("data-acao") === "sobra-reajustar" ? [alvo.getAttribute("data-v")] : Object.keys(mS)).forEach(function (k) {
+                    if (mS[k]) ajusteSobra[k] = Math.round(mS[k].sug * 100);
+                });
+                var yr = window.scrollY; desenhar(); window.scrollTo(0, yr);
+                break;
+            case "sobra-confirmar":
+            case "sobra-confirmar-todos":
+                var ksC = alvo.getAttribute("data-acao") === "sobra-confirmar" ? [alvo.getAttribute("data-v")] : Object.keys(ajusteSobra);
+                ksC.forEach(function (k) { if (ajusteSobra[k] != null && String(ajusteSobra[k]).trim() !== "") confirmarFator(k, ajusteSobra[k]); });
+                salvar("✅ Contas reajustadas para os próximos eventos");
+                var yc2 = window.scrollY; desenhar(); window.scrollTo(0, yc2);
+                break;
+            case "sobra-voltar":
+                if (!confirm("Voltar todas as contas de Compras ao original (100%)?")) break;
+                if (estado.ajustes) delete estado.ajustes.fatores;
+                ajusteSobra = {};
+                aplicarFatores(); marcarSujo();
+                var yv = window.scrollY; desenhar(); window.scrollTo(0, yv);
+                break;
+
+            case "realoc-um": aplicarRealoc(ev, [alvo.getAttribute("data-id")]); break;
+            case "realoc-todas": aplicarRealoc(ev, null); salvar("✅ Horários ajustados sem bater"); break;
+            case "realoc-fechar": realoc = null; redesenharTarefas(); break;
+
+            case "sabor-novo":
+                var nomeS = prompt("Nome do sabor novo (ex.: Uva, Goiaba, Limão):");
+                if (!nomeS || !nomeS.trim()) break;
+                var kgS = prompt("Quantos kg de fruta para 1 litro de suco? (deixe em branco se compra o suco pronto em litro)", "");
+                var idS = chaveNome(nomeS).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || ("sabor-" + Date.now());
+                var aS = estado.ajustes = estado.ajustes || {}, lS = aS.sucos = Array.isArray(aS.sucos) ? aS.sucos : [];
+                if (!saboresCatalogo().some(function (x) { return x.id === idS; })) {
+                    var novoS = { id: idS, nome: nomeS.trim(), emoji: "🧃", fruta: nomeS.trim().toLowerCase() };
+                    var kgN = +String(kgS || "").replace(",", ".");
+                    if (kgN > 0) novoS.kgL = kgN;
+                    lS.push(novoS);
+                }
+                saborCompras(ev)[idS] = saborCompras(ev)[idS] || {};
+                marcarSujo();
+                var ysn = window.scrollY; desenhar(); window.scrollTo(0, ysn);
+                break;
+
+            case "mandar-grupo":
+                var txtG = COPIAS[alvo.getAttribute("data-k")];
+                if (txtG == null) break;
+                window.open("https://wa.me/?text=" + encodeURIComponent(txtG), "whats-convite", "noopener");
+                break;
+
             case "copiar-texto":
                 var txtC = COPIAS[alvo.getAttribute("data-k")], rot = alvo.getAttribute("data-rot") || "📋 Copiar";
                 if (txtC == null) break;
@@ -5276,7 +5810,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir)$/;
     var CAMPOS_LIVRES = /^(nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento)$/;
     function permitido(el) {
         if (!ehOperador()) return true;
@@ -5449,14 +5983,14 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Os dados no formato em que são guardados (sem linhas vazias e sem campos de trabalho do painel) */
     function fonteEstado() {
         return { eventos: estado.eventos, convidados: estado.convidados, tarefas: estado.tarefas, tarefasPadrao: estado.tarefasPadrao,
-            tarefasPadraoSabado: estado.tarefasPadraoSabado, fornecedores: estado.fornecedores, agenda: estado.agenda };
+            tarefasPadraoSabado: estado.tarefasPadraoSabado, fornecedores: estado.fornecedores, agenda: estado.agenda, ajustes: estado.ajustes };
     }
     function fonteServidor(d) {
         return { eventos: Array.isArray(d.eventos) ? d.eventos : [], convidados: d.convidados || {}, tarefas: d.tarefas || {},
             tarefasPadrao: Array.isArray(d.tarefasPadrao) ? d.tarefasPadrao : null,
             tarefasPadraoSabado: Array.isArray(d.tarefasPadraoSabado) ? d.tarefasPadraoSabado : null,
             fornecedores: d.fornecedores && typeof d.fornecedores === "object" ? d.fornecedores : {},
-            agenda: Array.isArray(d.agendaFornecedores) ? d.agendaFornecedores : [] };
+            agenda: Array.isArray(d.agendaFornecedores) ? d.agendaFornecedores : [], ajustes: ehObjeto(d.ajustes) ? d.ajustes : {} };
     }
     function montarDados(s) {
         /* Tira convidados de eventos que não existem mais e linhas sem nome */
@@ -5498,6 +6032,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             tarefas[ev.id] = { base: c.base || ev.data, itens: c.itens.filter(function (t) { return String(t.t || "").trim() && /^\d{4}-\d{2}-\d{2}$/.test(t.dia || ""); })
                 .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.por) o.por = String(t.por); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
             if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = copia(c.tem);
+            if (ehObjeto(c.sucos)) tarefas[ev.id].sucos = copia(c.sucos);      // sabores de suco deste evento (valor e pago de cada fruta)
+            if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);    // o que comprou e o que sobrou (tarefa "Registrar sobras")
         });
 
         var forn = {};
@@ -5517,7 +6053,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         });
         return { eventos: eventos, convidados: conv, tarefas: tarefas,
             tarefasPadrao: s.tarefasPadrao ? copia(s.tarefasPadrao) : null, tarefasPadraoSabado: s.tarefasPadraoSabado ? copia(s.tarefasPadraoSabado) : null,
-            fornecedores: forn, agendaFornecedores: agenda };
+            fornecedores: forn, agendaFornecedores: agenda, ajustes: s.ajustes ? copia(s.ajustes) : {} };
     }
 
     /* ---- Juntar o que este aparelho mudou com o que outro aparelho salvou ----
@@ -5590,6 +6126,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         estado.tarefasPadraoSabado = j.tarefasPadraoSabado;
         estado.fornecedores = j.fornecedores;
         estado.agenda = j.agendaFornecedores;
+        estado.ajustes = j.ajustes || {};
+        aplicarFatores();
         window.EVENTOS = estado.eventos;
         if (atual && !evento(atual)) atual = null;
     }

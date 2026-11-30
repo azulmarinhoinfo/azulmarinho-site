@@ -10,6 +10,7 @@
 
    KV "tempos": { "id-do-evento": { "id-da-tarefa": { min, rodando, t, plan, em } } }
      min      minutos gastos (número) ou ausente
+     seg      segundos somados pelo cronômetro (pausar e continuar não zeram), ou ausente
      rodando  hora (ms) em que o cronômetro foi ligado, ou ausente
      t, plan  nome da tarefa e minutos planejados no momento da anotação (para o comparativo)
    ========================================================= */
@@ -52,6 +53,8 @@ export async function onRequestPut(context) {
 
     var min = c.min === null || c.min === undefined || c.min === "" ? null : Math.round(+c.min);
     if (min !== null && (!isFinite(min) || min < 0 || min > 10000)) return json({ erro: "Minutos inválidos." }, 400);
+    var seg = c.seg === null || c.seg === undefined || c.seg === "" ? null : Math.round(+c.seg);
+    if (seg !== null && (!isFinite(seg) || seg < 0 || seg > 600000)) seg = null;
     var rodando = c.rodando ? +c.rodando : null;
     if (rodando !== null && (!isFinite(rodando) || rodando <= 0)) return json({ erro: "Cronômetro inválido." }, 400);
 
@@ -64,6 +67,7 @@ export async function onRequestPut(context) {
     } else {
         var x = { em: Date.now() };
         if (min !== null) x.min = min;
+        if (min !== null && seg !== null) x.seg = seg;
         if (rodando !== null) x.rodando = rodando;
         if (c.t) x.t = String(c.t).slice(0, 200);
         if (c.plan !== null && c.plan !== undefined && isFinite(+c.plan)) x.plan = Math.round(+c.plan);

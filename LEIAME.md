@@ -132,6 +132,25 @@ Como funciona por dentro:
   que nunca entrega convidados nem rascunhos. Enquanto o painel não salvar pela primeira vez,
   esse endereço usa o arquivo `eventos/eventos.js`.
 
+### Pedidos dos áudios (30/nov/2026)
+- **📝 Observação em cada tarefa**: botão 📝 Anotar na tarefa (lista e modo tempo). Fica guardada pelo nome da tarefa
+  (`ajustes.obs`) e aparece de novo na mesma tarefa dos próximos eventos.
+- **Cronômetro com pausa**: ⏸ Pausar / ▶ Continuar não zeram; os segundos somados ficam em `seg` (chave `tempos`).
+- **Lixeiras**: só 4 (2 banheiros com saco, 1 grande na varanda perto da churrasqueira, 1 menor perto dos convidados).
+  Véspera: "Esvaziar e limpar as 4 lixeiras"; no dia: "Conferir sacos nas lixeiras e papel higiênico".
+  Novas tarefas no padrão: "Separar os litros e encher de água" (logo depois de ligar o congelador) e "Registrar sobras" (dia seguinte).
+- **Mensagens pessoais**: pelo título o painel reconhece mesversário, aniversário e batizado e escreve
+  "o 3º mesversário do Heitor (tema Super Mario)" no convite, lembrete, pedido de confirmação, agradecimento e grupo (`festaDe`).
+- **📣 Mandar no grupo**: abre o WhatsApp com o texto pronto (convite, lembrete, agradecimento, mensagem do grupo); você escolhe o grupo.
+- **Suco por sabor** (Compras): laranja, acerola, maracujá, abacaxi e + Novo sabor. O suco é dividido entre os sabores marcados,
+  com litros, kg e unidades de cada fruta, valor e "Pago" por fruta (`tarefas[id].sucos`). Médias por litro em "⚙️ Médias dos sabores" (`ajustes.sucos`).
+- **Sobras e médias**: tarefa "Registrar sobras" (comprou x sobrou, `tarefas[id].sobras`). Em Compras → 📊 Sobras e médias,
+  Reajustar (um ou todos) sugere o novo tamanho da conta em % e Confirmar passa a valer nos próximos eventos (`ajustes.fatores`).
+- **Tempos pela média**: em ⚙️ Ajustar tempos do padrão aparece a média de todos os eventos cronometrados ("Usar a média" / "Usar todas as médias").
+  Ao guardar, as tarefas seguintes do mesmo dia são empurradas (ou puxadas) para não bater, com a lista antes de confirmar.
+- **Realocar ao mudar horário**: mudou o começo ou o fim de uma tarefa, aparece o que vai bater e a sugestão de novos horários
+  ("Ajustar todas", "Ajustar" uma por uma ou "Deixar como está"). Nada muda sem confirmar.
+
 ### Configurar o painel no Cloudflare (uma vez só)
 
 **1. Criar o armazenamento**
