@@ -151,6 +151,19 @@ body{ background:var(--fundo-suave); }
 .marca.grp:has(input:checked){ border-color:#25D366; background:#E7FBEF; color:#075E54; }
 .marca.nao:has(input:checked){ border-color:#E11D48; background:#FFE4E6; color:#881337; }
 .pelo-link{ font-size:12px; color:var(--texto-claro); white-space:nowrap; }
+.fam-botao{ font:inherit; font-size:13px; color:var(--texto-claro); background:var(--branco); border:1.5px dashed var(--borda); border-radius:999px; padding:4px 11px; cursor:pointer; text-align:left; }
+.fam-botao:hover, .fam-botao.aberto{ border-color:var(--ciano); color:var(--marinho); }
+.fam-botao.tem{ border-style:solid; border-color:#A78BFA; background:#F3EEFF; color:#4C1D95; font-weight:500; }
+.fam-caixa{ grid-column:1 / -1; margin:6px 0 4px 38px; padding:14px 16px; border:1.5px solid #A78BFA; border-radius:14px; background:#FAF7FF; display:grid; gap:12px; }
+.fam-sec small{ color:var(--texto-claro); font-weight:400; }
+.fam-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.fam-chip{ display:inline-flex; align-items:center; gap:6px; background:var(--branco); border:1.5px solid #A78BFA; border-radius:999px; padding:4px 6px 4px 12px; font-size:14px; }
+.fam-chip small{ color:#6D28D9; }
+.fam-chip button{ border:0; background:#EDE9FE; color:#4C1D95; width:22px; height:22px; border-radius:50%; cursor:pointer; font-size:15px; line-height:1; }
+.fam-add{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+.fam-add select, .fam-add input{ font:inherit; font-size:14px; padding:7px 10px; border:1.5px solid var(--borda); border-radius:10px; background:var(--branco); max-width:100%; }
+.fam-novo{ display:inline-flex; flex-wrap:wrap; gap:8px; }
+.fam-novo.oculto{ display:none; }
 .opcoes{ display:inline-flex; border:1.5px solid var(--borda); border-radius:999px; overflow:hidden; background:var(--branco); }
 .opcoes button{ border:0; background:none; font:inherit; font-size:13px; color:var(--texto-claro); padding:5px 11px; cursor:pointer; white-space:nowrap; }
 .opcoes button + button{ border-left:1.5px solid var(--borda); }
@@ -314,6 +327,9 @@ body.seq-aberto{ overflow:hidden; }
 .aviso-cel ol{ margin:10px 0 8px 20px; padding:0; line-height:1.6; }
 .aviso-cel code{ display:inline-block; background:#fff; border:1px solid #BAE6FD; border-radius:6px; padding:2px 6px; font-size:13px; word-break:break-all; }
 .aviso-cel .acoes{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+.passos-aviso{ margin:6px 0 10px 20px; padding:0; line-height:1.6; }
+.passos-aviso code{ display:inline-block; background:#fff; border:1px solid #BAE6FD; border-radius:6px; padding:2px 6px; font-size:13px; word-break:break-all; }
+.st-aviso-tarefa{ font-size:13px; color:var(--texto-claro); }
 .aviso-cel .st{ font-size:13px; color:var(--texto-claro); }
 .add-tarefa{ display:grid; grid-template-columns:1.6fr 150px 105px 105px 160px auto; gap:8px; align-items:center;
     background:var(--fundo-suave); border:1px solid var(--borda); border-radius:12px; padding:12px; margin-top:14px; }
@@ -440,6 +456,14 @@ body.seq-aberto{ overflow:hidden; }
 .b.parar{ background:#E11D48; color:#fff; border-color:#E11D48; }
 .b.concluir{ background:#16A34A; color:#fff; border-color:#16A34A; }
 .tempo-card .info-tarefa{ margin:10px 0 0; }
+/* Ajustar tempos do padrão */
+.ajuste-linha{ display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center; padding:10px 0; border-bottom:1px dashed var(--borda); }
+.ajuste-linha .aj-nome{ font-weight:700; }
+.ajuste-linha .aj-info{ grid-column:1 / -1; font-size:13px; color:var(--texto-claro); }
+.ajuste-linha .aj-ctl{ grid-column:1 / -1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.ajuste-linha input{ width:80px; font-size:17px; text-align:center; padding:6px; }
+.ajuste-linha.mudou{ background:#FEF9C3; }
+.aj-medido{ font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; background:#E0F2FE; color:#075985; }
 .info-tarefa{ grid-column:1 / -1; margin:6px 8px 4px 30px; background:var(--branco); border:1.5px solid #7DD3FC; border-radius:14px; padding:14px 16px; }
 .info-tarefa .campos-tarefa{ margin:6px 0 10px; gap:12px 14px; }
 .info-tarefa .campo textarea{ min-height:90px; }
@@ -578,7 +602,22 @@ body.seq-aberto{ overflow:hidden; }
     .quem{ text-align:left; }
     .linha-conv .convite{ grid-column:2; justify-self:start; }
     .marcas{ grid-column:1 / -1; padding-left:32px; }
+    .fam-caixa{ margin-left:0; }
 }
+.faixa-operador{ grid-column:1 / -1; background:#E0F2FE; color:#0C4A6E; border:1px solid #BAE6FD; border-radius:12px; padding:12px 16px; font-size:15px; }
+body.operador [data-op-trava]{ opacity:.55; cursor:not-allowed; }
+body.operador a.convite.op-trava{ opacity:.55; cursor:not-allowed; }
+body.operador .remover, body.operador .esquecer, body.operador [data-acao="excluir"], body.operador [data-acao="duplicar"], body.operador [data-acao="novo"],
+body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [data-acao="sequencia-cobrar"], body.operador [data-acao="sequencia-agradecer"]{ display:none !important; }
+.selo-por{ color:#0369A1; font-weight:500; }
+.acessos .regras-op{ margin:6px 0 18px; padding-left:4px; list-style:none; line-height:1.9; }
+.lista-acessos{ list-style:none; padding:0; margin:0 0 10px; }
+.lista-acessos li{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid var(--borda); }
+.lista-acessos li > span{ flex:1; min-width:180px; display:flex; flex-direction:column; }
+.lista-acessos small{ color:var(--texto-claro); }
+.caixa.acessos{ padding:26px 28px; }
+.add-acesso{ display:flex; gap:10px; flex-wrap:wrap; }
+.add-acesso input{ flex:1; min-width:180px; font:inherit; border:1.5px solid var(--borda); border-radius:10px; padding:10px 12px; }
 </style>
 </head>
 
@@ -621,6 +660,12 @@ body.seq-aberto{ overflow:hidden; }
     var aba = "detalhes";
     var sujo = false;
     var painel = document.getElementById("painel");
+    /* Quem entrou: "admin" (pode tudo) ou "operador" (vê tudo; adiciona convidados e tarefas e marca feitas).
+       As regras valem no servidor (lib/operador.js); aqui o painel só tranca o que ele não pode mexer. */
+    var PAPEL = "admin", EU = { uid: "", nome: "" }, PESSOAS = {}, NOME_ADMIN = "Farley", telaAcessos = false;
+    function ehOperador() { return PAPEL === "operador"; }
+    function minha(x) { return !!(x && EU.uid && x.por === EU.uid); }
+    function nomePor(id) { return PESSOAS[id] || id; }
 
     /* ---------------- Utilidades ---------------- */
 
@@ -736,20 +781,22 @@ body.seq-aberto{ overflow:hidden; }
         else salvar("Descrição atualizada com o que vai ter na festa ✓");
     }
     /* Convite automático, com o nome e o link de quem vai receber */
-    function conviteAuto(ev, nome, link, comCodigo) {
+    function conviteAuto(ev, nome, link, comCodigo, fam) {
         return "Olá, " + nome + "! " + emojiConvite(ev) + "\n" +
             "Você está convidado(a) para *" + ev.titulo + "*.\n\n" +
             "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
             linhaFesta(ev) +
             linhaChurrasco(ev) +
-            (comCodigo ? "\n👉 *Confirme sua presença* (é só tocar em Vou ou Não vou) e veja mapa, previsão do tempo e playlist:\n"
-                : "\nTodos os detalhes, mapa, previsão do tempo e playlist:\n") + link + "\n\nConto com você!";
+            (fam ? "\n" + fam + "\n" : "") +
+            (comCodigo && fam && fam !== "[família]" ? "\n👉 *Confirme a presença de cada um* (é só tocar em Vai ou Não vai para cada pessoa) e veja mapa, previsão do tempo e playlist:\n" :
+             comCodigo ? "\n👉 *Confirme sua presença* (é só tocar em Vou ou Não vou) e veja mapa, previsão do tempo e playlist:\n"
+                : "\nTodos os detalhes, mapa, previsão do tempo e playlist:\n") + link + "\n\nConto com você" + (fam && fam !== "[família]" ? "s" : "") + "!";
     }
     /* Convite editado à mão (campo conviteTexto): [nome] vira o primeiro nome e [link] o link de confirmação de cada um.
        Sem [link] no texto, o link entra no final (sem ele a pessoa não consegue confirmar). */
-    function conviteEditado(ev, nome, link) {
-        var t = garantirBolinho(ev, String(ev.conviteTexto)).split("[nome]").join(nome);
+    function conviteEditado(ev, nome, link, fam) {
+        var t = comFamilia(garantirBolinho(ev, String(ev.conviteTexto)), fam || "").split("[nome]").join(nome);
         return t.indexOf("[link]") >= 0 ? t.split("[link]").join(link) : t.replace(/\s+$/, "") + "\n\n👉 Confirme sua presença aqui:\n" + link;
     }
     /* Convite editado à mão numa festa só com bolo: se o texto não fala do "bolinho", a frase entra sozinha antes do link */
@@ -765,19 +812,135 @@ body.seq-aberto{ overflow:hidden; }
     }
     /* Texto que aparece no "Editar o convite" quando ele ainda não foi mudado */
     function modeloConvite(ev) {
-        return conviteAuto(ev, "[nome]", "[link]", true);
+        return conviteAuto(ev, "[nome]", "[link]", true, "[família]");
     }
     function textoConvite(ev, p) {
         var nome = String(p.nome).trim().split(" ")[0];
         var link = window.AZUL.site + "/eventos/evento?id=" + encodeURIComponent(ev.id) + (p.c ? "&c=" + p.c : "");
-        if (String(ev.conviteTexto || "").trim()) return conviteEditado(ev, nome, link);
-        return conviteAuto(ev, nome, link, !!p.c);
+        var fam = p.c ? familiaDe(convidados(ev.id), p) : [];
+        if (String(ev.conviteTexto || "").trim()) return conviteEditado(ev, nome, link, fraseFamilia(fam));
+        return conviteAuto(ev, nome, link, !!p.c, fraseFamilia(fam, true));
+    }
+
+    /* ---------------- Família: crianças com responsáveis e esposo(a)/parceiro(a) ----------------
+       Na criança: resp = [ { c: código do responsável, t: "pai" | "mae" | "outro" } ]
+       No adulto:  parc = código do esposo(a)/parceiro(a) (gravado nos dois)
+       A família de alguém = esposo(a) + as crianças dele ou do esposo(a).
+       O convite cita a família e, no link, a pessoa confirma cada um (functions/eventos/confirmar.js usa a mesma regra). */
+    function porCodigo(lista, c) { return c ? lista.filter(function (x) { return x && x.c === c; })[0] || null : null; }
+    function parceiroDe(lista, p) {
+        return porCodigo(lista, p.parc) || (p.c ? lista.filter(function (x) { return x && x.parc === p.c; })[0] : null) || null;
+    }
+    function relParceiro(x) { return x.sexo === "f" ? "esposa" : x.sexo === "m" ? "esposo" : "parceiro(a)"; }
+    function familiaDe(lista, p) {
+        var fora = {}, saida = [];
+        if (!p || !p.c) return saida;
+        fora[p.c] = true;
+        function add(x, rel, tipo) { if (!x || !x.c || fora[x.c] || !String(x.nome || "").trim()) return; fora[x.c] = true; saida.push({ p: x, rel: rel, tipo: tipo }); }
+        var parc = parceiroDe(lista, p);
+        if (parc) add(parc, relParceiro(parc), "parc");
+        var pais = {};
+        pais[p.c] = true;
+        if (parc) pais[parc.c] = true;
+        lista.forEach(function (x) {
+            if (!x || !Array.isArray(x.resp)) return;
+            var r = x.resp.filter(function (v) { return v && pais[v.c]; });
+            if (!r.length) return;
+            var filho = r.some(function (v) { return v.t === "pai" || v.t === "mae"; });
+            add(x, !filho ? "criança" : x.sexo === "f" ? "filha" : x.sexo === "m" ? "filho" : "filho(a)", filho ? "filho" : "crianca");
+        });
+        return saida;
+    }
+    function juntarNomes(n) { return n.length > 1 ? n.slice(0, -1).join(", ") + " e " + n[n.length - 1] : n[0] || ""; }
+    /* "💙 O convite também vale para sua esposa Nayane e seus filhos Heitor e Helena. ..." */
+    function fraseFamilia(fam, curta) {
+        if (!fam.length) return "";
+        var partes = [];
+        fam.filter(function (f) { return f.tipo === "parc"; }).forEach(function (f) {
+            partes.push((f.rel === "esposa" ? "sua esposa " : f.rel === "esposo" ? "seu esposo " : "seu(sua) parceiro(a) ") + primeiroNome(f.p));
+        });
+        var filhos = fam.filter(function (f) { return f.tipo === "filho"; }), outras = fam.filter(function (f) { return f.tipo === "crianca"; });
+        if (filhos.length) {
+            var nf = filhos.map(function (f) { return primeiroNome(f.p); });
+            var todasF = filhos.every(function (f) { return f.p.sexo === "f"; }), todosM = filhos.every(function (f) { return f.p.sexo === "m"; });
+            partes.push((filhos.length === 1 ? (todasF ? "sua filha " : todosM ? "seu filho " : "seu(sua) filho(a) ") : (todasF ? "suas filhas " : "seus filhos ")) + juntarNomes(nf));
+        }
+        if (outras.length) partes.push(juntarNomes(outras.map(function (f) { return primeiroNome(f.p); })));
+        var um = fam.length === 1;
+        if (curta) return "💙 O convite também vale para " + juntarNomes(partes) + ".";
+        return "💙 O convite também vale para " + juntarNomes(partes) + ". No link, confirme a sua presença e a " + (um ? "de " + (fam[0].tipo === "parc" ? (fam[0].rel === "esposa" ? "dela" : fam[0].rel === "esposo" ? "dele" : "dele(a)") : primeiroNome(fam[0].p)) : "de cada um") + ".";
+    }
+    /* Convite editado à mão: [família] vira a frase da família (ou some, se a pessoa não tem família vinculada).
+       Sem [família] no texto, a frase entra sozinha antes do parágrafo do link. */
+    function comFamilia(t, fam) {
+        var re = /\n?[ \t]*\[fam[ií]lia\][ \t]*(?=\n|$)/g;
+        if (/\[fam[ií]lia\]/.test(t)) return t.replace(re, fam ? "\n" + fam : "").replace(/\[fam[ií]lia\]/g, fam);
+        if (!fam) return t;
+        var i = t.indexOf("[link]");
+        if (i < 0) return t.replace(/\s+$/, "") + "\n\n" + fam;
+        var j = t.lastIndexOf("\n\n", i);
+        return j < 0 ? fam + "\n\n" + t : t.slice(0, j) + "\n\n" + fam + t.slice(j);
+    }
+    function garantirCodigo(p) { if (p && !p.c) { p.c = novoCodigo(); p._codigoNovo = true; } return p; }
+    /* Responsáveis de uma criança (quem está na lista) */
+    function responsaveisDe(lista, x) {
+        return (Array.isArray(x.resp) ? x.resp : []).map(function (v) { var r = porCodigo(lista, v.c); return r ? { p: r, t: v.t } : null; }).filter(Boolean);
+    }
+    var NOME_RESP = { pai: "pai", mae: "mãe", outro: "outro responsável" };
+    function vincularResp(crianca, adulto, t) {
+        garantirCodigo(crianca); garantirCodigo(adulto);
+        crianca.resp = (Array.isArray(crianca.resp) ? crianca.resp : []).filter(function (v) { return v && v.c !== adulto.c; });
+        crianca.resp.push({ c: adulto.c, t: t });
+        if (!crianca.tipo) crianca.tipo = "crianca";
+        if (!adulto.tipo) adulto.tipo = "adulto";
+        if (!adulto.sexo && (t === "pai" || t === "mae")) adulto.sexo = t === "pai" ? "m" : "f";
+    }
+    function vincularParceiro(lista, a, b) {
+        garantirCodigo(a); garantirCodigo(b);
+        [a, b].forEach(function (x) { var o = parceiroDe(lista, x); if (o && o !== a && o !== b) delete o.parc; });
+        a.parc = b.c; b.parc = a.c;
+        if (!a.tipo) a.tipo = "adulto";
+        if (!b.tipo) b.tipo = "adulto";
+    }
+    /* Tira todos os vínculos com alguém (ao remover da lista) */
+    function soltarFamilia(lista, p) {
+        if (!p || !p.c) return;
+        lista.forEach(function (x) {
+            if (x.parc === p.c) delete x.parc;
+            if (Array.isArray(x.resp)) { x.resp = x.resp.filter(function (v) { return v && v.c !== p.c; }); if (!x.resp.length) delete x.resp; }
+        });
+    }
+    /* Ao mandar o convite para um adulto, as crianças da família sem WhatsApp ficam marcadas como Convidado */
+    function marcarFamiliaConvidada(ev, p) {
+        familiaDe(convidados(ev.id), p).forEach(function (f) { if (!numero(f.p.whats)) f.p.enviado = true; });
+    }
+    /* Convidados de outros eventos trazem a família junto (pelo nome), se os parentes também estão nesta lista */
+    function religarPorNome(ev) {
+        var lista = convidados(ev.id), aqui = {}, feitos = 0;
+        lista.forEach(function (p) { var k = chaveNome(p.nome); if (k && !aqui[k]) aqui[k] = p; });
+        var ordem = estado.eventos.slice().sort(function (a, b) { return (b.data || "").localeCompare(a.data || ""); });
+        ordem.forEach(function (outro) {
+            if (outro.id === ev.id) return;
+            var lo = estado.convidados[outro.id] || [];
+            lo.forEach(function (x) {
+                var eu = aqui[chaveNome(x.nome)];
+                if (!eu) return;
+                var po = porCodigo(lo, x.parc), par = po && aqui[chaveNome(po.nome)];
+                if (par && par !== eu && !parceiroDe(lista, eu) && !parceiroDe(lista, par)) { vincularParceiro(lista, eu, par); feitos++; }
+                responsaveisDe(lo, x).forEach(function (r) {
+                    var ra = aqui[chaveNome(r.p.nome)];
+                    if (!ra || ra === eu || (eu.resp || []).some(function (v) { return v.c === ra.c; })) return;
+                    vincularResp(eu, ra, r.t); feitos++;
+                });
+            });
+        });
+        return feitos;
     }
     /* Caixa "Editar o convite" (tarefas do convite e aba Detalhes) */
     function editorConviteHTML(ev) {
         var mudou = !!String(ev.conviteTexto || "").trim();
         return '<details class="editar-convite"' + (mudou ? " open" : "") + '><summary>✏️ Editar o convite' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
-            '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Depois toque em <b>Salvar alterações</b>.</p>' +
+            '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Onde estiver <b>[família]</b> entram o esposo(a) e os filhos vinculados (para quem não tem família vinculada, essa linha some). Depois toque em <b>Salvar alterações</b>.</p>' +
             '<textarea data-c="conviteTexto" rows="13" aria-label="Texto do convite">' + esc(mudou ? ev.conviteTexto : modeloConvite(ev)) + '</textarea>' +
             (mudou && faltaBolinho(ev, ev.conviteTexto) ? '<p class="nota-info">🎂 A festa só tem bolo e o seu texto não fala do bolinho: o convite vai sair com esta frase antes do link: <b>' + esc(fraseFesta(ev)) + '</b></p>' : '') +
             '<p class="nota-info">⚠️ Depois de mudar o texto, mudar a data, o local ou o que vai ter na festa <b>não muda mais o convite sozinho</b>. Para voltar ao texto automático, toque no botão abaixo.</p>' +
@@ -817,12 +980,13 @@ body.seq-aberto{ overflow:hidden; }
 
     function telaSenha(erro) {
         painel.innerHTML = '<form class="caixa aviso entrar" id="form-senha" style="grid-column:1 / -1">' +
-            '<h2>🔒 Entrar no painel</h2><p>Digite a senha do organizador.</p>' +
+            '<h2>🔒 Entrar no painel</h2><p>Digite o seu usuário e a sua senha. Depois de entrar, vale para todo o site (eventos, piscina) neste aparelho por 30 dias.</p>' +
+            '<input type="text" id="usuario" autocomplete="username" autocapitalize="none" placeholder="Usuário (ex.: farley)" required>' +
             '<input type="password" id="senha" autocomplete="current-password" placeholder="Senha" required>' +
             '<button class="b cheio" type="submit">Entrar</button>' +
             '<p class="erro-senha" id="erro-senha">' + esc(erro || "") + '</p></form>';
-        var f = document.getElementById("form-senha"), campo = document.getElementById("senha");
-        campo.focus();
+        var f = document.getElementById("form-senha"), campo = document.getElementById("senha"), campoU = document.getElementById("usuario");
+        campoU.focus();
         f.addEventListener("submit", function (e) {
             e.preventDefault();
             var botao = f.querySelector("button");
@@ -830,11 +994,11 @@ body.seq-aberto{ overflow:hidden; }
             fetch("/api/admin/login", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ senha: campo.value })
+                body: JSON.stringify({ usuario: campoU.value, senha: campo.value })
             })
             .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); })
             .then(function (d) {
-                if (d._status === 200) return carregar();
+                if (d._status === 200) return location.reload();
                 document.getElementById("erro-senha").textContent = d.erro || "Não consegui entrar.";
                 campo.select();
             })
@@ -891,6 +1055,8 @@ body.seq-aberto{ overflow:hidden; }
                 var r = p.c && respostas[id][p.c];
                 if (!r || !r.em || p.respEm === r.em) return;
                 p.respEm = r.em; p.enviado = true;
+                var quem = r.por && (estado.convidados[id] || []).filter(function (q) { return q.c === r.por; })[0];
+                if (quem) p.respPor = primeiroNome(quem); else delete p.respPor;
                 if (r.r === "sim") { p.confirmado = true; delete p.naoVai; }
                 else { p.naoVai = true; delete p.confirmado; }
                 novas++;
@@ -910,14 +1076,24 @@ body.seq-aberto{ overflow:hidden; }
         estado.tarefasPadrao = Array.isArray(d.tarefasPadrao) ? d.tarefasPadrao : null;
         estado.tarefasPadraoSabado = Array.isArray(d.tarefasPadraoSabado) ? d.tarefasPadraoSabado : null;
         incluirSelecionarConvidados();
+        incluirNotificacaoNoPadrao();
         estado.versao = d.versao || "";
-        var novas = aplicarRespostas(d.respostas || {});
+        PAPEL = d.papel === "operador" ? "operador" : "admin";
+        EU = { uid: d.uid || "", nome: d.nome || "" };
+        PESSOAS = d.pessoas || {};
+        NOME_ADMIN = d.nomeAdmin || "Farley";
+        document.body.classList.toggle("operador", ehOperador());
+        var novas = ehOperador() ? 0 : aplicarRespostas(d.respostas || {});
         window.EVENTOS = estado.eventos;
 
         var quem = document.getElementById("quem");
         if (d.modo === "senha") {
-            quem.innerHTML = '<a href="' + linkTempo() + '" id="link-tempo">⏱️ Tempo das tarefas</a> · <a href="#" id="sair">Sair do painel</a>';
+            quem.innerHTML = 'Entrou como <b>' + esc(ehOperador() ? EU.nome : NOME_ADMIN) + '</b> (' + (ehOperador() ? "operador(a)" : "administrador") + ')<br>' +
+                '<a href="' + linkTempo() + '" id="link-tempo">⏱️ Tempo das tarefas</a> · ' +
+                (ehOperador() ? "" : '<a href="#" id="acessos">👤 Acessos</a> · ') + '<a href="#" id="sair">Sair</a>';
             document.getElementById("sair").addEventListener("click", sair);
+            var ba = document.getElementById("acessos");
+            if (ba) ba.addEventListener("click", function (e) { e.preventDefault(); abrirAcessos(); });
         } else if (d.email) {
             quem.innerHTML = 'Entrou como <b>' + esc(d.email) + '</b><br><a href="/cdn-cgi/access/logout">Sair</a>';
         }
@@ -933,6 +1109,7 @@ body.seq-aberto{ overflow:hidden; }
         corrigirDescricaoAoAbrir(atual && evento(atual));
         carregarPiscina();
         carregarAvisoCel();
+        if (pedido === "acessos" && !ehOperador()) abrirAcessos();
         if (novas) mostrarBarra(novas + (novas === 1 ? " convidado respondeu" : " convidados responderam") + " pelo link do convite (já marcado na lista).", false);
         if (primeiraVez) {
             marcarSujo();
@@ -948,7 +1125,11 @@ body.seq-aberto{ overflow:hidden; }
         var aberto = !!(atual && evento(atual));
         painel.classList.toggle("so-lista", !aberto);
         painel.classList.toggle("com-evento", aberto);
-        painel.innerHTML = aberto
+        if (telaAcessos && !ehOperador()) { painel.classList.remove("com-evento"); painel.classList.add("so-lista"); painel.innerHTML = acessosHTML(); return; }
+        var faixaOp = ehOperador() ? '<div class="faixa-operador">👀 Você entrou como <b>' + esc(EU.nome) + '</b>, com acesso de <b>operador(a)</b>. ' +
+            'Você vê tudo. Nos eventos você pode: <b>adicionar convidados</b>, <b>adicionar tarefas</b> (em horário livre) e <b>marcar tarefas como feitas</b>. ' +
+            'Só muda o que você mesma criou. O que aparece apagado (cinza) ou com 🔒 só o ' + esc(NOME_ADMIN) + ' muda.</div>' : "";
+        painel.innerHTML = faixaOp + (aberto
             ? '<div class="voltar-lista"><button class="b pequeno" data-acao="voltar-lista">← Escolher outro evento</button></div>' +
               '<section class="caixa" id="editor">' + editorHTML() + '</section>'
             : '<h2 class="titulo-lista">Escolha um evento</h2>' +
@@ -957,8 +1138,9 @@ body.seq-aberto{ overflow:hidden; }
                   '<a class="b largo" href="' + linkTempo() + '" style="margin-top:8px;text-align:center;text-decoration:none">⏱️ Tempo das tarefas</a></div>' +
                 '<div class="itens">' + listaHTML() + '</div>' +
               '</aside>' +
-              '<p class="nota-lista">Toque em um evento para ver os detalhes, os convidados, as compras e as tarefas dele.</p>';
+              '<p class="nota-lista">Toque em um evento para ver os detalhes, os convidados, as compras e as tarefas dele.</p>');
         ligarEditor();
+        travarOperador();
     }
 
     function listaHTML() {
@@ -1371,6 +1553,7 @@ body.seq-aberto{ overflow:hidden; }
     /* Cronograma padrão: [grupo, tarefa, dias em relação ao evento (-1 = véspera, 0 = dia da festa), início, fim].
        Com número no lugar do horário: início = minutos antes (-) do horário do evento e fim = duração em minutos. */
     var TAREFAS_PADRAO = [
+        ["Planejamento", "Criar notificação do evento", -30, "18:30", "19:00"],
         ["Planejamento", "Definir data, horário e local", -30, "19:00", "20:00"],
         ["Planejamento", "Definir tema", -30, "20:00", "21:00"],
         ["Convites", "Fazer novo convite", -28, "20:00", "21:30"],
@@ -1451,6 +1634,7 @@ body.seq-aberto{ overflow:hidden; }
     /* Modo tempo: /admin/?aba=tarefas&tempo=1#evento (botão "⏱️ Tempo das tarefas").
        Os minutos ficam na chave "tempos" (/api/admin/tempos), separados do evento. */
     var modoTempo = new URLSearchParams(location.search).get("tempo") === "1";
+    var modoAjuste = new URLSearchParams(location.search).get("ajuste") === "1", ajusteNovo = {}, ajusteSabado = true;
     var temposEv = {}, temposCarregados = false, tempoFechada = {}, tempoTimers = {}, tempoRelogio = null;
     function passaFiltro(t, a, f) {
         if (f === "pendentes") return !t.feito;
@@ -1667,6 +1851,17 @@ body.seq-aberto{ overflow:hidden; }
         }
     }
 
+    /* "Criar notificação do evento" entra só nos PADRÕES guardados (domingo e sábado), como primeira tarefa.
+       Os eventos que já existem NÃO ganham a tarefa (o Farley pediu: vale só para os próximos eventos). */
+    function incluirNotificacaoNoPadrao() {
+        var nome = "Criar notificação do evento", re = /notificacao/;
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (!Array.isArray(pd) || pd.some(function (x) { return re.test(chaveNome(x[1])); })) return;
+            var dia = pd.reduce(function (m, x) { return typeof x[2] === "number" && x[2] < m ? x[2] : m; }, -30);
+            pd.unshift(["Planejamento", nome, dia, "18:30", "19:00"]);
+        });
+    }
+
     /* Uma tarefa do evento no padrão: cada tarefa lembra de qual tarefa do padrão nasceu (t.p, o nome dela no padrão),
        mesmo que o nome, o dia ou o horário tenham mudado neste evento. */
     function indicePadrao(ev, t) {
@@ -1710,8 +1905,11 @@ body.seq-aberto{ overflow:hidden; }
         var c = estado.tarefas[ev.id];
         if (!c) {
             c = estado.tarefas[ev.id] = { base: ev.data, itens: montarTarefas(ev) };
-            marcarSujo();
-            mostrarBarra("Montei o cronograma padrão deste evento. Mude o que quiser e clique em Salvar.", false);
+            if (ehOperador()) c._soVer = true;     // operador só vê: quem monta o cronograma é o administrador
+            else {
+                marcarSujo();
+                mostrarBarra("Montei o cronograma padrão deste evento. Mude o que quiser e clique em Salvar.", false);
+            }
         }
         sincronizarPiscina(ev, c);
         return c;
@@ -1774,8 +1972,7 @@ body.seq-aberto{ overflow:hidden; }
     }
     function avisoCelStatus(t) {
         avisoCelSt = t;
-        var el = document.querySelector("#aviso-cel .st");
-        if (el) el.textContent = t;
+        document.querySelectorAll("#aviso-cel .st, .st-aviso-tarefa").forEach(function (el) { el.textContent = t; });
     }
     async function avisoCelTeste() {
         avisoCelStatus("Enviando…");
@@ -1854,6 +2051,7 @@ body.seq-aberto{ overflow:hidden; }
         novas.forEach(function (p) { desviarDaPiscina(c, p, movidas); });
         if (!mudou) return;
         c.itens.sort(ordemTarefa);
+        if (ehOperador()) return;
         marcarSujo();
         if (novas.length) mostrarBarra("🏊 Coloquei " + plural(novas.length, "tarefa da piscina", "tarefas da piscina") + " na semana da festa (" +
             diaCurto(novas[0].dia) + (novas.length > 1 ? " a " + diaCurto(novas[novas.length - 1].dia) : "") + ")" +
@@ -1957,6 +2155,7 @@ body.seq-aberto{ overflow:hidden; }
         var feitas = tarefasVisiveis(ev, c0).filter(function (t) { return t.feito; }).length;
         var html = '<div class="tempo-topo"><span><b>⏱️ Tempo das tarefas</b><br><small>' + plural(itens.length, "pendente", "pendentes") + ' · ' + plural(feitas, "concluída", "concluídas") + '</small></span>' +
             '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="b pequeno" href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>' +
+            '<a class="b pequeno" href="/admin/?aba=tarefas&ajuste=1#' + encodeURIComponent(ev.id) + '">⚙️ Ajustar tempos do padrão</a>' +
             '<a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(ev.id) + '">Sair do modo tempo</a></span></div>' +
             '<p style="margin:0 0 6px;color:var(--texto-claro);font-size:14px">Aperte <b>▶ Começar</b> ao iniciar e <b>⏹ Parar</b> ao terminar (ou escreva os minutos). Quando acabar, aperte <b>✓ Concluir</b>: a tarefa é concluída no evento e sai desta lista.</p>';
         if (!itens.length) return html + '<p style="margin-top:18px">🎉 Nenhuma tarefa pendente. Tudo feito! Veja o <a href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>.</p>';
@@ -1989,7 +2188,62 @@ body.seq-aberto{ overflow:hidden; }
         return html;
     }
 
+    /* ---------- Ajustar os tempos do padrão (/admin/?aba=tarefas&ajuste=1#evento) ----------
+       Mostra as tarefas do padrão (domingo ou sábado, conforme o dia deste evento) com a duração de hoje e
+       o tempo medido neste evento (página ⏱️ Tempo das tarefas). Muda só a DURAÇÃO (o início fica igual).
+       Vale para os próximos eventos: os cronogramas já montados não mudam. */
+    function duracaoPadrao(x) {
+        if (typeof x[4] === "number") return x[4];
+        var i = typeof x[3] === "number" ? null : minutos(x[3]), f = minutos(x[4]);
+        return i != null && f != null && f > i ? f - i : null;
+    }
+    function comDuracao(x, d) {
+        var y = x.slice();
+        if (typeof y[3] === "number" || typeof y[4] === "number") { y[4] = d; return y; }
+        var i = minutos(y[3]);
+        if (i != null) y[4] = hhmm(i + d);
+        return y;
+    }
+    function medidoDoPadrao(ev, x) {
+        var k = chaveNome(x[1]), tp = temposEv[ev.id] || {};
+        var t = cronograma(ev).itens.filter(function (t) { return chaveNome(t.p || t.t) === k || chaveNome(t.t) === k; })
+            .filter(function (t) { return tp[t.id] && tp[t.id].min != null; })[0];
+        return t ? tp[t.id].min : null;
+    }
+    function quandoPadrao(x) {
+        var d = x[2], ini = typeof x[3] === "number" ? (x[3] < 0 ? tempoFmt(-x[3]) + " antes da festa" : x[3] ? tempoFmt(x[3]) + " depois do início" : "no início da festa") : (x[3] || "sem horário");
+        return (d === 0 ? "Dia da festa" : d === -1 ? "Véspera" : d < 0 ? -d + " dias antes" : d === 1 ? "1 dia depois" : d + " dias depois") + ", " + ini;
+    }
+    function ajusteHTML(ev) {
+        if (!temposCarregados) carregarTempos();
+        var pd = padraoAtual(ev), sab = ehSabado(ev), qual = sab ? "do SÁBADO" : "do DOMINGO";
+        var linhas = pd.map(function (x, i) { return { x: x, i: i, dur: duracaoPadrao(x), med: medidoDoPadrao(ev, x) }; })
+            .filter(function (l) { return l.x[0] !== "Piscina"; });
+        var comMed = linhas.filter(function (l) { return l.med != null && l.med !== l.dur; }).length;
+        var mudou = Object.keys(ajusteNovo).filter(function (i) { return ajusteNovo[i] !== duracaoPadrao(pd[i]); }).length;
+        var html = '<div class="tempo-topo"><span><b>⚙️ Ajustar tempos do padrão ' + qual + '</b><br><small>Muda só quanto tempo cada tarefa dura (o horário de começar fica igual). Vale para os próximos eventos.</small></span>' +
+            '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="b pequeno" href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>' +
+            '<a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(ev.id) + '">Sair</a></span></div>';
+        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">' +
+            '<button class="b cheio" data-acao="ajuste-todos"' + (comMed ? "" : " disabled") + '>⏱️ Usar todos os tempos medidos (' + comMed + ')</button>' +
+            '<button class="b" data-acao="ajuste-limpar"' + (mudou ? "" : " disabled") + '>↶ Desfazer as mudanças</button></div>';
+        if (!sab && estado.tarefasPadraoSabado) html += '<label style="display:block;margin:0 0 8px;font-size:14px"><input type="checkbox" data-ajuste-sab' + (ajusteSabado ? " checked" : "") + '> Mudar também no padrão do sábado (mesmas tarefas)</label>';
+        html += linhas.map(function (l) {
+            var novo = ajusteNovo[l.i] != null ? ajusteNovo[l.i] : l.dur, dif = novo !== l.dur;
+            return '<div class="ajuste-linha' + (dif ? " mudou" : "") + '">' +
+                '<span class="aj-nome">' + iconeGrupo(l.x[0]) + " " + esc(l.x[1]) + '</span>' +
+                (l.med != null ? '<span class="aj-medido">medido: ' + tempoFmt(l.med) + '</span>' : '<span></span>') +
+                '<span class="aj-info">' + esc(quandoPadrao(l.x)) + ' · hoje dura <b>' + (l.dur != null ? tempoFmt(l.dur) : "—") + '</b>' + (dif ? ' → fica <b>' + tempoFmt(novo) + '</b>' : "") + '</span>' +
+                '<span class="aj-ctl"><label>Duração <input type="number" inputmode="numeric" min="1" step="1" data-ajuste="' + l.i + '" value="' + (novo != null ? novo : "") + '"> min</label>' +
+                    (l.med != null && l.med !== novo ? '<button class="b pequeno" data-acao="ajuste-medido" data-i="' + l.i + '">Usar o medido (' + tempoFmt(l.med) + ')</button>' : "") +
+                '</span></div>';
+        }).join("");
+        html += '<div style="position:sticky;bottom:70px;margin-top:14px"><button class="b concluir largo" data-acao="ajuste-guardar"' + (mudou ? "" : " disabled") + '>💾 Guardar no padrão (' + plural(mudou, "tarefa", "tarefas") + ')</button></div>';
+        return html;
+    }
+
     function tarefasHTML(ev) {
+        if (modoAjuste) return ajusteHTML(ev);
         if (modoTempo) return tempoHTML(ev);
         var c0 = cronograma(ev), itens = tarefasVisiveis(ev, c0), a = agora();
         var c = { base: c0.base, itens: itens, escondidas: c0.itens.filter(function (t) { return itens.indexOf(t) < 0; }) };
@@ -2070,9 +2324,11 @@ body.seq-aberto{ overflow:hidden; }
                     return '<li class="linha-tarefa s-' + s + '" data-linha-tarefa="' + t.id + '">' +
                         '<input type="checkbox" class="ok" data-tf="feito" data-id="' + t.id + '"' + (t.feito ? " checked" : "") + ' title="Marcar como feita" aria-label="Feita">' +
                         '<span class="tt-box"><input type="text" data-tf="t" data-id="' + t.id + '" value="' + esc(t.t) + '" aria-label="Tarefa"' + (t.pis ? ' readonly title="Vem da agenda da Piscina"' : '') + '>' +
-                            '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
+                            '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") +
+                                (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
+                                (t.feito && t.feitoPor ? ' · <span class="selo-por">✅ marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
                             (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') +
-                            (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : botaoPadrao(ev, t)) + '</span>' +
+                            (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + '</span>' +
                         '<span class="quando">' +
                             (antes ? '<span class="selo-t trancada" title="Faça antes: ' + esc(antes.t) + '">🔒 depois de ' + esc(antes.t) + '</span>' : "") +
                             (s === "feita" ? '<span class="selo-t feita">Feita ✓</span>' : s === "atrasada" ? '<span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? '<span class="selo-t agora">Agora</span>' : "") +
@@ -2871,8 +3127,27 @@ body.seq-aberto{ overflow:hidden; }
         }
         var lista = convidados(ev.id).filter(function (p) { return String(p.nome || "").trim(); });
 
+        /* ---- Criar notificação do evento: passo a passo do aviso no celular + botão de teste ---- */
+        if (/notificacao/.test(k)) {
+            var avOn = AVISO_CEL && AVISO_CEL.avisos;
+            botao = "🔔 Ver o passo a passo e testar"; resumo = !AVISO_CEL ? "Aviso no celular" : "Aviso no celular: " + (avOn ? "ligado" : "desligado");
+            partes.push('<p class="nota-info">Com o aviso ligado, o celular avisa na hora de <b>cada tarefa deste evento</b>, mesmo com o painel fechado. ' +
+                    'Se o celular já recebe os avisos (de outro evento), é só tocar em <b>📲 Mandar aviso de teste</b>, conferir que chegou e marcar esta tarefa como feita.</p>' +
+                '<div class="subtitulo-info">Passo a passo (só na primeira vez)</div>' +
+                '<ol class="passos-aviso">' +
+                    '<li>Instale o app gratuito <b>ntfy</b> no celular (Play Store ou App Store). Não precisa criar conta. Ele é o mesmo da piscina e da loja.</li>' +
+                    '<li>No app, toque em <b>+</b> e cole o tópico ' + (AVISO_CEL ? '<code>' + esc(AVISO_CEL.topico) + '</code> <button class="b pequeno" data-acao="aviso-cel-copiar">📋 Copiar</button>' : '(carregando…)') +
+                        '. Depois toque em <b>Inscrever</b>.</li>' +
+                    '<li>Volte aqui e toque em <b>📲 Mandar aviso de teste</b>. O aviso deve chegar na hora.</li>' +
+                    '<li>No iPhone, para o aviso aparecer mesmo no Foco: <b>Ajustes</b> → <b>Notificações</b> → <b>ntfy</b> → ligue <b>Notificações Sensíveis ao Tempo</b>.</li>' +
+                    '<li>Chegou? Marque esta tarefa como feita.</li></ol>' +
+                '<div class="acoes-info"><button class="b cheio pequeno" data-acao="aviso-cel-teste">📲 Mandar aviso de teste</button>' +
+                    (AVISO_CEL ? '<label class="check"><input type="checkbox" data-avisocel="ligar"' + (avOn ? " checked" : "") + '> Avisos ligados</label>' : '') +
+                    '<span class="st-aviso-tarefa" role="status">' + esc(avisoCelSt) + '</span></div>' +
+                (AVISO_CEL && !avOn ? '<p class="nota-info">⚠️ Os avisos estão <b>desligados</b>: marque <b>Avisos ligados</b> acima para eles chegarem.</p>' : ''));
+        }
         /* ---- O evento: tema, data/local, convite ---- */
-        if (/\btema\b/.test(k)) {
+        else if (/\btema\b/.test(k)) {
             var tm = EV.tema(ev), cor = ev.cores || {};
             var corI = function (c, rot) { return '<label>' + rot + '<input type="color" data-cor="' + c + '" value="' + esc(cor[c] || tm[c]) + '"></label>'; };
             botao = "🎨 Escolher o tema"; resumo = "Tema: " + (window.TEMAS[ev.tema] || window.TEMAS.padrao).emoji + " " + tm.nome;
@@ -3475,7 +3750,9 @@ body.seq-aberto{ overflow:hidden; }
         if (selec) return '<div class="seq-inicio parado"><span><b>👥 Primeiro: selecionar os convidados</b><small>Monte a lista de quem vai ser convidado (abaixo). ' +
                 'Quando terminar, marque a tarefa <b>Selecionar os convidados</b> lá em cima: aí aparecem o <b>Enviar o convite</b> e o <b>Enviar em sequência</b>.</small></span></div>' +
             convidadosLista(ev, lista, enviados, opcao);
-        var faltam = filaEnvio(ev).length, semWhats = lista.filter(function (p) { return !p.enviado && String(p.nome || "").trim() && !numero(p.whats); }).length;
+        var cobertos = {};   // sem WhatsApp, mas vão no convite de alguém da família
+        lista.forEach(function (p) { if (numero(p.whats)) familiaDe(lista, p).forEach(function (f) { cobertos[f.p.c] = true; }); });
+        var faltam = filaEnvio(ev).length, semWhats = lista.filter(function (p) { return !p.enviado && String(p.nome || "").trim() && !numero(p.whats) && !cobertos[p.c]; }).length;
         return (faltam
                 ? '<div class="seq-inicio"><span><b>' + faltam + (faltam === 1 ? ' convidado ainda sem convite' : ' convidados ainda sem convite') + '</b>' +
                     '<small>Abre o WhatsApp de um por um, com o convite pronto. Você só toca em Enviar.' +
@@ -3495,6 +3772,99 @@ body.seq-aberto{ overflow:hidden; }
                     '<button class="b verde" data-acao="sequencia-cobrar">' + I.whats + 'Pedir confirmação</button></div>' : "";
             })() + convidadosLista(ev, lista, enviados, opcao);
     }
+    /* ---- Família na aba Convidados: botão em cada convidado e a caixa para vincular ---- */
+    var famAberta = null;   // código do convidado com a caixa "Família" aberta
+    function famBotao(lista, p, i) {
+        if (!String(p.nome || "").trim()) return "";
+        var nomes;
+        if (p.tipo === "crianca") nomes = responsaveisDe(lista, p).map(function (r) { return primeiroNome(r.p) + " (" + NOME_RESP[r.t] + ")"; });
+        else nomes = familiaDe(lista, p).map(function (f) { return primeiroNome(f.p) + " (" + f.rel + ")"; });
+        return '<button type="button" class="fam-botao' + (nomes.length ? " tem" : "") + (famAberta === p.c ? " aberto" : "") + '" data-acao="fam-abrir" data-i="' + i + '">👨‍👩‍👧 ' +
+            (nomes.length ? (p.tipo === "crianca" ? "Responsáveis: " : "Família: ") + esc(nomes.join(", ")) : "Vincular família") + '</button>';
+    }
+    function famOpcoes(cands, extra) {
+        return '<option value="">— escolher —</option>' + cands.map(function (x) {
+            return '<option value="' + esc(x.c) + '">' + esc(x.nome) + (x.tipo === "crianca" ? " (criança)" : "") + '</option>';
+        }).join("") + '<option value="novo">➕ ' + extra + '</option>';
+    }
+    function famNovo(i, onde, placeholder, comWhats) {
+        return '<span class="fam-novo oculto" data-fam-novo="' + onde + '">' +
+            '<input data-fam-nome="' + onde + '" placeholder="' + placeholder + '" autocomplete="off">' +
+            (comWhats ? '<input data-fam-whats="' + onde + '" placeholder="WhatsApp com DDD (opcional)" inputmode="tel" autocomplete="off">' : '') + '</span>';
+    }
+    function famCaixa(lista, p, i) {
+        lista.forEach(garantirCodigo);
+        var nome = esc(primeiroNome(p));
+        function chip(rotulo, dados) { return '<span class="fam-chip">' + rotulo + '<button type="button" data-acao="fam-tirar" data-i="' + i + '" ' + dados + ' title="Desvincular" aria-label="Desvincular">×</button></span>'; }
+        var outros = lista.filter(function (x) { return x !== p && String(x.nome || "").trim(); });
+        var h = '<div class="fam-caixa">';
+        if (p.tipo === "crianca") {
+            var resp = responsaveisDe(lista, p);
+            var candR = outros.filter(function (x) { return x.tipo !== "crianca" && !resp.some(function (r) { return r.p === x; }); });
+            h += '<div class="fam-sec"><b>Responsáveis por ' + nome + '</b> <small>(pai, mãe ou outro responsável que recebe o convite por ' + nome + ')</small>' +
+                (resp.length ? '<div class="fam-chips">' + resp.map(function (r) { return chip(esc(r.p.nome) + ' <small>' + NOME_RESP[r.t] + '</small>', 'data-resp="' + esc(r.p.c) + '"'); }).join("") + '</div>' : '<p class="nota-info">Ainda ninguém vinculado.</p>') +
+                '<div class="fam-add"><select data-fam-sel="resp" aria-label="Responsável">' + famOpcoes(candR, "Cadastrar pessoa nova") + '</select>' +
+                '<select data-fam-tipo="resp" aria-label="É o quê da criança"><option value="pai">é o pai</option><option value="mae">é a mãe</option><option value="outro">outro responsável</option></select>' +
+                famNovo(i, "resp", "Nome do responsável", true) +
+                '<button type="button" class="b pequeno cheio" data-acao="fam-vincular" data-k="resp" data-i="' + i + '">Vincular</button></div></div>';
+        } else {
+            var parc = parceiroDe(lista, p);
+            var candP = outros.filter(function (x) { return x.tipo !== "crianca" && !parceiroDe(lista, x); });
+            h += '<div class="fam-sec"><b>💑 Esposo(a) ou parceiro(a) de ' + nome + '</b>' +
+                (parc ? '<div class="fam-chips">' + chip(esc(parc.nome) + ' <small>' + relParceiro(parc) + '</small>', 'data-parc="1"') + '</div>'
+                    : '<div class="fam-add"><select data-fam-sel="parc" aria-label="Esposo(a) ou parceiro(a)">' + famOpcoes(candP, "Cadastrar pessoa nova") + '</select>' +
+                      famNovo(i, "parc", "Nome do esposo(a) ou parceiro(a)", true) +
+                      '<button type="button" class="b pequeno cheio" data-acao="fam-vincular" data-k="parc" data-i="' + i + '">Vincular</button></div>') + '</div>';
+            var meus = lista.filter(function (x) { return (x.resp || []).some(function (v) { return v.c === p.c; }); });
+            var doParc = parc ? lista.filter(function (x) { return meus.indexOf(x) < 0 && (x.resp || []).some(function (v) { return v.c === parc.c; }); }) : [];
+            var candF = outros.filter(function (x) { return x !== parc && meus.indexOf(x) < 0 && x.tipo !== "adulto"; })
+                .sort(function (a, b) { return (a.tipo === "crianca" ? 0 : 1) - (b.tipo === "crianca" ? 0 : 1); });
+            var tPadrao = p.sexo === "f" ? "mae" : p.sexo === "m" ? "pai" : "";
+            h += '<div class="fam-sec"><b>👶 Filhos ou crianças que vão com ' + nome + '</b>' +
+                (meus.length ? '<div class="fam-chips">' + meus.map(function (x) {
+                    var t = (x.resp.filter(function (v) { return v.c === p.c; })[0] || {}).t;
+                    return chip(esc(x.nome) + ' <small>' + nome + ' é ' + NOME_RESP[t] + '</small>', 'data-filho="' + esc(x.c) + '"');
+                }).join("") + '</div>' : '') +
+                (doParc.length ? '<p class="nota-info">Pelo lado de ' + esc(primeiroNome(parc)) + ' também: ' + esc(doParc.map(function (x) { return x.nome; }).join(", ")) + ' (já entram no convite de ' + nome + ').</p>' : '') +
+                (!meus.length && !doParc.length ? '<p class="nota-info">Nenhuma criança vinculada.</p>' : '') +
+                '<div class="fam-add"><select data-fam-sel="filho" aria-label="Criança">' + famOpcoes(candF, "Cadastrar criança nova") + '</select>' +
+                '<select data-fam-tipo="filho" aria-label="' + nome + ' é o quê da criança">' +
+                    '<option value="pai"' + (tPadrao === "pai" ? " selected" : "") + '>' + nome + ' é o pai</option>' +
+                    '<option value="mae"' + (tPadrao === "mae" ? " selected" : "") + '>' + nome + ' é a mãe</option>' +
+                    '<option value="outro">' + nome + ' é outro responsável</option></select>' +
+                famNovo(i, "filho", "Nome da criança", false) +
+                '<button type="button" class="b pequeno cheio" data-acao="fam-vincular" data-k="filho" data-i="' + i + '">Vincular</button></div></div>';
+        }
+        h += '<p class="nota-info">' + (p.tipo === "crianca"
+                ? nome + ' aparece no convite dos responsáveis, e no link deles dá para marcar se ' + nome + ' vai ou não vai. '
+                : 'No convite de ' + nome + ' aparecem os nomes da família, e no link ' + nome + ' confirma cada um (quem não pode ir, marca Não vai). ') +
+            'Se alguém da família já respondeu, aparece respondido para os outros. Depois toque em <b>Salvar alterações</b>.</p>' +
+            '<div class="acoes-info"><button type="button" class="b pequeno" data-acao="fam-abrir" data-i="' + i + '">Fechar</button></div></div>';
+        return h;
+    }
+    function famVincular(ev, i, k) {
+        var lista = convidados(ev.id), p = lista[i];
+        var caixa = painel.querySelector(".fam-caixa");
+        if (!p || !caixa) return;
+        var sel = caixa.querySelector('[data-fam-sel="' + k + '"]'), tipoSel = caixa.querySelector('[data-fam-tipo="' + k + '"]');
+        var outro;
+        if (sel.value === "novo") {
+            var nm = caixa.querySelector('[data-fam-nome="' + k + '"]'), wz = caixa.querySelector('[data-fam-whats="' + k + '"]');
+            if (!String(nm.value || "").trim()) { nm.focus(); return; }
+            outro = { nome: String(nm.value).trim(), whats: wz ? String(wz.value || "").trim() : "" };
+            outro.tipo = k === "filho" ? "crianca" : "adulto";
+            lista.push(outro);
+        } else outro = porCodigo(lista, sel.value);
+        if (!outro) { sel.focus(); return; }
+        var t = tipoSel ? tipoSel.value : "";
+        if (k === "resp") vincularResp(p, outro, t);
+        else if (k === "filho") vincularResp(outro, p, t);
+        else vincularParceiro(lista, p, outro);
+        marcarSujo();
+        var y = window.scrollY; desenhar(); window.scrollTo(0, y);
+        mostrarBarra(String(outro.nome).trim() + " vinculado(a) a " + String(p.nome).trim() + ". Clique em Salvar.", false);
+    }
+
     function convidadosLista(ev, lista, enviados, opcao) {
         return '<div class="add-conv">' +
                 '<input id="novo-nome" placeholder="Nome do convidado" autocomplete="off" list="sugestoes">' +
@@ -3525,8 +3895,10 @@ body.seq-aberto{ overflow:hidden; }
                             '<span class="opcoes" role="group" aria-label="Adulto ou criança">' + opcao(i, "tipo", "adulto", p, "Adulto") + opcao(i, "tipo", "crianca", p, "Criança") + '</span>' +
                             '<span class="opcoes" role="group" aria-label="Sexo">' + opcao(i, "sexo", "m", p, "Masculino") + opcao(i, "sexo", "f", p, "Feminino") + '</span>' +
                             '<label class="idade' + (p.tipo === "crianca" ? " visivel" : "") + '">Idade <input data-i="' + i + '" data-c="idade" value="' + esc(p.idade || "") + '" type="number" min="0" max="17" inputmode="numeric" aria-label="Idade"> anos</label>' +
-                            (p.respEm ? '<span class="pelo-link" title="Respondeu pelo link do convite em ' + esc(new Date(p.respEm).toLocaleString("pt-BR")) + '">📩 respondeu pelo link</span>' : "") +
-                        '</div></li>';
+                            (p.por ? '<span class="pelo-link">✍️ ' + esc(nomePor(p.por)) + ' adicionou</span>' : "") +
+                            (p.respEm ? '<span class="pelo-link" title="Respondeu pelo link do convite em ' + esc(new Date(p.respEm).toLocaleString("pt-BR")) + '">📩 ' + (p.respPor ? "respondido por " + esc(p.respPor) + " pelo link" : "respondeu pelo link") + '</span>' : "") +
+                            famBotao(lista, p, i) +
+                        '</div>' + (famAberta && famAberta === p.c ? famCaixa(lista, p, i) : "") + '</li>';
                   }).join("") + '</ol>' +
                   '<div class="resumo-conv"><span id="resumo-conv">' + resumoConv(lista) + '</span>' +
                   '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="b pequeno" data-acao="copiar">Copiar lista</button>' +
@@ -3653,6 +4025,7 @@ body.seq-aberto{ overflow:hidden; }
             }
             p.enviado = true;
             delete p._codigoNovo;
+            marcarFamiliaConvidada(seq.ev, p);
             seq.ultimo = i;
             seq.pos++;
             salvar("Convite de " + String(p.nome).trim().split(" ")[0] + " marcado como enviado ✓");
@@ -3772,6 +4145,7 @@ body.seq-aberto{ overflow:hidden; }
         var ev = atual && evento(atual);
         if (!ev) return;
         var el = e.target, c = el.getAttribute("data-c");
+        if (el.hasAttribute("data-ajuste") || el.hasAttribute("data-ajuste-sab")) return;
         if (el.hasAttribute("data-tempo")) {
             var idM = el.getAttribute("data-id");
             clearTimeout(tempoTimers[idM]);
@@ -3904,6 +4278,15 @@ body.seq-aberto{ overflow:hidden; }
         ev._ini.meses = +e.target.value || null;
         preencherNovo(ev);
     });
+    /* Família: "➕ Cadastrar pessoa nova" mostra o campo do nome */
+    painel.addEventListener("change", function (e) {
+        var el = e.target, k = el && el.getAttribute && el.getAttribute("data-fam-sel");
+        if (!k) return;
+        var box = el.closest(".fam-add"), novo = box && box.querySelector('[data-fam-novo="' + k + '"]');
+        if (!novo) return;
+        novo.classList.toggle("oculto", el.value !== "novo");
+        if (el.value === "novo") novo.querySelector("input").focus();
+    });
     painel.addEventListener("focusin", function (e) {
         var ev = atual && evento(atual);
         if (ev && e.target.getAttribute && e.target.getAttribute("data-c") === "titulo") tituloAoEntrar = ev.titulo;
@@ -3924,6 +4307,13 @@ body.seq-aberto{ overflow:hidden; }
         var ev = atual && evento(atual), el = e.target;
         if (!ev) return;
         if (el.hasAttribute("data-tempo")) { clearTimeout(tempoTimers[el.getAttribute("data-id")]); gravarMinutos(ev, el); return; }
+        if (el.hasAttribute("data-ajuste-sab")) { ajusteSabado = el.checked; return; }
+        if (el.hasAttribute("data-ajuste")) {
+            var iA = +el.getAttribute("data-ajuste"), vA = Math.round(+el.value);
+            if (el.value.trim() === "" || !(vA > 0)) delete ajusteNovo[iA]; else ajusteNovo[iA] = vA;
+            redesenharTarefas();
+            return;
+        }
         if (el.getAttribute("data-c") === "titulo" && tituloAoEntrar !== null) {
             descricaoSegueTitulo(ev, tituloAoEntrar);
             tituloAoEntrar = ev.titulo;
@@ -3950,7 +4340,8 @@ body.seq-aberto{ overflow:hidden; }
             var tf = el.getAttribute("data-tf"), tt = tarefa(ev, el.getAttribute("data-id"));
             if (!tt) return;
             if (tf === "feito") {
-                if (el.checked) tt.feito = true; else delete tt.feito;
+                if (el.checked) { tt.feito = true; if (ehOperador()) tt.feitoPor = EU.uid; else delete tt.feitoPor; }
+                else { delete tt.feito; delete tt.feitoPor; }
                 ultimaConcluida = el.checked ? tt.id : null;
                 clearTimeout(timerConcluida);
                 if (el.checked) timerConcluida = setTimeout(function () { ultimaConcluida = null; var fc = painel.querySelector(".faixa-concluida"); if (fc) fc.remove(); }, 8000);
@@ -3958,6 +4349,15 @@ body.seq-aberto{ overflow:hidden; }
                 var li = el.closest && el.closest(".linha-tarefa");
                 if (li && el.checked && filtroTarefas !== "todas" && filtroTarefas !== "concluidas") { li.classList.add("saindo"); return setTimeout(redesenharTarefas, 350); }
                 return redesenharTarefas();
+            }
+            if (tf !== "t" && ehOperador()) {
+                var errT = horarioProblema(tt, ev);
+                if (errT) {
+                    var antesT = tarefaAntesOp[tt.id];
+                    if (antesT) { tt.dia = antesT.dia; tt.ini = antesT.ini; tt.fim = antesT.fim; }
+                    avisoOperador(errT + " Voltei o horário que estava.");
+                    return redesenharTarefas();
+                }
             }
             if (tf !== "t") tarefaMudou = true;
             return;
@@ -4041,6 +4441,7 @@ body.seq-aberto{ overflow:hidden; }
         if (!nome) return false;
         var p = { nome: nome, whats: String(whats || "").trim() };
         if (de) ["tipo", "sexo", "idade"].forEach(function (x) { if (de[x]) p[x] = de[x]; });   // vem junto de outro evento
+        if (ehOperador()) { p.por = EU.uid; p.c = novoCodigo(); }      // o operador só mexe nos convidados que ele mesmo pôs
         convidados(atual).push(p);
         return true;
     }
@@ -4075,7 +4476,7 @@ body.seq-aberto{ overflow:hidden; }
         if (alvo.hasAttribute("data-zap")) {
             var pz = convidados(ev.id)[+alvo.getAttribute("data-i")], cz = alvo.getAttribute("data-zap");
             if (pz) {
-                if (cz === "enviado") { pz.enviado = true; delete pz._codigoNovo; } else pz[cz] = agora().dia;
+                if (cz === "enviado") { pz.enviado = true; delete pz._codigoNovo; marcarFamiliaConvidada(ev, pz); } else pz[cz] = agora().dia;
                 alvo.classList.add("enviado");
                 alvo.innerHTML = I.whats + "✓ Enviado · Enviar de novo";
                 salvar(String(pz.nome).trim().split(" ")[0] + " marcado(a) como enviado ✓");
@@ -4087,7 +4488,8 @@ body.seq-aberto{ overflow:hidden; }
             if (p && (!p.enviado || p._codigoNovo)) {
                 p.enviado = true;
                 delete p._codigoNovo;
-                atualizarLinha(+alvo.getAttribute("data-i"));
+                marcarFamiliaConvidada(ev, p);
+                convidados(ev.id).forEach(function (q, iq) { if (q.enviado) atualizarLinha(iq); });
                 salvar(true);
             }
             return;
@@ -4098,8 +4500,9 @@ body.seq-aberto{ overflow:hidden; }
             var ic = +alvo.getAttribute("data-i"), pc = convidados(ev.id)[ic], campo = alvo.getAttribute("data-campo"), v = alvo.getAttribute("data-v");
             if (pc[campo] === v) delete pc[campo]; else pc[campo] = v;
             if (pc.tipo !== "crianca") delete pc.idade;
-            atualizarLinha(ic);
             marcarSujo();
+            if (campo === "tipo" && famAberta && famAberta === pc.c) { var yc = window.scrollY; desenhar(); window.scrollTo(0, yc); return; }
+            atualizarLinha(ic);
             if (campo === "tipo" && pc.tipo === "crianca") painel.querySelectorAll(".linha-conv")[ic].querySelector(".idade input").focus();
             return;
         }
@@ -4109,6 +4512,7 @@ body.seq-aberto{ overflow:hidden; }
             var nomesEv = ct.eventos.map(function (id) { var o = evento(id); return "• " + (o ? o.titulo : id); }).join("\n");
             if (confirm("Tirar " + ct.nome + " de todos os eventos?\n\n" + nomesEv + "\n\nIsso só vale depois de Salvar.")) {
                 Object.keys(estado.convidados).forEach(function (id) {
+                    estado.convidados[id].forEach(function (p) { if (chaveNome(p.nome) === k) soltarFamilia(estado.convidados[id], p); });
                     estado.convidados[id] = estado.convidados[id].filter(function (p) { return chaveNome(p.nome) !== k; });
                 });
                 marcarSujo(); desenhar();
@@ -4120,7 +4524,7 @@ body.seq-aberto{ overflow:hidden; }
         if (alvo.hasAttribute("data-remover")) {
             var i = +alvo.getAttribute("data-remover"), lista = convidados(ev.id);
             if (confirm("Remover " + lista[i].nome + " da lista?")) {
-                lista.splice(i, 1); marcarSujo(); desenhar();
+                soltarFamilia(lista, lista[i]); lista.splice(i, 1); marcarSujo(); desenhar();
             }
             return;
         }
@@ -4203,6 +4607,48 @@ body.seq-aberto{ overflow:hidden; }
                 abrirSequencia(ev, "agradecer");
                 break;
 
+            case "ajuste-medido": {
+                var pdM = padraoAtual(ev), iM = +alvo.getAttribute("data-i");
+                var mM = medidoDoPadrao(ev, pdM[iM]);
+                if (mM != null) ajusteNovo[iM] = mM;
+                redesenharTarefas();
+                break;
+            }
+            case "ajuste-todos": {
+                var pdT = padraoAtual(ev);
+                pdT.forEach(function (x, i) { if (x[0] === "Piscina") return; var m = medidoDoPadrao(ev, x); if (m != null) ajusteNovo[i] = m; });
+                redesenharTarefas();
+                break;
+            }
+            case "ajuste-limpar":
+                ajusteNovo = {};
+                redesenharTarefas();
+                break;
+            case "ajuste-guardar": {
+                var pdG = padraoAtual(ev), mud = [];
+                Object.keys(ajusteNovo).forEach(function (i) {
+                    var d0 = duracaoPadrao(pdG[i]), d1 = ajusteNovo[i];
+                    if (d1 != null && d1 > 0 && d1 !== d0) mud.push({ i: +i, nome: pdG[i][1], de: d0, para: d1 });
+                });
+                if (!mud.length) break;
+                if (!confirm("Guardar no padrão " + (ehSabado(ev) ? "do SÁBADO" : "do DOMINGO") + "?\n\n" +
+                    mud.map(function (m) { return "• " + m.nome + ": " + tempoFmt(m.de) + " → " + tempoFmt(m.para); }).join("\n") +
+                    "\n\nVale para os próximos eventos. Este evento não muda.")) break;
+                var novoPd = pdG.map(function (x) { return x.slice(); });
+                mud.forEach(function (m) { novoPd[m.i] = comDuracao(novoPd[m.i], m.para); });
+                guardarPadrao(ev, novoPd);
+                if (!ehSabado(ev) && ajusteSabado && Array.isArray(estado.tarefasPadraoSabado)) {
+                    var porNome = {};
+                    mud.forEach(function (m) { porNome[chaveNome(m.nome)] = m.para; });
+                    estado.tarefasPadraoSabado = estado.tarefasPadraoSabado.map(function (x) { var d = porNome[chaveNome(x[1])]; return d ? comDuracao(x, d) : x; });
+                }
+                ajusteNovo = {};
+                marcarSujo();
+                salvar("✅ Padrão atualizado: " + plural(mud.length, "tarefa", "tarefas") + ". Os próximos eventos já vêm assim.");
+                redesenharTarefas();
+                break;
+            }
+
             case "tempo-info":
                 var idTi = alvo.getAttribute("data-id");
                 if (tempoFechada[idTi]) delete tempoFechada[idTi]; else tempoFechada[idTi] = true;
@@ -4233,6 +4679,7 @@ body.seq-aberto{ overflow:hidden; }
                 }
                 if (ev._ini) ev._ini.cron = false;
                 tCo.feito = true;
+                if (ehOperador()) tCo.feitoPor = EU.uid; else delete tCo.feitoPor;
                 marcarSujo();
                 salvar("✅ " + tCo.t + " concluída");
                 var card = alvo.closest(".tempo-card");
@@ -4324,9 +4771,31 @@ body.seq-aberto{ overflow:hidden; }
                 if (lf[ir] && confirm("Remover " + (lf[ir].nome || "este fornecedor") + "?")) { lf.splice(ir, 1); marcarSujo(); desenhar(); }
                 break;
 
+            case "fam-abrir":
+                var pa = convidados(ev.id)[+alvo.getAttribute("data-i")];
+                if (pa) { garantirCodigo(pa); famAberta = famAberta === pa.c ? null : pa.c; }
+                var yf = window.scrollY; desenhar(); window.scrollTo(0, yf);
+                break;
+
+            case "fam-vincular":
+                famVincular(ev, +alvo.getAttribute("data-i"), alvo.getAttribute("data-k"));
+                break;
+
+            case "fam-tirar":
+                var lt = convidados(ev.id), pt = lt[+alvo.getAttribute("data-i")];
+                if (!pt) break;
+                if (alvo.hasAttribute("data-parc")) { var op = parceiroDe(lt, pt); delete pt.parc; if (op && op.parc === pt.c) delete op.parc; }
+                var rc = alvo.getAttribute("data-resp"), fc = alvo.getAttribute("data-filho");
+                function semVinc(cr, c) { if (cr && Array.isArray(cr.resp)) { cr.resp = cr.resp.filter(function (v) { return v.c !== c; }); if (!cr.resp.length) delete cr.resp; } }
+                if (rc) semVinc(pt, rc);
+                if (fc) semVinc(porCodigo(lt, fc), pt.c);
+                marcarSujo();
+                var yt = window.scrollY; desenhar(); window.scrollTo(0, yt);
+                break;
+
             case "add-conv":
                 var n = document.getElementById("novo-nome"), w = document.getElementById("novo-whats");
-                if (adicionar(n.value, w.value)) { marcarSujo(); desenhar(); document.getElementById("novo-nome").focus(); }
+                if (adicionar(n.value, w.value)) { religarPorNome(ev); marcarSujo(); desenhar(); document.getElementById("novo-nome").focus(); }
                 else n.focus();
                 break;
 
@@ -4345,7 +4814,11 @@ body.seq-aberto{ overflow:hidden; }
                     var c = CONTATOS_ABERTOS[+cb.getAttribute("data-contato")];
                     if (c && adicionar(c.nome, c.whats, c)) qtdC++;
                 });
-                if (qtdC) { marcarSujo(); desenhar(); mostrarBarra(qtdC + (qtdC === 1 ? " convidado adicionado" : " convidados adicionados") + ". Clique em Salvar.", false); }
+                if (qtdC) {
+                    var nf = religarPorNome(ev);
+                    marcarSujo(); desenhar();
+                    mostrarBarra(qtdC + (qtdC === 1 ? " convidado adicionado" : " convidados adicionados") + (nf ? " (a família já veio vinculada, como no outro evento)" : "") + ". Clique em Salvar.", false);
+                }
                 break;
 
             case "add-varios":
@@ -4376,7 +4849,7 @@ body.seq-aberto{ overflow:hidden; }
 
             case "tarefa-desfazer":
                 var td = tarefa(ev, alvo.getAttribute("data-id"));
-                if (td) { delete td.feito; marcarSujo(); }
+                if (td) { delete td.feito; delete td.feitoPor; marcarSujo(); }
                 ultimaConcluida = null;
                 redesenharTarefas();
                 break;
@@ -4392,6 +4865,12 @@ body.seq-aberto{ overflow:hidden; }
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(ntDia)) { document.getElementById("nt-dia").focus(); break; }
                 var nova = { id: "t" + novoCodigo().slice(0, 8), t: nt.value.trim(), g: document.getElementById("nt-g").value, dia: ntDia,
                     ini: document.getElementById("nt-ini").value, fim: document.getElementById("nt-fim").value };
+                if (ehOperador()) {
+                    if (cronograma(ev)._soVer) { avisoOperador("As tarefas deste evento ainda não foram montadas pelo " + NOME_ADMIN + ". Peça para ele abrir a aba Tarefas e salvar primeiro."); break; }
+                    var errOp = horarioProblema(nova, ev);
+                    if (errOp) { avisoOperador(errOp); document.getElementById("nt-ini").focus(); break; }
+                    nova.por = EU.uid;
+                }
                 cronograma(ev).itens.push(nova);
                 cronograma(ev).itens.sort(ordemTarefa);
                 marcarSujo();
@@ -4546,9 +5025,195 @@ body.seq-aberto{ overflow:hidden; }
         }
     });
 
+    /* ---------------- Operador(a): o que pode mexer ----------------
+       Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
+       Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir)$/;
+    var CAMPOS_LIVRES = /^(nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento)$/;
+    function permitido(el) {
+        if (!ehOperador()) return true;
+        var ev = atual && evento(atual);
+        if (el.hasAttribute("data-abrir") || el.hasAttribute("data-aba") || el.hasAttribute("data-filtro") || el.hasAttribute("data-base") || el.hasAttribute("data-contato")) return true;
+        if (CAMPOS_LIVRES.test(el.id || "") || el.hasAttribute("data-tempo")) return true;   // cronômetro do modo tempo: só anota minutos
+        var acao = el.getAttribute("data-acao");
+        if (acao === "tarefa-desfazer") { var td = ev && tarefa(ev, el.getAttribute("data-id")); return !!td && (td.feitoPor === EU.uid || minha(td)); }
+        if (acao) return ACOES_LIVRES.test(acao);
+        if (el.hasAttribute("data-tf")) {
+            var t = ev && tarefa(ev, el.getAttribute("data-id"));
+            if (!t) return false;
+            if (el.getAttribute("data-tf") === "feito") return !t.feito || t.feitoPor === EU.uid || minha(t);
+            return minha(t) && !t.pis;
+        }
+        if (el.hasAttribute("data-remover") || el.hasAttribute("data-esquecer")) return false;
+        if (el.hasAttribute("data-i") && (el.hasAttribute("data-c") || el.hasAttribute("data-m") || el.hasAttribute("data-campo") || el.hasAttribute("data-zap") || el.hasAttribute("data-grp") || el.classList.contains("convite"))) {
+            return !!ev && minha(convidados(ev.id)[+el.getAttribute("data-i")]);
+        }
+        if (el.tagName === "A") return !el.classList.contains("convite");
+        if (el.tagName === "SUMMARY") return true;
+        return false;      // qualquer outro botão ou campo: só o administrador
+    }
+    function travarOperador() {
+        if (!ehOperador()) return;
+        painel.querySelectorAll("input, select, textarea, button").forEach(function (el) {
+            if (el.hasAttribute("data-op-trava") || permitido(el)) return;
+            el.disabled = true;
+            el.setAttribute("data-op-trava", "");
+            el.title = "🔒 Só o " + NOME_ADMIN + " muda isto";
+        });
+        painel.querySelectorAll("a.convite").forEach(function (el) { if (!permitido(el)) el.classList.add("op-trava"); });
+    }
+    function avisoOperador(texto) { mostrarBarra(texto, true); document.getElementById("barra").classList.add("visivel"); }
+    /* Clique em algo que não pode: não faz nada e explica */
+    painel.addEventListener("click", function (e) {
+        if (!ehOperador()) return;
+        var alvo = e.target.closest("[data-abrir],[data-acao],[data-aba],[data-remover],[data-esquecer],[data-campo],[data-filtro],[data-base],[data-zap],.convite,button");
+        if (!alvo || permitido(alvo)) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        avisoOperador("🔒 Isso só o " + NOME_ADMIN + " pode mudar. Você pode adicionar convidados e tarefas e marcar tarefas como feitas.");
+    }, true);
+    new MutationObserver(function () { travarOperador(); }).observe(painel, { childList: true, subtree: true });
+
+    /* Horário ocupado: a tarefa do operador não pode cair no horário de outra tarefa (de qualquer evento) */
+    var tarefaAntesOp = {};
+    painel.addEventListener("focusin", function (e) {
+        var el = e.target, ev = atual && evento(atual);
+        if (!ev || !el.hasAttribute || !el.hasAttribute("data-tf")) return;
+        var t = tarefa(ev, el.getAttribute("data-id"));
+        if (t) tarefaAntesOp[t.id] = { dia: t.dia, ini: t.ini, fim: t.fim };
+    });
+    function horarioProblema(t, ev) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(t.dia || "")) return "Escolha o dia da tarefa.";
+        if (minutos(t.ini) == null || minutos(t.fim) == null) return "Coloque a hora de começar e a hora de terminar da tarefa.";
+        if (minutos(t.fim) <= minutos(t.ini)) return "A tarefa termina antes de começar. Confira os horários.";
+        var nomes = {};
+        estado.eventos.forEach(function (e) { nomes[e.id] = e.titulo; });
+        var ids = Object.keys(estado.tarefas);
+        for (var i = 0; i < ids.length; i++) {
+            var c = estado.tarefas[ids[i]], itens = c && Array.isArray(c.itens) && !c._soVer ? c.itens : [];
+            for (var j = 0; j < itens.length; j++) {
+                var o = itens[j];
+                if (o === t || o.id === t.id || o.dia !== t.dia || minutos(o.ini) == null) continue;
+                var a = faixa(t), b = faixa(o);
+                if (a.i < b.f && b.i < a.f) return "⛔ Horário ocupado: já existe a tarefa \"" + o.t + "\"" + (ids[i] !== ev.id ? " (evento " + (nomes[ids[i]] || ids[i]) + ")" : "") +
+                    " em " + diaCurto(o.dia) + " das " + o.ini + (o.fim ? " às " + o.fim : "") + ". Escolha outro dia ou horário.";
+            }
+        }
+        return "";
+    }
+
+    /* Operador salvou: o servidor só guardou o que pode; o painel mostra o que ficou salvo */
+    function recarregarOperador() {
+        if (!ehOperador()) return;
+        fetch("/api/admin/dados", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+            if (!d || sujo) return;
+            estado.eventos = d.eventos || estado.eventos; estado.convidados = d.convidados || {}; estado.tarefas = d.tarefas || {};
+            estado.fornecedores = d.fornecedores || {}; estado.versao = d.versao || "";
+            separarRefriCarne(); incluirSelecionarConvidados();
+            var y = window.scrollY; desenhar(); window.scrollTo(0, y);
+        }).catch(function () {});
+    }
+
+    /* Administrador: um operador salvou depois que o painel abriu. Traz os convidados e tarefas que ele pôs
+       e as marcas de feita dele, sem perder o que o administrador mudou aqui; depois salva de novo. */
+    function juntarOperador() {
+        return fetch("/api/admin/dados", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+            Object.keys(d.convidados || {}).forEach(function (id) {
+                if (!evento(id)) return;
+                var meus = convidados(id);
+                d.convidados[id].forEach(function (p) {
+                    if (!p.por || !p.c) return;
+                    var i = -1;
+                    meus.forEach(function (x, k) { if (x.c === p.c) i = k; });
+                    if (i < 0) meus.push(p); else meus[i] = p;
+                });
+            });
+            Object.keys(d.tarefas || {}).forEach(function (id) {
+                var c = estado.tarefas[id], s = d.tarefas[id];
+                if (!evento(id) || !s || !Array.isArray(s.itens)) return;
+                if (!c) { estado.tarefas[id] = s; return; }
+                s.itens.forEach(function (t) {
+                    var l = c.itens.filter(function (x) { return x.id === t.id; })[0];
+                    if (t.por) { if (!l) c.itens.push(t); else c.itens[c.itens.indexOf(l)] = t; return; }
+                    if (!l) return;
+                    if (t.feito && t.feitoPor && !l.feito) { l.feito = true; l.feitoPor = t.feitoPor; }
+                    if (!t.feito && l.feito && l.feitoPor && l.feitoPor !== "") { delete l.feito; delete l.feitoPor; }
+                });
+                c.itens.sort(ordemTarefa);
+            });
+            PESSOAS = d.pessoas || PESSOAS;
+            estado.versao = d.versao || "";
+            var y = window.scrollY; desenhar(); window.scrollTo(0, y);
+        });
+    }
+
+    /* ---------------- 👤 Acessos (só o administrador) ---------------- */
+    var ACESSOS = null, acessosMsg = "";
+    function abrirAcessos() {
+        telaAcessos = true; desenhar(); window.scrollTo(0, 0);
+        fetch("/api/admin/usuarios", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })
+            .then(function (d) { ACESSOS = d.usuarios || []; if (telaAcessos) desenhar(); }).catch(function () {});
+    }
+    function acessosHTML() {
+        var lista = ACESSOS === null ? '<p>Carregando…</p>' : !ACESSOS.length ? '<p class="nota-info">Ninguém tem acesso de operador ainda.</p>' :
+            '<ul class="lista-acessos">' + ACESSOS.map(function (u) {
+                return '<li><span><b>' + esc(u.nome) + '</b><small>Usuário: <code>' + esc(u.id) + '</code> · operador(a)</small></span>' +
+                    '<button class="b pequeno" data-acesso-senha="' + esc(u.id) + '" data-nome="' + esc(u.nome) + '">🔑 Trocar a senha</button>' +
+                    '<button class="b pequeno perigo" data-acesso-tirar="' + esc(u.id) + '" data-nome="' + esc(u.nome) + '">Tirar o acesso</button></li>';
+            }).join("") + '</ul>';
+        return '<section class="caixa acessos" style="grid-column:1 / -1">' +
+            '<div class="editor-topo"><h2>👤 Acessos ao site</h2><div class="acoes"><button class="b pequeno" data-acesso-voltar>← Voltar aos eventos</button></div></div>' +
+            '<p>Você (<b>' + esc(NOME_ADMIN) + '</b>) é o <b>administrador</b>: pode tudo. Quem você cadastrar aqui entra como <b>operador(a)</b>:</p>' +
+            '<ul class="regras-op"><li>✅ vê tudo: eventos, convidados, compras, tarefas, fornecedores e a piscina;</li>' +
+                '<li>✅ adiciona convidados e tarefas, e marca tarefas como feitas;</li>' +
+                '<li>✅ só muda ou corrige o que ela mesma criou;</li>' +
+                '<li>⛔ não remove nada, não muda as tarefas do padrão nem as suas (nome, dia e horário);</li>' +
+                '<li>⛔ não consegue criar tarefa em dia e horário que já tem outra tarefa: o site avisa e não deixa.</li></ul>' +
+            '<div class="subtitulo-resp">Pessoas com acesso de operador</div>' + lista +
+            '<div class="subtitulo-resp">Cadastrar uma pessoa</div>' +
+            '<div class="add-acesso"><input id="ac-nome" placeholder="Nome (ex.: Nayane)" autocomplete="off">' +
+                '<input id="ac-senha" type="text" placeholder="Senha dela (pelo menos 6)" autocomplete="off" autocapitalize="none">' +
+                '<button class="b cheio" data-acesso-criar>Cadastrar</button></div>' +
+            '<p class="nota-info">O usuário dela é o nome em letras minúsculas, sem acento (ex.: Nayane → <code>nayane</code>). ' +
+                'Ela entra pelo botão <b>Entrar</b> no menu do site. Trocar a senha ou tirar o acesso desconecta ela na hora, em todos os aparelhos.</p>' +
+            '<p class="erro-senha" id="ac-msg">' + esc(acessosMsg) + '</p></section>';
+    }
+    function salvarAcesso(nome, senha) {
+        acessosMsg = "Salvando…"; desenhar();
+        return fetch("/api/admin/usuarios", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nome: nome, senha: senha }) })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (d.erro) { acessosMsg = d.erro; return desenhar(); }
+                ACESSOS = d.usuarios; acessosMsg = "";
+                d.usuarios.forEach(function (u) { PESSOAS[u.id] = u.nome; });
+                desenhar();
+                mostrarBarra(d.novo ? "✅ " + nome + " cadastrada(o) como operador(a)." : "✅ Senha de " + nome + " trocada.", false);
+            })
+            .catch(function () { acessosMsg = "Sem conexão. Tente de novo."; desenhar(); });
+    }
+    painel.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-acesso-voltar],[data-acesso-criar],[data-acesso-senha],[data-acesso-tirar]");
+        if (!b) return;
+        if (b.hasAttribute("data-acesso-voltar")) { telaAcessos = false; acessosMsg = ""; return desenhar(); }
+        if (b.hasAttribute("data-acesso-criar")) {
+            var n = document.getElementById("ac-nome").value.trim(), s = document.getElementById("ac-senha").value;
+            if (!n) return document.getElementById("ac-nome").focus();
+            return salvarAcesso(n, s);
+        }
+        if (b.hasAttribute("data-acesso-senha")) {
+            var nova = prompt("Nova senha de " + b.getAttribute("data-nome") + " (pelo menos 6 letras ou números):");
+            if (nova) salvarAcesso(b.getAttribute("data-nome"), nova);
+            return;
+        }
+        if (b.hasAttribute("data-acesso-tirar")) {
+            if (!confirm("Tirar o acesso de " + b.getAttribute("data-nome") + "? Ela sai do site na hora, em todos os aparelhos.")) return;
+            fetch("/api/admin/usuarios?id=" + encodeURIComponent(b.getAttribute("data-acesso-tirar")), { method: "DELETE", credentials: "same-origin" })
+                .then(function (r) { return r.json(); }).then(function (d) { if (d.usuarios) ACESSOS = d.usuarios; desenhar(); });
+        }
+    });
+
     /* ---------------- Salvar ---------------- */
 
-    var salvando = false, salvarDeNovo = null;
+    var salvando = false, salvarDeNovo = null, silencioso_juntou = false;
     function salvar(silencioso) {
         /* Se já está salvando (ex.: convites em sequência), salva de novo logo depois */
         if (salvando) { if (silencioso) salvarDeNovo = silencioso; return; }
@@ -4572,20 +5237,31 @@ body.seq-aberto{ overflow:hidden; }
                     if (/^\d{4}-\d{2}-\d{2}$/.test(p.cobrado || "")) o.cobrado = p.cobrado;
                     if (/^\d{4}-\d{2}-\d{2}$/.test(p.agradecido || "")) o.agradecido = p.agradecido;
                     if (/^\d{4}-\d{2}-\d{2}$/.test(p.lembrado || "")) o.lembrado = p.lembrado;
+                    if (/^[a-z0-9-]{1,40}$/.test(p.por || "")) o.por = p.por;
                     if (p.tipo === "adulto" || p.tipo === "crianca") o.tipo = p.tipo;
                     if (p.sexo === "m" || p.sexo === "f") o.sexo = p.sexo;
                     var id = parseInt(p.idade, 10);
                     if (o.tipo === "crianca" && id >= 0 && id < 18) o.idade = id;
+                    /* Família: esposo(a)/parceiro(a) e responsáveis (só códigos de quem está na lista) */
+                    if (p.parc) o.parc = p.parc;
+                    if (Array.isArray(p.resp)) o.resp = p.resp.filter(function (v) { return v && v.c && /^(pai|mae|outro)$/.test(v.t); }).map(function (v) { return { c: v.c, t: v.t }; });
+                    if (p.respPor && p.respEm) o.respPor = String(p.respPor);
                     return o; });
+            var codigos = {};
+            l.forEach(function (o) { if (o.c) codigos[o.c] = true; });
+            l.forEach(function (o) {
+                if (o.parc && (!codigos[o.parc] || o.parc === o.c)) delete o.parc;
+                if (o.resp) { o.resp = o.resp.filter(function (v) { return codigos[v.c] && v.c !== o.c; }); if (!o.resp.length) delete o.resp; }
+            });
             if (l.length) conv[ev.id] = l;
         });
         var eventos = estado.eventos.map(function (ev) { var o = copia(ev); delete o._novo; delete o._ini; return limpo(o); });
         var tarefas = {};
         estado.eventos.forEach(function (ev) {
             var c = estado.tarefas[ev.id];
-            if (!c) return;
+            if (!c || c._soVer) return;
             tarefas[ev.id] = { base: c.base || ev.data, itens: c.itens.filter(function (t) { return String(t.t || "").trim() && /^\d{4}-\d{2}-\d{2}$/.test(t.dia || ""); })
-                .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
+                .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.por) o.por = String(t.por); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
             if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = c.tem;
         });
 
@@ -4617,8 +5293,10 @@ body.seq-aberto{ overflow:hidden; }
         })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); })
         .then(function (d) {
+            if (d._status === 409 && d.codigo === "conflito-operador" && !silencioso_juntou) return juntarOperador().then(function () { salvando = false; silencioso_juntou = true; salvar(silencioso); silencioso_juntou = false; return "junto"; });
             if (d._status !== 200) throw new Error(d.erro || "Erro " + d._status);
             estado.versao = d.versao;
+            if (d.recarregar || d.nada) recarregarOperador();
             estado.eventos.forEach(function (ev) { delete ev._novo; delete ev._ini; });
             sujo = false;
             mostrarBarra(typeof silencioso === "string" ? silencioso : silencioso ? "Convite marcado como enviado ✓" : "Tudo salvo ✓ O site atualiza em até 1 minuto.", false);
@@ -4627,7 +5305,8 @@ body.seq-aberto{ overflow:hidden; }
         .catch(function (err) {
             mostrarBarra("Não salvou: " + err.message, true);
         })
-        .then(function () {
+        .then(function (x) {
+            if (x === "junto") return;
             salvando = false; botao.disabled = false;
             if (salvarDeNovo) { var s = salvarDeNovo; salvarDeNovo = null; salvar(s); }
         });
