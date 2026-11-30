@@ -68,6 +68,8 @@ header.hero p{margin:0;opacity:.92;max-width:620px}
 .item .obs{margin:6px 0 0;color:var(--muted);font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .item .ed{flex:none;border:0;background:none;font-size:18px;cursor:pointer;padding:2px 4px;border-radius:8px;color:var(--ink)}
 .item .ed:hover{background:var(--brand-soft)}
+.item .ed.trava{cursor:default;opacity:.55;font-size:15px}
+.item .ed.trava:hover{background:none}
 .item.feito .oque{text-decoration:line-through;color:var(--muted)}
 details.feitos{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 details.feitos summary{cursor:pointer;padding:14px 16px;font-weight:700}
@@ -194,7 +196,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
 
 <script>
 (function () {
-  var itens = [], papel = "admin", filtro = "", editando = null;
+  var itens = [], papel = "admin", eu = "admin", filtro = "", editando = null;
+  /* Igual ao OPERADOR_MARCA_TODOS de functions/api/manutencao.js */
+  var OPERADOR_MARCA_TODOS = true;
+  function meu(x) { return papel === "admin" || (eu && x.criadoPor === eu); }
   var $ = function (id) { return document.getElementById(id); };
 
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -214,13 +219,14 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var det = "";
     if (x.urgente && !x.feito) det += '<span class="tag t-urg">⚠️ Urgente</span>';
     if (x.comprar && !x.feito) det += '<span class="tag t-comp">🛒 Comprar: ' + esc(x.comprar) + "</span>";
+    if (x.criadoPor && x.criadoPor !== "admin" && x.autor) det += '<span class="tag t-loc">✍️ ' + esc(x.autor) + "</span>";
     if (x.feito) det += '<span class="tag t-loc">' + esc(x.local) + '</span><span class="tag t-ok">Feito ' + esc(dataBR(x.feitoEm)) + (x.quem ? " · " + esc(x.quem) : "") + "</span>";
     return '<div class="item' + (x.urgente ? " urgente" : "") + (x.feito ? " feito" : "") + '">' +
-      '<input type="checkbox" data-feito="' + esc(x.id) + '"' + (x.feito ? " checked" : "") + ' aria-label="Marcar como feito: ' + esc(x.oque) + '">' +
+      '<input type="checkbox" data-feito="' + esc(x.id) + '"' + (x.feito ? " checked" : "") + (!meu(x) && !OPERADOR_MARCA_TODOS ? ' disabled title="Só o Farley marca este serviço"' : "") + ' aria-label="Marcar como feito: ' + esc(x.oque) + '">' +
       '<div class="txt"><div class="oque">' + esc(x.oque) + "</div>" +
       (det ? '<div class="det">' + det + "</div>" : "") +
       (x.obs ? '<p class="obs">' + esc(x.obs) + "</p>" : "") + "</div>" +
-      (papel === "admin" ? '<button class="ed" type="button" data-editar="' + esc(x.id) + '" aria-label="Editar" title="Editar">✏️</button>' : "") +
+      (meu(x) ? '<button class="ed" type="button" data-editar="' + esc(x.id) + '" aria-label="Editar" title="Editar">✏️</button>' : '<span class="ed trava" title="Serviço do Farley: só ele muda ou apaga">🔒</span>') +
       "</div>";
   }
 
@@ -259,6 +265,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (r.status === 401) { location.reload(); throw new Error("login"); }
     if (Array.isArray(d.itens)) itens = d.itens;
     if (d.papel) papel = d.papel;
+    if (d.eu !== undefined) eu = d.eu;
     if (!r.ok) throw new Error(d.erro || "Não deu certo. Tente de novo.");
     return d;
   }
