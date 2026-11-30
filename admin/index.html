@@ -296,6 +296,7 @@ body.seq-aberto{ overflow:hidden; }
 .item-compra ul{ list-style:none; margin:8px 0 0; padding:0; }
 .item-compra li{ padding:5px 0; border-top:1px dashed var(--borda); font-size:15px; display:flex; justify-content:space-between; gap:10px; }
 .item-compra li b{ color:var(--marinho); white-space:nowrap; }
+.item-compra .laranja{ margin-top:6px; font-size:15px; }
 .item-compra .conta{ margin-top:8px; font-size:13px; color:var(--texto-claro); }
 .marcas-compras{ display:flex; gap:8px; flex-wrap:wrap; }
 .marcas-compras label{ display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--borda); border-radius:999px; padding:5px 12px; font-size:14px; cursor:pointer; background:var(--branco); color:var(--texto-claro); }
@@ -326,6 +327,9 @@ body.seq-aberto{ overflow:hidden; }
 .aviso-cel ol{ margin:10px 0 8px 20px; padding:0; line-height:1.6; }
 .aviso-cel code{ display:inline-block; background:#fff; border:1px solid #BAE6FD; border-radius:6px; padding:2px 6px; font-size:13px; word-break:break-all; }
 .aviso-cel .acoes{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:6px; }
+.passos-aviso{ margin:6px 0 10px 20px; padding:0; line-height:1.6; }
+.passos-aviso code{ display:inline-block; background:#fff; border:1px solid #BAE6FD; border-radius:6px; padding:2px 6px; font-size:13px; word-break:break-all; }
+.st-aviso-tarefa{ font-size:13px; color:var(--texto-claro); }
 .aviso-cel .st{ font-size:13px; color:var(--texto-claro); }
 .add-tarefa{ display:grid; grid-template-columns:1.6fr 150px 105px 105px 160px auto; gap:8px; align-items:center;
     background:var(--fundo-suave); border:1px solid var(--borda); border-radius:12px; padding:12px; margin-top:14px; }
@@ -1025,6 +1029,7 @@ body.seq-aberto{ overflow:hidden; }
         estado.tarefasPadrao = Array.isArray(d.tarefasPadrao) ? d.tarefasPadrao : null;
         estado.tarefasPadraoSabado = Array.isArray(d.tarefasPadraoSabado) ? d.tarefasPadraoSabado : null;
         incluirSelecionarConvidados();
+        incluirNotificacaoNoPadrao();
         estado.versao = d.versao || "";
         var novas = aplicarRespostas(d.respostas || {});
         window.EVENTOS = estado.eventos;
@@ -1222,6 +1227,7 @@ body.seq-aberto{ overflow:hidden; }
         cadeirasPorMesa: 4,
         coposDesc: 4, coposDescAlm: 5,
         guardanapos: 5, guardanaposAlm: 8,
+        laranjaKgPorLitro: 2,                                    // kg de laranja pera rio para 1 litro de suco (média)
         gelo: 2,                                                 // kg por pessoa (bebida gelada e caixa térmica no calor)
         pessoasPorPapelToalha: 10,                               // 1 rolo de papel-toalha a cada 10 pessoas
         reservaDesc: 0.2,                                        // 20% a mais de talher descartável (cai, quebra)
@@ -1303,7 +1309,7 @@ body.seq-aberto{ overflow:hidden; }
         return {
             comem: comem, bebem: bebem, B: B, pratinhosPorPessoa: pratinhosPorPessoa,
             refriMl: refri, refriGarrafas: Math.ceil(refri / 2000),
-            sucoMl: suco, sucoLitros: Math.ceil(suco / 1000),
+            sucoMl: suco, sucoLitros: Math.ceil(suco / 1000), laranjaKg: Math.ceil(Math.ceil(suco / 1000) * R.laranjaKgPorLitro),
             salgados: salgados, salgadosEncomenda: Math.ceil(salgados / 50) * 50,
             almocoG: almoco, almocoKg: Math.ceil(almoco / 500) / 2,
             carneG: carne, carneKg: carneKg, carvaoKg: carvaoKg, carvaoSacos: Math.ceil(carvaoKg / R.sacoCarvao),
@@ -1389,8 +1395,9 @@ body.seq-aberto{ overflow:hidden; }
             (tem.refri ? '<div class="item-compra"><h3>🥤 Refrigerante</h3><div class="qtd">' + c.refriGarrafas + ' <small>' + (c.refriGarrafas === 1 ? "garrafa" : "garrafas") + ' de 2 litros</small></div>' +
                 '<p class="conta">' + litros(c.refriMl) + ' no total: ' + B.refri.adulto + ' ml por adulto e ' + B.refri.grande + ' ml por criança de 6 anos ou mais' + (dosDois ? ' (o resto é suco)' : ' (só refri na festa)') + sAlm + '.</p></div>' : '') +
             (tem.suco ? '<div class="item-compra"><h3>🧃 Suco</h3><div class="qtd">' + c.sucoLitros + ' <small>' + (c.sucoLitros === 1 ? "litro" : "litros") + '</small></div>' +
+                '<p class="laranja">🍊 Laranja para o suco: <b>' + fmt(c.laranjaKg) + ' kg</b> de laranja pera rio</p>' +
                 '<p class="conta">' + litros(c.sucoMl) + ' no total: ' + (B.suco.adulto === B.suco.grande ? B.suco.adulto + ' ml por adulto e criança de 6+' : B.suco.adulto + ' ml por adulto, ' + B.suco.grande + ' ml por criança de 6+') +
-                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '.</p></div>' : '') +
+                    ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. Laranja: média de ' + R.laranjaKgPorLitro + ' kg de laranja pera rio por litro de suco, arredondado para cima.</p></div>' : '') +
             (alm ? '<div class="item-compra"><h3>🍛 Almoço</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
                 '<p class="conta">' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo (arroz, feijão, carne, salada...). Arredondado para cima em meio quilo.</p></div>' : '') +
             (tem.churrasco ? '<div class="item-compra"><h3>🍖 Churrasco</h3><div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' +
@@ -1461,7 +1468,7 @@ body.seq-aberto{ overflow:hidden; }
             plural(lista.length, "pessoa", "pessoas") + (baseCompras === "vai" ? " confirmadas" : " (confirmados + quem não respondeu)") + ": " +
             g.adulto + " adultos, " + g.grande + " crianças 6+, " + g.pequena + " crianças de 1 a 5, " + g.bebe + " bebês\n\n" +
             (tem.refri ? "🥤 Refrigerante: " + c.refriGarrafas + " garrafas de 2 L\n" : "") +
-            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L\n" : "") +
+            (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)\n" : "") +
             (alm ? "🍛 Almoço: " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
             (tem.churrasco ? "🍖 Carne: " + fmt(c.carneKg) + " kg • Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
             (tem.bolo ? "🎂 Bolo: " + fmt(c.boloKg) + " kg (" + c.fatias + " fatias)\n" : "") +
@@ -1484,6 +1491,7 @@ body.seq-aberto{ overflow:hidden; }
     /* Cronograma padrão: [grupo, tarefa, dias em relação ao evento (-1 = véspera, 0 = dia da festa), início, fim].
        Com número no lugar do horário: início = minutos antes (-) do horário do evento e fim = duração em minutos. */
     var TAREFAS_PADRAO = [
+        ["Planejamento", "Criar notificação do evento", -30, "18:30", "19:00"],
         ["Planejamento", "Definir data, horário e local", -30, "19:00", "20:00"],
         ["Planejamento", "Definir tema", -30, "20:00", "21:00"],
         ["Convites", "Fazer novo convite", -28, "20:00", "21:30"],
@@ -1780,6 +1788,17 @@ body.seq-aberto{ overflow:hidden; }
         }
     }
 
+    /* "Criar notificação do evento" entra só nos PADRÕES guardados (domingo e sábado), como primeira tarefa.
+       Os eventos que já existem NÃO ganham a tarefa (o Farley pediu: vale só para os próximos eventos). */
+    function incluirNotificacaoNoPadrao() {
+        var nome = "Criar notificação do evento", re = /notificacao/;
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (!Array.isArray(pd) || pd.some(function (x) { return re.test(chaveNome(x[1])); })) return;
+            var dia = pd.reduce(function (m, x) { return typeof x[2] === "number" && x[2] < m ? x[2] : m; }, -30);
+            pd.unshift(["Planejamento", nome, dia, "18:30", "19:00"]);
+        });
+    }
+
     /* Uma tarefa do evento no padrão: cada tarefa lembra de qual tarefa do padrão nasceu (t.p, o nome dela no padrão),
        mesmo que o nome, o dia ou o horário tenham mudado neste evento. */
     function indicePadrao(ev, t) {
@@ -1887,8 +1906,7 @@ body.seq-aberto{ overflow:hidden; }
     }
     function avisoCelStatus(t) {
         avisoCelSt = t;
-        var el = document.querySelector("#aviso-cel .st");
-        if (el) el.textContent = t;
+        document.querySelectorAll("#aviso-cel .st, .st-aviso-tarefa").forEach(function (el) { el.textContent = t; });
     }
     async function avisoCelTeste() {
         avisoCelStatus("Enviando…");
@@ -2735,10 +2753,26 @@ body.seq-aberto{ overflow:hidden; }
             (temAlmoco(ev) ? "🍖 Não esqueça: o almoço é *churrasco americano*, traga a sua carne e a sua bebida para partilhar!\n" : "") +
             "\nTodos os detalhes e a previsão do tempo:\n" + linkEvento(ev, p) + "\n\nTe espero lá! 🎉";
     }
+    /* Pedido de confirmação: só fala do que vai ter na festa (caixinhas "Vai ter na festa" em Compras).
+       Só bolo = "decido o tamanho do bolo"; com doces = "a quantidade de docinhos" etc. Cadeiras sempre entram. */
+    function oQueDependeDaResposta(ev) {
+        var tem = itensCompras(ev), it = [], qtd = [];
+        var junta = function (l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l[0]; };
+        if (tem.bolo) it.push("o tamanho do bolo");
+        if (tem.salgados) qtd.push("salgadinhos");
+        if (tem.doces) qtd.push("docinhos");
+        if (tem.almoco) qtd.push("comida do almoço");
+        if (tem.refri || tem.suco) qtd.push("bebida");
+        if (qtd.length) it.push("a quantidade de " + junta(qtd));
+        if (tem.personalizados) it.push("quantos personalizados encomendar");
+        if (tem.lembrancinhas) it.push("quantas lembrancinhas encomendar");
+        it.push("quantas cadeiras arrumar");
+        return "decido " + junta(it);
+    }
     function textoCobranca(ev, p) {
         return "Oi, " + primeiroNome(p) + "! Tudo bem? 😊\n" +
             "Estou fechando os preparativos da *" + ev.titulo + "* (" + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + ") e ainda não recebi a sua confirmação.\n\n" +
-            "Sua resposta é muito importante: é com ela que eu calculo comida, bebida, bolo, cadeiras e lembrancinhas, para não faltar nada para ninguém (e não sobrar também). 🙏\n\n" +
+            "Sua resposta é muito importante: é com ela que eu " + oQueDependeDaResposta(ev) + ", para não faltar nada para ninguém (e não sobrar também). 🙏\n\n" +
             "👉 É só tocar em *Vou* ou *Não vou* neste link (leva 5 segundos):\n" + linkEvento(ev, p) + "\n\nObrigado! Conto com você. 💙";
     }
     /* Agradecimento: com p = individual (nome e link do convidado); sem p = para o grupo */
@@ -2880,7 +2914,7 @@ body.seq-aberto{ overflow:hidden; }
         var c = cc.c, tem = cc.tem, alm = tem.almoco, l = [];
         function add(cond, rot, val) { if (cond) l.push([rot, val]); }
         var refri = function () { add(tem.refri, "🥤 Refrigerante", plural(c.refriGarrafas, "garrafa", "garrafas") + " de 2 L"); };
-        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros")); };
+        var suco = function () { add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros") + " (🍊 " + fmt(c.laranjaKg) + " kg de laranja pera rio)"); };
         var carne = function () { add(tem.churrasco, "🥩 Carne para o churrasco", fmt(c.carneKg) + " kg"); };
         var carvao = function () { add(tem.churrasco, "🔥 Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + REGRAS.sacoCarvao + " kg)"); };
         var gelo = function () { add(true, "🧊 Gelo", fmt(c.geloKg) + " kg (" + plural(c.geloSacos, "saco", "sacos") + " de 5 kg)"); };
@@ -2966,8 +3000,27 @@ body.seq-aberto{ overflow:hidden; }
         }
         var lista = convidados(ev.id).filter(function (p) { return String(p.nome || "").trim(); });
 
+        /* ---- Criar notificação do evento: passo a passo do aviso no celular + botão de teste ---- */
+        if (/notificacao/.test(k)) {
+            var avOn = AVISO_CEL && AVISO_CEL.avisos;
+            botao = "🔔 Ver o passo a passo e testar"; resumo = !AVISO_CEL ? "Aviso no celular" : "Aviso no celular: " + (avOn ? "ligado" : "desligado");
+            partes.push('<p class="nota-info">Com o aviso ligado, o celular avisa na hora de <b>cada tarefa deste evento</b>, mesmo com o painel fechado. ' +
+                    'Se o celular já recebe os avisos (de outro evento), é só tocar em <b>📲 Mandar aviso de teste</b>, conferir que chegou e marcar esta tarefa como feita.</p>' +
+                '<div class="subtitulo-info">Passo a passo (só na primeira vez)</div>' +
+                '<ol class="passos-aviso">' +
+                    '<li>Instale o app gratuito <b>ntfy</b> no celular (Play Store ou App Store). Não precisa criar conta. Ele é o mesmo da piscina e da loja.</li>' +
+                    '<li>No app, toque em <b>+</b> e cole o tópico ' + (AVISO_CEL ? '<code>' + esc(AVISO_CEL.topico) + '</code> <button class="b pequeno" data-acao="aviso-cel-copiar">📋 Copiar</button>' : '(carregando…)') +
+                        '. Depois toque em <b>Inscrever</b>.</li>' +
+                    '<li>Volte aqui e toque em <b>📲 Mandar aviso de teste</b>. O aviso deve chegar na hora.</li>' +
+                    '<li>No iPhone, para o aviso aparecer mesmo no Foco: <b>Ajustes</b> → <b>Notificações</b> → <b>ntfy</b> → ligue <b>Notificações Sensíveis ao Tempo</b>.</li>' +
+                    '<li>Chegou? Marque esta tarefa como feita.</li></ol>' +
+                '<div class="acoes-info"><button class="b cheio pequeno" data-acao="aviso-cel-teste">📲 Mandar aviso de teste</button>' +
+                    (AVISO_CEL ? '<label class="check"><input type="checkbox" data-avisocel="ligar"' + (avOn ? " checked" : "") + '> Avisos ligados</label>' : '') +
+                    '<span class="st-aviso-tarefa" role="status">' + esc(avisoCelSt) + '</span></div>' +
+                (AVISO_CEL && !avOn ? '<p class="nota-info">⚠️ Os avisos estão <b>desligados</b>: marque <b>Avisos ligados</b> acima para eles chegarem.</p>' : ''));
+        }
         /* ---- O evento: tema, data/local, convite ---- */
-        if (/\btema\b/.test(k)) {
+        else if (/\btema\b/.test(k)) {
             var tm = EV.tema(ev), cor = ev.cores || {};
             var corI = function (c, rot) { return '<label>' + rot + '<input type="color" data-cor="' + c + '" value="' + esc(cor[c] || tm[c]) + '"></label>'; };
             botao = "🎨 Escolher o tema"; resumo = "Tema: " + (window.TEMAS[ev.tema] || window.TEMAS.padrao).emoji + " " + tm.nome;
