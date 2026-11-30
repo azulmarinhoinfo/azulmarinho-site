@@ -162,6 +162,8 @@ export async function onRequestPut(context) {
         if (m.erro) return json({ erro: m.erro, codigo: m.codigo || "operador" }, 403);
         if (!m.mudou) return json({ ok: true, versao: atual, nada: true });
         var vo = Date.now().toString(36);
+        /* Guarda a versão do administrador de antes (para o painel dele juntar as novidades sozinho) */
+        if (!(await p.kv.get("versaoAdmin")) && atual) await p.kv.put("versaoAdmin", atual);
         await p.kv.put("convidados", JSON.stringify(m.convidados));
         await p.kv.put("tarefas", JSON.stringify(m.tarefas));
         await p.kv.put("versao", vo);
