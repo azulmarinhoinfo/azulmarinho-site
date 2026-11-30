@@ -12,6 +12,8 @@
    a mesma do /admin/). Sem login, aparece a tela de senha.
    Fica aberto só o passo a passo (/piscina/passo-a-passo/) e as fotos
    dele: as da válvula e os recortes do equipamento (fotos/r-*.jpg).
+
+   A Manutenção da casa (/manutencao/) também só abre com o login do painel.
    ========================================================= */
 
 import { conferirAcesso } from "../lib/acesso.js";
@@ -28,6 +30,10 @@ export async function onRequest(context) {
     if (!aberto && (caminho === "/piscina" || caminho.indexOf("/piscina/") === 0 || (m && m[1] === "piscina" && raiz))) {
         var acesso = await conferirAcesso(context.request, context.env);
         if (acesso.erro) return paginaSenha(acesso.codigo === "sem-login");
+    }
+    if (caminho === "/manutencao" || caminho.indexOf("/manutencao/") === 0) {
+        var acessoM = await conferirAcesso(context.request, context.env);
+        if (acessoM.erro) return paginaSenha(acessoM.codigo === "sem-login", { titulo: "Manutenção da casa", icone: "🔧", aberto: "" });
     }
     if (m && raiz) {
         return context.env.ASSETS.fetch(new Request(new URL("/" + m[1] + "/" + url.search, url), context.request));

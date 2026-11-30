@@ -12,6 +12,7 @@ para o ar sozinha em cerca de 1 minuto.
 | `/informatica/` | Cartela de serviços da Azul Marinho Informática e contatos | `informatica/index.html` |
 | `/eventos/` | Próximo evento no topo e, abaixo, os que já aconteceram | `eventos/index.html` |
 | `/eventos/evento.html?id=...` | Página de cada evento, com o tema (cores) do mês | `eventos/evento.html` |
+| `/manutencao/` | Manutenção da casa (particular, só com o login do painel): lista de serviços por lugar, marcar feito, mandar para o eletricista pelo WhatsApp. Dados no KV `manutencao:lista` (`functions/api/manutencao.js`, `lib/manutencao.js`) | `manutencao/index.html` |
 | Azul Marinho Sports | Loja, em outro site | https://sports.azulmarinhoinfo.com.br |
 
 ## Arquivos que você edita

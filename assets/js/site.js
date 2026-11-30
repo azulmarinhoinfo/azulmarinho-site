@@ -1,7 +1,7 @@
 /* =========================================================
    AZUL MARINHO — topo, menu, rodapé e WhatsApp, iguais em todas as páginas.
    Cada página só coloca <div id="topo"></div> e <div id="rodape"></div>
-   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina">.
+   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|manutencao">.
 
    A página da Informática é divulgada para clientes, então ela é "fechada":
    sem links para o Início nem para Eventos, só para a Sports.
@@ -98,7 +98,14 @@ window.ICONES = {
     if (be && window.fetch) {
         fetch("/api/admin/eu", { credentials: "same-origin", cache: "no-store" })
             .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (d) { if (d && d.logado) { be.textContent = "👤 " + (d.nome || "Minha área"); be.title = "Você entrou" + (d.papel === "operador" ? " (operador)" : " (administrador)"); } })
+            .then(function (d) {
+                if (!d || !d.logado) return;
+                be.textContent = "👤 " + (d.nome || "Minha área"); be.title = "Você entrou" + (d.papel === "operador" ? " (operador)" : " (administrador)");
+                /* Quem entrou vê também a Manutenção da casa (página particular) */
+                var li = document.createElement("li");
+                li.innerHTML = '<a href="/manutencao/" class="menu-manut" title="Manutenção da casa" aria-label="Manutenção da casa"' + ativo("manutencao") + '>🔧<span> Manutenção</span></a>';
+                be.parentNode.parentNode.insertBefore(li, be.parentNode);
+            })
             .catch(function () {});
     }
 
