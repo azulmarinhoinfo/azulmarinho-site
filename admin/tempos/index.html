@@ -394,6 +394,7 @@ main{max-width:720px;margin:0 auto;padding:12px 16px}
         html += bloco("⚪ Sem horário de fim no planejado", semP);
         var falta = l.filter(function (t) { return !(tp[t.id] && tp[t.id].min != null); });
         if (falta.length) html += '<div class="cartao"><b>Ainda sem tempo anotado (' + falta.length + ")</b><div class=\"info\">" + falta.map(function (t) { return esc(t.t); }).join(" · ") + "</div></div>";
+        html += '<a class="bt" href="/admin/?aba=tarefas&ajuste=1#' + encodeURIComponent(evId) + '" style="display:block;text-align:center;text-decoration:none;background:var(--verde);margin-top:6px">⚙️ Ajustar os tempos do padrão</a>';
         html += '<button class="bt" id="copiar" style="width:100%;margin-top:6px">📋 Copiar o comparativo</button><div class="status" id="copiado" style="text-align:center;margin-top:6px"></div>';
         $("comparativo").innerHTML = html;
         $("copiar").onclick = function () {

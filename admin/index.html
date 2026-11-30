@@ -456,6 +456,14 @@ body.seq-aberto{ overflow:hidden; }
 .b.parar{ background:#E11D48; color:#fff; border-color:#E11D48; }
 .b.concluir{ background:#16A34A; color:#fff; border-color:#16A34A; }
 .tempo-card .info-tarefa{ margin:10px 0 0; }
+/* Ajustar tempos do padrão */
+.ajuste-linha{ display:grid; grid-template-columns:1fr auto; gap:6px 10px; align-items:center; padding:10px 0; border-bottom:1px dashed var(--borda); }
+.ajuste-linha .aj-nome{ font-weight:700; }
+.ajuste-linha .aj-info{ grid-column:1 / -1; font-size:13px; color:var(--texto-claro); }
+.ajuste-linha .aj-ctl{ grid-column:1 / -1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.ajuste-linha input{ width:80px; font-size:17px; text-align:center; padding:6px; }
+.ajuste-linha.mudou{ background:#FEF9C3; }
+.aj-medido{ font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; background:#E0F2FE; color:#075985; }
 .info-tarefa{ grid-column:1 / -1; margin:6px 8px 4px 30px; background:var(--branco); border:1.5px solid #7DD3FC; border-radius:14px; padding:14px 16px; }
 .info-tarefa .campos-tarefa{ margin:6px 0 10px; gap:12px 14px; }
 .info-tarefa .campo textarea{ min-height:90px; }
@@ -1608,6 +1616,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Modo tempo: /admin/?aba=tarefas&tempo=1#evento (botão "⏱️ Tempo das tarefas").
        Os minutos ficam na chave "tempos" (/api/admin/tempos), separados do evento. */
     var modoTempo = new URLSearchParams(location.search).get("tempo") === "1";
+    var modoAjuste = new URLSearchParams(location.search).get("ajuste") === "1", ajusteNovo = {}, ajusteSabado = true;
     var temposEv = {}, temposCarregados = false, tempoFechada = {}, tempoTimers = {}, tempoRelogio = null;
     function passaFiltro(t, a, f) {
         if (f === "pendentes") return !t.feito;
@@ -2128,6 +2137,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var feitas = tarefasVisiveis(ev, c0).filter(function (t) { return t.feito; }).length;
         var html = '<div class="tempo-topo"><span><b>⏱️ Tempo das tarefas</b><br><small>' + plural(itens.length, "pendente", "pendentes") + ' · ' + plural(feitas, "concluída", "concluídas") + '</small></span>' +
             '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="b pequeno" href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>' +
+            '<a class="b pequeno" href="/admin/?aba=tarefas&ajuste=1#' + encodeURIComponent(ev.id) + '">⚙️ Ajustar tempos do padrão</a>' +
             '<a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(ev.id) + '">Sair do modo tempo</a></span></div>' +
             '<p style="margin:0 0 6px;color:var(--texto-claro);font-size:14px">Aperte <b>▶ Começar</b> ao iniciar e <b>⏹ Parar</b> ao terminar (ou escreva os minutos). Quando acabar, aperte <b>✓ Concluir</b>: a tarefa é concluída no evento e sai desta lista.</p>';
         if (!itens.length) return html + '<p style="margin-top:18px">🎉 Nenhuma tarefa pendente. Tudo feito! Veja o <a href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>.</p>';
@@ -2160,7 +2170,62 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return html;
     }
 
+    /* ---------- Ajustar os tempos do padrão (/admin/?aba=tarefas&ajuste=1#evento) ----------
+       Mostra as tarefas do padrão (domingo ou sábado, conforme o dia deste evento) com a duração de hoje e
+       o tempo medido neste evento (página ⏱️ Tempo das tarefas). Muda só a DURAÇÃO (o início fica igual).
+       Vale para os próximos eventos: os cronogramas já montados não mudam. */
+    function duracaoPadrao(x) {
+        if (typeof x[4] === "number") return x[4];
+        var i = typeof x[3] === "number" ? null : minutos(x[3]), f = minutos(x[4]);
+        return i != null && f != null && f > i ? f - i : null;
+    }
+    function comDuracao(x, d) {
+        var y = x.slice();
+        if (typeof y[3] === "number" || typeof y[4] === "number") { y[4] = d; return y; }
+        var i = minutos(y[3]);
+        if (i != null) y[4] = hhmm(i + d);
+        return y;
+    }
+    function medidoDoPadrao(ev, x) {
+        var k = chaveNome(x[1]), tp = temposEv[ev.id] || {};
+        var t = cronograma(ev).itens.filter(function (t) { return chaveNome(t.p || t.t) === k || chaveNome(t.t) === k; })
+            .filter(function (t) { return tp[t.id] && tp[t.id].min != null; })[0];
+        return t ? tp[t.id].min : null;
+    }
+    function quandoPadrao(x) {
+        var d = x[2], ini = typeof x[3] === "number" ? (x[3] < 0 ? tempoFmt(-x[3]) + " antes da festa" : x[3] ? tempoFmt(x[3]) + " depois do início" : "no início da festa") : (x[3] || "sem horário");
+        return (d === 0 ? "Dia da festa" : d === -1 ? "Véspera" : d < 0 ? -d + " dias antes" : d === 1 ? "1 dia depois" : d + " dias depois") + ", " + ini;
+    }
+    function ajusteHTML(ev) {
+        if (!temposCarregados) carregarTempos();
+        var pd = padraoAtual(ev), sab = ehSabado(ev), qual = sab ? "do SÁBADO" : "do DOMINGO";
+        var linhas = pd.map(function (x, i) { return { x: x, i: i, dur: duracaoPadrao(x), med: medidoDoPadrao(ev, x) }; })
+            .filter(function (l) { return l.x[0] !== "Piscina"; });
+        var comMed = linhas.filter(function (l) { return l.med != null && l.med !== l.dur; }).length;
+        var mudou = Object.keys(ajusteNovo).filter(function (i) { return ajusteNovo[i] !== duracaoPadrao(pd[i]); }).length;
+        var html = '<div class="tempo-topo"><span><b>⚙️ Ajustar tempos do padrão ' + qual + '</b><br><small>Muda só quanto tempo cada tarefa dura (o horário de começar fica igual). Vale para os próximos eventos.</small></span>' +
+            '<span style="display:flex;gap:8px;flex-wrap:wrap"><a class="b pequeno" href="/admin/tempos/#' + encodeURIComponent(ev.id) + '">📊 Comparativo</a>' +
+            '<a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(ev.id) + '">Sair</a></span></div>';
+        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">' +
+            '<button class="b cheio" data-acao="ajuste-todos"' + (comMed ? "" : " disabled") + '>⏱️ Usar todos os tempos medidos (' + comMed + ')</button>' +
+            '<button class="b" data-acao="ajuste-limpar"' + (mudou ? "" : " disabled") + '>↶ Desfazer as mudanças</button></div>';
+        if (!sab && estado.tarefasPadraoSabado) html += '<label style="display:block;margin:0 0 8px;font-size:14px"><input type="checkbox" data-ajuste-sab' + (ajusteSabado ? " checked" : "") + '> Mudar também no padrão do sábado (mesmas tarefas)</label>';
+        html += linhas.map(function (l) {
+            var novo = ajusteNovo[l.i] != null ? ajusteNovo[l.i] : l.dur, dif = novo !== l.dur;
+            return '<div class="ajuste-linha' + (dif ? " mudou" : "") + '">' +
+                '<span class="aj-nome">' + iconeGrupo(l.x[0]) + " " + esc(l.x[1]) + '</span>' +
+                (l.med != null ? '<span class="aj-medido">medido: ' + tempoFmt(l.med) + '</span>' : '<span></span>') +
+                '<span class="aj-info">' + esc(quandoPadrao(l.x)) + ' · hoje dura <b>' + (l.dur != null ? tempoFmt(l.dur) : "—") + '</b>' + (dif ? ' → fica <b>' + tempoFmt(novo) + '</b>' : "") + '</span>' +
+                '<span class="aj-ctl"><label>Duração <input type="number" inputmode="numeric" min="1" step="1" data-ajuste="' + l.i + '" value="' + (novo != null ? novo : "") + '"> min</label>' +
+                    (l.med != null && l.med !== novo ? '<button class="b pequeno" data-acao="ajuste-medido" data-i="' + l.i + '">Usar o medido (' + tempoFmt(l.med) + ')</button>' : "") +
+                '</span></div>';
+        }).join("");
+        html += '<div style="position:sticky;bottom:70px;margin-top:14px"><button class="b concluir largo" data-acao="ajuste-guardar"' + (mudou ? "" : " disabled") + '>💾 Guardar no padrão (' + plural(mudou, "tarefa", "tarefas") + ')</button></div>';
+        return html;
+    }
+
     function tarefasHTML(ev) {
+        if (modoAjuste) return ajusteHTML(ev);
         if (modoTempo) return tempoHTML(ev);
         var c0 = cronograma(ev), itens = tarefasVisiveis(ev, c0), a = agora();
         var c = { base: c0.base, itens: itens, escondidas: c0.itens.filter(function (t) { return itens.indexOf(t) < 0; }) };
@@ -4060,6 +4125,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var ev = atual && evento(atual);
         if (!ev) return;
         var el = e.target, c = el.getAttribute("data-c");
+        if (el.hasAttribute("data-ajuste") || el.hasAttribute("data-ajuste-sab")) return;
         if (el.hasAttribute("data-tempo")) {
             var idM = el.getAttribute("data-id");
             clearTimeout(tempoTimers[idM]);
@@ -4221,6 +4287,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var ev = atual && evento(atual), el = e.target;
         if (!ev) return;
         if (el.hasAttribute("data-tempo")) { clearTimeout(tempoTimers[el.getAttribute("data-id")]); gravarMinutos(ev, el); return; }
+        if (el.hasAttribute("data-ajuste-sab")) { ajusteSabado = el.checked; return; }
+        if (el.hasAttribute("data-ajuste")) {
+            var iA = +el.getAttribute("data-ajuste"), vA = Math.round(+el.value);
+            if (el.value.trim() === "" || !(vA > 0)) delete ajusteNovo[iA]; else ajusteNovo[iA] = vA;
+            redesenharTarefas();
+            return;
+        }
         if (el.getAttribute("data-c") === "titulo" && tituloAoEntrar !== null) {
             descricaoSegueTitulo(ev, tituloAoEntrar);
             tituloAoEntrar = ev.titulo;
@@ -4513,6 +4586,48 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             case "sequencia-agradecer":
                 abrirSequencia(ev, "agradecer");
                 break;
+
+            case "ajuste-medido": {
+                var pdM = padraoAtual(ev), iM = +alvo.getAttribute("data-i");
+                var mM = medidoDoPadrao(ev, pdM[iM]);
+                if (mM != null) ajusteNovo[iM] = mM;
+                redesenharTarefas();
+                break;
+            }
+            case "ajuste-todos": {
+                var pdT = padraoAtual(ev);
+                pdT.forEach(function (x, i) { if (x[0] === "Piscina") return; var m = medidoDoPadrao(ev, x); if (m != null) ajusteNovo[i] = m; });
+                redesenharTarefas();
+                break;
+            }
+            case "ajuste-limpar":
+                ajusteNovo = {};
+                redesenharTarefas();
+                break;
+            case "ajuste-guardar": {
+                var pdG = padraoAtual(ev), mud = [];
+                Object.keys(ajusteNovo).forEach(function (i) {
+                    var d0 = duracaoPadrao(pdG[i]), d1 = ajusteNovo[i];
+                    if (d1 != null && d1 > 0 && d1 !== d0) mud.push({ i: +i, nome: pdG[i][1], de: d0, para: d1 });
+                });
+                if (!mud.length) break;
+                if (!confirm("Guardar no padrão " + (ehSabado(ev) ? "do SÁBADO" : "do DOMINGO") + "?\n\n" +
+                    mud.map(function (m) { return "• " + m.nome + ": " + tempoFmt(m.de) + " → " + tempoFmt(m.para); }).join("\n") +
+                    "\n\nVale para os próximos eventos. Este evento não muda.")) break;
+                var novoPd = pdG.map(function (x) { return x.slice(); });
+                mud.forEach(function (m) { novoPd[m.i] = comDuracao(novoPd[m.i], m.para); });
+                guardarPadrao(ev, novoPd);
+                if (!ehSabado(ev) && ajusteSabado && Array.isArray(estado.tarefasPadraoSabado)) {
+                    var porNome = {};
+                    mud.forEach(function (m) { porNome[chaveNome(m.nome)] = m.para; });
+                    estado.tarefasPadraoSabado = estado.tarefasPadraoSabado.map(function (x) { var d = porNome[chaveNome(x[1])]; return d ? comDuracao(x, d) : x; });
+                }
+                ajusteNovo = {};
+                marcarSujo();
+                salvar("✅ Padrão atualizado: " + plural(mud.length, "tarefa", "tarefas") + ". Os próximos eventos já vêm assim.");
+                redesenharTarefas();
+                break;
+            }
 
             case "tempo-info":
                 var idTi = alvo.getAttribute("data-id");
