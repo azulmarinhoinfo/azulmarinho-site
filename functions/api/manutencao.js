@@ -7,7 +7,8 @@
              "editar"  { item }              muda um serviço       (admin: todos; operador: só os que criou)
              "apagar"  { id }                apaga um serviço      (admin: todos; operador: só os que criou)
    Cada serviço guarda quem criou (criadoPor = id do operador, ou "admin" para o Farley;
-   os da lista inicial e os sem esse campo são do Farley).
+   os da lista inicial e os sem esse campo são do Farley), o nome de quem criou (autor),
+   quem mudou por último (editadoPor, editadoEm) e quem marcou feito (quem, feitoEm).
    Fica no KV "DADOS", chave manutencao:lista. Se ainda não existe,
    começa com a lista dos áudios do Farley (28/nov/2026).
    ========================================================= */
@@ -72,6 +73,8 @@ export async function onRequest(context) {
         var ed = limparItem(corpo.item || {});
         if (!ed.oque) return json({ erro: "Escreva o que precisa ser feito." }, 400);
         ["local", "oque", "comprar", "obs", "urgente"].forEach(function (k) { lista[pos][k] = ed[k]; });
+        lista[pos].editadoPor = String(quem).slice(0, 40);
+        lista[pos].editadoEm = Date.now();
     } else if (acao === "apagar") {
         lista.splice(pos, 1);
     } else {
