@@ -1397,6 +1397,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["gelo", "🧊 Gelo", "kg", function (c, tem) { return tem.refri || tem.suco ? c.geloKg : null; }],
         ["guardanapos", "🧻 Guardanapos", "unidades", function (c) { return c.desc.guardanapos; }],
         ["copos", "🥤 Copos descartáveis", "unidades", function (c) { return c.desc.copos; }],
+        ["pratinhos", "🍽️ Pratinhos", "unidades", function (c) { return c.pratinhosPorPessoa ? c.desc.pratinhos : null; }],
+        ["garfinhos", "🍴 Garfinhos (bolo)", "unidades", function (c, tem) { return tem.bolo ? c.desc.garfinhos : null; }],
+        ["pratos", "🍽️ Pratos (almoço)", "unidades", function (c, tem) { return tem.almoco ? c.desc.pratos : null; }],
+        ["garfos", "🍴 Garfos (almoço)", "unidades", function (c, tem) { return tem.almoco ? c.desc.garfos : null; }],
+        ["facas", "🔪 Facas (almoço)", "unidades", function (c, tem) { return tem.almoco ? c.desc.facas : null; }],
         ["papelToalha", "🧻 Papel-toalha", "rolos", function (c) { return c.papelToalha; }]
     ];
     /* Quanto cada fator muda nas regras (1 = a conta original) */
@@ -1412,6 +1417,12 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         R.coposDesc *= fa("copos"); R.coposDescAlm *= fa("copos");
         R.pessoasPorPapelToalha = fa("papelToalha") > 0 ? R.pessoasPorPapelToalha / fa("papelToalha") : 1e9;
         REGRAS = R;
+    }
+    /* Descartáveis que não têm regra própria (pratinhos, garfinhos, pratos, garfos, facas): o fator vai direto na quantidade */
+    function fatorDesc(d) {
+        ["pratinhos", "garfinhos", "pratos", "garfos", "facas"].forEach(function (k) { d[k] = d[k] * fatorAtual(k); });
+        Object.keys(d).forEach(function (k) { d[k] = Math.ceil(d[k] - 1e-9); });
+        return d;
     }
     function fatorAtual(k) { var f = (estado.ajustes && estado.ajustes.fatores) || {}; return f[k] != null && isFinite(+f[k]) ? +f[k] : 1; }
     function pct(f) { return Math.round(f * 100) + "%"; }
@@ -1585,12 +1596,12 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             cadeiras: cadeiras, mesas: Math.ceil(cadeiras / R.cadeirasPorMesa),
             geloKg: tem.refri || tem.suco ? comem * R.gelo : 0, geloSacos: tem.refri || tem.suco ? Math.ceil(comem * R.gelo / 5) : 0,
             papelToalha: comem ? Math.max(2, Math.ceil(comem / R.pessoasPorPapelToalha)) : 0,
-            desc: {
+            desc: fatorDesc({
                 copos: bebem * (tem.almoco ? R.coposDescAlm : R.coposDesc),
                 pratinhos: comem * pratinhosPorPessoa, garfinhos: reserva(boloPessoas),
                 pratos: reserva(almocam), garfos: reserva(almocam), facas: reserva(cortamAlm),
                 guardanapos: comem * (tem.almoco ? R.guardanaposAlm : R.guardanapos)
-            },
+            }),
             reut: {
                 copos: folga(bebem),
                 pratinhos: pratinhosPorPessoa ? folga(comem) : 0, garfinhos: folga(boloPessoas),   // garfinho ou colherzinha, 1 por pessoa
@@ -1620,9 +1631,10 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
        No evento: tarefas[id].sucos = { laranja: { valor, pago }, ... } (só os marcados). Sem nada guardado = só laranja. */
     var SUCOS_PADRAO = [
         { id: "laranja", nome: "Laranja", emoji: "🍊", fruta: "laranja pera rio", kgL: 2 },
-        { id: "acerola", nome: "Acerola", emoji: "🍒", fruta: "acerola", kgL: 0.25 },
-        { id: "maracuja", nome: "Maracujá", emoji: "🟡", fruta: "maracujá", kgL: 0.5, unL: 3 },
-        { id: "abacaxi", nome: "Abacaxi", emoji: "🍍", fruta: "abacaxi", kgL: 0.6, unL: 0.4 }
+        { id: "acerola", nome: "Acerola", emoji: "🍒", fruta: "acerola", kgL: 0.25 },          // ~1 kg para 4 L
+        { id: "maracuja", nome: "Maracujá", emoji: "🟡", fruta: "maracujá", kgL: 0.25, unL: 1.5 }, // ~1 kg (6 maracujás) para 4 L
+        { id: "abacaxi", nome: "Abacaxi", emoji: "🍍", fruta: "abacaxi", kgL: 0.75, unL: 0.5 },   // 1 abacaxi para ~2 L
+        { id: "pronto", nome: "Suco pronto (caixinha)", emoji: "🧃", fruta: "suco pronto" }        // comprado em litro, com preço próprio
     ];
     function saboresCatalogo() {
         var aj = (estado.ajustes && Array.isArray(estado.ajustes.sucos)) ? estado.ajustes.sucos : [], por = {};
@@ -1860,7 +1872,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Casa", "Separar os litros e encher de água", -2, "07:15", "07:30"],
         ["Limpeza", "Limpar laboratório", -2, "18:30", "20:00"],
         ["Compras", "Comprar carvão", -2, "20:00", "20:30"],
-        ["Casa", "Separar caixa de primeiros socorros", -2, "20:30", "21:00"],
+        ["Casa", "Comprar caixa de primeiros socorros", -2, "20:30", "21:00"],
         ["Montagem", "Conferir extensões e iluminação", -2, "17:30", "18:30"],
         ["Montagem", "Configurar a automação do evento", -2, "21:00", "22:00"],
         ["Compras", "Comprar refri", -1, "08:00", "08:30"],
@@ -2135,11 +2147,15 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Pedidos dos áudios (28/nov): muda o padrão GUARDADO também (vale para os próximos eventos; os cronogramas já montados não mudam).
        Lixeiras: limpar antes e só conferir no dia; nova tarefa de encher os litros de água; nova tarefa "Registrar sobras". */
     function atualizarPadraoAudios() {
+        /* Primeiros socorros: troca para "Comprar" uma vez só (quando comprar, o Farley volta para "Separar" e fica assim) */
+        var aj = estado.ajustes = estado.ajustes || {}, migrouSocorros = !!(aj.migr && aj.migr.socorros);
+        if (!migrouSocorros && [estado.tarefasPadrao, estado.tarefasPadraoSabado].some(Array.isArray)) { aj.migr = Object.assign({}, aj.migr, { socorros: true }); }
         [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
             if (!Array.isArray(pd)) return;
             pd.forEach(function (x) {
                 var k = chaveNome(x[1]);
                 if (k === "separar lixeiras e sacos de lixo") x[1] = "Esvaziar e limpar as 4 lixeiras";
+                if (k === "separar caixa de primeiros socorros" && !migrouSocorros) x[1] = "Comprar caixa de primeiros socorros";
                 if (k === "limpar lixeira") { x[1] = "Conferir sacos nas lixeiras e papel higiênico"; if (x[3] === "08:00" && x[4] === "08:30") x[4] = "08:15"; }
             });
             var tem = function (re) { return pd.some(function (x) { return re.test(chaveNome(x[1])); }); };
@@ -3637,6 +3653,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var almoco = function () { add(alm, "🍛 Almoço", fmt(c.almocoKg) + " kg de comida pronta"); };
         var cadeiras = function () { add(true, "🪑 Cadeiras", plural(c.cadeiras, "cadeira", "cadeiras")); add(true, "🪑 Mesas (4 cadeiras cada)", plural(c.mesas, "mesa", "mesas")); };
 
+        if (/socorros/.test(k)) return null;
         if (/supermercado/.test(k)) { almoco(); add(alm, "🍽️ Pratos (almoço)", fmt(c.desc.pratos)); add(alm, "🍴 Garfos (almoço)", fmt(c.desc.garfos)); add(alm, "🔪 Facas (almoço)", fmt(c.desc.facas)); }
         else if (/descartave/.test(k)) desc();
         else if (/refri|carne|\bsuco\b/.test(k)) { if (/refri/.test(k)) refri(); if (/\bsuco\b/.test(k)) suco(); if (/carne/.test(k)) carne(); }
@@ -3671,7 +3688,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             ["Saco de lixo na lixeira do banheiro de dentro", "Saco de lixo na lixeira do banheiro de fora", "Papel higiênico nos dois banheiros", "As 4 lixeiras no lugar"]],
         [/lixeiras/, "Só 4 lixeiras, vazias, limpas e no lugar (não precisa separar sacolas: no fim tudo vai para a sacola grande):",
             ["Banheiro de dentro (com saco de lixo)", "Banheiro de fora (com saco de lixo)", "Lixeira grande na varanda, perto da churrasqueira e da cozinha (atende o gramado também)", "Lixeira menor perto de onde ficam os convidados", "Sacola grande perto da churrasqueira, para juntar todo o lixo no fim"]],
-        [/encher.*agua|garrafas.*agua/, "Água gelada para a festa (no lugar de comprar gelo):",
+        [/primeiros socorros/, "Caixa de primeiros socorros (quando comprar, mude o nome da tarefa para \"Separar caixa de primeiros socorros\" e guarde no padrão):",
+            ["Curativos (band-aid) de vários tamanhos", "Gaze e esparadrapo", "Soro fisiológico", "Antisséptico (ex.: clorexidina)", "Pomada para queimadura e picada", "Termômetro", "Remédio para dor/febre (adulto e infantil)", "Tesourinha e pinça", "Luvas descartáveis"]],
+        [/encher.*agua|garrafas.*agua/, "Dois dias antes, para dar tempo de congelar e virar gelo (no lugar de comprar gelo):",
             ["Separar as garrafas (litros) limpas", "Encher de água, sem encher até a boca (a água cresce ao congelar)", "Tampar bem", "Pôr no congelador já ligado"]],
         [/copos, pratos e talheres/, "Deixe tudo à mão, perto da comida e das bebidas (quantidades abaixo):", ["Copos", "Pratinhos e pratos", "Garfinhos, garfos e facas", "Guardanapos", "Papel-toalha"]],
         [/posicionar tudo/, "Antes de começar, cada coisa no seu lugar:",
