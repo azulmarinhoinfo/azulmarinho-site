@@ -20,11 +20,11 @@
      usuarios    quem tem acesso de operador (functions/api/admin/usuarios.js; aqui só os nomes)
                  Convidado ou tarefa criado por um operador leva "por": <id dele>;
                  tarefa marcada como feita por ele leva "feitoPor". Regras em lib/operador.js.
-     versaoAdmin a versão da última gravação do administrador (se depois dela só operadores salvaram,
-                 o painel do administrador junta as novidades e salva sem pedir para recarregar)
+     versaoAdmin a versão do administrador de antes da 1ª gravação de um operador (some quando o administrador salva);
+                 com ela o painel sabe que foi um operador que salvou no meio (o painel junta sozinho de qualquer jeito)
      versao      marca da última gravação (evita sobrescrever
                  o que foi salvo em outro aparelho)
-     backup:...  cópia anterior de cada gravação (guardada por 90 dias)
+     backup:...  cópia de antes das gravações, no máximo uma a cada 10 minutos (guardada por 90 dias)
    ========================================================= */
 
 import { conferirAcesso, lerUsuarios, nomeAdmin, json } from "../../../lib/acesso.js";
@@ -154,8 +154,29 @@ export async function onRequestPut(context) {
         tarefas: await lerJSON(p.kv, "tarefas", {}), tarefasPadrao: await lerJSON(p.kv, "tarefasPadrao", null),
         tarefasPadraoSabado: await lerJSON(p.kv, "tarefasPadraoSabado", null),
         fornecedores: await lerJSON(p.kv, "fornecedores", {}), agendaFornecedores: await lerJSON(p.kv, "agendaFornecedores", null) };
+
+    /* O painel salva sozinho a cada clique: para não gastar o limite grátis de gravações do KV (1.000 por dia),
+       só grava o que mudou, e a cópia de segurança é no máximo uma a cada 10 minutos (a de antes da 1ª mudança). */
+    var mudou = {};
+    function trocar(chave, valor) {          // valor null = apagar
+        var antigo = antes[chave];
+        if (valor === undefined) return;     // painel antigo não manda: não mexe
+        if (JSON.stringify(valor === null ? null : valor) === JSON.stringify(antigo === undefined ? null : antigo)) return;
+        mudou[chave] = valor;
+    }
+    trocar("eventos", corpo.eventos);
+    trocar("convidados", corpo.convidados || {});
+    trocar("tarefas", corpo.tarefas);
+    trocar("tarefasPadrao", corpo.tarefasPadrao === undefined ? undefined : corpo.tarefasPadrao || null);
+    trocar("tarefasPadraoSabado", corpo.tarefasPadraoSabado === undefined ? undefined : corpo.tarefasPadraoSabado || null);
+    trocar("fornecedores", corpo.fornecedores);
+    trocar("agendaFornecedores", corpo.agendaFornecedores);
+    var chaves = Object.keys(mudou);
+    if (!chaves.length) return json({ ok: true, versao: atual, nada: true });
+
     if (antes.eventos) {
-        await p.kv.put("backup:" + new Date().toISOString(), JSON.stringify(antes), { expirationTtl: 60 * 60 * 24 * 90 });
+        var bloco = "backup:" + new Date().toISOString().slice(0, 15);     // ex.: backup:2026-11-30T14:2 (10 minutos)
+        if (!(await p.kv.get(bloco))) await p.kv.put(bloco, JSON.stringify(antes), { expirationTtl: 60 * 60 * 24 * 90 });
     }
 
     /* Operador: só entra o que as regras deixam (lib/operador.js); o resto fica como estava */
@@ -166,30 +187,21 @@ export async function onRequestPut(context) {
         var vo = Date.now().toString(36);
         /* Guarda a versão do administrador de antes (para o painel dele juntar as novidades sozinho) */
         if (!(await p.kv.get("versaoAdmin")) && atual) await p.kv.put("versaoAdmin", atual);
-        await p.kv.put("convidados", JSON.stringify(m.convidados));
-        await p.kv.put("tarefas", JSON.stringify(m.tarefas));
+        /* Só grava o que mudou (limite grátis de gravações do KV) */
+        if (JSON.stringify(m.convidados) !== JSON.stringify(antes.convidados)) await p.kv.put("convidados", JSON.stringify(m.convidados));
+        if (JSON.stringify(m.tarefas) !== JSON.stringify(antes.tarefas)) await p.kv.put("tarefas", JSON.stringify(m.tarefas));
         await p.kv.put("versao", vo);
         return json({ ok: true, versao: vo, recarregar: true });
     }
 
     var versao = Date.now().toString(36);
-    await p.kv.put("eventos", JSON.stringify(corpo.eventos));
-    await p.kv.put("convidados", JSON.stringify(corpo.convidados || {}));
-    /* Painel antigo (sem cronograma) não apaga as tarefas */
-    if (corpo.tarefas !== undefined) await p.kv.put("tarefas", JSON.stringify(corpo.tarefas));
-    if (corpo.tarefasPadrao !== undefined) {
-        if (corpo.tarefasPadrao) await p.kv.put("tarefasPadrao", JSON.stringify(corpo.tarefasPadrao));
-        else await p.kv.delete("tarefasPadrao");
+    for (var i = 0; i < chaves.length; i++) {
+        var k = chaves[i];
+        if (mudou[k] === null) await p.kv.delete(k);
+        else await p.kv.put(k, JSON.stringify(mudou[k]));
     }
-    /* Padrão das festas no sábado (painel antigo não manda, então não apaga) */
-    if (corpo.tarefasPadraoSabado !== undefined) {
-        if (corpo.tarefasPadraoSabado) await p.kv.put("tarefasPadraoSabado", JSON.stringify(corpo.tarefasPadraoSabado));
-        else await p.kv.delete("tarefasPadraoSabado");
-    }
-    /* Painel antigo (sem fornecedores) não apaga os fornecedores */
-    if (corpo.fornecedores !== undefined) await p.kv.put("fornecedores", JSON.stringify(corpo.fornecedores));
-    if (corpo.agendaFornecedores !== undefined) await p.kv.put("agendaFornecedores", JSON.stringify(corpo.agendaFornecedores));
     await p.kv.put("versao", versao);
-    await p.kv.put("versaoAdmin", versao);
+    /* O administrador salvou: não tem mais novidade de operador para juntar (apaga só se existir, para não gastar gravação) */
+    if (await p.kv.get("versaoAdmin")) await p.kv.delete("versaoAdmin");
     return json({ ok: true, versao: versao });
 }

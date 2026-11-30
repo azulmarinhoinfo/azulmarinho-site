@@ -120,7 +120,7 @@ No painel você:
   chave `fornecedores` do KV, nunca no site público.
 
 Depois de mexer, clique em **Salvar alterações** (barra azul embaixo). O site atualiza em até 1 minuto.
-Cada gravação guarda uma cópia da versão anterior por 90 dias (no KV, chaves `backup:...`).
+O painel salva sozinho (ao clicar ou ao sair de um campo) e, se outro aparelho salvou no meio, junta as duas versões. Para não gastar o limite grátis do KV, só grava o que mudou, e guarda uma cópia da versão anterior no máximo a cada 10 minutos, por 90 dias (no KV, chaves `backup:...`).
 
 Como funciona por dentro:
 - `admin/index.html` é o painel; `functions/api/admin/dados.js` lê e grava os dados;
