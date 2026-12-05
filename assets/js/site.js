@@ -100,6 +100,8 @@ window.ICONES = {
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) {
                 if (!d || !d.logado) return;
+                /* Links "Área do organizador" (classe so-logado) só aparecem para quem entrou */
+                document.documentElement.classList.add("logado");
                 be.textContent = "👤 " + (d.nome || "Minha área"); be.title = "Você entrou" + (d.papel === "operador" ? " (operador)" : " (administrador)");
                 /* Quem entrou vê também a Manutenção da casa (página particular) */
                 var li = document.createElement("li");
