@@ -3265,9 +3265,28 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var p1 = palavras.filter(function (w) { return /^[A-ZÀ-Ý][a-zà-ÿ]+$/.test(w) && !/^(festa|meses|mes|anos|ano|aninho|aniversario|mesversario|batizado|batismo|do|da|de|tema)$/.test(chaveNome(w)); })[0];
         return p1 && palavras.indexOf(p1) === 0 ? "de " + p1 : "do " + ANIVERSARIANTE;
     }
+    /* Festa de mais de um aniversariante (ex.: "Heloísa 3 Anos e Heitor 4 Meses"): cada nome com a sua idade.
+       Devolve [{ nome, meses, da: "da"/"do" }] (só quando o título tem nome + idade). */
+    function pessoasDoTitulo(tit) {
+        var re = /([A-ZÀ-Ý][a-zà-ÿ]+)\s+(\d+)\s*(meses|mês|mes|aninhos?|anos?)\b/gi, m, l = [];
+        while ((m = re.exec(String(tit || "")))) {
+            var n = +m[2] * (/^an/i.test(m[3]) ? 12 : 1);
+            if (/^(festa|tema|dia|de|do|da|e)$/i.test(chaveNome(m[1]))) continue;
+            l.push({ nome: m[1], meses: n, da: /a$/i.test(m[1]) ? "da" : "do" });
+        }
+        return l;
+    }
+    function festaDeUm(p) {
+        if (p.meses < 12) return p.meses + "º mesversário " + p.da + " " + p.nome;
+        var anos = Math.round(p.meses / 12);
+        return "aniversário de " + anos + (anos === 1 ? " aninho" : " anos") + " " + p.da + " " + p.nome;
+    }
     function festaDe(ev) {
         var tit = String(ev.titulo || "").trim(), k = chaveNome(tit), n = mesesDoTitulo(tit);
         var tm = ev.tema && ev.tema !== "padrao" && window.TEMAS[ev.tema] ? " (tema " + nomeCurtoTema(ev.tema) + ")" : "";
+        var juntos = pessoasDoTitulo(tit);
+        if (juntos.length > 1 && !/batiz|batism/.test(k))
+            return { o: "o", nome: festaDeUm(juntos[0]), resto: juntos.slice(1).map(festaDeUm), tipo: juntos[0].meses < 12 ? "mesversario" : "aniversario", tema: tm };
         if (/batiz|batism/.test(k)) return { o: "o", nome: "batizado " + quemFesteja(tit), tipo: "batizado", tema: "" };
         if ((n && n < 12) || /mesversario/.test(k)) return { o: "o", nome: (n ? n + "º " : "") + "mesversário " + quemFesteja(tit), tipo: "mesversario", tema: tm };
         if (n || /aniversario/.test(k)) {
@@ -3279,7 +3298,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* "o 3º mesversário do Heitor" / "a *Festa Junina*"; com de/para: "do 3º mesversário..." */
     function aFesta(ev, prep) {
         var f = festaDe(ev), art = prep === "de" ? (f.o === "o" ? "do" : "da") : prep === "em" ? (f.o === "o" ? "no" : "na") : f.o;
-        return art + " " + f.nome;
+        /* Mais de um aniversariante: "o aniversário de 3 anos da Heloísa e o 4º mesversário do Heitor" */
+        return art + " " + f.nome + (f.resto || []).map(function (x, i, l) { return (i === l.length - 1 ? " e " : ", ") + (prep === "de" ? "do" : prep === "em" ? "no" : "o") + " " + x; }).join("");
     }
     function mesesDoTitulo(titulo) {
         var m = chaveNome(titulo).match(/(\d+)\s*(meses|mes|anos|ano)\b/);
@@ -3332,7 +3352,16 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var r = d;
         antigo = String(antigo || "").trim();   /* título de quando a pessoa entrou no campo (só ao sair dele) */
         if (antigo && novo && antigo !== novo && r.indexOf(antigo) >= 0) r = r.split(antigo).join(novo);
-        if (n) r = r.replace(/(complet(?:ando|ar|ou|a)\s+)(\d+\s+(?:m[eê]s(?:es)?|anos?))\b/gi, function (x, ini) { return ini + textoIdade(n); });
+        var juntos = pessoasDoTitulo(novo);
+        if (juntos.length > 1) {
+            /* Mais de um aniversariante: cada "Nome ... completando X" recebe a idade daquele nome */
+            juntos.forEach(function (p) {
+                r = r.replace(new RegExp("(" + p.nome + "[^.!?\\n]{0,40}?complet(?:ando|ar|ou|a)\\s+)(\\d+\\s+(?:m[eê]s(?:es)?|anos?))\\b", "g"), function (x, ini) { return ini + textoIdade(p.meses); });
+            });
+        } else {
+            if (n) r = r.replace(/(complet(?:ando|ar|ou|a)\s+)(\d+\s+(?:m[eê]s(?:es)?|anos?))\b/gi, function (x, ini) { return ini + textoIdade(n); });
+            if (n) r = r.replace(/está fazendo mais um mesversário/, "está completando " + textoIdade(n));
+        }
         if (r === d) return;
         ev.descricao = r;
         document.querySelectorAll('[data-c="descricao"], #c-descricao').forEach(function (el) { if (el.value !== r) el.value = r; });
@@ -3342,7 +3371,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     function problemasEvento(ev) {
         var p = [], tit = String(ev.titulo || ""), d = String(ev.descricao || ""), n = mesesDoTitulo(tit);
         var m = /complet(?:ando|ar|ou|a)\s+(\d+\s+(?:m[eê]s(?:es)?|anos?))\b/i.exec(d);
-        if (n && m && mesesDoTitulo(m[1]) !== n) p.push("O título diz <b>" + esc(textoIdade(n)) + "</b>, mas a descrição diz <b>" + esc(m[1]) + "</b>.");
+        if (n && m && pessoasDoTitulo(tit).length < 2 && mesesDoTitulo(m[1]) !== n) p.push("O título diz <b>" + esc(textoIdade(n)) + "</b>, mas a descrição diz <b>" + esc(m[1]) + "</b>.");
         var kt = chaveNome(tit), atualNome = chaveNome(nomeCurtoTema(ev.tema));
         Object.keys(window.TEMAS).forEach(function (k) {
             if (k === ev.tema || window.TEMAS[k].grupo !== "infantil") return;
@@ -4962,7 +4991,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (c === "conviteTexto" && v.trim() === modeloConvite(ev).trim()) v = "";
         var temaAntigo = ev.tema, tituloAntigo = ev.titulo;
         ev[c] = v;
-        if (c === "titulo") descricaoSegueTitulo(ev, null);
+        if (c === "titulo") { descricaoSegueTitulo(ev, null); idSegueTitulo(ev, null); }
         if (c === "hora") descricaoSegueItens(ev);      // "Começamos às 15h" da descrição acompanha o horário
         if (ev._ini && c !== "tema") ev._ini.mexeu[c] = true;   // a pessoa escreveu: não preencho mais este campo
         if (c === "capa") { var cpr = document.getElementById("capa-previa"); if (cpr) cpr.innerHTML = previaCapa(/^(https?:\/\/|\/)\S+$/.test(v.trim()) ? v.trim() : ""); }
@@ -5197,24 +5226,30 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
        Evento de outro ano ("festa-junina-2027") continua com o ano no final. */
     function idSegueTitulo(ev, antigo) {
         if (!ev || ev._novo || ehOperador() || !String(ev.titulo || "").trim()) return;
-        if (ev.data && ev.data < agora().dia) return;          // festa que já passou fica como está
         if (linkJaEnviado(ev)) return;
         var ano = String(ev.data || "").slice(0, 4), base = slug(ev.titulo);
         if (ano && new RegExp("-" + ano + "(-\\d+)?$").test(ev.id) && base.slice(-5) !== "-" + ano) base += "-" + ano;
         if (!base) return;
         var id = idLivre(base, ev), velho = ev.id;
-        if (id === velho) return;
+        if (id === velho) { if (antigo) levarTempos(ev); return; }
         trocarId(ev, id);
-        /* Tempos anotados das tarefas (página ⏱️ Tempo das tarefas) vão junto */
+        /* Tempos anotados das tarefas (página ⏱️ Tempo das tarefas) vão junto (no servidor, quando sai do campo) */
         if (temposEv[velho]) { temposEv[id] = temposEv[velho]; delete temposEv[velho]; }
-        fetch("/api/admin/tempos", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ renomear: { de: velho, para: id } }) }).catch(function () {});
+        if (!ev._idAntes) ev._idAntes = velho;
         var ci = document.getElementById("c-id");
         if (ci) { ci.value = id; ci.classList.remove("erro"); }
         if (location.hash) history.replaceState(null, "", "#" + encodeURIComponent(id));
         marcarSujo();
         atualizarLista();
         atualizarPrevias(ev);
+        if (antigo) levarTempos(ev);      // saiu do campo: os tempos vão junto no servidor
+    }
+    function levarTempos(ev) {
+        var de = ev._idAntes;
+        delete ev._idAntes;
+        if (!de || de === ev.id) return;
+        fetch("/api/admin/tempos", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ renomear: { de: de, para: ev.id } }) }).catch(function () {});
     }
     function trocarId(ev, id) {
         if (ev.id === id) return;
@@ -6175,7 +6210,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             });
             if (l.length) conv[ev.id] = l;
         });
-        var eventos = s.eventos.map(function (ev) { var o = copia(ev); delete o._novo; delete o._ini; return limpo(o); });
+        var eventos = s.eventos.map(function (ev) { var o = copia(ev); delete o._novo; delete o._ini; delete o._idAntes; return limpo(o); });
         var tarefas = {};
         s.eventos.forEach(function (ev) {
             var c = s.tarefas[ev.id];
