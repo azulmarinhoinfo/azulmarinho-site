@@ -930,18 +930,22 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         else salvar("Descrição atualizada com o que vai ter na festa ✓");
     }
     /* Convite automático, com o nome e o link de quem vai receber */
+    /* Convite com uma linha em branco entre cada parte (Farley, 05/dez/2026: "os parágrafos estão colados").
+       Data, hora e local NÃO vão no texto (Farley, 05/dez/2026): aparecem no quadro da prévia do link
+       (og:description de functions/eventos/evento.js) e na página, para a pessoa tocar no link. */
+    function emBlocos(partes) {
+        return partes.map(function (x) { return String(x || "").replace(/\s+$/, ""); }).filter(Boolean).join("\n\n");
+    }
     function conviteAuto(ev, nome, link, comCodigo, fam) {
-        return "Olá, " + nome + "! " + emojiConvite(ev) + "\n" +
-            (festaDe(ev).tipo === "outro" ? "Você está convidado(a) para *" + ev.titulo + "*.\n\n"
-                : "Você está convidado(a) para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉\n\n") +
-            "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
-            (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
-            linhaFesta(ev) +
-            linhaChurrasco(ev) +
-            (fam ? "\n" + fam + "\n" : "") +
-            (comCodigo && fam && fam !== "[família]" ? "\n👉 *Confirme a presença de cada um* (é só tocar em Vai ou Não vai para cada pessoa) e veja mapa, previsão do tempo e playlist:\n" :
-             comCodigo ? "\n👉 *Confirme sua presença* (é só tocar em Vou ou Não vou) e veja mapa, previsão do tempo e playlist:\n"
-                : "\nTodos os detalhes, mapa, previsão do tempo e playlist:\n") + link + "\n\nConto com você" + (fam && fam !== "[família]" ? "s" : "") + "!";
+        return emBlocos([
+            "Olá, " + nome + "! " + emojiConvite(ev),
+            festaDe(ev).tipo === "outro" ? "Você está convidado(a) para *" + ev.titulo + "*."
+                : "Você está convidado(a) para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉",
+            linhaFesta(ev), linhaChurrasco(ev), fam,
+            (comCodigo && fam && fam !== "[família]" ? "👉 *Confirme a presença de cada um* (é só tocar em Vai ou Não vai para cada pessoa) e veja data, horário, local, mapa, previsão do tempo e playlist:\n" :
+             comCodigo ? "👉 *Confirme sua presença* (é só tocar em Vou ou Não vou) e veja data, horário, local, mapa, previsão do tempo e playlist:\n"
+                : "Data, horário, local, mapa, previsão do tempo e playlist:\n") + link,
+            "Conto com você" + (fam && fam !== "[família]" ? "s" : "") + "!"]);
     }
     /* Convite editado à mão (campo conviteTexto): [nome] vira o primeiro nome e [link] o link de confirmação de cada um.
        Sem [link] no texto, o link entra no final (sem ele a pessoa não consegue confirmar). */
@@ -1167,8 +1171,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<label class="b pequeno botao-foto' + (modo === "outra" ? " ativo" : "") + '">📷 Escolher outra foto<input type="file" data-foto-arquivo accept="image/*" hidden></label></div>' +
             (modo === "capa" && !url ? '<p class="nota-info">⚠️ Este evento ainda não tem <b>Foto de capa</b>. Escolha a capa na aba Detalhes, ou toque em <b>📷 Escolher outra foto</b>.</p>' : '') +
             (url ? '<div class="foto-conv-previa"><img src="' + esc(EV.img(url)) + '" alt="Foto do convite"><span>✅ O convite vai <b>com esta foto</b>.</span></div>' +
-                '<span class="dica-foto">📱 <b>No celular:</b> ao tocar em <b>Enviar convite</b>, abre a tela de <b>Compartilhar</b> do celular com a foto e o texto. Toque em <b>WhatsApp</b>, escolha a pessoa e toque em <b>Enviar</b>. ' +
-                    'O texto também fica copiado: se ele não aparecer embaixo da foto, toque na legenda, segure o dedo e toque em <b>Colar</b>.<br>' +
+                '<span class="dica-foto">📱 <b>No celular:</b> ao tocar em <b>Enviar convite</b>, abre a conversa da pessoa direto, como antes. A foto aparece na <b>prévia do link</b> do convite (o quadro com a foto que o WhatsApp monta em cima do texto). ' +
+                    'Se quiser a foto <b>anexada</b>, no <b>Enviar em sequência</b> toque em <b>📎 Mandar com a foto anexada</b>: abre o <b>Compartilhar</b>, e aí você escolhe <b>WhatsApp</b> e a pessoa.<br>' +
                     '💻 <b>No computador:</b> ao clicar em <b>Enviar convite</b>, a foto fica copiada e a conversa abre com o texto. No WhatsApp, clique na caixa de mensagem, aperte <b>Ctrl+V</b> (cola a foto) e <b>Enter</b>. Se o texto continuar na caixa depois da foto, aperte <b>Enter</b> de novo.</span>'
                 : (modo === "nao" ? '<span class="dica-foto">Hoje o convite vai só com o texto (com a prévia do link). Escolha uma foto para o convite ir já com ela.</span>' : ''));
     }
@@ -1224,9 +1228,12 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         a.remove();
     }
     /* Manda o convite com a foto. Devolve true se cuidou do envio (aí o link normal não abre). */
-    function enviarComFoto(ev, href, alvoJanela, nome) {
+    /* anexar: no celular, só abre o Compartilhar (foto anexada, escolhe a pessoa) quando pedido.
+       Sem isso, no celular abre a conversa da pessoa direto, como antes, e a foto aparece na prévia do link (Farley, 05/dez/2026). */
+    function enviarComFoto(ev, href, alvoJanela, nome, anexar) {
         var url = fotoConvite(ev);
         if (!url) return false;
+        if (ehCelular() && !anexar) return false;
         var fc = FOTO_CONV && FOTO_CONV.src === EV.img(url) ? FOTO_CONV : null;
         if (!fc || !fc.arquivo) {
             prepararFotoConvite(ev);
@@ -1273,7 +1280,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var nome = "";
         if (a.closest("#seq")) { var sp = a.closest(".seq-caixa").querySelector(".seq-pessoa strong"); nome = a.getAttribute("data-seq") === "enviar" && sp ? sp.textContent.trim().split(" ")[0] : ""; }
         else { var pp = convidados(ev.id)[+a.getAttribute("data-i")]; nome = pp ? primeiroNome(pp) : ""; }
-        if (enviarComFoto(ev, a.href, a.getAttribute("target") === "_blank" ? "_blank" : a.getAttribute("target"), esc(nome))) e.preventDefault();
+        if (enviarComFoto(ev, a.href, a.getAttribute("target") === "_blank" ? "_blank" : a.getAttribute("target"), esc(nome), a.hasAttribute("data-anexo"))) e.preventDefault();
     }, true);
 
     /* Mexeu em algo: salva sozinho (ver "Salvar (sozinho)" lá embaixo) */
@@ -3969,13 +3976,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Convite para o grupo de WhatsApp ou para copiar (sem nome e sem link pessoal) */
     function textoConviteGeral(ev) {
         if (String(ev.conviteTexto || "").trim()) return conviteEditado(ev, "pessoal", linkEvento(ev));
-        return "Olá! " + emojiConvite(ev) + "\n" + (festaDe(ev).tipo === "outro" ? "Vocês estão convidados para *" + (ev.titulo || "") + "*.\n\n"
-                : "Vocês estão convidados para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉\n\n") +
-            "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
-            (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
-            linhaFesta(ev) +
-            linhaChurrasco(ev) +
-            "\nTodos os detalhes, mapa, previsão do tempo e playlist:\n" + linkEvento(ev) + "\n\nConto com vocês!";
+        return emBlocos([
+            "Olá! " + emojiConvite(ev),
+            festaDe(ev).tipo === "outro" ? "Vocês estão convidados para *" + (ev.titulo || "") + "*."
+                : "Vocês estão convidados para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉",
+            linhaFesta(ev), linhaChurrasco(ev),
+            "Data, horário, local, mapa, previsão do tempo e playlist:\n" + linkEvento(ev),
+            "Conto com vocês!"]);
     }
     function quandoFesta(ev, dia) {
         var n = difDias(ev.data, dia || agora().dia);
@@ -5247,7 +5254,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             (p
                 ? '<div class="seq-pessoa"><small>' + (agr ? "Próximo agradecimento" : cob ? "Ainda não respondeu" : "Próximo convite") + '</small><strong>' + esc(p.nome) + '</strong><span>' + esc(p.whats) + '</span></div>' +
                   '<a class="seq-enviar" data-seq="enviar" href="' + linkConvite(ev, p) + '" target="whats-convite">' + I.whats + (agr ? 'Agradecer ' : cob ? 'Pedir confirmação de ' : 'Abrir convite de ') + primeiro(p) + '</a>' +
-                  '<div class="seq-acoes"><button class="b pequeno" data-seq="pular">Pular ' + primeiro(p) + '</button></div>'
+                  '<div class="seq-acoes">' + (seq.modo === "convite" && fotoConvite(ev) && ehCelular() ? '<a class="b pequeno" data-seq="enviar" data-anexo="1" href="' + linkConvite(ev, p) + '" target="whats-convite">📎 Mandar com a foto anexada</a>' : '') +
+                    '<button class="b pequeno" data-seq="pular">Pular ' + primeiro(p) + '</button></div>'
                 : '<div class="seq-fim"><span class="e">🎉</span><strong>Fila concluída!</strong>' +
                   (seq.pulados ? '<p>' + seq.pulados + (seq.pulados === 1 ? ' pessoa foi pulada e continua' : ' pessoas foram puladas e continuam') + (agr ? ' sem o agradecimento.' : cob ? ' sem o pedido.' : ' sem convite.') + '</p>' : '<p>' + (agr ? 'Todos os agradecimentos foram abertos. Obrigado pela festa! 💙' : cob ? 'Todos os pedidos de confirmação foram abertos. As respostas entram sozinhas pelo link.' : 'Todos os convites desta lista foram abertos.') + '</p>') +
                   '</div><div class="seq-acoes"><button class="b cheio" data-seq="fechar">Voltar para a lista</button></div>') +
@@ -5256,7 +5264,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                   '<a href="' + linkConvite(ev, u) + '" target="whats-convite">Abrir de novo</a> · ' +
                   '<button data-seq="desfazer">Não consegui enviar</button></div>'
                 : "") +
-            (p && seq.modo === "convite" && fotoConvite(ev) ? '<p class="seq-foto">📷 Os convites vão <b>com a foto</b>. ' + (ehCelular() ? 'Ao tocar, escolha <b>WhatsApp</b> e depois <b>' + primeiro(p) + '</b>.' : 'No WhatsApp, aperte <b>Ctrl+V</b> (cola a foto) e <b>Enter</b>.') + '</p>' : '') +
+            (p && seq.modo === "convite" && fotoConvite(ev) ? '<p class="seq-foto">📷 Os convites vão <b>com a foto</b>. ' + (ehCelular() ? 'O botão verde abre a conversa de <b>' + primeiro(p) + '</b> direto, e a foto vai na prévia do link. No <b>📎 Mandar com a foto anexada</b>, você escolhe <b>WhatsApp</b> e depois <b>' + primeiro(p) + '</b>.' : 'No WhatsApp, aperte <b>Ctrl+V</b> (cola a foto) e <b>Enter</b>.') + '</p>' : '') +
             '<p class="seq-dica">No WhatsApp, toque em <b>Enviar</b> e volte para esta tela. Para evitar bloqueio do WhatsApp, vá com calma: de preferência em blocos de 20 a 30 mensagens, com uma pausa entre eles. Pode fechar e continuar depois, que a fila começa de onde parou.</p>' +
         '</div>';
     }
@@ -6269,7 +6277,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             case "mandar-grupo":
                 var txtG = COPIAS[alvo.getAttribute("data-k")];
                 if (txtG == null) break;
-                if (alvo.hasAttribute("data-foto") && enviarComFoto(ev, linkZap("", txtG), "whats-convite", "")) break;
+                if (alvo.hasAttribute("data-foto") && enviarComFoto(ev, linkZap("", txtG), "whats-convite", "", true)) break;
                 window.open(linkZap("", txtG), "whats-convite", "noopener");
                 break;
 

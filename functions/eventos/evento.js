@@ -34,7 +34,7 @@ function lerArquivo(js) {
     var blocos = js.split(/\n\s*\{\s*\n/);
     blocos.forEach(function (bloco) {
         var ev = {};
-        ["id", "titulo", "data", "hora", "local", "cidade", "capa"].forEach(function (campo) {
+        ["id", "titulo", "data", "hora", "local", "cidade", "capa", "conviteFoto"].forEach(function (campo) {
             var m = bloco.match(new RegExp("(?:^|\\n)\\s*" + campo + "\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")"));
             if (m) { try { ev[campo] = JSON.parse(m[1]); } catch (e) { /* ignora */ } }
         });
