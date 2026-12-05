@@ -596,6 +596,14 @@ body.seq-aberto{ overflow:hidden; }
 .mini-totais span{ border-radius:999px; padding:5px 12px; font-size:14px; border:1.5px solid var(--borda); }
 .mini-totais .v{ background:#F0FDF4; border-color:#86EFAC; } .mini-totais .x{ background:#FFF1F2; border-color:#FDA4AF; } .mini-totais .s{ background:#FFFBEB; border-color:#FCD34D; }
 .ver-convite{ margin-top:10px; }
+.foto-convite{ margin-top:12px; border:1.5px solid var(--borda); border-radius:12px; padding:10px 12px; background:#F5FBFE; }
+.foto-convite > b{ display:block; color:var(--marinho,#0F1F47); margin-bottom:6px; }
+.foto-conv-op{ display:flex; gap:6px; flex-wrap:wrap; }
+.foto-conv-op .b.ativo{ background:var(--ciano,#00ADEF); color:#fff; border-color:var(--ciano,#00ADEF); }
+.foto-conv-previa{ display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+.foto-conv-previa img{ max-width:200px; max-height:150px; border-radius:10px; border:1px solid var(--borda); object-fit:cover; }
+.foto-convite .dica-foto{ display:block; font-size:13.5px; line-height:1.45; margin-top:8px; color:#334155; }
+.seq-foto{ font-size:13.5px; background:#E0F5FD; border-radius:10px; padding:8px 10px; margin:8px 0 0; line-height:1.4; }
 .editar-convite{ margin-top:12px; border:1.5px dashed var(--borda); border-radius:12px; padding:10px 12px; background:#fff; }
 .editar-convite summary{ cursor:pointer; color:var(--ciano-escuro); font-weight:600; }
 .editar-convite summary small{ color:#B45309; font-weight:500; }
@@ -1088,13 +1096,155 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Caixa "Editar o convite" (tarefas do convite e aba Detalhes) */
     function editorConviteHTML(ev) {
         var mudou = !!String(ev.conviteTexto || "").trim();
-        return '<details class="editar-convite"' + (mudou ? " open" : "") + '><summary>✏️ Editar o convite' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
+        return fotoConviteHTML(ev) + '<details class="editar-convite"' + (mudou ? " open" : "") + '><summary>✏️ Editar o convite' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
             '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Onde estiver <b>[família]</b> entram o esposo(a) e os filhos vinculados (para quem não tem família vinculada, essa linha some). Salva sozinho.</p>' +
             '<textarea data-c="conviteTexto" rows="13" aria-label="Texto do convite">' + esc(mudou ? ev.conviteTexto : modeloConvite(ev)) + '</textarea>' +
             (mudou && faltaBolinho(ev, ev.conviteTexto) ? '<p class="nota-info">🎂 A festa só tem bolo e o seu texto não fala do bolinho: o convite vai sair com esta frase antes do link: <b>' + esc(fraseFesta(ev)) + '</b></p>' : '') +
             '<p class="nota-info">✅ Mudando o <b>título</b>, a <b>data</b> ou o <b>horário</b> do evento, o seu texto acompanha sozinho. ⚠️ O <b>local</b> e o que vai ter na festa (almoço, jantar, salgados...) <b>não mudam</b> no seu texto: confira, ou toque no botão abaixo para voltar ao texto automático.</p>' +
             '<div class="acoes-info"><button class="b pequeno" data-acao="convite-auto">↩️ Voltar ao texto automático</button></div></details>';
     }
+
+    /* ---------------- Foto do convite (Farley, 05/dez/2026) ----------------
+       ev.conviteFoto: "" = só o texto (como era) · "capa" = a foto de capa do evento · "/eventos/capa?f=..." = outra foto.
+       O link wa.me só leva texto. Por isso:
+       - no celular, o botão do convite abre o "Compartilhar" do celular com a foto + o texto (escolhe WhatsApp e a pessoa);
+       - no computador, o painel copia a foto e abre a conversa com o texto: no WhatsApp é só apertar Ctrl+V e Enter.
+       A foto escolhida também vira a imagem da prévia do link da página do evento (functions/eventos/evento.js). */
+    function fotoConvite(ev) {
+        var f = String(ev && ev.conviteFoto || "").trim();
+        if (!f) return "";
+        if (f === "capa") return String(ev.capa || "").trim();
+        return f;
+    }
+    /* Link do WhatsApp com a mensagem pronta.
+       O wa.me estragava os emojis no computador (chegavam como "�", Farley 05/dez/2026): no computador vai direto
+       para o WhatsApp Web; no celular, pelo api.whatsapp.com (abre o app). Sem número: escolhe a conversa ou o grupo. */
+    function linkZap(n, texto) {
+        var base = ehCelular() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?";
+        return base + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(texto || "");
+    }
+    function ehCelular() {
+        return !!(window.matchMedia && matchMedia("(pointer: coarse)").matches) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    }
+    function fotoConviteHTML(ev) {
+        return '<div class="foto-convite" data-foto-convite-box>' + fotoConviteMiolo(ev) + '</div>';
+    }
+    function fotoConviteMiolo(ev) {
+        var f = String(ev.conviteFoto || "").trim(), modo = !f ? "nao" : f === "capa" ? "capa" : "outra", url = fotoConvite(ev);
+        function op(v, rot) { return '<button type="button" class="b pequeno' + (modo === v ? " ativo" : "") + '" data-acao="foto-conv" data-v="' + v + '">' + rot + '</button>'; }
+        return '<b>📷 Foto do convite</b>' +
+            '<div class="foto-conv-op">' + op("nao", "Sem foto (só o texto)") + op("capa", "🖼️ Usar a foto de capa") +
+                '<label class="b pequeno botao-foto' + (modo === "outra" ? " ativo" : "") + '">📷 Escolher outra foto<input type="file" data-foto-arquivo accept="image/*" hidden></label></div>' +
+            (modo === "capa" && !url ? '<p class="nota-info">⚠️ Este evento ainda não tem <b>Foto de capa</b>. Escolha a capa na aba Detalhes, ou toque em <b>📷 Escolher outra foto</b>.</p>' : '') +
+            (url ? '<div class="foto-conv-previa"><img src="' + esc(EV.img(url)) + '" alt="Foto do convite"><span>✅ O convite vai <b>com esta foto</b>.</span></div>' +
+                '<span class="dica-foto">📱 <b>No celular:</b> ao tocar em <b>Enviar convite</b>, abre a tela de <b>Compartilhar</b> do celular com a foto e o texto. Toque em <b>WhatsApp</b>, escolha a pessoa e toque em <b>Enviar</b>. ' +
+                    'O texto também fica copiado: se ele não aparecer embaixo da foto, toque na legenda, segure o dedo e toque em <b>Colar</b>.<br>' +
+                    '💻 <b>No computador:</b> ao clicar em <b>Enviar convite</b>, a foto fica copiada e a conversa abre com o texto. No WhatsApp, clique na caixa de mensagem, aperte <b>Ctrl+V</b> (cola a foto) e <b>Enter</b>. Se o texto continuar na caixa depois da foto, aperte <b>Enter</b> de novo.</span>'
+                : (modo === "nao" ? '<span class="dica-foto">Hoje o convite vai só com o texto (com a prévia do link). Escolha uma foto para o convite ir já com ela.</span>' : ''));
+    }
+    function redesenharFotoConvite(ev) {
+        painel.querySelectorAll("[data-foto-convite-box]").forEach(function (el) { el.innerHTML = fotoConviteMiolo(ev); });
+        prepararFotoConvite(ev);
+        travarOperador();
+    }
+    function enviarFotoConvite(ev, arquivo) {
+        painel.querySelectorAll("[data-foto-convite-box] .foto-conv-op").forEach(function (el) { el.insertAdjacentHTML("afterend", '<p class="nota-info" data-foto-envio>⏳ Enviando a foto...</p>'); });
+        reduzirFoto(arquivo, 1600, 0.85).then(function (blob) {
+            return fetch("/api/admin/capa", { method: "POST", credentials: "same-origin", headers: { "Content-Type": blob.type || "image/jpeg" }, body: blob });
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || !d.caminho) throw new Error(d.erro || "Erro " + r.status); return d; });
+        }).then(function (d) {
+            ev.conviteFoto = d.caminho;
+            marcarSujo(); redesenharFotoConvite(ev);
+            mostrarBarra("Foto do convite pronta ✓", false);
+        }).catch(function (e) {
+            redesenharFotoConvite(ev);
+            mostrarBarra("⚠️ Não consegui usar essa foto" + (e && e.message && !/^(img|blob)$/.test(e.message) ? " (" + e.message + ")" : "") + ". Tente outra foto.", true);
+        });
+    }
+    /* A foto é baixada antes do clique: o celular só abre o Compartilhar se tudo já estiver pronto na hora do toque */
+    var FOTO_CONV = null;
+    function prepararFotoConvite(ev) {
+        var url = fotoConvite(ev);
+        if (!url) { FOTO_CONV = null; return; }
+        var src = EV.img(url);
+        if (FOTO_CONV && FOTO_CONV.src === src) return;
+        var fc = FOTO_CONV = { src: src, arquivo: null, png: null };
+        fetch(src, { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("foto"); return r.blob(); }).then(function (b) {
+            var tipo = /^image\/(jpeg|png|webp)$/.test(b.type) ? b.type : "image/jpeg";
+            fc.arquivo = new File([b], "convite." + (tipo === "image/png" ? "png" : tipo === "image/webp" ? "webp" : "jpg"), { type: tipo });
+            fc.png = tipo === "image/png" ? Promise.resolve(b) : new Promise(function (ok, falhou) {
+                var u = URL.createObjectURL(b), im = new Image();
+                im.onload = function () {
+                    var c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+                    c.getContext("2d").drawImage(im, 0, 0); URL.revokeObjectURL(u);
+                    c.toBlob(function (p) { p ? ok(p) : falhou(new Error("png")); }, "image/png");
+                };
+                im.onerror = function () { URL.revokeObjectURL(u); falhou(new Error("img")); };
+                im.src = u;
+            });
+            fc.png.catch(function () {});
+        }).catch(function () { if (FOTO_CONV === fc) FOTO_CONV = null; });
+    }
+    function copiarSemEsperar(t) {
+        var a = document.createElement("textarea");
+        a.value = t; a.setAttribute("readonly", ""); a.style.position = "fixed"; a.style.opacity = "0"; a.style.top = "0";
+        document.body.appendChild(a); a.select();
+        try { a.setSelectionRange(0, t.length); document.execCommand("copy"); } catch (e) {}
+        a.remove();
+    }
+    /* Manda o convite com a foto. Devolve true se cuidou do envio (aí o link normal não abre). */
+    function enviarComFoto(ev, href, alvoJanela, nome) {
+        var url = fotoConvite(ev);
+        if (!url) return false;
+        var fc = FOTO_CONV && FOTO_CONV.src === EV.img(url) ? FOTO_CONV : null;
+        if (!fc || !fc.arquivo) {
+            prepararFotoConvite(ev);
+            mostrarBarra("⏳ A foto do convite ainda está carregando. Desta vez foi só o texto; tente de novo em alguns segundos para ir com a foto.", true);
+            return false;
+        }
+        var texto = "";
+        try { texto = new URL(href).searchParams.get("text") || ""; } catch (e) {}
+        var quem = nome ? "<b>" + nome + "</b>" : "a pessoa (ou o grupo)";
+        if (ehCelular() && navigator.canShare && navigator.share && navigator.canShare({ files: [fc.arquivo] })) {
+            copiarSemEsperar(texto);
+            var dados = { files: [fc.arquivo] };
+            if (texto) dados.text = texto;
+            navigator.share(dados).catch(function () {});
+            mostrarBarra("📤 Toque em WhatsApp e escolha " + quem.replace(/<\/?b>/g, "") + ". O texto também ficou copiado: se não aparecer, segure o dedo na legenda e toque em Colar.", false);
+            return true;
+        }
+        if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && fc.png) {
+            var abriu = false;
+            var abrirZap = function () { if (abriu) return; abriu = true; window.open(href, alvoJanela || "whats-convite"); };
+            navigator.clipboard.write([new ClipboardItem({ "image/png": fc.png })]).then(function () {
+                mostrarBarra("📋 Foto copiada! No WhatsApp, clique na caixa de mensagem, aperte Ctrl+V e depois Enter.", false);
+            }, function () {
+                mostrarBarra("⚠️ Não consegui copiar a foto. A conversa abriu só com o texto.", true);
+            }).then(abrirZap);
+            setTimeout(abrirZap, 1500);
+            return true;
+        }
+        return false;
+    }
+    /* Botões de convite (aba Convidados, tarefa Enviar o convite, Enviar em sequência) */
+    function ehBotaoConvite(a) {
+        if (a.closest("#seq")) return !!seq && seq.modo === "convite";
+        if (!a.classList.contains("convite") || !a.hasAttribute("data-i")) return false;
+        var z = a.getAttribute("data-zap");
+        return !z || z === "enviado";
+    }
+    document.addEventListener("click", function (e) {
+        var a = e.target.closest && e.target.closest('a[href*="whatsapp.com/send"]');
+        if (!a || !ehBotaoConvite(a)) return;
+        if (ehOperador() && !a.closest("#seq") && !permitido(a)) return;
+        var ev = seq ? seq.ev : (atual && evento(atual));
+        if (!ev || !fotoConvite(ev)) return;
+        var nome = "";
+        if (a.closest("#seq")) { var sp = a.closest(".seq-caixa").querySelector(".seq-pessoa strong"); nome = a.getAttribute("data-seq") === "enviar" && sp ? sp.textContent.trim().split(" ")[0] : ""; }
+        else { var pp = convidados(ev.id)[+a.getAttribute("data-i")]; nome = pp ? primeiroNome(pp) : ""; }
+        if (enviarComFoto(ev, a.href, a.getAttribute("target") === "_blank" ? "_blank" : a.getAttribute("target"), esc(nome))) e.preventDefault();
+    }, true);
 
     /* Mexeu em algo: salva sozinho (ver "Salvar (sozinho)" lá embaixo) */
     function marcarSujo() {
@@ -1300,6 +1450,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
               '<p class="nota-lista">Toque em um evento para ver os detalhes, os convidados, as compras e as tarefas dele.</p>');
         ligarEditor();
         travarOperador();
+        if (aberto) prepararFotoConvite(evento(atual));
     }
 
     function listaHTML() {
@@ -3747,7 +3898,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         /* Botões "Enviar convite" de cada convidado levam o texto como está agora */
         painel.querySelectorAll('a.convite[data-zap="enviado"][data-i]').forEach(function (el) {
             var p = convidados(ev.id)[+el.getAttribute("data-i")];
-            if (p && numero(p.whats)) el.href = "https://wa.me/" + numero(p.whats) + "?text=" + encodeURIComponent(textoConvite(ev, p));
+            if (p && numero(p.whats)) el.href = linkZap(numero(p.whats), textoConvite(ev, p));
         });
         painel.querySelectorAll("[data-previa]").forEach(function (el) {
             var t = tarefa(ev, el.getAttribute("data-tid"));
@@ -3850,7 +4001,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             COPIAS[key] = txt;
             return '<pre class="texto-pronto" data-previa="' + tipo + '" data-tid="' + id + '" data-k="' + key + '">' + esc(txt) + '</pre>' +
                 '<div class="acoes-info"><button class="b cheio pequeno" data-acao="copiar-texto" data-k="' + key + '" data-rot="📋 Copiar o texto">📋 Copiar o texto</button>' +
-                (/^(convite|lembrete|agradecer|grupo-msg)$/.test(tipo) ? '<button class="b verde pequeno" data-acao="mandar-grupo" data-k="' + key + '" title="Abre o WhatsApp com a mensagem pronta: é só escolher o grupo e enviar">' + I.whats + '📣 Mandar no grupo</button>' : '');
+                (/^(convite|lembrete|agradecer|grupo-msg)$/.test(tipo) ? '<button class="b verde pequeno" data-acao="mandar-grupo"' + (tipo === "convite" ? ' data-foto="1"' : '') + ' data-k="' + key + '" title="Abre o WhatsApp com a mensagem pronta: é só escolher o grupo e enviar">' + I.whats + '📣 Mandar no grupo</button>' : '');
         }
         function irAba(a, texto) { if (a === aba) return ""; return '<button class="b pequeno" data-acao="ir-aba" data-v="' + a + '">' + texto + '</button>'; }
         function campos(lista) { return '<div class="campos campos-tarefa">' + lista.join("") + '</div>'; }
@@ -3859,7 +4010,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var nz = numero(p.whats);
             if (!nz) return '<span class="convite inativo">sem WhatsApp</span>';
             var marca = campo ? ' data-zap="' + campo + '" data-i="' + convidados(ev.id).indexOf(p) + '" data-rot="' + esc(rotulo) + '"' : '';
-            return '<a class="convite' + (feito ? " enviado" : "") + '"' + marca + ' href="https://wa.me/' + nz + '?text=' + encodeURIComponent(texto) + '" target="whats-convite" rel="noopener">' +
+            return '<a class="convite' + (feito ? " enviado" : "") + '"' + marca + ' href="' + esc(linkZap(nz, texto)) + '" target="whats-convite" rel="noopener">' +
                 I.whats + (feito ? "✓ Enviado · Enviar de novo" : rotulo) + '</a>';
         }
         var lista = convidados(ev.id).filter(function (p) { return String(p.nome || "").trim(); });
@@ -4744,7 +4895,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 ? '<ol class="linhas">' + lista.map(function (p, i) {
                     var n = numero(p.whats);
                     var botao = n
-                        ? '<a class="convite' + (p.enviado ? " enviado" : "") + '" data-i="' + i + '" href="https://wa.me/' + n + '?text=' + encodeURIComponent(textoConvite(ev, p)) + '" target="_blank" rel="noopener">' +
+                        ? '<a class="convite' + (p.enviado ? " enviado" : "") + '" data-i="' + i + '" href="' + esc(linkZap(n, textoConvite(ev, p))) + '" target="_blank" rel="noopener">' +
                             I.whats + (p.enviado ? "✓ Enviado · Enviar de novo" : "Enviar convite") + '</a>'
                         : '<span class="convite inativo">sem WhatsApp</span>';
                     var st = situacaoConv(p);
@@ -4803,7 +4954,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     function linkConvite(ev, p) {
         var m = seq && seq.modo;
-        return "https://wa.me/" + numero(p.whats) + "?text=" + encodeURIComponent(m === "cobrar" ? textoCobranca(ev, p) : m === "agradecer" ? textoAgradecer(ev, p) : textoConvite(ev, p));
+        return linkZap(numero(p.whats), m === "cobrar" ? textoCobranca(ev, p) : m === "agradecer" ? textoAgradecer(ev, p) : textoConvite(ev, p));
     }
 
     function abrirSequencia(ev, modo) {
@@ -4860,6 +5011,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                   '<a href="' + linkConvite(ev, u) + '" target="whats-convite">Abrir de novo</a> · ' +
                   '<button data-seq="desfazer">Não consegui enviar</button></div>'
                 : "") +
+            (p && seq.modo === "convite" && fotoConvite(ev) ? '<p class="seq-foto">📷 Os convites vão <b>com a foto</b>. ' + (ehCelular() ? 'Ao tocar, escolha <b>WhatsApp</b> e depois <b>' + primeiro(p) + '</b>.' : 'No WhatsApp, aperte <b>Ctrl+V</b> (cola a foto) e <b>Enter</b>.') + '</p>' : '') +
             '<p class="seq-dica">No WhatsApp, toque em <b>Enviar</b> e volte para esta tela. Para evitar bloqueio do WhatsApp, vá com calma: de preferência em blocos de 20 a 30 mensagens, com uma pausa entre eles. Pode fechar e continuar depois, que a fila começa de onde parou.</p>' +
         '</div>';
     }
@@ -5245,6 +5397,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             return;
         }
         if (el.getAttribute("data-c") === "capa") { capaDoLink(ev, el.value); return; }
+        if (el.hasAttribute("data-foto-arquivo")) {
+            if (el.files && el.files[0]) enviarFotoConvite(ev, el.files[0]);
+            el.value = "";
+            return;
+        }
         if (el.id === "capa-arquivo") {
             if (el.files && el.files[0]) enviarCapa(ev, el.files[0]);
             el.value = "";
@@ -5545,6 +5702,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 if (cpz && !cpz.querySelector(".ajuda-busca")) cpz.insertAdjacentHTML("afterbegin", ajudaPesquisa());
                 break;
 
+            case "foto-conv":
+                ev.conviteFoto = alvo.getAttribute("data-v") === "capa" ? "capa" : "";
+                marcarSujo(); redesenharFotoConvite(ev);
+                break;
+
             case "capa-tirar":
                 ev.capa = "";
                 var cc = document.getElementById("c-capa"); if (cc) cc.value = "";
@@ -5790,7 +5952,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             case "mandar-grupo":
                 var txtG = COPIAS[alvo.getAttribute("data-k")];
                 if (txtG == null) break;
-                window.open("https://wa.me/?text=" + encodeURIComponent(txtG), "whats-convite", "noopener");
+                if (alvo.hasAttribute("data-foto") && enviarComFoto(ev, linkZap("", txtG), "whats-convite", "")) break;
+                window.open(linkZap("", txtG), "whats-convite", "noopener");
                 break;
 
             case "copiar-texto":

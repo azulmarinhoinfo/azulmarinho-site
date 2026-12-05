@@ -91,9 +91,11 @@ export async function onRequestGet(context) {
 
     var titulo = String(ev.titulo || "Evento").trim();
     var desc = descricao(ev);
-    var img = imagem(ev.capa, url.origin);
+    /* Foto do convite escolhida no painel (diferente da capa): é ela que aparece na prévia do link do convite */
+    var fotoConv = String(ev.conviteFoto || "").trim();
+    var img = imagem(fotoConv && fotoConv !== "capa" ? fotoConv : ev.capa, url.origin);
     var endereco = url.origin + "/eventos/evento?id=" + encodeURIComponent(ev.id);
-    var temCapa = !!String(ev.capa || "").trim();
+    var temCapa = !!String(ev.capa || "").trim() || (!!fotoConv && fotoConv !== "capa");
 
     var resposta = new HTMLRewriter()
         .on("title", { element: function (el) { el.setInnerContent(titulo + " | Azul Marinho"); } })
