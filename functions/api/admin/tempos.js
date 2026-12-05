@@ -5,6 +5,8 @@
    GET  devolve, só para LEITURA, os eventos e as tarefas de cada um
         (as mesmas chaves "eventos" e "tarefas" do painel) e os tempos anotados.
    PUT  grava o tempo de UMA tarefa: { evento, id, min, rodando, t, plan }
+        ou, só o administrador, muda o nome curto do evento: { renomear: { de, para } }
+        (o título mudou antes de mandar o convite e o link acompanhou: os tempos vão junto)
         Só mexe na chave "tempos" do KV. Nunca grava em "eventos" nem em "tarefas":
         o evento e as tarefas continuam exatamente como estão no painel.
 
@@ -30,7 +32,7 @@ async function preparar(context) {
     var acesso = await conferirAcesso(context.request, context.env);
     if (acesso.erro) return { resposta: json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status) };
     if (!context.env.DADOS) return { resposta: json({ erro: "O armazenamento ainda não foi ligado (falta o KV \"DADOS\").", codigo: "sem-kv" }, 503) };
-    return { kv: context.env.DADOS };
+    return { kv: context.env.DADOS, papel: acesso.papel || "admin" };
 }
 
 export async function onRequestGet(context) {
@@ -49,6 +51,17 @@ export async function onRequestPut(context) {
 
     var c;
     try { c = await context.request.json(); } catch (e) { return json({ erro: "Dados inválidos." }, 400); }
+    if (c && c.renomear) {
+        var de = c.renomear.de || "", para = c.renomear.para || "";
+        if (p.papel === "operador") return json({ erro: "Só o administrador muda o link do evento." }, 403);
+        if (!ID_OK.test(de) || !ID_OK.test(para) || de === para) return json({ erro: "Nome curto inválido." }, 400);
+        var tt = await lerJSON(p.kv, "tempos", {});
+        if (!tt || typeof tt !== "object" || Array.isArray(tt) || !tt[de]) return json({ ok: true, nada: true });
+        tt[para] = Object.assign({}, tt[para] || {}, tt[de]);
+        delete tt[de];
+        await p.kv.put("tempos", JSON.stringify(tt));
+        return json({ ok: true });
+    }
     if (!c || !ID_OK.test(c.evento || "") || !TAREFA_OK.test(c.id || "")) return json({ erro: "Tarefa inválida." }, 400);
 
     var min = c.min === null || c.min === undefined || c.min === "" ? null : Math.round(+c.min);

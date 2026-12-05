@@ -807,9 +807,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     /* Festa com almoço = churrasco americano: cada convidado traz carne e bebida para partilhar.
        Vale sempre que "Almoço" estiver marcado em Compras ("Vai ter na festa"). */
-    var FRASE_CHURRASCO = "🍖 Vai ter almoço com *churrasco americano*: cada um traz a sua carne e a sua bebida para a gente partilhar!";
+    /* Refeição: Almoço ou Jantar (Farley, 03/dez). "almoco" marcado = tem refeição (contas de Compras);
+       "jantar" marcado junto = a refeição é o jantar. Churrasco americano vale para os dois. */
     function temAlmoco(ev) { return !!(ev && ev.id && itensCompras(ev).almoco); }
-    function linhaChurrasco(ev) { return temAlmoco(ev) ? FRASE_CHURRASCO + "\n" : ""; }
+    function ehJantar(ev) { return !!(ev && ev.id && itensCompras(ev).jantar); }
+    function refeicao(ev) { return ehJantar(ev) ? "jantar" : "almoço"; }
+    function fraseChurrasco(ev) { return "🍖 Vai ter " + refeicao(ev) + " com *churrasco americano*: cada um traz a sua carne e a sua bebida para a gente partilhar!"; }
+    function linhaChurrasco(ev) { return temAlmoco(ev) ? fraseChurrasco(ev) + "\n" : ""; }
     /* Festa simples: o convite e a descrição só falam de bolo, salgados e doces quando estão marcados em Compras ("Vai ter na festa") */
     /* Regra do Farley: quando a festa só tem bolo (sem salgados, doces e almoço), toda mensagem diz que é só um bolinho, coisa simples */
     function soBolo(ev) {
@@ -832,10 +836,39 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     /* Frase automática dentro da descrição (a antiga, que sempre falava em salgadinhos, e a nova) */
     var RE_FRASE_FESTA = /Vai ter bolo, salgadinhos e muita alegria\.|Vai ser uma festa simples[^.\n]*\.|Vai ser só um bolinho[^.\n]*\./;
+    /* Partes automáticas da descrição (as que o painel escreveu): frase da festa, frase do churrasco e "Começamos às 15h".
+       Texto escrito à mão (sem essas frases) não é mexido. */
+    var RE_FRASE_CHURRASCO = /Vai ter (?:almoço|jantar) com churrasco americano: cada um traz a sua carne e a sua bebida para a gente partilhar! 🍖/;
+    var RE_COMECAMOS = /Começamos às \d{1,2}h(?:\d{2})?/;
+    function horaCurta(hora) {
+        var m = /^\s*(\d{1,2})(?:[:h](\d{2}))?/.exec(String(hora || ""));
+        if (!m) return "";
+        return (+m[1]) + "h" + (m[2] && m[2] !== "00" ? m[2] : "");
+    }
+    function fraseChurrascoDescricao(ev) { return "Vai ter " + refeicao(ev) + " com churrasco americano: cada um traz a sua carne e a sua bebida para a gente partilhar! 🍖"; }
+    function descricaoComDetalhes(ev, d) {
+        var auto = RE_FRASE_FESTA.test(d) || RE_FRASE_CHURRASCO.test(d) || RE_COMECAMOS.test(d);
+        if (!auto) return d;
+        var r = d.replace(RE_FRASE_FESTA, fraseFesta(ev));
+        var hc = horaCurta(ev.hora);
+        if (hc) r = r.replace(RE_COMECAMOS, "Começamos às " + hc);
+        if (temAlmoco(ev)) {
+            if (RE_FRASE_CHURRASCO.test(r)) r = r.replace(RE_FRASE_CHURRASCO, fraseChurrascoDescricao(ev));
+            else if (RE_COMECAMOS.test(r)) {
+                /* Entra num parágrafo próprio, antes do "Começamos às" (igual ao evento novo com almoço) */
+                r = r.replace(/[ \t]*(Começamos às \d{1,2}h(?:\d{2})?\.?)[ \t]*🎉?/, function (x, com) { return "\n\n" + fraseChurrascoDescricao(ev) + " " + com; });
+                r = r.replace(/\n{3,}/g, "\n\n");
+            } else r = r.replace(/\s+$/, "") + "\n\n" + fraseChurrascoDescricao(ev);
+        } else if (RE_FRASE_CHURRASCO.test(r)) {
+            /* Tirou a refeição: sai a frase do churrasco; o "Começamos às" volta para junto da frase da festa */
+            r = r.replace(/\s*Vai ter (?:almoço|jantar) com churrasco americano: cada um traz a sua carne e a sua bebida para a gente partilhar! 🍖[ \t]*(Começamos às \d{1,2}h(?:\d{2})?\.?)?/,
+                function (x, com) { return com ? " " + com.replace(/\.?$/, ". 🎉") : ""; });
+        }
+        return r;
+    }
     function descricaoSegueItens(ev) {
         var d = String(ev.descricao || "");
-        if (!RE_FRASE_FESTA.test(d)) return false;
-        var r = d.replace(RE_FRASE_FESTA, fraseFesta(ev));
+        var r = descricaoComDetalhes(ev, d);
         if (r === d) return false;
         ev.descricao = r;
         document.querySelectorAll('[data-c="descricao"]').forEach(function (el) { if (el.value !== r) el.value = r; });
@@ -1015,7 +1048,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             '<p class="nota-info">Mude o texto como quiser. Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado, e onde estiver <b>[link]</b> entra o link para ele tocar em <b>Vou</b> ou <b>Não vou</b>. Onde estiver <b>[família]</b> entram o esposo(a) e os filhos vinculados (para quem não tem família vinculada, essa linha some). Salva sozinho.</p>' +
             '<textarea data-c="conviteTexto" rows="13" aria-label="Texto do convite">' + esc(mudou ? ev.conviteTexto : modeloConvite(ev)) + '</textarea>' +
             (mudou && faltaBolinho(ev, ev.conviteTexto) ? '<p class="nota-info">🎂 A festa só tem bolo e o seu texto não fala do bolinho: o convite vai sair com esta frase antes do link: <b>' + esc(fraseFesta(ev)) + '</b></p>' : '') +
-            '<p class="nota-info">⚠️ Depois de mudar o texto, mudar a data, o local ou o que vai ter na festa <b>não muda mais o convite sozinho</b>. Para voltar ao texto automático, toque no botão abaixo.</p>' +
+            '<p class="nota-info">✅ Mudando o <b>título</b>, a <b>data</b> ou o <b>horário</b> do evento, o seu texto acompanha sozinho. ⚠️ O <b>local</b> e o que vai ter na festa (almoço, jantar, salgados...) <b>não mudam</b> no seu texto: confira, ou toque no botão abaixo para voltar ao texto automático.</p>' +
             '<div class="acoes-info"><button class="b pequeno" data-acao="convite-auto">↩️ Voltar ao texto automático</button></div></details>';
     }
 
@@ -1393,15 +1426,15 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["bolo", "🎂 Bolo", "kg", function (c, tem) { return tem.bolo ? c.boloKg : null; }],
         ["carne", "🥩 Carne", "kg", function (c, tem) { return tem.churrasco ? c.carneKg : null; }],
         ["carvao", "🔥 Carvão", "kg", function (c, tem) { return tem.churrasco ? c.carvaoKg : null; }],
-        ["almoco", "🍛 Almoço", "kg", function (c, tem) { return tem.almoco ? c.almocoKg : null; }],
+        ["almoco", "🍛 Almoço/jantar", "kg", function (c, tem) { return tem.almoco ? c.almocoKg : null; }],
         ["gelo", "🧊 Gelo", "kg", function (c, tem) { return tem.refri || tem.suco ? c.geloKg : null; }],
         ["guardanapos", "🧻 Guardanapos", "unidades", function (c) { return c.desc.guardanapos; }],
         ["copos", "🥤 Copos descartáveis", "unidades", function (c) { return c.desc.copos; }],
         ["pratinhos", "🍽️ Pratinhos", "unidades", function (c) { return c.pratinhosPorPessoa ? c.desc.pratinhos : null; }],
         ["garfinhos", "🍴 Garfinhos (bolo)", "unidades", function (c, tem) { return tem.bolo ? c.desc.garfinhos : null; }],
-        ["pratos", "🍽️ Pratos (almoço)", "unidades", function (c, tem) { return tem.almoco ? c.desc.pratos : null; }],
-        ["garfos", "🍴 Garfos (almoço)", "unidades", function (c, tem) { return tem.almoco ? c.desc.garfos : null; }],
-        ["facas", "🔪 Facas (almoço)", "unidades", function (c, tem) { return tem.almoco ? c.desc.facas : null; }],
+        ["pratos", "🍽️ Pratos (almoço/jantar)", "unidades", function (c, tem) { return tem.almoco ? c.desc.pratos : null; }],
+        ["garfos", "🍴 Garfos (almoço/jantar)", "unidades", function (c, tem) { return tem.almoco ? c.desc.garfos : null; }],
+        ["facas", "🔪 Facas (almoço/jantar)", "unidades", function (c, tem) { return tem.almoco ? c.desc.facas : null; }],
         ["papelToalha", "🧻 Papel-toalha", "rolos", function (c) { return c.papelToalha; }]
     ];
     /* Quanto cada fator muda nas regras (1 = a conta original) */
@@ -1510,11 +1543,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         marcarSujo();
     }
     var baseCompras = "vai";
-    var ITENS_COMPRA = [["refri", "🥤 Refri"], ["suco", "🧃 Suco"], ["bolo", "🎂 Bolo"], ["salgados", "🥟 Salgados"], ["almoco", "🍛 Almoço"], ["churrasco", "🍖 Churrasco"], ["doces", "🍬 Doces"], ["lembrancinhas", "🎁 Lembrancinhas"], ["personalizados", "🎨 Personalizados"]];
+    var ITENS_COMPRA = [["refri", "🥤 Refri"], ["suco", "🧃 Suco"], ["bolo", "🎂 Bolo"], ["salgados", "🥟 Salgados"], ["almoco", "🍛 Almoço"], ["jantar", "🌙 Jantar"], ["churrasco", "🍖 Churrasco"], ["doces", "🍬 Doces"], ["lembrancinhas", "🎁 Lembrancinhas"], ["personalizados", "🎨 Personalizados"]];
 
     /* O que vai ter na festa: tudo marcado (menos almoço), a não ser que tenha sido mudado neste aparelho. */
     function itensCompras(ev) {
-        var tem = { refri: true, suco: true, bolo: true, salgados: true, almoco: false, churrasco: true, doces: true, lembrancinhas: true, personalizados: true };
+        var tem = { refri: true, suco: true, bolo: true, salgados: true, almoco: false, jantar: false, churrasco: true, doces: true, lembrancinhas: true, personalizados: true };
         /* Guardado junto das tarefas do evento (vale em todos os aparelhos); antes ficava só neste aparelho */
         var tc = estado.tarefas[ev.id], salvo = tc && tc.tem;
         if (!salvo) try { salvo = JSON.parse(localStorage.getItem("compras:" + ev.id) || "{}"); } catch (e) { salvo = {}; }
@@ -1523,7 +1556,12 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     function marcarItemCompra(ev, item, valor) {
         var tem = itensCompras(ev);
-        tem[item] = valor;
+        /* Almoço ou Jantar: marcar um desmarca o outro; os dois levam o churrasco americano junto */
+        if (item === "almoco" || item === "jantar") {
+            tem.almoco = valor;
+            tem.jantar = item === "jantar" && valor;
+            tem.churrasco = valor;
+        } else tem[item] = valor;
         cronograma(ev).tem = tem;
         marcarSujo();
         try { localStorage.setItem("compras:" + ev.id, JSON.stringify(tem)); } catch (e) {}
@@ -1713,7 +1751,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             '</div>' +
             '<div class="base-compras"><span class="rotulo">Vai ter na festa:</span><span class="marcas-compras">' +
                 ITENS_COMPRA.map(function (it) {
-                    return '<label' + (tem[it[0]] ? ' class="on"' : '') + '><input type="checkbox" data-item-compra="' + it[0] + '"' + (tem[it[0]] ? ' checked' : '') + '> ' + it[1] + '</label>';
+                    /* Almoço e Jantar: um ou outro (os dois usam as mesmas contas de comida) */
+                    var on = it[0] === "almoco" ? tem.almoco && !tem.jantar : it[0] === "jantar" ? tem.almoco && tem.jantar : tem[it[0]];
+                    return '<label' + (on ? ' class="on"' : '') + '><input type="checkbox" data-item-compra="' + it[0] + '"' + (on ? ' checked' : '') + '> ' + it[1] + '</label>';
                 }).join("") +
             '</span></div>' +
             '<p class="nota-compras" style="margin-top:-6px;font-size:13px;color:var(--texto-claro)">O que você desmarcar aqui sai sozinho da aba <b>Tarefas</b> (ex.: sem bolo, somem as tarefas de encomendar, buscar e o topo do bolo). Marcando de novo, elas voltam.</p>';
@@ -1737,8 +1777,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<div><b>' + g.bebe + '</b><span>🍼 Bebês (menos de 1 ano)</span><small>não entram em comida e bebida</small></div>' +
             '</div>';
 
-        var dosDois = tem.refri && tem.suco, alm = tem.almoco;
-        var sAlm = alm ? ' (festa com almoço)' : '';
+        var dosDois = tem.refri && tem.suco, alm = tem.almoco, nr = tem.jantar ? "jantar" : "almoço", NR = tem.jantar ? "Jantar" : "Almoço";
+        var sAlm = alm ? ' (festa com ' + nr + ')' : '';
         html += '<div class="subtitulo-resp">Lista de compras</div>' +
             (dosDois ? '<p class="nota-compras">Refri e suco são para comprar <b>os dois</b>: a bebida de cada pessoa já está dividida entre eles.</p>' : '') +
             '<div class="itens-compras">' +
@@ -1748,17 +1788,17 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 sucoHTML(ev, c) +
                 '<p class="conta">' + litros(c.sucoMl) + ' no total: ' + (B.suco.adulto === B.suco.grande ? B.suco.adulto + ' ml por adulto e criança de 6+' : B.suco.adulto + ' ml por adulto, ' + B.suco.grande + ' ml por criança de 6+') +
                     ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. O total é dividido igualmente entre os sabores marcados (arredondado em meio litro e meio quilo). Se tiver refri, ele já está na conta junto.</p></div>' : '') +
-            (alm ? '<div class="item-compra"><h3>🍛 Almoço</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
+            (alm ? '<div class="item-compra"><h3>🍛 ' + NR + '</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
                 '<p class="conta">' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo (arroz, feijão, carne, salada...). Arredondado para cima em meio quilo.</p></div>' : '') +
             (tem.churrasco ? '<div class="item-compra"><h3>🍖 Churrasco</h3><div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' +
                 '<ul>' + linha("Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + R.sacoCarvao + " kg)") + '</ul>' +
                 '<p class="conta">' + R.carne.adulto + ' g de carne crua por adulto, ' + R.carne.grande + ' g por criança de 6+ e ' + R.carne.pequena + ' g por criança de 1 a 5 anos, arredondado para cima em meio quilo. Carvão: ' + R.carvaoPorKgCarne + ' kg por kg de carne.</p></div>' : '') +
             (tem.bolo ? '<div class="item-compra"><h3>🎂 Bolo</h3><div class="qtd">' + fmt(c.boloKg) + ' <small>kg (' + plural(c.fatias, "fatia", "fatias") + ')</small></div>' +
-                '<p class="conta">' + R.bolo + ' g (uma fatia) por pessoa: ' + fmt(c.boloG / 1000) + ' kg, arredondado para cima em meio quilo. Bebês com menos de 1 ano não entram.' + (alm ? ' Com almoço o bolo não muda: continua uma fatia por pessoa.' : '') + '</p></div>' : '') +
+                '<p class="conta">' + R.bolo + ' g (uma fatia) por pessoa: ' + fmt(c.boloG / 1000) + ' kg, arredondado para cima em meio quilo. Bebês com menos de 1 ano não entram.' + (alm ? ' Com ' + nr + ' o bolo não muda: continua uma fatia por pessoa.' : '') + '</p></div>' : '') +
             (tem.salgados ? '<div class="item-compra"><h3>🥟 Salgados</h3><div class="qtd">' + fmt(c.salgados) + ' <small>salgados</small></div>' +
                 '<ul>' + linha("Para encomendar (de 50 em 50)", fmt(c.salgadosEncomenda)) + '</ul>' +
                 '<p class="conta">' + (alm ? R.salgadosAlm : R.salgados).adulto + ' por adulto, ' + (alm ? R.salgadosAlm : R.salgados).grande + ' por criança de 6+ e ' + (alm ? R.salgadosAlm : R.salgados).pequena + ' por criança de 1 a 5 anos' +
-                    (alm ? ' (com almoço, o salgado é só a entrada)' : '') + '.</p></div>' : '') +
+                    (alm ? ' (com ' + nr + ', o salgado é só a entrada)' : '') + '.</p></div>' : '') +
             (tem.doces ? '<div class="item-compra"><h3>🍬 Doces</h3><div class="qtd">' + fmt(c.doces) + ' <small>docinhos</small></div>' +
                 '<ul>' + linha("Para encomendar (de 25 em 25)", fmt(c.docesEncomenda)) + '</ul>' +
                 '<p class="conta">' + R.doces.adulto + ' por adulto, ' + R.doces.grande + ' por criança de 6+ e ' + R.doces.pequena + ' por criança de 1 a 5 anos. Bebês não entram.</p></div>' : '') +
@@ -1774,24 +1814,24 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                         linha("Copos", fmt(c.desc.copos)) +
                         linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.desc.pratinhos) +
                         linhaSe(tem.bolo, "Garfinhos (bolo)", c.desc.garfinhos) +
-                        linhaSe(alm, "Pratos (almoço)", c.desc.pratos) +
-                        linhaSe(alm, "Garfos (almoço)", c.desc.garfos) +
-                        linhaSe(alm, "Facas (almoço)", c.desc.facas) +
+                        linhaSe(alm, "Pratos (" + nr + ")", c.desc.pratos) +
+                        linhaSe(alm, "Garfos (" + nr + ")", c.desc.garfos) +
+                        linhaSe(alm, "Facas (" + nr + ")", c.desc.facas) +
                     '</ul></div>' +
                     '<div><h4>Reutilizáveis (louça)</h4><ul>' +
                         linha("Copos", fmt(c.reut.copos)) +
                         linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.reut.pratinhos) +
                         linhaSe(tem.bolo, "Garfinhos/colherzinhas", c.reut.garfinhos) +
-                        linhaSe(alm, "Pratos (almoço)", c.reut.pratos) +
-                        linhaSe(alm, "Garfos (almoço)", c.reut.garfos) +
-                        linhaSe(alm, "Facas (almoço)", c.reut.facas) +
+                        linhaSe(alm, "Pratos (" + nr + ")", c.reut.pratos) +
+                        linhaSe(alm, "Garfos (" + nr + ")", c.reut.garfos) +
+                        linhaSe(alm, "Facas (" + nr + ")", c.reut.facas) +
                     '</ul></div>' +
                 '</div>' +
                 '<p class="conta">Descartáveis: ' + (alm ? R.coposDescAlm : R.coposDesc) + ' copos por quem bebe, 1 pratinho para o salgado e 1 para o bolo, 1 garfinho por quem come bolo' +
-                    (alm ? ', 1 prato e 1 garfo de almoço por pessoa e 1 faca por adulto e criança de 6+' : '') + ' (talheres com 20% de reserva). ' +
+                    (alm ? ', 1 prato e 1 garfo de ' + nr + ' por pessoa e 1 faca por adulto e criança de 6+' : '') + ' (talheres com 20% de reserva). ' +
                     'Em pacotes: copos ' + pacotes(c.desc.copos, 50) + ', pratinhos ' + pacotes(c.desc.pratinhos, 10) + ', garfinhos ' + pacotes(c.desc.garfinhos, 50) +
                     (alm ? ', pratos ' + pacotes(c.desc.pratos, 10) + ', garfos ' + pacotes(c.desc.garfos, 50) + ', facas ' + pacotes(c.desc.facas, 50) : '') + '. ' +
-                    'Louça: 1 de cada por pessoa + 10% de reserva (para o bolo, garfinho ou colherzinha); faca de almoço só para adulto e criança de 6+.</p></div>' +
+                    'Louça: 1 de cada por pessoa + 10% de reserva (para o bolo, garfinho ou colherzinha); faca de ' + nr + ' só para adulto e criança de 6+.</p></div>' +
             '<div class="item-compra"><h3>🧊 Gelo, guardanapos e papel-toalha</h3><div class="qtd">' + fmt(c.geloKg) + ' <small>kg de gelo</small></div>' +
                 '<ul>' + linha("Sacos de gelo de 5 kg", fmt(c.geloSacos)) + linha("Guardanapos", fmt(c.desc.guardanapos) + " (" + pacotes(c.desc.guardanapos, 50) + ")") +
                     linha("Rolos de papel-toalha", fmt(c.papelToalha)) + '</ul>' +
@@ -1804,7 +1844,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             '<li>Com <b>refri e suco</b> marcados, a bebida de cada pessoa é dividida entre os dois e você compra <b>os dois</b>. Com só um marcado, ele leva a bebida toda.</li>' +
             '<li>Só criança <b>acima de 5 anos</b> bebe refri; de 1 a 5 anos, só suco.</li>' +
             '<li>Criança com <b>menos de 1 ano</b> não come bolo (nem salgado, nem bebe refri/suco) e fica no colo.</li>' +
-            '<li>Marcando <b>Almoço</b>: entra a comida, os salgados diminuem (viram entrada), a bebida aumenta (a festa fica mais longa) e entram pratos, garfos e facas de almoço. O bolo não muda.</li>' +
+            '<li>Marcando <b>Almoço</b> ou <b>Jantar</b> (um ou outro): entra a comida e o churrasco americano, os salgados diminuem (viram entrada), a bebida aumenta (a festa fica mais longa) e entram pratos, garfos e facas. O bolo não muda.</li>' +
             '<li>Marcando <b>Churrasco</b>: entra a carne (crua) e o carvão. Essas quantidades também aparecem nas tarefas de comprar carne e carvão.</li>' +
             '<li>As quantidades seguem as médias usadas em festa de aniversário de umas 4 horas, já com uma pequena sobra.</li>' +
             '<li>Ao confirmar mais gente, a conta muda sozinha. As caixinhas de <b>Vai ter na festa</b> ficam guardadas no evento, valendo em todos os aparelhos.</li>' +
@@ -1813,14 +1853,14 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
 
     function textoCompras(ev) {
-        var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), alm = tem.almoco;
+        var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), alm = tem.almoco, nr = tem.jantar ? "jantar" : "almoço", NR = tem.jantar ? "Jantar" : "Almoço";
         function itens(l) { return l.filter(function (x) { return x[0]; }).map(function (x) { return fmt(x[1]) + " " + x[2]; }).join(", "); }
         return "🛒 " + ev.titulo + " (" + EV.dataCurta(ev) + ")\n" +
             plural(lista.length, "pessoa", "pessoas") + (baseCompras === "vai" ? " confirmadas" : " (confirmados + quem não respondeu)") + ": " +
             g.adulto + " adultos, " + g.grande + " crianças 6+, " + g.pequena + " crianças de 1 a 5, " + g.bebe + " bebês\n\n" +
             (tem.refri ? "🥤 Refrigerante: " + c.refriGarrafas + " garrafas de 2 L\n" : "") +
             (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L\n" + contaSabores(ev, c).map(function (q) { return "   " + textoSabor(q) + "\n"; }).join("") : "") +
-            (alm ? "🍛 Almoço: " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
+            (alm ? "🍛 " + NR + ": " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
             (tem.churrasco ? "🍖 Carne: " + fmt(c.carneKg) + " kg • Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
             (tem.bolo ? "🎂 Bolo: " + fmt(c.boloKg) + " kg (" + c.fatias + " fatias)\n" : "") +
             (tem.salgados ? "🥟 Salgados: " + fmt(c.salgados) + " (encomendar " + fmt(c.salgadosEncomenda) + ")\n" : "") +
@@ -1830,9 +1870,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             (c.geloKg ? "🧊 Gelo: " + fmt(c.geloKg) + " kg (" + c.geloSacos + " sacos de 5 kg)\n" : "") +
             "🧻 Guardanapos: " + fmt(c.desc.guardanapos) + " • Papel-toalha: " + c.papelToalha + " rolos\n\n" +
             "Descartáveis: " + itens([[1, c.desc.copos, "copos"], [c.pratinhosPorPessoa, c.desc.pratinhos, "pratinhos"], [tem.bolo, c.desc.garfinhos, "garfinhos (bolo)"],
-                [alm, c.desc.pratos, "pratos (almoço)"], [alm, c.desc.garfos, "garfos (almoço)"], [alm, c.desc.facas, "facas (almoço)"]]) + "\n" +
+                [alm, c.desc.pratos, "pratos (" + nr + ")"], [alm, c.desc.garfos, "garfos (" + nr + ")"], [alm, c.desc.facas, "facas (" + nr + ")"]]) + "\n" +
             "Ou louça: " + itens([[1, c.reut.copos, "copos"], [c.pratinhosPorPessoa, c.reut.pratinhos, "pratinhos"], [tem.bolo, c.reut.garfinhos, "garfinhos/colherzinhas"],
-                [alm, c.reut.pratos, "pratos (almoço)"], [alm, c.reut.garfos, "garfos (almoço)"], [alm, c.reut.facas, "facas (almoço)"]]);
+                [alm, c.reut.pratos, "pratos (" + nr + ")"], [alm, c.reut.garfos, "garfos (" + nr + ")"], [alm, c.reut.facas, "facas (" + nr + ")"]]);
     }
 
     /* ---------------- Tarefas: cronograma do evento ----------------
@@ -3325,8 +3365,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var partes = [];
         if (ini.mesv) partes.push("Nosso pequeno " + ANIVERSARIANTE + (meses ? " está completando " + textoIdade(meses) : " está fazendo mais um mesversário") + "! 👶🏻💙");
         partes.push(fraseTema(ev.tema));
-        if (ini.alm) partes.push(fraseFesta(ev) + "\n\nVai ter almoço com churrasco americano: cada um traz a sua carne e a sua bebida para a gente partilhar! 🍖 Começamos às 13h.");
-        else if (ini.alm === false) partes.push(fraseFesta(ev) + " Começamos às 15h. 🎉");
+        var hc = (ini.mexeu.hora && horaCurta(ev.hora)) || (ini.alm && !ini.jan ? "13h" : "15h");
+        if (ini.alm) partes.push(fraseFesta(ev) + "\n\nVai ter " + (ini.jan ? "jantar" : "almoço") + " com churrasco americano: cada um traz a sua carne e a sua bebida para a gente partilhar! 🍖 Começamos às " + hc + ".");
+        else if (ini.alm === false) partes.push(fraseFesta(ev) + " Começamos às " + hc + ". 🎉");
         return partes.join("\n\n");
     }
     function preencherNovo(ev) {
@@ -3344,7 +3385,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         } else {
             f.titulo = ev.tema === "padrao" ? "" : (window.TEMAS[ev.tema].grupo === "infantil" ? "Festa " : "") + nomeCurtoTema(ev.tema);
         }
-        if (ini.alm !== null) f.hora = ini.alm ? "13:00" : "15:00";
+        if (ini.alm !== null) f.hora = ini.alm && !ini.jan ? "13:00" : "15:00";   // almoço 13h; jantar e sem refeição 15h
         if (modelo) ["local", "endereco", "mapa", "lat", "lon", "playlist", "album", "albumGoogle"].forEach(function (k) { if (modelo[k] !== undefined && modelo[k] !== "") f[k] = modelo[k]; });
         /* Título escrito à mão manda na idade da descrição */
         var mesesDesc = (mx.titulo && mesesDoTitulo(ev.titulo)) || meses;
@@ -3376,8 +3417,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 c.base = ev.data;
             }
             var tm = itensCompras(ev);
-            tm.almoco = !!ini.alm; tm.churrasco = !!ini.alm;
+            tm.almoco = !!ini.alm; tm.jantar = !!(ini.alm && ini.jan); tm.churrasco = !!ini.alm;
             c.tem = tm;
+            if (!mx.descricao) descricaoSegueItens(ev);
         }
         var h2 = painel.querySelector(".editor-topo h2");
         if (h2) h2.textContent = ev.titulo || "Novo evento";
@@ -3399,8 +3441,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (ev.tema === "padrao" && ini.mesv === null && ini.alm === null) return "Escolha o tema e responda as duas perguntas: eu preencho o resto.";
         var l = [];
         if (ini.mesv && ev.data) l.push("📅 Data: <b>" + esc(EV.dataLonga(ev)) + "</b> (domingo depois do dia 20)");
-        if (ini.alm === true) l.push("🍖 Com almoço às 13h: churrasco marcado em Compras e nas Tarefas");
-        if (ini.alm === false) l.push("🎂 Sem almoço, às 15h: sem churrasco em Compras e nas Tarefas");
+        if (ini.alm === true && !ini.jan) l.push("🍖 Com almoço às 13h: churrasco americano marcado em Compras e nas Tarefas");
+        if (ini.alm === true && ini.jan) l.push("🌙 Com jantar, começa às 15h: churrasco americano marcado em Compras e nas Tarefas");
+        if (ini.alm === false) l.push("🎂 Sem almoço e sem jantar, às 15h: sem churrasco em Compras e nas Tarefas");
         return l.length ? "✅ Preenchido. " + l.join(" • ") + ". Confira abaixo e mude o que quiser." : "✅ Preenchido. Confira abaixo e mude o que quiser.";
     }
     /* "Quantos meses?" (só para mesversário): já vem com a sugestão; mudar refaz título, data, descrição e link */
@@ -3417,10 +3460,17 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             return '<span class="opcoes"><button type="button" data-acao="ini" data-k="' + k + '" data-v="1"' + (v === true ? ' class="ativa"' : "") + '>' + sim + '</button>' +
                 '<button type="button" data-acao="ini" data-k="' + k + '" data-v="0"' + (v === false ? ' class="ativa"' : "") + '>' + nao + '</button></span>';
         }
+        /* Almoço (13h), Jantar (começa 15h) ou nenhum (15h) */
+        function refeicaoIni() {
+            var v = ini.alm === null ? null : ini.alm ? (ini.jan ? "j" : "1") : "0";
+            return '<span class="opcoes">' + [["1", "Almoço, 13h 🍖"], ["j", "Jantar, 15h 🌙"], ["0", "Não, 15h"]].map(function (o) {
+                return '<button type="button" data-acao="ini" data-k="alm" data-v="' + o[0] + '"' + (v === o[0] ? ' class="ativa"' : "") + '>' + o[1] + '</button>';
+            }).join("") + '</span>';
+        }
         return '<div class="inicio-novo"><h3>✨ Comece por aqui</h3>' + seletor +
             '<div class="pergunta-ini' + (ini.mesv === null ? " falta" : "") + '"><span class="q">🎂 É mesversário do ' + ANIVERSARIANTE + '?</span>' + sn("mesv", "Sim", "Não") + '</div>' +
             perguntaMesesHTML(ev) +
-            '<div class="pergunta-ini' + (ini.alm === null ? " falta" : "") + '"><span class="q">🍖 Tem almoço?</span>' + sn("alm", "Sim, 13h 🍖", "Não, 15h") + '</div>' +
+            '<div class="pergunta-ini' + (ini.alm === null ? " falta" : "") + '"><span class="q">🍖 Tem almoço ou jantar?</span>' + refeicaoIni() + '</div>' +
             '<p class="resumo-ini" id="resumo-ini">' + resumoNovo(ev) + '</p>' +
             nomeAlbumHTML(ev) +
             '<div class="capa-ini">' + campoCapa(ev) + '</div></div>';
@@ -3464,7 +3514,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
             ((ev.local || ev.endereco || ev.mapa) ? "🗺️ Como chegar: " + EV.linkMapa(ev) + "\n" : "") +
             (soBolo(ev) ? linhaFesta(ev) : "") +
-            (temAlmoco(ev) ? "🍖 Não esqueça: o almoço é *churrasco americano*, traga a sua carne e a sua bebida para partilhar!\n" : "") +
+            (temAlmoco(ev) ? "🍖 Não esqueça: o " + refeicao(ev) + " é *churrasco americano*, traga a sua carne e a sua bebida para partilhar!\n" : "") +
             "\nTodos os detalhes e a previsão do tempo:\n" + linkEvento(ev, p) + "\n\nTe espero lá! 🎉";
     }
     /* Pedido de confirmação: só fala do que vai ter na festa (caixinhas "Vai ter na festa" em Compras).
@@ -3475,7 +3525,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (tem.bolo) it.push("o tamanho do bolo");
         if (tem.salgados) qtd.push("salgadinhos");
         if (tem.doces) qtd.push("docinhos");
-        if (tem.almoco) qtd.push("comida do almoço");
+        if (tem.almoco) qtd.push("comida do " + (tem.jantar ? "jantar" : "almoço"));
         if (tem.refri || tem.suco) qtd.push("bebida");
         if (qtd.length) it.push("a quantidade de " + junta(qtd));
         if (tem.personalizados) it.push("quantos personalizados encomendar");
@@ -3626,7 +3676,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return { n: lista.length, tem: tem, c: calcularCompras(gruposCompras(lista), tem), ev: ev };
     }
     function linhasCompra(k, cc) {
-        var c = cc.c, tem = cc.tem, alm = tem.almoco, l = [];
+        var c = cc.c, tem = cc.tem, alm = tem.almoco, nr = tem.jantar ? "jantar" : "almoço", NR = tem.jantar ? "Jantar" : "Almoço", l = [];
         function add(cond, rot, val) { if (cond) l.push([rot, val]); }
         var refri = function () { add(tem.refri, "🥤 Refrigerante", plural(c.refriGarrafas, "garrafa", "garrafas") + " de 2 L"); };
         var suco = function () {
@@ -3640,9 +3690,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             add(true, "🥤 Copos descartáveis", fmt(c.desc.copos) + " (" + pacotes(c.desc.copos, 50) + ")");
             add(c.pratinhosPorPessoa, "🍽️ Pratinhos", fmt(c.desc.pratinhos) + " (" + pacotes(c.desc.pratinhos, 10) + ")");
             add(tem.bolo, "🍴 Garfinhos (bolo)", fmt(c.desc.garfinhos) + " (" + pacotes(c.desc.garfinhos, 50) + ")");
-            add(alm, "🍽️ Pratos (almoço)", fmt(c.desc.pratos));
-            add(alm, "🍴 Garfos (almoço)", fmt(c.desc.garfos));
-            add(alm, "🔪 Facas (almoço)", fmt(c.desc.facas));
+            add(alm, "🍽️ Pratos (" + nr + ")", fmt(c.desc.pratos));
+            add(alm, "🍴 Garfos (" + nr + ")", fmt(c.desc.garfos));
+            add(alm, "🔪 Facas (" + nr + ")", fmt(c.desc.facas));
             add(true, "🧻 Guardanapos", fmt(c.desc.guardanapos) + " (" + pacotes(c.desc.guardanapos, 50) + ")");
             add(true, "🧻 Papel-toalha", plural(c.papelToalha, "rolo", "rolos"));
         };
@@ -3650,11 +3700,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var salg = function () { add(tem.salgados, "🥟 Salgados", fmt(c.salgadosEncomenda) + " para encomendar (" + fmt(c.salgados) + " na conta)"); };
         var doces = function () { add(tem.doces, "🍬 Doces", fmt(c.docesEncomenda) + " para encomendar (" + fmt(c.doces) + " na conta)"); };
         var lembr = function () { add(tem.lembrancinhas, "🎁 Lembrancinhas (uma por pessoa)", plural(c.lembrancinhas, "lembrancinha", "lembrancinhas")); add(tem.lembrancinhas, "🎁 Se for só para as crianças", fmt(c.lembrancinhasCriancas) + " só para crianças"); };
-        var almoco = function () { add(alm, "🍛 Almoço", fmt(c.almocoKg) + " kg de comida pronta"); };
+        var almoco = function () { add(alm, "🍛 " + NR, fmt(c.almocoKg) + " kg de comida pronta"); };
         var cadeiras = function () { add(true, "🪑 Cadeiras", plural(c.cadeiras, "cadeira", "cadeiras")); add(true, "🪑 Mesas (4 cadeiras cada)", plural(c.mesas, "mesa", "mesas")); };
 
         if (/socorros/.test(k)) return null;
-        if (/supermercado/.test(k)) { almoco(); add(alm, "🍽️ Pratos (almoço)", fmt(c.desc.pratos)); add(alm, "🍴 Garfos (almoço)", fmt(c.desc.garfos)); add(alm, "🔪 Facas (almoço)", fmt(c.desc.facas)); }
+        if (/supermercado/.test(k)) { almoco(); add(alm, "🍽️ Pratos (" + nr + ")", fmt(c.desc.pratos)); add(alm, "🍴 Garfos (" + nr + ")", fmt(c.desc.garfos)); add(alm, "🔪 Facas (" + nr + ")", fmt(c.desc.facas)); }
         else if (/descartave/.test(k)) desc();
         else if (/refri|carne|\bsuco\b/.test(k)) { if (/refri/.test(k)) refri(); if (/\bsuco\b/.test(k)) suco(); if (/carne/.test(k)) carne(); }
         else if (/carvao/.test(k)) carvao();
@@ -4120,6 +4170,15 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             (extra.dica ? '<span class="dica">' + extra.dica + '</span>' : "") + '</div>';
     }
 
+    /* Almoço ou Jantar (aba Detalhes): é a mesma escolha das caixinhas "Vai ter na festa" da aba Compras.
+       Muda sozinho: churrasco americano, contas de Compras, tarefas, convite, descrição e mensagens. */
+    function campoRefeicao(ev) {
+        var tem = itensCompras(ev), v = !tem.almoco ? "nao" : tem.jantar ? "jantar" : "almoco";
+        var op = [["nao", "Sem almoço e sem jantar"], ["almoco", "🍛 Almoço (churrasco americano)"], ["jantar", "🌙 Jantar (churrasco americano)"]];
+        return '<div class="campo m2"><label for="c-refeicao">Almoço ou jantar?</label><select id="c-refeicao" data-refeicao>' +
+            op.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") +
+            '</select><span class="dica">Muda sozinho a descrição, o convite, as mensagens, as compras e as tarefas.</span></div>';
+    }
     function campoCapa(ev) {
         return '<div class="campo"><label for="c-capa">Foto de capa (opcional)</label>' +
             '<div class="capa-linha"><label class="b cheio pequeno botao-foto">📷 Escolher da fototeca<input type="file" id="capa-arquivo" accept="image/*" hidden></label>' +
@@ -4241,7 +4300,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             campo("titulo", "Título *", ev.titulo || "", { ph: "Ex.: Heloísa 2 Anos" }) +
             campo("data", "Data *", ev.data || "", { tipo: "date", cls: "m2" }) +
             campo("hora", "Horário", ev.hora || "", { cls: "m2", ph: "15:00 ou 15:00 às 21:00" }) +
-            campo("id", "Nome curto do link", ev.id, { cls: "m2", dica: "Só letras minúsculas, números e hífen." }) +
+            (ev._ini ? "" : campoRefeicao(ev)) +
+            campo("id", "Nome curto do link", ev.id, { cls: "m2", dica: dicaNomeCurto(ev) }) +
             campo("descricao", "Descrição", ev.descricao || "", { tipo: "area", ph: "Conte sobre o evento. Deixe uma linha em branco para começar outro parágrafo." }) +
             (ev._ini ? "" : '<div class="campo">' + editorConviteHTML(ev) + '</div>') +
 
@@ -4903,6 +4963,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var temaAntigo = ev.tema, tituloAntigo = ev.titulo;
         ev[c] = v;
         if (c === "titulo") descricaoSegueTitulo(ev, null);
+        if (c === "hora") descricaoSegueItens(ev);      // "Começamos às 15h" da descrição acompanha o horário
         if (ev._ini && c !== "tema") ev._ini.mexeu[c] = true;   // a pessoa escreveu: não preencho mais este campo
         if (c === "capa") { var cpr = document.getElementById("capa-previa"); if (cpr) cpr.innerHTML = previaCapa(/^(https?:\/\/|\/)\S+$/.test(v.trim()) ? v.trim() : ""); }
         /* Trocou o tema na lista: descrição e ideias do tema novo */
@@ -4948,9 +5009,36 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (el.value === "novo") novo.querySelector("input").focus();
     });
     painel.addEventListener("focusin", function (e) {
-        var ev = atual && evento(atual);
-        if (ev && e.target.getAttribute && e.target.getAttribute("data-c") === "titulo") tituloAoEntrar = ev.titulo;
+        var ev = atual && evento(atual), c = ev && e.target.getAttribute && e.target.getAttribute("data-c");
+        if (c === "titulo") tituloAoEntrar = ev.titulo;
+        if (c === "titulo" || c === "hora" || c === "data") aoEntrar[c] = ev[c] || "";
     });
+    /* Convite editado à mão: o título, o horário e a data que estão escritos nele acompanham o evento
+       ("às 13:00" vira "às 15:00", "domingo, 27 de dezembro" vira a data nova). O resto do texto fica como você escreveu. */
+    var aoEntrar = {};
+    function conviteSegue(ev, c) {
+        var antigo = aoEntrar[c], novo = String(ev[c] || "");
+        aoEntrar[c] = novo;
+        var t = String(ev.conviteTexto || "");
+        if (!t.trim() || !antigo || !novo || antigo === novo) return;
+        var r = t;
+        if (c === "titulo") r = r.split(antigo).join(novo);
+        if (c === "hora") {
+            r = r.split(antigo).join(novo);
+            var ha = horaCurta(antigo), hn = horaCurta(novo);
+            if (ha && hn) r = r.replace(new RegExp("(às |as )" + ha + "(?![0-9])", "g"), "$1" + hn);
+        }
+        if (c === "data") {
+            var dl = EV.dataLonga({ data: antigo }), dn = EV.dataLonga(ev);
+            r = r.split(dl).join(dn).split(EV.dataCurta({ data: antigo })).join(EV.dataCurta(ev));
+            r = r.split(dl.replace(/^[^,]*, /, "")).join(dn.replace(/^[^,]*, /, ""));   // "27 de dezembro de 2026" sem o dia da semana
+        }
+        if (r === t) return;
+        ev.conviteTexto = r;
+        painel.querySelectorAll('[data-c="conviteTexto"]').forEach(function (el) { if (el.value !== r) el.value = r; });
+        marcarSujo();
+        atualizarPrevias(ev);
+    }
     function gravarMinutos(ev, el) {
         var t = tarefa(ev, el.getAttribute("data-id")), v = el.value.trim();
         if (!t) return;
@@ -4967,6 +5055,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var ev = atual && evento(atual), el = e.target;
         if (!ev) return;
         if (el.hasAttribute("data-tempo")) { clearTimeout(tempoTimers[el.getAttribute("data-id")]); gravarMinutos(ev, el); return; }
+        if (el.hasAttribute("data-refeicao")) {
+            var rf = el.value;
+            marcarItemCompra(ev, rf === "nao" ? "almoco" : rf, rf !== "nao");
+            descricaoSegueItens(ev);
+            atualizarPrevias(ev);
+            return;
+        }
         if (el.hasAttribute("data-ajuste-sab")) { ajusteSabado = el.checked; return; }
         if (el.hasAttribute("data-ajuste")) {
             var iA = +el.getAttribute("data-ajuste"), vA = Math.round(+el.value);
@@ -4974,7 +5069,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             redesenharTarefas();
             return;
         }
+        if (/^(titulo|hora|data)$/.test(el.getAttribute("data-c") || "") && aoEntrar[el.getAttribute("data-c")] !== undefined) conviteSegue(ev, el.getAttribute("data-c"));
         if (el.getAttribute("data-c") === "titulo" && tituloAoEntrar !== null) {
+            idSegueTitulo(ev, tituloAoEntrar);
             descricaoSegueTitulo(ev, tituloAoEntrar);
             tituloAoEntrar = ev.titulo;
             conferirEvento(ev);
@@ -5085,6 +5182,40 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         }
     });
 
+    /* O link do evento (nome curto) só pode mudar enquanto ninguém recebeu: depois do primeiro convite,
+       grupo ou resposta, o link que as pessoas têm pararia de funcionar (as respostas ficam guardadas pelo link). */
+    function linkJaEnviado(ev) {
+        if (convidados(ev.id).some(function (p) { return p.enviado || p.confirmado || p.naoVai || p.respEm || p.cobrado || p.agradecido; })) return true;
+        var c = estado.tarefas[ev.id];
+        return !!(c && Array.isArray(c.itens) && c.itens.some(function (t) { return t.feito && /convite|grupo/i.test(String(t.t || "")); }));
+    }
+    function dicaNomeCurto(ev) {
+        if (!ev._novo && linkJaEnviado(ev)) return "🔒 Não muda mais sozinho: o convite já foi enviado, e o link que as pessoas receberam pararia de funcionar.";
+        return "Muda sozinho quando você muda o título (até o primeiro convite ser enviado). Só letras minúsculas, números e hífen.";
+    }
+    /* Mudou o título de um evento já salvo: o nome curto acompanha, se nenhum convite foi enviado ainda.
+       Evento de outro ano ("festa-junina-2027") continua com o ano no final. */
+    function idSegueTitulo(ev, antigo) {
+        if (!ev || ev._novo || ehOperador() || !String(ev.titulo || "").trim()) return;
+        if (ev.data && ev.data < agora().dia) return;          // festa que já passou fica como está
+        if (linkJaEnviado(ev)) return;
+        var ano = String(ev.data || "").slice(0, 4), base = slug(ev.titulo);
+        if (ano && new RegExp("-" + ano + "(-\\d+)?$").test(ev.id) && base.slice(-5) !== "-" + ano) base += "-" + ano;
+        if (!base) return;
+        var id = idLivre(base, ev), velho = ev.id;
+        if (id === velho) return;
+        trocarId(ev, id);
+        /* Tempos anotados das tarefas (página ⏱️ Tempo das tarefas) vão junto */
+        if (temposEv[velho]) { temposEv[id] = temposEv[velho]; delete temposEv[velho]; }
+        fetch("/api/admin/tempos", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ renomear: { de: velho, para: id } }) }).catch(function () {});
+        var ci = document.getElementById("c-id");
+        if (ci) { ci.value = id; ci.classList.remove("erro"); }
+        if (location.hash) history.replaceState(null, "", "#" + encodeURIComponent(id));
+        marcarSujo();
+        atualizarLista();
+        atualizarPrevias(ev);
+    }
     function trocarId(ev, id) {
         if (ev.id === id) return;
         if (estado.tarefas[ev.id]) {
@@ -5256,7 +5387,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
 
             case "ini":
                 if (!ev._ini) break;
-                ev._ini[alvo.getAttribute("data-k")] = alvo.getAttribute("data-v") === "1";
+                ev._ini[alvo.getAttribute("data-k")] = alvo.getAttribute("data-v") === "1" || alvo.getAttribute("data-v") === "j";
+                if (alvo.getAttribute("data-k") === "alm") ev._ini.jan = alvo.getAttribute("data-v") === "j";
                 alvo.parentNode.querySelectorAll("button").forEach(function (b) { b.classList.toggle("ativa", b === alvo); });
                 alvo.closest(".pergunta-ini").classList.remove("falta");
                 preencherNovo(ev);
