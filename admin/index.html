@@ -349,6 +349,36 @@ body.seq-aberto{ overflow:hidden; }
 .sab-medias td, .sab-medias th{ padding:3px 6px; text-align:left; font-weight:normal; }
 .sab-medias input{ width:80px; padding:4px 6px; border:1px solid var(--borda); border-radius:8px; }
 .item-compra .conta{ margin-top:8px; font-size:13px; color:var(--texto-claro); }
+.item-compra.item-largo{ grid-column:1 / -1; }
+.item-compra li{ flex-wrap:wrap; align-items:center; }
+.item-compra li.comprado > span:first-child, .item-compra li.comprado > b, .lista-jantar li.comprado .lj-res > b{ text-decoration:line-through; color:var(--texto-claro); }
+.item-compra li > span:first-child{ flex:1 1 auto; }
+.cp{ display:inline-flex; align-items:center; gap:4px; font-size:13px; }
+.dupla-compra .cp input[type=text]{ width:66px; }
+.dupla-compra li{ row-gap:2px; }
+.cp label{ display:inline-flex; align-items:center; gap:3px; border:1.5px solid var(--borda); border-radius:999px; padding:2px 8px; cursor:pointer; background:var(--branco); font-weight:700; color:var(--texto-claro); }
+.cp.ok label{ border-color:#16A34A; background:#DCFCE7; color:#166534; }
+.cp input[type=checkbox]{ width:15px; height:15px; margin:0; accent-color:#16A34A; }
+.cp input[type=text]{ width:70px; padding:3px 6px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:13px; }
+.cp-falta{ color:#B45309; font-weight:600; }
+.cp-linha{ margin:4px 0 2px; display:flex; }
+.cp-linha .cp{ margin-left:0; }
+.subtit-card{ font:700 13px "Montserrat",sans-serif; color:var(--marinho); margin:12px 0 4px; }
+.lista-jantar{ list-style:none; padding:0; margin:6px 0; }
+.lista-jantar li{ display:block !important; padding:8px 0; border-top:1px dashed var(--borda); }
+.lj-campos{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.lj-campos input, .lj-campos select{ padding:5px 7px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:14px; background:var(--branco); }
+.lj-nome{ flex:1 1 140px; min-width:120px; }
+.lj-q{ width:70px; }
+.lj-preco{ width:100px; }
+.lj-un{ font-size:13px; color:var(--texto-claro); }
+.lj-res{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin-top:5px; font-size:15px; }
+.lj-res b{ color:var(--marinho); }
+.chip-add{ border:1.5px dashed var(--ciano); border-radius:999px; padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; background:var(--branco); color:var(--marinho); }
+.sab-total.falta{ color:#B45309; }
+.gelo-caixa{ margin:8px 0 0; font-size:14px; }
+.gelo-caixa input{ padding:4px 6px; border:1px solid var(--borda); border-radius:8px; }
+.sem-borda{ border:0 !important; background:transparent !important; }
 .marcas-compras{ display:flex; gap:8px; flex-wrap:wrap; }
 .marcas-compras label{ display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--borda); border-radius:999px; padding:5px 12px; font-size:14px; cursor:pointer; background:var(--branco); color:var(--texto-claro); }
 .marcas-compras label.on{ border-color:var(--ciano); background:var(--ciano-claro); color:var(--marinho); font-weight:500; }
@@ -1451,7 +1481,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         coposDesc: 4, coposDescAlm: 5,
         guardanapos: 5, guardanaposAlm: 8,
         laranjaKgPorLitro: 2,                                    // kg de laranja pera rio para 1 litro de suco (média)
-        gelo: 2,                                                 // kg por pessoa (bebida gelada e caixa térmica no calor)
+        geloCaixa: 10,                                           // kg de gelo para a caixa térmica (as outras bebidas ficam no congelador)
         pessoasPorPapelToalha: 10,                               // 1 rolo de papel-toalha a cada 10 pessoas
         reservaDesc: 0.2,                                        // 20% a mais de talher descartável (cai, quebra)
         folgaReutilizavel: 0.1                                   // 10% a mais de louça, para quebra e reposição
@@ -1489,7 +1519,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         Object.keys(R.bebida).forEach(function (b) { R.bebida[b].refri = escala(R.bebida[b].refri, fa("refri")); R.bebida[b].suco = escala(R.bebida[b].suco, fa("suco")); });
         R.salgados = escala(R.salgados, fa("salgados")); R.salgadosAlm = escala(R.salgadosAlm, fa("salgados"));
         R.doces = escala(R.doces, fa("doces")); R.bolo *= fa("bolo"); R.carne = escala(R.carne, fa("carne"));
-        R.carvaoPorKgCarne *= fa("carvao"); R.almoco = escala(R.almoco, fa("almoco")); R.gelo *= fa("gelo");
+        R.carvaoPorKgCarne *= fa("carvao"); R.almoco = escala(R.almoco, fa("almoco")); R.geloCaixa = geloCaixa() * fa("gelo");
         R.guardanapos *= fa("guardanapos"); R.guardanaposAlm *= fa("guardanapos");
         R.coposDesc *= fa("copos"); R.coposDescAlm *= fa("copos");
         R.pessoasPorPapelToalha = fa("papelToalha") > 0 ? R.pessoasPorPapelToalha / fa("papelToalha") : 1e9;
@@ -1646,6 +1676,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return nome ? REGRAS.bebida[nome + (tem.almoco ? "Alm" : "")] : { refri: {}, suco: {} };
     }
 
+    /* Gelo só para a caixa térmica (pedido de 05/dez): kg fixos, que dá para mudar no card do gelo */
+    function geloCaixa() { var a = estado.ajustes || {}; return a.geloCaixa != null && isFinite(+a.geloCaixa) && +a.geloCaixa >= 0 ? +a.geloCaixa : 10; }
     function calcularCompras(g, tem) {
         var R = REGRAS, B = regrasBebida(tem);
         function soma(regra) { return (regra.adulto || 0) * g.adulto + (regra.grande || 0) * g.grande + (regra.pequena || 0) * g.pequena; }
@@ -1676,7 +1708,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             lembrancinhas: tem.lembrancinhas ? Math.ceil((comem + g.bebe) * (1 + R.lembrancinhaReserva)) : 0,
             lembrancinhasCriancas: tem.lembrancinhas ? Math.ceil(criancas * (1 + R.lembrancinhaReserva)) : 0, criancas: criancas,
             cadeiras: cadeiras, mesas: Math.ceil(cadeiras / R.cadeirasPorMesa),
-            geloKg: tem.refri || tem.suco ? comem * R.gelo : 0, geloSacos: tem.refri || tem.suco ? Math.ceil(comem * R.gelo / 5) : 0,
+            geloKg: (tem.refri || tem.suco) && comem ? Math.round(R.geloCaixa * 10) / 10 : 0, geloSacos: (tem.refri || tem.suco) && comem ? Math.ceil(R.geloCaixa / 5 - 1e-9) : 0,
             papelToalha: comem ? Math.max(2, Math.ceil(comem / R.pessoasPorPapelToalha)) : 0,
             desc: fatorDesc({
                 copos: bebem * (tem.almoco ? R.coposDescAlm : R.coposDesc),
@@ -1760,7 +1792,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             (qs.length ? '<ul class="lista-sabores">' + qs.map(function (q) {
                 return '<li><span class="sab-conta">' + esc(textoSabor(q)) + '</span>' +
                     '<span class="sab-valor"><input type="text" inputmode="decimal" data-sabor-valor="' + esc(q.s.id) + '" value="' + esc(q.valor) + '" placeholder="R$ gasto" aria-label="Valor gasto com ' + esc(q.s.nome) + '">' +
-                    '<label><input type="checkbox" data-sabor-pago="' + esc(q.s.id) + '"' + (q.pago ? ' checked' : '') + '> Pago</label></span></li>';
+                    '<label><input type="checkbox" data-sabor-pago="' + esc(q.s.id) + '"' + (q.pago ? ' checked' : '') + '> Pago</label></span>' + cpHTML(ev, "suco-" + q.s.id, q.kg || q.litros) + '</li>';
             }).join("") + '</ul>' +
             '<p class="sab-total" data-sab-total>' + (tot ? '💰 Suco: <b>' + reais(tot) + '</b> no total · pago ' + reais(pg) + (tot - pg > 0.004 ? ' · falta ' + reais(tot - pg) : ' ✓') : 'Coloque o valor de cada fruta: ele soma no total do suco (cada uma pode ser de um fornecedor e ser paga separada).') + '</p>'
             : '<p class="conta">Marque pelo menos um sabor.</p>') +
@@ -1780,14 +1812,186 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         marcarSujo();
     }
 
+    /* ---- Lista do jantar, carnes da família, mesas e "já comprei" (pedido de 05/dez) ----
+       No evento (tarefas[id]):
+         jantar:   [ { id, nome, tipo: "gp" g por pessoa | "up" unid. por pessoa | "kt" kg no total | "ut" unid. no total, q, preco (R$ por kg ou unid.) } ]
+         carnes:   [ { id, nome, preco (R$ por kg), kg (opcional: quanto levar dessa carne; vazio = divide igual) } ]
+         mesas:    [ { id, nome, lug (lugares), qtd } ]
+         comprado: { chave: { ok: true, q: "quanto já comprou" } }
+       Nos ajustes (valem para os próximos eventos):
+         familia:  [ { nome, tipo, idade } ] quem vai com o Farley levar a carne do churrasco americano
+         partilha: 0.3 = 30% a mais de carne para partilhar
+         mesas:    o último conjunto de mesas usado (o próximo evento começa com ele) */
+    var PESO_JANTAR = { adulto: 1, grande: 0.7, pequena: 0.4 };   // criança come menos (bebê não entra)
+    var JANTAR_SUGESTOES = [
+        ["Arroz (cru)", "gp", 80], ["Feijão tropeiro", "gp", 100], ["Farofa", "gp", 40], ["Mandioca", "gp", 150],
+        ["Maionese", "gp", 80], ["Tomate", "gp", 60], ["Cebola", "gp", 30], ["Alface", "up", 0.15], ["Pão de alho", "up", 2], ["Pão francês", "up", 1]
+    ];
+    var CARNES_SUGESTOES = ["Picanha", "Contrafilé", "Fraldinha", "Maminha", "Costela", "Linguiça", "Coxinha da asa", "Coração de frango", "Queijo coalho"];
+    var FAMILIA_PADRAO = [
+        { nome: "Farley", tipo: "adulto" }, { nome: "Nayane", tipo: "adulto" },
+        { nome: "Henrique", tipo: "crianca", idade: 4 }, { nome: "Helena", tipo: "crianca", idade: 5 },
+        { nome: "Heloísa", tipo: "crianca", idade: 1 }, { nome: "Heitor", tipo: "crianca", idade: 0 }
+    ];
+    var TIPOS_JANTAR = [["gp", "g por pessoa"], ["up", "unid. por pessoa"], ["kt", "kg no total"], ["ut", "unid. no total"]];
+    function novoIdLista() { return "i" + Date.now().toString(36) + Math.floor(Math.random() * 1000); }
+    function numBR(v) { var n = +String(v == null ? "" : v).replace(",", "."); return isFinite(n) ? n : 0; }
+    function listaEv(ev, campo) { var c = cronograma(ev); if (!Array.isArray(c[campo])) c[campo] = []; return c[campo]; }
+    function listaEvLer(ev, campo) { var c = estado.tarefas[ev.id]; return c && Array.isArray(c[campo]) ? c[campo] : []; }
+    function compradoEv(ev) { var c = cronograma(ev); if (!ehObjeto(c.comprado)) c.comprado = {}; return c.comprado; }
+    function compradoLer(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.comprado) ? c.comprado : {}; }
+
+    /* ✓ Já comprei + quanto já comprou. total = quanto a conta manda (para dizer quanto falta) */
+    function cpHTML(ev, k, total) {
+        var m = compradoLer(ev)[k] || {}, q = m.q != null ? m.q : "", falta = "";
+        if (q !== "" && total) { var f = Math.round((total - numBR(q)) * 100) / 100; falta = f > 0 ? '<small class="cp-falta">falta ' + fmt(f) + '</small>' : ''; }
+        return '<span class="cp' + (m.ok ? ' ok' : '') + '"><label title="Já comprei"><input type="checkbox" data-cp="' + esc(k) + '"' + (m.ok ? ' checked' : '') + '> ✓</label>' +
+            '<input type="text" inputmode="decimal" data-cp-q="' + esc(k) + '"' + (total ? ' data-cp-total="' + total + '"' : '') + ' value="' + esc(q) + '" placeholder="comprei" aria-label="Quanto já comprei">' + falta + '</span>';
+    }
+    function cpFeito(ev, k) { return !!(compradoLer(ev)[k] || {}).ok; }
+
+    /* Quanto da lista do jantar */
+    function contaJantar(ev, g) {
+        var pesos = g.adulto * PESO_JANTAR.adulto + g.grande * PESO_JANTAR.grande + g.pequena * PESO_JANTAR.pequena;
+        return listaEvLer(ev, "jantar").map(function (it) {
+            var q = numBR(it.q), tot, un;
+            if (it.tipo === "up") { tot = Math.ceil(q * pesos - 1e-9); un = "un"; }
+            else if (it.tipo === "kt") { tot = q; un = "kg"; }
+            else if (it.tipo === "ut") { tot = q; un = "un"; }
+            else { tot = meioArred(q * pesos / 1000); un = "kg"; }
+            var preco = valorReais(it.preco);
+            return { it: it, tot: tot, un: un, valor: preco * tot, preco: preco };
+        });
+    }
+    /* Família que leva a carne (com idade do convidado, se ele estiver na lista do evento) */
+    function familia() { var a = estado.ajustes || {}; return Array.isArray(a.familia) && a.familia.length ? a.familia : FAMILIA_PADRAO; }
+    function partilha() { var a = estado.ajustes || {}; return a.partilha != null && isFinite(+a.partilha) ? +a.partilha : 0.3; }
+    function familiaDoEvento(ev) {
+        var conv = convidados(ev.id);
+        return familia().map(function (f) {
+            var n = chaveNome(f.nome).split(" ")[0], p = conv.filter(function (x) { return chaveNome(x.nome).split(" ")[0] === n && n; })[0];
+            if (p && p.tipo) return { nome: f.nome, tipo: p.tipo, idade: p.idade !== undefined && p.idade !== "" ? p.idade : f.idade };
+            return f;
+        });
+    }
+    function contaCarnes(ev) {
+        var gF = gruposCompras(familiaDoEvento(ev)), R = REGRAS;
+        var base = (R.carne.adulto || 0) * gF.adulto + (R.carne.grande || 0) * gF.grande + (R.carne.pequena || 0) * gF.pequena;
+        var kg = meioArred(base * (1 + partilha()) / 1000);
+        var l = listaEvLer(ev, "carnes"), manual = 0, semKg = 0;
+        l.forEach(function (x) { if (numBR(x.kg) > 0) manual += numBR(x.kg); else semKg++; });
+        var resto = Math.max(0, kg - manual), cada = semKg ? Math.ceil(resto / semKg * 10 - 1e-9) / 10 : 0;   // de 100 em 100 g
+        var itens = l.map(function (x) {
+            var k = numBR(x.kg) > 0 ? numBR(x.kg) : cada, p = valorReais(x.preco);
+            return { x: x, kg: k, preco: p, valor: k * p, auto: !(numBR(x.kg) > 0) };
+        });
+        var somaKg = Math.round(itens.reduce(function (s, i) { return s + i.kg; }, 0) * 100) / 100;
+        return { g: gF, pessoas: familia().length, kg: kg, itens: itens, somaKg: somaKg, valor: itens.reduce(function (s, i) { return s + i.valor; }, 0) };
+    }
+    function mesasDoEvento(ev) {
+        var c = estado.tarefas[ev.id];
+        if (c && Array.isArray(c.mesas)) return c.mesas;
+        var a = estado.ajustes || {};
+        return Array.isArray(a.mesas) ? a.mesas : [];
+    }
+    function mesasEv(ev) {
+        var c = cronograma(ev);
+        if (!Array.isArray(c.mesas)) c.mesas = copia(mesasDoEvento(ev));
+        return c.mesas;
+    }
+
+    function jantarHTML(ev, g, nr, NR) {
+        var qs = contaJantar(ev, g), cn = contaCarnes(ev), tot = 0;
+        qs.forEach(function (q) { tot += q.valor; });
+        return '<p class="conta" style="margin-top:0">Coloque o que <b>você</b> vai servir no ' + nr + ' (a carne do churrasco americano cada convidado traz; a sua está no card 🍖 Churrasco). ' +
+                'Em <b>g por pessoa</b> ou <b>unid. por pessoa</b> o painel multiplica pelos confirmados (criança de 6+ conta 70%, de 1 a 5 anos 40%, bebê não entra). Em <b>no total</b> vale o número que você puser.</p>' +
+            (qs.length ? '<ul class="lista-jantar">' + qs.map(function (q) {
+                var it = q.it, id = esc(it.id);
+                return '<li class="' + (cpFeito(ev, "jt-" + it.id) ? 'comprado' : '') + '"><div class="lj-campos">' +
+                    '<input type="text" class="lj-nome" data-jt="' + id + '" data-campo="nome" value="' + esc(it.nome || "") + '" placeholder="Comida" aria-label="Comida">' +
+                    '<input type="text" inputmode="decimal" class="lj-q" data-jt="' + id + '" data-campo="q" value="' + esc(it.q != null ? it.q : "") + '" placeholder="0" aria-label="Quantidade">' +
+                    '<select data-jt="' + id + '" data-campo="tipo" aria-label="Como conta">' + TIPOS_JANTAR.map(function (t) { return '<option value="' + t[0] + '"' + ((it.tipo || "gp") === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join("") + '</select>' +
+                    '<input type="text" inputmode="decimal" class="lj-preco" data-jt="' + id + '" data-campo="preco" value="' + esc(it.preco || "") + '" placeholder="R$ por ' + (q.un === "kg" ? "kg" : "unid.") + '" aria-label="Preço por ' + (q.un === "kg" ? "kg" : "unidade") + '">' +
+                    '<button type="button" class="b pequeno sem-borda" data-acao="jt-tirar" data-id="' + id + '" title="Tirar da lista">✕</button></div>' +
+                    '<div class="lj-res"><b>' + fmt(q.tot) + ' ' + (q.un === "kg" ? "kg" : (q.tot === 1 ? "unidade" : "unidades")) + '</b>' + (q.valor ? ' · ' + reais(q.valor) : '') + cpHTML(ev, "jt-" + it.id, q.tot) + '</div></li>';
+            }).join("") + '</ul>' : '<p class="conta">A lista está vazia. Toque numa sugestão abaixo ou em <b>+ Outra comida</b>.</p>') +
+            '<div class="sabores"><span class="rotulo">Adicionar:</span>' + JANTAR_SUGESTOES.filter(function (s) {
+                return !qs.some(function (q) { return chaveNome(q.it.nome) === chaveNome(s[0]); });
+            }).map(function (s) { return '<button type="button" class="chip-add" data-acao="jt-sug" data-nome="' + esc(s[0]) + '">+ ' + esc(s[0]) + '</button>'; }).join("") +
+            '<button class="b pequeno" data-acao="jt-novo">+ Outra comida</button></div>' +
+            '<p class="sab-total">💰 Comidas do ' + nr + ': <b>' + reais(tot) + '</b>' + (cn.valor ? ' + carnes da sua família ' + reais(cn.valor) + ' = <b>' + reais(tot + cn.valor) + '</b> no total do ' + nr : '') + '</p>';
+    }
+
+    function carnesHTML(ev, c) {
+        var cn = contaCarnes(ev), fam = familiaDoEvento(ev);
+        var nomesFam = fam.map(function (f) { return f.nome; });
+        var txtFam = nomesFam.length > 1 ? nomesFam.slice(0, -1).join(", ") + " e " + nomesFam[nomesFam.length - 1] : nomesFam.join("");
+        return '<ul>' +
+                '<li><span>🍖 Churrasco de todos (só para saber)</span><b>' + fmt(c.carneKg) + ' kg</b></li>' +
+                '<li><span>🔥 Carvão</span><b>' + fmt(c.carvaoKg) + ' kg (' + plural(c.carvaoSacos, "saco", "sacos") + ' de ' + REGRAS.sacoCarvao + ' kg)</b>' + cpHTML(ev, "carvao", c.carvaoKg) + '</li>' +
+            '</ul>' +
+            '<p class="conta">É churrasco americano: cada convidado traz a sua carne. O número grande é só o que <b>vocês</b> levam: ' + esc(txtFam) +
+                ' (' + cn.g.adulto + ' adultos, ' + (cn.g.grande + cn.g.pequena) + ' crianças' + (cn.g.bebe ? ', ' + cn.g.bebe + ' bebê fora da conta' : '') + '), com ' + Math.round(partilha() * 100) + '% a mais para partilhar.</p>' +
+            '<div class="subtit-card">Tipos de carne</div>' +
+            (cn.itens.length ? '<ul class="lista-jantar">' + cn.itens.map(function (i) {
+                var id = esc(i.x.id);
+                return '<li class="' + (cpFeito(ev, "cn-" + i.x.id) ? 'comprado' : '') + '"><div class="lj-campos">' +
+                    '<input type="text" class="lj-nome" data-cn="' + id + '" data-campo="nome" value="' + esc(i.x.nome || "") + '" placeholder="Carne" aria-label="Carne">' +
+                    '<input type="text" inputmode="decimal" class="lj-q" data-cn="' + id + '" data-campo="kg" value="' + esc(i.x.kg || "") + '" placeholder="' + fmt(i.kg) + '" aria-label="kg dessa carne">' +
+                    '<span class="lj-un">kg</span>' +
+                    '<input type="text" inputmode="decimal" class="lj-preco" data-cn="' + id + '" data-campo="preco" value="' + esc(i.x.preco || "") + '" placeholder="R$ por kg" aria-label="Preço por kg">' +
+                    '<button type="button" class="b pequeno sem-borda" data-acao="cn-tirar" data-id="' + id + '" title="Tirar da lista">✕</button></div>' +
+                    '<div class="lj-res"><b>' + fmt(i.kg) + ' kg</b>' + (i.auto ? ' <small>(dividido igual)</small>' : '') + (i.valor ? ' · ' + reais(i.valor) : '') + cpHTML(ev, "cn-" + i.x.id, i.kg) + '</div></li>';
+            }).join("") + '</ul>' : '<p class="conta">Escolha as carnes abaixo. Os ' + fmt(cn.kg) + ' kg são divididos igual entre elas; se quiser uma quantidade certa de alguma, escreva os kg dela.</p>') +
+            (cn.itens.length && Math.abs(cn.somaKg - cn.kg) > 0.01 ? '<p class="conta">Somando as carnes dá ' + fmt(cn.somaKg) + ' kg (a conta pede ' + fmt(cn.kg) + ' kg).</p>' : '') +
+            '<div class="sabores"><span class="rotulo">Adicionar:</span>' + CARNES_SUGESTOES.filter(function (s) {
+                return !cn.itens.some(function (i) { return chaveNome(i.x.nome) === chaveNome(s); });
+            }).map(function (s) { return '<button type="button" class="chip-add" data-acao="cn-sug" data-nome="' + esc(s) + '">+ ' + esc(s) + '</button>'; }).join("") +
+            '<button class="b pequeno" data-acao="cn-novo">+ Outra carne</button></div>' +
+            (cn.valor ? '<p class="sab-total">💰 Carnes da sua família: <b>' + reais(cn.valor) + '</b></p>' : '') +
+            '<details class="sab-medias"><summary>⚙️ Quem vai com você e quanto a mais para partilhar</summary><table><thead><tr><th>Nome</th><th>Adulto/Criança</th><th>Idade</th><th></th></tr></thead><tbody>' +
+                familia().map(function (f, i) {
+                    return '<tr><td><input type="text" data-fam="' + i + '" data-campo="nome" value="' + esc(f.nome) + '" style="width:110px"></td>' +
+                        '<td><select data-fam="' + i + '" data-campo="tipo"><option value="adulto"' + (f.tipo !== "crianca" ? ' selected' : '') + '>Adulto</option><option value="crianca"' + (f.tipo === "crianca" ? ' selected' : '') + '>Criança</option></select></td>' +
+                        '<td>' + (f.tipo === "crianca" ? '<input type="number" min="0" data-fam="' + i + '" data-campo="idade" value="' + esc(f.idade != null ? f.idade : "") + '" style="width:60px">' : '') + '</td>' +
+                        '<td><button type="button" class="b pequeno sem-borda" data-acao="fam-tirar" data-i="' + i + '">✕</button></td></tr>';
+                }).join("") + '</tbody></table>' +
+                '<p><button class="b pequeno" data-acao="fam-novo">+ Pessoa</button></p>' +
+                '<p>A mais para partilhar: <input type="number" min="0" max="300" step="5" data-partilha value="' + Math.round(partilha() * 100) + '" style="width:70px"> %</p>' +
+                '<p class="conta">Vale para os próximos eventos. Se a pessoa estiver na lista de convidados do evento, a idade usada é a de lá.</p></details>';
+    }
+
+    function mesasHTML(ev, c, R, g) {
+        var ms = mesasDoEvento(ev), lug = 0;
+        ms.forEach(function (m) { lug += numBR(m.lug) * numBR(m.qtd); });
+        var dif = lug - c.cadeiras;
+        return '<ul>' + '<li><span>Mesas de ' + R.cadeirasPorMesa + ' (se for alugar)</span><b>' + fmt(c.mesas) + '</b>' + cpHTML(ev, "mesas", c.mesas) + '</li></ul>' +
+            '<div class="subtit-card">As mesas e cadeiras que você tem</div>' +
+            (ms.length ? '<ul class="lista-jantar">' + ms.map(function (m) {
+                var id = esc(m.id);
+                return '<li><div class="lj-campos">' +
+                    '<input type="text" class="lj-nome" data-ms="' + id + '" data-campo="nome" value="' + esc(m.nome || "") + '" placeholder="Ex.: mesa grande" aria-label="Nome da mesa">' +
+                    '<span class="lj-un">para</span><input type="number" min="1" class="lj-q" data-ms="' + id + '" data-campo="lug" value="' + esc(m.lug || "") + '" aria-label="Lugares"><span class="lj-un">pessoas ×</span>' +
+                    '<input type="number" min="0" class="lj-q" data-ms="' + id + '" data-campo="qtd" value="' + esc(m.qtd != null ? m.qtd : "") + '" aria-label="Quantas"><span class="lj-un">mesa(s)</span>' +
+                    '<button type="button" class="b pequeno sem-borda" data-acao="ms-tirar" data-id="' + id + '" title="Tirar">✕</button></div>' +
+                    '<div class="lj-res"><b>' + plural(numBR(m.lug) * numBR(m.qtd), "lugar", "lugares") + '</b></div></li>';
+            }).join("") + '</ul>' +
+            '<p class="sab-total ' + (dif >= 0 ? 'ok' : 'falta') + '">' + (dif >= 0 ? '✅ Suas mesas dão <b>' + plural(lug, "lugar", "lugares") + '</b>: dá para as ' + c.cadeiras + ' cadeiras' + (dif ? ' (sobram ' + dif + ')' : '') + '.'
+                : '⚠️ Suas mesas dão <b>' + plural(lug, "lugar", "lugares") + '</b>: faltam <b>' + plural(-dif, "cadeira", "cadeiras") + '</b>.') + '</p>'
+            : '<p class="conta">Cadastre os conjuntos que você tem (ex.: mesa para 8, mesa para 3) e o painel diz se dá para todo mundo.</p>') +
+            '<p><button class="b pequeno" data-acao="ms-novo">+ Mesa</button></p>' +
+            '<p class="conta">Uma cadeira por pessoa. Crianças com menos de ' + R.cadeiraIdade + ' anos ficam no colo' + (g.colo ? ' (' + g.colo + ' nesta conta)' : '') + '. As mesas que você puser aqui já vêm prontas no próximo evento.</p>';
+    }
+
     function comprasHTML(ev) {
         var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), R = REGRAS, B = c.B;
         function botao(v, texto) {
             var on = baseCompras === v;
             return '<button type="button" data-base="' + v + '"' + (on ? ' class="ativa" aria-pressed="true"' : ' aria-pressed="false"') + '>' + texto + '</button>';
         }
-        function linha(rot, val) { return '<li><span>' + rot + '</span><b>' + val + '</b></li>'; }
-        function linhaSe(cond, rot, val) { return cond ? linha(rot, fmt(val)) : ""; }
+        function linha(rot, val, k, tot) { return '<li' + (k && cpFeito(ev, k) ? ' class="comprado"' : '') + '><span>' + rot + '</span><b>' + val + '</b>' + (k ? cpHTML(ev, k, tot) : '') + '</li>'; }
+        function linhaSe(cond, rot, val, k) { return cond ? linha(rot, fmt(val), k, val) : ""; }
+        function qcp(k, tot) { return '<div class="cp-linha' + (cpFeito(ev, k) ? ' comprado' : '') + '">' + cpHTML(ev, k, tot) + '</div>'; }
 
         var html = '<div class="base-compras"><span class="rotulo">Contar:</span>' +
                 '<span class="opcoes" role="group" aria-label="Quem entra na conta">' + botao("vai", "✅ Confirmados") + botao("todos", "✅ + ⏳ Não responderam") + '</span>' +
@@ -1826,49 +2030,55 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         html += '<div class="subtitulo-resp">Lista de compras</div>' +
             (dosDois ? '<p class="nota-compras">Refri e suco são para comprar <b>os dois</b>: a bebida de cada pessoa já está dividida entre eles.</p>' : '') +
             '<div class="itens-compras">' +
-            (tem.refri ? '<div class="item-compra"><h3>🥤 Refrigerante</h3><div class="qtd">' + c.refriGarrafas + ' <small>' + (c.refriGarrafas === 1 ? "garrafa" : "garrafas") + ' de 2 litros</small></div>' +
+            (tem.refri ? '<div class="item-compra"><h3>🥤 Refrigerante</h3><div class="qtd">' + c.refriGarrafas + ' <small>' + (c.refriGarrafas === 1 ? "garrafa" : "garrafas") + ' de 2 litros</small></div>' + qcp("refri", c.refriGarrafas) +
                 '<p class="conta">' + litros(c.refriMl) + ' no total: ' + B.refri.adulto + ' ml por adulto e ' + B.refri.grande + ' ml por criança de 6 anos ou mais' + (dosDois ? ' (o resto é suco)' : ' (só refri na festa)') + sAlm + '.</p></div>' : '') +
             (tem.suco ? '<div class="item-compra"><h3>🧃 Suco</h3><div class="qtd">' + c.sucoLitros + ' <small>' + (c.sucoLitros === 1 ? "litro" : "litros") + '</small></div>' +
                 sucoHTML(ev, c) +
                 '<p class="conta">' + litros(c.sucoMl) + ' no total: ' + (B.suco.adulto === B.suco.grande ? B.suco.adulto + ' ml por adulto e criança de 6+' : B.suco.adulto + ' ml por adulto, ' + B.suco.grande + ' ml por criança de 6+') +
                     ', e ' + B.suco.pequena + ' ml por criança de 1 a 5 anos (que não bebe refri)' + (dosDois ? '' : '. Só suco na festa') + sAlm + '. O total é dividido igualmente entre os sabores marcados (arredondado em meio litro e meio quilo). Se tiver refri, ele já está na conta junto.</p></div>' : '') +
-            (alm ? '<div class="item-compra"><h3>🍛 ' + NR + '</h3><div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta</small></div>' +
-                '<p class="conta">' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo (arroz, feijão, carne, salada...). Arredondado para cima em meio quilo.</p></div>' : '') +
-            (tem.churrasco ? '<div class="item-compra"><h3>🍖 Churrasco</h3><div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' +
-                '<ul>' + linha("Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + R.sacoCarvao + " kg)") + '</ul>' +
-                '<p class="conta">' + R.carne.adulto + ' g de carne crua por adulto, ' + R.carne.grande + ' g por criança de 6+ e ' + R.carne.pequena + ' g por criança de 1 a 5 anos, arredondado para cima em meio quilo. Carvão: ' + R.carvaoPorKgCarne + ' kg por kg de carne.</p></div>' : '') +
-            (tem.bolo ? '<div class="item-compra"><h3>🎂 Bolo</h3><div class="qtd">' + fmt(c.boloKg) + ' <small>kg (' + plural(c.fatias, "fatia", "fatias") + ')</small></div>' +
+            (alm ? '<div class="item-compra item-largo"><h3>' + (tem.jantar ? '🌙' : '🍛') + ' Lista do ' + nr + '</h3>' + (function () {
+                    var qj = contaJantar(ev, g), vj = qj.reduce(function (s, q) { return s + q.valor; }, 0) + contaCarnes(ev).valor;
+                    return qj.length
+                        ? '<div class="qtd">' + (vj ? reais(vj) + ' <small>total do ' + nr + '</small>' : plural(qj.length, "comida", "comidas") + ' <small>na lista</small>') + '</div>'
+                        : '<div class="qtd">' + fmt(c.almocoKg) + ' <small>kg de comida pronta (média)</small></div>' +
+                          '<p class="conta">Média: ' + R.almoco.adulto + ' g por adulto, ' + R.almoco.grande + ' g por criança de 6+ e ' + R.almoco.pequena + ' g por criança de 1 a 5 anos, somando tudo. Monte a lista abaixo para ter a conta de cada comida.</p>';
+                })() + jantarHTML(ev, g, nr, NR) + '</div>' : '') +
+            (tem.churrasco ? '<div class="item-compra item-largo"><h3>🍖 Churrasco' + (alm ? ' americano' : '') + '</h3>' +
+                (alm ? '<div class="qtd">' + fmt(contaCarnes(ev).kg) + ' <small>kg de carne que vocês levam</small></div>' + carnesHTML(ev, c)
+                     : '<div class="qtd">' + fmt(c.carneKg) + ' <small>kg de carne</small></div>' + qcp("carne", c.carneKg) +
+                       '<ul>' + linha("Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + R.sacoCarvao + " kg)", "carvao", c.carvaoKg) + '</ul>') +
+                '<p class="conta">' + R.carne.adulto + ' g de carne crua por adulto, ' + R.carne.grande + ' g por criança de 6+ e ' + R.carne.pequena + ' g por criança de 1 a 5 anos, arredondado para cima em meio quilo. Carvão: ' + R.carvaoPorKgCarne + ' kg por kg de carne (de todos).</p></div>' : '') +
+            (tem.bolo ? '<div class="item-compra"><h3>🎂 Bolo</h3><div class="qtd">' + fmt(c.boloKg) + ' <small>kg (' + plural(c.fatias, "fatia", "fatias") + ')</small></div>' + qcp("bolo", c.boloKg) +
                 '<p class="conta">' + R.bolo + ' g (uma fatia) por pessoa: ' + fmt(c.boloG / 1000) + ' kg, arredondado para cima em meio quilo. Bebês com menos de 1 ano não entram.' + (alm ? ' Com ' + nr + ' o bolo não muda: continua uma fatia por pessoa.' : '') + '</p></div>' : '') +
             (tem.salgados ? '<div class="item-compra"><h3>🥟 Salgados</h3><div class="qtd">' + fmt(c.salgados) + ' <small>salgados</small></div>' +
-                '<ul>' + linha("Para encomendar (de 50 em 50)", fmt(c.salgadosEncomenda)) + '</ul>' +
+                '<ul>' + linha("Para encomendar (de 50 em 50)", fmt(c.salgadosEncomenda), "salgados", c.salgadosEncomenda) + '</ul>' +
                 '<p class="conta">' + (alm ? R.salgadosAlm : R.salgados).adulto + ' por adulto, ' + (alm ? R.salgadosAlm : R.salgados).grande + ' por criança de 6+ e ' + (alm ? R.salgadosAlm : R.salgados).pequena + ' por criança de 1 a 5 anos' +
                     (alm ? ' (com ' + nr + ', o salgado é só a entrada)' : '') + '.</p></div>' : '') +
             (tem.doces ? '<div class="item-compra"><h3>🍬 Doces</h3><div class="qtd">' + fmt(c.doces) + ' <small>docinhos</small></div>' +
-                '<ul>' + linha("Para encomendar (de 25 em 25)", fmt(c.docesEncomenda)) + '</ul>' +
+                '<ul>' + linha("Para encomendar (de 25 em 25)", fmt(c.docesEncomenda), "doces", c.docesEncomenda) + '</ul>' +
                 '<p class="conta">' + R.doces.adulto + ' por adulto, ' + R.doces.grande + ' por criança de 6+ e ' + R.doces.pequena + ' por criança de 1 a 5 anos. Bebês não entram.</p></div>' : '') +
-            (tem.lembrancinhas ? '<div class="item-compra"><h3>🎁 Lembrancinhas</h3><div class="qtd">' + fmt(c.lembrancinhas) + ' <small>uma por pessoa</small></div>' +
+            (tem.lembrancinhas ? '<div class="item-compra"><h3>🎁 Lembrancinhas</h3><div class="qtd">' + fmt(c.lembrancinhas) + ' <small>uma por pessoa</small></div>' + qcp("lembrancinhas", c.lembrancinhas) +
                 '<ul>' + linha("Se for só para as crianças", fmt(c.lembrancinhasCriancas)) + '</ul>' +
                 '<p class="conta">Uma por convidado (bebês também), com ' + Math.round(R.lembrancinhaReserva * 100) + '% a mais de reserva. Se a lembrancinha for só para as crianças, use o número de baixo (' + plural(c.criancas, "criança", "crianças") + ' + reserva).</p></div>' : '') +
-            '<div class="item-compra"><h3>🪑 Cadeiras e mesas</h3><div class="qtd">' + c.cadeiras + ' <small>' + (c.cadeiras === 1 ? "cadeira" : "cadeiras") + '</small></div>' +
-                '<ul>' + linha("Mesas (" + R.cadeirasPorMesa + " cadeiras cada)", c.mesas) + '</ul>' +
-                '<p class="conta">Uma cadeira por pessoa. Crianças com menos de ' + R.cadeiraIdade + ' anos ficam no colo' + (g.colo ? ' (' + g.colo + ' nesta conta)' : '') + '. No aluguel, peça ' + plural(c.mesas, "jogo", "jogos") + ' de mesa com 4 cadeiras.</p></div>' +
+            '<div class="item-compra"><h3>🪑 Cadeiras e mesas</h3><div class="qtd">' + c.cadeiras + ' <small>' + (c.cadeiras === 1 ? "cadeira" : "cadeiras") + '</small></div>' + qcp("cadeiras", c.cadeiras) +
+                mesasHTML(ev, c, R, g) + '</div>' +
             '<div class="item-compra"><h3>🍽️ Copos, pratos e talheres</h3>' +
                 '<div class="dupla-compra">' +
                     '<div><h4>Descartáveis</h4><ul>' +
-                        linha("Copos", fmt(c.desc.copos)) +
-                        linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.desc.pratinhos) +
-                        linhaSe(tem.bolo, "Garfinhos (bolo)", c.desc.garfinhos) +
-                        linhaSe(alm, "Pratos (" + nr + ")", c.desc.pratos) +
-                        linhaSe(alm, "Garfos (" + nr + ")", c.desc.garfos) +
-                        linhaSe(alm, "Facas (" + nr + ")", c.desc.facas) +
+                        linha("Copos", fmt(c.desc.copos), "d-copos", c.desc.copos) +
+                        linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.desc.pratinhos, "d-pratinhos") +
+                        linhaSe(tem.bolo, "Garfinhos (bolo)", c.desc.garfinhos, "d-garfinhos") +
+                        linhaSe(alm, "Pratos (" + nr + ")", c.desc.pratos, "d-pratos") +
+                        linhaSe(alm, "Garfos (" + nr + ")", c.desc.garfos, "d-garfos") +
+                        linhaSe(alm, "Facas (" + nr + ")", c.desc.facas, "d-facas") +
                     '</ul></div>' +
                     '<div><h4>Reutilizáveis (louça)</h4><ul>' +
-                        linha("Copos", fmt(c.reut.copos)) +
-                        linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.reut.pratinhos) +
-                        linhaSe(tem.bolo, "Garfinhos/colherzinhas", c.reut.garfinhos) +
-                        linhaSe(alm, "Pratos (" + nr + ")", c.reut.pratos) +
-                        linhaSe(alm, "Garfos (" + nr + ")", c.reut.garfos) +
-                        linhaSe(alm, "Facas (" + nr + ")", c.reut.facas) +
+                        linha("Copos", fmt(c.reut.copos), "r-copos", c.reut.copos) +
+                        linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.reut.pratinhos, "r-pratinhos") +
+                        linhaSe(tem.bolo, "Garfinhos/colherzinhas", c.reut.garfinhos, "r-garfinhos") +
+                        linhaSe(alm, "Pratos (" + nr + ")", c.reut.pratos, "r-pratos") +
+                        linhaSe(alm, "Garfos (" + nr + ")", c.reut.garfos, "r-garfos") +
+                        linhaSe(alm, "Facas (" + nr + ")", c.reut.facas, "r-facas") +
                     '</ul></div>' +
                 '</div>' +
                 '<p class="conta">Descartáveis: ' + (alm ? R.coposDescAlm : R.coposDesc) + ' copos por quem bebe, 1 pratinho para o salgado e 1 para o bolo, 1 garfinho por quem come bolo' +
@@ -1876,10 +2086,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     'Em pacotes: copos ' + pacotes(c.desc.copos, 50) + ', pratinhos ' + pacotes(c.desc.pratinhos, 10) + ', garfinhos ' + pacotes(c.desc.garfinhos, 50) +
                     (alm ? ', pratos ' + pacotes(c.desc.pratos, 10) + ', garfos ' + pacotes(c.desc.garfos, 50) + ', facas ' + pacotes(c.desc.facas, 50) : '') + '. ' +
                     'Louça: 1 de cada por pessoa + 10% de reserva (para o bolo, garfinho ou colherzinha); faca de ' + nr + ' só para adulto e criança de 6+.</p></div>' +
-            '<div class="item-compra"><h3>🧊 Gelo, guardanapos e papel-toalha</h3><div class="qtd">' + fmt(c.geloKg) + ' <small>kg de gelo</small></div>' +
-                '<ul>' + linha("Sacos de gelo de 5 kg", fmt(c.geloSacos)) + linha("Guardanapos", fmt(c.desc.guardanapos) + " (" + pacotes(c.desc.guardanapos, 50) + ")") +
-                    linha("Rolos de papel-toalha", fmt(c.papelToalha)) + '</ul>' +
-                '<p class="conta">Gelo: ' + R.gelo + ' kg por pessoa (para a bebida e a caixa térmica no calor; zera se não tiver refri nem suco). Guardanapos: ' + (alm ? R.guardanaposAlm : R.guardanapos) + ' por pessoa, com louça ou descartável. ' +
+            '<div class="item-compra"><h3>🧊 Gelo, guardanapos e papel-toalha</h3><div class="qtd">' + fmt(c.geloKg) + ' <small>kg de gelo (caixa térmica de 20 L)</small></div>' +
+                '<ul>' + linha("Sacos de gelo de 5 kg", fmt(c.geloSacos), "gelo", c.geloSacos) + linha("Guardanapos", fmt(c.desc.guardanapos) + " (" + pacotes(c.desc.guardanapos, 50) + ")", "guardanapos", c.desc.guardanapos) +
+                    linha("Rolos de papel-toalha", fmt(c.papelToalha), "papel", c.papelToalha) + '</ul>' +
+                '<p class="gelo-caixa">🧊 Gelo para a caixa térmica: <input type="number" min="0" step="1" data-gelo-caixa value="' + geloCaixa() + '" style="width:70px"> kg <small>(vale para os próximos eventos)</small></p>' +
+                '<p class="conta">Gelo: só para encher a caixa térmica (as outras bebidas ficam no congelador). Numa caixa de 20 litros, uns 10 kg (2 sacos) enchem junto com as bebidas; zera se não tiver refri nem suco. Guardanapos: ' + (alm ? R.guardanaposAlm : R.guardanapos) + ' por pessoa, com louça ou descartável. ' +
                     'Papel-toalha: 1 rolo a cada ' + R.pessoasPorPapelToalha + ' pessoas (mínimo 2), para a cozinha, a churrasqueira e o que derramar. Bebês não entram na conta.</p></div>' +
             '</div>';
 
@@ -1889,13 +2100,36 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             '<li>Só criança <b>acima de 5 anos</b> bebe refri; de 1 a 5 anos, só suco.</li>' +
             '<li>Criança com <b>menos de 1 ano</b> não come bolo (nem salgado, nem bebe refri/suco) e fica no colo.</li>' +
             '<li>Marcando <b>Almoço</b> ou <b>Jantar</b> (um ou outro): entra a comida e o churrasco americano, os salgados diminuem (viram entrada), a bebida aumenta (a festa fica mais longa) e entram pratos, garfos e facas. O bolo não muda.</li>' +
-            '<li>Marcando <b>Churrasco</b>: entra a carne (crua) e o carvão. Essas quantidades também aparecem nas tarefas de comprar carne e carvão.</li>' +
+            '<li>Marcando <b>Churrasco</b>: entra a carne (crua) e o carvão. Com almoço ou jantar é churrasco americano: a carne que aparece grande é só a da sua família (com um pouco a mais para partilhar), dividida nos tipos de carne que você escolher. Essas quantidades também aparecem nas tarefas de comprar carne e carvão.</li>' +
+            '<li>Em cada item tem o <b>✓</b> para marcar "já comprei" e um espaço para escrever quanto já comprou. Se o que comprou já dá a conta, o ✓ marca sozinho.</li>' +
             '<li>As quantidades seguem as médias usadas em festa de aniversário de umas 4 horas, já com uma pequena sobra.</li>' +
             '<li>Ao confirmar mais gente, a conta muda sozinha. As caixinhas de <b>Vai ter na festa</b> ficam guardadas no evento, valendo em todos os aparelhos.</li>' +
         '</ul>';
         return html;
     }
 
+    function marcaTxt(ev, k) { return cpFeito(ev, k) ? "✅ " : ""; }
+    function textoJantar(ev, g, nr, NR) {
+        var qj = contaJantar(ev, g), c2 = calcularCompras(g, itensCompras(ev));
+        if (!qj.length) return "🍛 " + NR + ": " + fmt(c2.almocoKg) + " kg de comida pronta (média)\n";
+        var tot = qj.reduce(function (s, q) { return s + q.valor; }, 0);
+        return "🍛 " + NR + ":\n" + qj.map(function (q) {
+            return "   " + marcaTxt(ev, "jt-" + q.it.id) + (q.it.nome || "Comida") + ": " + fmt(q.tot) + " " + (q.un === "kg" ? "kg" : "un") + (q.valor ? " (" + reais(q.valor) + ")" : "") + "\n";
+        }).join("") + (tot ? "   💰 Comidas: " + reais(tot) + "\n" : "");
+    }
+    function textoCarnes(ev) {
+        var cn = contaCarnes(ev);
+        return "🍖 Carne que a família leva (churrasco americano): " + fmt(cn.kg) + " kg\n" + cn.itens.map(function (i) {
+            return "   " + marcaTxt(ev, "cn-" + i.x.id) + (i.x.nome || "Carne") + ": " + fmt(i.kg) + " kg" + (i.valor ? " (" + reais(i.valor) + ")" : "") + "\n";
+        }).join("") + (cn.valor ? "   💰 Carnes: " + reais(cn.valor) + "\n" : "");
+    }
+    function textoMesas(ev, c) {
+        var ms = mesasDoEvento(ev), lug = 0;
+        if (!ms.length) return "";
+        ms.forEach(function (m) { lug += numBR(m.lug) * numBR(m.qtd); });
+        return "🪑 Suas mesas: " + ms.map(function (m) { return numBR(m.qtd) + "× " + (m.nome || "mesa") + " de " + numBR(m.lug); }).join(", ") + " = " + lug + " lugares" +
+            (lug >= c.cadeiras ? " ✓\n" : " (" + (c.cadeiras - lug === 1 ? "falta 1 cadeira" : "faltam " + (c.cadeiras - lug) + " cadeiras") + ")\n");
+    }
     function textoCompras(ev) {
         var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), alm = tem.almoco, nr = tem.jantar ? "jantar" : "almoço", NR = tem.jantar ? "Jantar" : "Almoço";
         function itens(l) { return l.filter(function (x) { return x[0]; }).map(function (x) { return fmt(x[1]) + " " + x[2]; }).join(", "); }
@@ -1904,15 +2138,16 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             g.adulto + " adultos, " + g.grande + " crianças 6+, " + g.pequena + " crianças de 1 a 5, " + g.bebe + " bebês\n\n" +
             (tem.refri ? "🥤 Refrigerante: " + c.refriGarrafas + " garrafas de 2 L\n" : "") +
             (tem.suco ? "🧃 Suco: " + c.sucoLitros + " L\n" + contaSabores(ev, c).map(function (q) { return "   " + textoSabor(q) + "\n"; }).join("") : "") +
-            (alm ? "🍛 " + NR + ": " + fmt(c.almocoKg) + " kg de comida pronta\n" : "") +
-            (tem.churrasco ? "🍖 Carne: " + fmt(c.carneKg) + " kg • Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
+            (alm ? textoJantar(ev, g, nr, NR) : "") +
+            (tem.churrasco ? (alm ? textoCarnes(ev) : "🍖 Carne: " + fmt(c.carneKg) + " kg\n") + "🔥 Carvão: " + fmt(c.carvaoKg) + " kg\n" : "") +
             (tem.bolo ? "🎂 Bolo: " + fmt(c.boloKg) + " kg (" + c.fatias + " fatias)\n" : "") +
             (tem.salgados ? "🥟 Salgados: " + fmt(c.salgados) + " (encomendar " + fmt(c.salgadosEncomenda) + ")\n" : "") +
             (tem.doces ? "🍬 Doces: " + fmt(c.doces) + " (encomendar " + fmt(c.docesEncomenda) + ")\n" : "") +
             (tem.lembrancinhas ? "🎁 Lembrancinhas: " + fmt(c.lembrancinhas) + " (só crianças: " + fmt(c.lembrancinhasCriancas) + ")\n" : "") +
             "🪑 Cadeiras: " + c.cadeiras + " • Mesas: " + c.mesas + "\n" +
             (c.geloKg ? "🧊 Gelo: " + fmt(c.geloKg) + " kg (" + c.geloSacos + " sacos de 5 kg)\n" : "") +
-            "🧻 Guardanapos: " + fmt(c.desc.guardanapos) + " • Papel-toalha: " + c.papelToalha + " rolos\n\n" +
+            "🧻 Guardanapos: " + fmt(c.desc.guardanapos) + " • Papel-toalha: " + c.papelToalha + " rolos\n" +
+            textoMesas(ev, c) + "\n" +
             "Descartáveis: " + itens([[1, c.desc.copos, "copos"], [c.pratinhosPorPessoa, c.desc.pratinhos, "pratinhos"], [tem.bolo, c.desc.garfinhos, "garfinhos (bolo)"],
                 [alm, c.desc.pratos, "pratos (" + nr + ")"], [alm, c.desc.garfos, "garfos (" + nr + ")"], [alm, c.desc.facas, "facas (" + nr + ")"]]) + "\n" +
             "Ou louça: " + itens([[1, c.reut.copos, "copos"], [c.pratinhosPorPessoa, c.reut.pratinhos, "pratinhos"], [tem.bolo, c.reut.garfinhos, "garfinhos/colherzinhas"],
@@ -3761,7 +3996,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Quantidades da aba Compras (mesma conta). Sem ninguém confirmado, usa quem ainda não respondeu. */
     function contaCompras(ev, base) {
         var lista = pessoasCompras(ev, base), tem = itensCompras(ev);
-        return { n: lista.length, tem: tem, c: calcularCompras(gruposCompras(lista), tem), ev: ev };
+        return { n: lista.length, tem: tem, c: calcularCompras(gruposCompras(lista), tem), ev: ev, base: base };
     }
     function linhasCompra(k, cc) {
         var c = cc.c, tem = cc.tem, alm = tem.almoco, nr = tem.jantar ? "jantar" : "almoço", NR = tem.jantar ? "Jantar" : "Almoço", l = [];
@@ -3771,7 +4006,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             add(tem.suco, "🧃 Suco", plural(c.sucoLitros, "litro", "litros"));
             if (tem.suco && cc.ev) contaSabores(cc.ev, c).forEach(function (q) { var t = textoSabor(q); add(true, "   " + t.split(":")[0], t.split(": ").slice(1).join(": ")); });
         };
-        var carne = function () { add(tem.churrasco, "🥩 Carne para o churrasco", fmt(c.carneKg) + " kg"); };
+        var carne = function () {
+            if (!tem.churrasco) return;
+            if (!alm || !cc.ev) { add(true, "🥩 Carne para o churrasco", fmt(c.carneKg) + " kg"); return; }
+            var cn = contaCarnes(cc.ev);
+            add(true, "🥩 Carne que vocês levam (churrasco americano)", fmt(cn.kg) + " kg");
+            cn.itens.forEach(function (i) { add(true, "   " + (i.x.nome || "Carne"), fmt(i.kg) + " kg" + (i.valor ? " (" + reais(i.valor) + ")" : "")); });
+        };
         var carvao = function () { add(tem.churrasco, "🔥 Carvão", fmt(c.carvaoKg) + " kg (" + plural(c.carvaoSacos, "saco", "sacos") + " de " + REGRAS.sacoCarvao + " kg)"); };
         var gelo = function () { add(true, "🧊 Gelo", fmt(c.geloKg) + " kg (" + plural(c.geloSacos, "saco", "sacos") + " de 5 kg)"); };
         var desc = function () {
@@ -3788,7 +4029,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var salg = function () { add(tem.salgados, "🥟 Salgados", fmt(c.salgadosEncomenda) + " para encomendar (" + fmt(c.salgados) + " na conta)"); };
         var doces = function () { add(tem.doces, "🍬 Doces", fmt(c.docesEncomenda) + " para encomendar (" + fmt(c.doces) + " na conta)"); };
         var lembr = function () { add(tem.lembrancinhas, "🎁 Lembrancinhas (uma por pessoa)", plural(c.lembrancinhas, "lembrancinha", "lembrancinhas")); add(tem.lembrancinhas, "🎁 Se for só para as crianças", fmt(c.lembrancinhasCriancas) + " só para crianças"); };
-        var almoco = function () { add(alm, "🍛 " + NR, fmt(c.almocoKg) + " kg de comida pronta"); };
+        var almoco = function () {
+            var qj = alm && cc.ev ? contaJantar(cc.ev, gruposCompras(pessoasCompras(cc.ev, cc.base))) : [];
+            if (!qj.length) { add(alm, "🍛 " + NR, fmt(c.almocoKg) + " kg de comida pronta"); return; }
+            qj.forEach(function (q) { add(true, "🍛 " + (q.it.nome || "Comida"), fmt(q.tot) + " " + (q.un === "kg" ? "kg" : "un") + (q.valor ? " (" + reais(q.valor) + ")" : "")); });
+        };
         var cadeiras = function () { add(true, "🪑 Cadeiras", plural(c.cadeiras, "cadeira", "cadeiras")); add(true, "🪑 Mesas (4 cadeiras cada)", plural(c.mesas, "mesa", "mesas")); };
 
         if (/socorros/.test(k)) return null;
@@ -5291,6 +5536,42 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             gravarSobra(ev, el.getAttribute("data-sobra"), el.getAttribute("data-campo"), el.value);
             return;
         }
+        /* Lista do jantar, carnes, mesas, família, gelo e "já comprei" (05/dez) */
+        if (el.hasAttribute("data-cp") || el.hasAttribute("data-cp-q") || el.hasAttribute("data-jt") || el.hasAttribute("data-cn") || el.hasAttribute("data-ms") ||
+            el.hasAttribute("data-fam") || el.hasAttribute("data-partilha") || el.hasAttribute("data-gelo-caixa")) {
+            var aj = estado.ajustes = estado.ajustes || {};
+            if (el.hasAttribute("data-cp")) {
+                var cpm = compradoEv(ev), kc = el.getAttribute("data-cp"), mc = cpm[kc] = cpm[kc] || {};
+                if (el.checked) mc.ok = true; else delete mc.ok;
+                if (!mc.ok && mc.q == null) delete cpm[kc];
+            } else if (el.hasAttribute("data-cp-q")) {
+                var cpq = compradoEv(ev), kq = el.getAttribute("data-cp-q"), mq = cpq[kq] = cpq[kq] || {}, vq = el.value.trim();
+                if (vq) mq.q = vq; else delete mq.q;
+                var totq = +el.getAttribute("data-cp-total");
+                if (vq && totq && numBR(vq) >= totq - 1e-9) mq.ok = true;
+                if (!mq.ok && mq.q == null) delete cpq[kq];
+            } else if (el.hasAttribute("data-jt") || el.hasAttribute("data-cn") || el.hasAttribute("data-ms")) {
+                var campoL = el.hasAttribute("data-jt") ? "jantar" : el.hasAttribute("data-cn") ? "carnes" : "mesas";
+                var idL = el.getAttribute(el.hasAttribute("data-jt") ? "data-jt" : el.hasAttribute("data-cn") ? "data-cn" : "data-ms");
+                var lL = campoL === "mesas" ? mesasEv(ev) : listaEv(ev, campoL), xL = lL.filter(function (y) { return y.id === idL; })[0], cL = el.getAttribute("data-campo");
+                if (xL) { var vL = el.value.trim(); if (vL === "" && cL !== "nome") delete xL[cL]; else xL[cL] = vL; }
+                if (campoL === "mesas") aj.mesas = copia(lL);
+            } else if (el.hasAttribute("data-fam")) {
+                var lf2 = aj.familia = copia(familia()), fi = lf2[+el.getAttribute("data-fam")], cf = el.getAttribute("data-campo");
+                if (fi) { if (cf === "idade") { if (el.value === "") delete fi.idade; else fi.idade = Math.max(0, Math.round(+el.value)); } else fi[cf] = el.value.trim() || fi[cf]; if (fi.tipo !== "crianca") delete fi.idade; }
+            } else if (el.hasAttribute("data-partilha")) {
+                var pp = +el.value; if (isFinite(pp) && pp >= 0) aj.partilha = Math.round(pp) / 100;
+            } else {
+                var gk = +String(el.value).replace(",", "."); if (isFinite(gk) && gk >= 0) aj.geloCaixa = gk;
+                aplicarFatores();
+            }
+            marcarSujo();
+            var yj = window.scrollY, abertosJ = Array.prototype.map.call(painel.querySelectorAll(".sab-medias"), function (d) { return d.open; });
+            desenhar();
+            Array.prototype.forEach.call(painel.querySelectorAll(".sab-medias"), function (d, i) { if (abertosJ[i]) d.open = true; });
+            window.scrollTo(0, yj);
+            return;
+        }
         /* Suco por sabor */
         if (el.hasAttribute("data-sabor") || el.hasAttribute("data-sabor-pago") || el.hasAttribute("data-sabor-valor") || el.hasAttribute("data-sabor-media")) {
             var sm = saborCompras(ev);
@@ -5769,6 +6050,42 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             case "realoc-um": aplicarRealoc(ev, [alvo.getAttribute("data-id")]); break;
             case "realoc-todas": aplicarRealoc(ev, null); salvar("✅ Horários ajustados sem bater"); break;
             case "realoc-fechar": realoc = null; redesenharTarefas(); break;
+
+            case "jt-sug": case "jt-novo": case "cn-sug": case "cn-novo": case "ms-novo": case "fam-novo":
+            case "jt-tirar": case "cn-tirar": case "ms-tirar": case "fam-tirar":
+                var acL = alvo.getAttribute("data-acao"), ajL = estado.ajustes = estado.ajustes || {};
+                if (acL === "jt-sug" || acL === "jt-novo") {
+                    var sg = acL === "jt-sug" ? JANTAR_SUGESTOES.filter(function (x) { return x[0] === alvo.getAttribute("data-nome"); })[0] : null;
+                    var nmJ = sg ? sg[0] : prompt("Nome da comida (ex.: Salada, Vinagrete, Arroz):");
+                    if (!nmJ || !nmJ.trim()) break;
+                    listaEv(ev, "jantar").push({ id: novoIdLista(), nome: nmJ.trim(), tipo: sg ? sg[1] : "gp", q: sg ? String(sg[2]) : "" });
+                } else if (acL === "cn-sug" || acL === "cn-novo") {
+                    var nmC = acL === "cn-sug" ? alvo.getAttribute("data-nome") : prompt("Nome da carne (ex.: Picanha, Linguiça):");
+                    if (!nmC || !nmC.trim()) break;
+                    listaEv(ev, "carnes").push({ id: novoIdLista(), nome: nmC.trim() });
+                } else if (acL === "ms-novo") {
+                    mesasEv(ev).push({ id: novoIdLista(), nome: "Mesa", lug: "4", qtd: "1" });
+                    ajL.mesas = copia(mesasEv(ev));
+                } else if (acL === "fam-novo") {
+                    var nmF = prompt("Nome da pessoa:");
+                    if (!nmF || !nmF.trim()) break;
+                    ajL.familia = copia(familia()); ajL.familia.push({ nome: nmF.trim(), tipo: "adulto" });
+                } else if (acL === "fam-tirar") {
+                    ajL.familia = copia(familia()); ajL.familia.splice(+alvo.getAttribute("data-i"), 1);
+                    if (!ajL.familia.length) delete ajL.familia;
+                } else {
+                    var cmp = acL === "jt-tirar" ? "jantar" : acL === "cn-tirar" ? "carnes" : "mesas", idT = alvo.getAttribute("data-id");
+                    var lT = cmp === "mesas" ? mesasEv(ev) : listaEv(ev, cmp);
+                    for (var iT = lT.length - 1; iT >= 0; iT--) if (lT[iT].id === idT) lT.splice(iT, 1);
+                    if (cmp === "mesas") ajL.mesas = copia(lT);
+                    else delete compradoEv(ev)[(cmp === "jantar" ? "jt-" : "cn-") + idT];
+                }
+                marcarSujo();
+                var yL = window.scrollY, abL = Array.prototype.map.call(painel.querySelectorAll(".sab-medias"), function (d) { return d.open; });
+                desenhar();
+                Array.prototype.forEach.call(painel.querySelectorAll(".sab-medias"), function (d, i) { if (abL[i]) d.open = true; });
+                window.scrollTo(0, yL);
+                break;
 
             case "sabor-novo":
                 var nomeS = prompt("Nome do sabor novo (ex.: Uva, Goiaba, Limão):");
@@ -6352,7 +6669,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.por) o.por = String(t.por); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
             if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = copia(c.tem);
             if (ehObjeto(c.sucos)) tarefas[ev.id].sucos = copia(c.sucos);      // sabores de suco deste evento (valor e pago de cada fruta)
-            if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);    // o que comprou e o que sobrou (tarefa "Registrar sobras")
+            if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);
+            ["jantar", "carnes", "mesas"].forEach(function (k) { if (Array.isArray(c[k])) tarefas[ev.id][k] = copia(c[k]); });   // lista do jantar, carnes e mesas do evento
+            if (ehObjeto(c.comprado) && Object.keys(c.comprado).length) tarefas[ev.id].comprado = copia(c.comprado);           // ✓ já comprei    // o que comprou e o que sobrou (tarefa "Registrar sobras")
         });
 
         var forn = {};
