@@ -930,18 +930,22 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         else salvar("Descrição atualizada com o que vai ter na festa ✓");
     }
     /* Convite automático, com o nome e o link de quem vai receber */
+    /* Convite com uma linha em branco entre cada parte (Farley, 05/dez/2026: "os parágrafos estão colados").
+       Data, hora e local NÃO vão no texto (Farley, 05/dez/2026): aparecem no quadro da prévia do link
+       (og:description de functions/eventos/evento.js) e na página, para a pessoa tocar no link. */
+    function emBlocos(partes) {
+        return partes.map(function (x) { return String(x || "").replace(/\s+$/, ""); }).filter(Boolean).join("\n\n");
+    }
     function conviteAuto(ev, nome, link, comCodigo, fam) {
-        return "Olá, " + nome + "! " + emojiConvite(ev) + "\n" +
-            (festaDe(ev).tipo === "outro" ? "Você está convidado(a) para *" + ev.titulo + "*.\n\n"
-                : "Você está convidado(a) para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉\n\n") +
-            "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
-            (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
-            linhaFesta(ev) +
-            linhaChurrasco(ev) +
-            (fam ? "\n" + fam + "\n" : "") +
-            (comCodigo && fam && fam !== "[família]" ? "\n👉 *Confirme a presença de cada um* (é só tocar em Vai ou Não vai para cada pessoa) e veja mapa, previsão do tempo e playlist:\n" :
-             comCodigo ? "\n👉 *Confirme sua presença* (é só tocar em Vou ou Não vou) e veja mapa, previsão do tempo e playlist:\n"
-                : "\nTodos os detalhes, mapa, previsão do tempo e playlist:\n") + link + "\n\nConto com você" + (fam && fam !== "[família]" ? "s" : "") + "!";
+        return emBlocos([
+            "Olá, " + nome + "! " + emojiConvite(ev),
+            festaDe(ev).tipo === "outro" ? "Você está convidado(a) para *" + ev.titulo + "*."
+                : "Você está convidado(a) para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉",
+            linhaFesta(ev), linhaChurrasco(ev), fam,
+            (comCodigo && fam && fam !== "[família]" ? "👉 *Confirme a presença de cada um* (é só tocar em Vai ou Não vai para cada pessoa) e veja data, horário, local, mapa, previsão do tempo e playlist:\n" :
+             comCodigo ? "👉 *Confirme sua presença* (é só tocar em Vou ou Não vou) e veja data, horário, local, mapa, previsão do tempo e playlist:\n"
+                : "Data, horário, local, mapa, previsão do tempo e playlist:\n") + link,
+            "Conto com você" + (fam && fam !== "[família]" ? "s" : "") + "!"]);
     }
     /* Convite editado à mão (campo conviteTexto): [nome] vira o primeiro nome e [link] o link de confirmação de cada um.
        Sem [link] no texto, o link entra no final (sem ele a pessoa não consegue confirmar). */
@@ -3972,13 +3976,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Convite para o grupo de WhatsApp ou para copiar (sem nome e sem link pessoal) */
     function textoConviteGeral(ev) {
         if (String(ev.conviteTexto || "").trim()) return conviteEditado(ev, "pessoal", linkEvento(ev));
-        return "Olá! " + emojiConvite(ev) + "\n" + (festaDe(ev).tipo === "outro" ? "Vocês estão convidados para *" + (ev.titulo || "") + "*.\n\n"
-                : "Vocês estão convidados para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉\n\n") +
-            "📅 " + EV.dataLonga(ev) + (ev.hora ? ", às " + ev.hora : "") + "\n" +
-            (ev.local ? "📍 " + ev.local + (ev.endereco ? " (" + ev.endereco + ")" : "") + "\n" : "") +
-            linhaFesta(ev) +
-            linhaChurrasco(ev) +
-            "\nTodos os detalhes, mapa, previsão do tempo e playlist:\n" + linkEvento(ev) + "\n\nConto com vocês!";
+        return emBlocos([
+            "Olá! " + emojiConvite(ev),
+            festaDe(ev).tipo === "outro" ? "Vocês estão convidados para *" + (ev.titulo || "") + "*."
+                : "Vocês estão convidados para comemorar " + aFesta(ev) + festaDe(ev).tema + "! 🎉",
+            linhaFesta(ev), linhaChurrasco(ev),
+            "Data, horário, local, mapa, previsão do tempo e playlist:\n" + linkEvento(ev),
+            "Conto com vocês!"]);
     }
     function quandoFesta(ev, dia) {
         var n = difDias(ev.data, dia || agora().dia);
