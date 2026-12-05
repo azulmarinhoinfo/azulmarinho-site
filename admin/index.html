@@ -3280,7 +3280,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (!t) return false;
         var antigo = ev.tema;
         ev.tema = chave;
-        delete ev.cores;
+        if (!(ev.cores && ev.cores.daCapa)) delete ev.cores;   // cores da foto de capa têm preferência
         delete ev.emoji;
         trocarDescricaoDoTema(ev, antigo);
         marcarSujo();
@@ -3892,11 +3892,12 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<div class="tema-linha"><input id="tema-nome" list="lista-temas" placeholder="Ex.: Vingadores, Dinossauros, Festa Junina..." autocomplete="off" aria-label="Nome do tema">' +
                 '<button class="b cheio pequeno" data-acao="tema-aplicar">Aplicar tema</button></div>' +
                 '<datalist id="lista-temas">' + chavesTemas().map(function (x) { return '<option value="' + esc(window.TEMAS[x].nome) + '">'; }).join("") + '</datalist>' +
-                '<p class="tema-status" id="tema-status">Tema atual: <b>' + (window.TEMAS[ev.tema] || window.TEMAS.padrao).emoji + " " + esc((window.TEMAS[ev.tema] || window.TEMAS.padrao).nome) + '</b>' + (ev.cores ? " (com cores próprias)" : "") + '</p>' +
+                '<p class="tema-status" id="tema-status">Tema atual: <b>' + (window.TEMAS[ev.tema] || window.TEMAS.padrao).emoji + " " + esc((window.TEMAS[ev.tema] || window.TEMAS.padrao).nome) + '</b>' + (ev.cores ? (ev.cores.daCapa ? " (com cores da foto de capa)" : " (com cores próprias)") : "") + '</p>' +
                 ideiasTema(ev.tema) +
                 campos([campo("emoji", "Emoji (opcional)", ev.emoji || "", { cls: "m3", ph: tm.emoji, dica: "Troca o emoji do tema." })]) +
                 '<div class="campo"><label class="check"><input type="checkbox" id="usar-cores"' + (ev.cores ? " checked" : "") + '> Usar cores próprias</label>' +
                     '<div class="cores' + (ev.cores ? "" : " oculto") + '" id="cores">' + corI("fundo1", "Fundo 1") + corI("fundo2", "Fundo 2") + corI("destaque", "Destaque") + corI("titulo", "Título") + corI("texto", "Texto") + '</div></div>' +
+                '<div class="campo cores-capa">' + coresCapaHTML(ev) + '</div>' +
                 '<div class="amostra" id="amostra"></div>' +
                 '<div class="acoes-info">' + linkPagina(ev, "Ver página do evento") + '</div>');
         }
@@ -4340,10 +4341,132 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var ci = document.getElementById("c-capa"); if (ci) ci.value = v;
             if (pv) pv.innerHTML = '<span class="nota-info">⚠️ Não consegui guardar uma cópia' + (e && e.message ? " (" + esc(e.message) + ")" : "") + '. Ficou o link direto. Se a foto não aparecer abaixo, tente outra imagem.</span>' + previaCapa(v);
             marcarSujo(); atualizarPrevias(ev); atualizarLista();
+            coresDaCapa(ev, true);
         });
     }
     function previaCapa(c) {
         return c ? '<img src="' + esc(EV.img(c)) + '" alt="Foto de capa"><button type="button" class="b pequeno perigo" data-acao="capa-tirar">Tirar a foto</button>' : "";
+    }
+    /* ---- Cores pela foto de capa: lê a foto e monta Fundo 1/Fundo 2/Destaque/Título/Texto com boa leitura ---- */
+    function paletaDaImagem(im) {
+        var N = 80, w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = N / Math.max(w, h);
+        var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+        var g = c.getContext("2d"); g.drawImage(im, 0, 0, c.width, c.height);
+        var px = g.getImageData(0, 0, c.width, c.height).data;
+        function hsl(r, gg, b) {
+            r /= 255; gg /= 255; b /= 255;
+            var mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, s = 0, hh = 0, d = mx - mn;
+            if (d) {
+                s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+                hh = mx === r ? (gg - b) / d + (gg < b ? 6 : 0) : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
+                hh *= 60;
+            }
+            return [hh, s, l];
+        }
+        var B = 24, fundo = [], vivo = [], somaL = 0, n = 0, i;
+        for (i = 0; i < B; i++) { fundo.push({ p: 0, h: 0, s: 0, l: 0 }); vivo.push({ p: 0, h: 0, s: 0, l: 0 }); }
+        function junta(cx, x, p) { cx.p += p; cx.h += x[0] * p; cx.s += x[1] * p; cx.l += x[2] * p; }
+        var W = c.width, H = c.height, mb = .14;
+        for (i = 0; i < px.length; i += 4) {
+            var xx = (i / 4) % W, yy = Math.floor(i / 4 / W), borda = xx < W * mb || xx >= W * (1 - mb) || yy < H * mb || yy >= H * (1 - mb);
+            if (px[i + 3] < 128) continue;                        // PNG sem fundo: ignora o transparente
+            var x = hsl(px[i], px[i + 1], px[i + 2]), q = Math.floor(x[0] / (360 / B)) % B;
+            somaL += x[2]; n++;
+            if (borda && x[1] > .08 && x[2] > .5 && x[2] < .98) junta(fundo[q], x, Math.sqrt(x[1]) * (x[0] > 12 && x[0] < 48 ? .45 : 1));   // tom de pele/pelo pesa menos                 // tons claros do fundo da arte
+            if (x[1] > .45 && x[2] > .3 && x[2] < .75) junta(vivo[q], x, x[1] * x[1]);            // cores fortes (letras, detalhes)
+        }
+        if (!n) return null;
+        function grupos(lista) {   // junta baldes vizinhos em cores
+            return lista.map(function (cx, j) {
+                var a = lista[(j + B - 1) % B], z = lista[(j + 1) % B], p = cx.p + (a.p + z.p) * .5;
+                return { j: j, p: p, h: cx.p ? cx.h / cx.p : j * 15, s: cx.p ? cx.s / cx.p : 0, l: cx.p ? cx.l / cx.p : 0, pr: cx.p };
+            }).filter(function (x) { return x.pr > 0; }).sort(function (a, b) { return b.p - a.p; });
+        }
+        function longe(h1, h2) { var d = Math.abs(h1 - h2) % 360; return Math.min(d, 360 - d); }
+        var gf = grupos(fundo), gv = grupos(vivo), claro = somaL / n > .55;
+        var f1 = gf[0] || gv[0] || { h: 210, s: .5, l: .9 };
+        /* destaque: a cor forte da mesma família do fundo principal, se ela aparece bem; senão a cor forte que mais aparece */
+        var dest = gv.filter(function (x) { return longe(x.h, f1.h) <= 25 && gv[0] && x.p >= gv[0].p * .3; })[0] || gv[0] || { h: f1.h, s: .7, l: .5 };
+        var f2 = gf.filter(function (x) { return longe(x.h, f1.h) > 35 && x.p > f1.p * .15; })[0] || { h: (f1.h + 30) % 360, s: f1.s, l: f1.l };
+        function hex(hh, s, l) {
+            s = Math.max(0, Math.min(1, s)); l = Math.max(0, Math.min(1, l));
+            var a = s * Math.min(l, 1 - l), f = function (m) { var kk = (m + hh / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(kk - 3, 9 - kk, 1)))); };
+            return "#" + [f(0), f(8), f(4)].map(function (v) { return ("0" + v.toString(16)).slice(-2); }).join("").toUpperCase();
+        }
+        function lum(hx) {
+            var v = [1, 3, 5].map(function (j) { var cc = parseInt(hx.substr(j, 2), 16) / 255; return cc <= .03928 ? cc / 12.92 : Math.pow((cc + .055) / 1.055, 2.4); });
+            return .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
+        }
+        function contraste(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+        /* anda a luz até ler bem contra os fundos (escurece no fundo claro, clareia no escuro) */
+        function legivel(hh, s, l, minimo, fundos) {
+            var passo = claro ? -.02 : .02, cor = hex(hh, s, l), v = 0;
+            while (v++ < 60 && fundos.some(function (fx) { return contraste(cor, fx) < minimo; })) { l += passo; cor = hex(hh, s, l); }
+            return cor;
+        }
+        var r = { claro: claro };
+        if (claro) {
+            r.fundo1 = hex(f1.h, Math.min(.85, Math.max(.45, f1.s)), .9);
+            r.fundo2 = hex(f2.h, Math.min(.85, Math.max(.45, f2.s)), .88);
+        } else {
+            r.fundo1 = hex(f1.h, Math.min(.7, Math.max(.4, f1.s)), .16);
+            r.fundo2 = hex(f2.h, Math.min(.7, Math.max(.4, f2.s)), .26);
+        }
+        var fs = [r.fundo1, r.fundo2];
+        r.destaque = legivel(dest.h, Math.max(.65, dest.s), claro ? .5 : .6, 3.8, fs);
+        r.titulo = legivel(dest.h, Math.max(.65, dest.s), claro ? .42 : .8, 4.8, fs);
+        r.texto = legivel(dest.h, claro ? .4 : .3, claro ? .28 : .9, 7, fs);
+        return r;
+    }
+    /* Abre a foto de capa num canvas (a do site direto; link de fora pelo site, para o navegador deixar ler as cores) */
+    function carregarCapa(c) {
+        return new Promise(function (ok, falhou) {
+            var src = EV.img(c);
+            if (/^https?:\/\//.test(src) && src.indexOf(location.origin + "/") !== 0) src = "/api/admin/capa-link?url=" + encodeURIComponent(src);
+            var im = new Image();
+            im.onload = function () { ok(im); };
+            im.onerror = function () { falhou(new Error("img")); };
+            im.src = src;
+        });
+    }
+    /* Foto de capa nova -> cores da página do evento seguem a foto (a foto tem preferência sobre o tema) */
+    function coresDaCapa(ev, avisar) {
+        if (!ev || !ev.capa) return Promise.resolve(false);
+        var capa = ev.capa;
+        return carregarCapa(capa).then(function (im) {
+            if (ev.capa !== capa) return false;   // trocou de foto no meio do caminho
+            var r = paletaDaImagem(im);
+            if (!r) return false;
+            r.daCapa = true;
+            ev.cores = r;
+            marcarSujo(); mostrarCoresNaTela(ev);
+            if (avisar) mostrarBarra("🎨 Cores da página trocadas pelas cores da foto de capa ✓", false);
+            return true;
+        }).catch(function () {
+            var st = document.querySelector(".cores-capa");
+            if (st) st.innerHTML = '<span class="nota-info">⚠️ Não consegui ler as cores dessa foto. As cores continuam como estavam.</span>';
+            return false;
+        });
+    }
+    function coresCapaHTML(ev) {
+        if (ev.cores && ev.cores.daCapa) return '<p class="nota-info">🖼️ As cores da página estão vindo da <b>foto de capa</b>. Trocou a foto, as cores mudam sozinhas.</p>' +
+            '<button type="button" class="b pequeno" data-acao="cores-tema">↩️ Voltar às cores do tema</button>';
+        if (ev.capa) return '<button type="button" class="b cheio pequeno" data-acao="cores-capa">🎨 Usar as cores da foto de capa</button>';
+        return '<span class="dica">Quando você escolher uma foto de capa, as cores da página seguem a foto sozinhas.</span>';
+    }
+    /* Atualiza na tela (sem redesenhar tudo) a caixa "Usar cores próprias", as cores e a amostra */
+    function mostrarCoresNaTela(ev) {
+        var t = EV.tema(ev), uc = document.getElementById("usar-cores"), cx = document.getElementById("cores");
+        if (uc) uc.checked = !!ev.cores;
+        if (cx) cx.classList.toggle("oculto", !ev.cores);
+        document.querySelectorAll("input[data-cor]").forEach(function (i) {
+            var k = i.getAttribute("data-cor");
+            if (k === "claro") i.checked = !!t.claro; else i.value = t[k];
+        });
+        document.querySelectorAll(".cores-capa").forEach(function (d) { d.innerHTML = coresCapaHTML(ev); });
+        var ts = document.getElementById("tema-status");
+        if (ts && ts.querySelector("b")) ts.innerHTML = ts.innerHTML.replace(/ \(com cores (próprias|da foto de capa)\)$/, "") + (ev.cores ? (ev.cores.daCapa ? " (com cores da foto de capa)" : " (com cores próprias)") : "");
+        amostra();
     }
     /* Foto da fototeca: reduz (lado maior 1600 px, JPEG) e envia para o site */
     function reduzirFoto(arquivo, max, q) {
@@ -4382,6 +4505,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             if (pv) pv.innerHTML = previaCapa(d.caminho);
             marcarSujo(); atualizarPrevias(ev); atualizarLista();
             mostrarBarra("Foto de capa pronta ✓", false);
+            coresDaCapa(ev, true);
         }).catch(function (e) {
             if (pv) pv.innerHTML = '<span class="nota-info">⚠️ Não consegui usar essa foto' + (e && e.message && !/^(img|blob)$/.test(e.message) ? " (" + esc(e.message) + ")" : "") + '. Tente outra foto.</span>' + (ev.capa ? previaCapa(ev.capa) : "");
         });
@@ -4426,6 +4550,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     cor("fundo1", "Fundo 1") + cor("fundo2", "Fundo 2") + cor("destaque", "Destaque") + cor("titulo", "Título") + cor("texto", "Texto") +
                     '<label class="check" style="flex-direction:row;align-self:center"><input type="checkbox" data-cor="claro"' + (t.claro ? " checked" : "") + '> Fundo claro</label>' +
                 '</div></div>' +
+            '<div class="campo cores-capa">' + coresCapaHTML(ev) + '</div>' +
             '<div class="amostra" id="amostra"></div>' +
             '<div class="campo" id="ideias-det">' + ideiasTema(ev.tema) + '</div>' +
 
@@ -5126,7 +5251,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (c === "capa") { var cpr = document.getElementById("capa-previa"); if (cpr) cpr.innerHTML = previaCapa(/^(https?:\/\/|\/)\S+$/.test(v.trim()) ? v.trim() : ""); }
         /* Trocou o tema na lista: descrição e ideias do tema novo */
         if (c === "tema") {
-            if (ev._ini) { delete ev.cores; delete ev.emoji; preencherNovo(ev); }
+            if (ev._ini) { if (!(ev.cores && ev.cores.daCapa)) delete ev.cores; delete ev.emoji; preencherNovo(ev); }
             else trocarDescricaoDoTema(ev, temaAntigo);
             var bi = document.getElementById("ideias-det");
             if (bi) bi.innerHTML = ideiasTema(v);
@@ -5545,8 +5670,19 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 if (cpz && !cpz.querySelector(".ajuda-busca")) cpz.insertAdjacentHTML("afterbegin", ajudaPesquisa());
                 break;
 
+            case "cores-tema":
+                delete ev.cores;
+                marcarSujo(); mostrarCoresNaTela(ev);
+                mostrarBarra("Cores do tema de volta ✓", false);
+                break;
+
+            case "cores-capa":
+                coresDaCapa(ev, true);
+                break;
+
             case "capa-tirar":
                 ev.capa = "";
+                if (ev.cores && ev.cores.daCapa) { delete ev.cores; mostrarCoresNaTela(ev); }
                 var cc = document.getElementById("c-capa"); if (cc) cc.value = "";
                 var cpv = document.getElementById("capa-previa"); if (cpv) cpv.innerHTML = "";
                 marcarSujo(); atualizarPrevias(ev); atualizarLista();
