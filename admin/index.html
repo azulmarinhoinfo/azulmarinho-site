@@ -1116,6 +1116,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (f === "capa") return String(ev.capa || "").trim();
         return f;
     }
+    /* Link do WhatsApp com a mensagem pronta.
+       O wa.me estragava os emojis no computador (chegavam como "�", Farley 05/dez/2026): no computador vai direto
+       para o WhatsApp Web; no celular, pelo api.whatsapp.com (abre o app). Sem número: escolhe a conversa ou o grupo. */
+    function linkZap(n, texto) {
+        var base = ehCelular() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?";
+        return base + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(texto || "");
+    }
     function ehCelular() {
         return !!(window.matchMedia && matchMedia("(pointer: coarse)").matches) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     }
@@ -1228,7 +1235,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return !z || z === "enviado";
     }
     document.addEventListener("click", function (e) {
-        var a = e.target.closest && e.target.closest('a[href^="https://wa.me/"]');
+        var a = e.target.closest && e.target.closest('a[href*="whatsapp.com/send"]');
         if (!a || !ehBotaoConvite(a)) return;
         if (ehOperador() && !a.closest("#seq") && !permitido(a)) return;
         var ev = seq ? seq.ev : (atual && evento(atual));
@@ -3891,7 +3898,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         /* Botões "Enviar convite" de cada convidado levam o texto como está agora */
         painel.querySelectorAll('a.convite[data-zap="enviado"][data-i]').forEach(function (el) {
             var p = convidados(ev.id)[+el.getAttribute("data-i")];
-            if (p && numero(p.whats)) el.href = "https://wa.me/" + numero(p.whats) + "?text=" + encodeURIComponent(textoConvite(ev, p));
+            if (p && numero(p.whats)) el.href = linkZap(numero(p.whats), textoConvite(ev, p));
         });
         painel.querySelectorAll("[data-previa]").forEach(function (el) {
             var t = tarefa(ev, el.getAttribute("data-tid"));
@@ -4003,7 +4010,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var nz = numero(p.whats);
             if (!nz) return '<span class="convite inativo">sem WhatsApp</span>';
             var marca = campo ? ' data-zap="' + campo + '" data-i="' + convidados(ev.id).indexOf(p) + '" data-rot="' + esc(rotulo) + '"' : '';
-            return '<a class="convite' + (feito ? " enviado" : "") + '"' + marca + ' href="https://wa.me/' + nz + '?text=' + encodeURIComponent(texto) + '" target="whats-convite" rel="noopener">' +
+            return '<a class="convite' + (feito ? " enviado" : "") + '"' + marca + ' href="' + esc(linkZap(nz, texto)) + '" target="whats-convite" rel="noopener">' +
                 I.whats + (feito ? "✓ Enviado · Enviar de novo" : rotulo) + '</a>';
         }
         var lista = convidados(ev.id).filter(function (p) { return String(p.nome || "").trim(); });
@@ -4888,7 +4895,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 ? '<ol class="linhas">' + lista.map(function (p, i) {
                     var n = numero(p.whats);
                     var botao = n
-                        ? '<a class="convite' + (p.enviado ? " enviado" : "") + '" data-i="' + i + '" href="https://wa.me/' + n + '?text=' + encodeURIComponent(textoConvite(ev, p)) + '" target="_blank" rel="noopener">' +
+                        ? '<a class="convite' + (p.enviado ? " enviado" : "") + '" data-i="' + i + '" href="' + esc(linkZap(n, textoConvite(ev, p))) + '" target="_blank" rel="noopener">' +
                             I.whats + (p.enviado ? "✓ Enviado · Enviar de novo" : "Enviar convite") + '</a>'
                         : '<span class="convite inativo">sem WhatsApp</span>';
                     var st = situacaoConv(p);
@@ -4947,7 +4954,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
     function linkConvite(ev, p) {
         var m = seq && seq.modo;
-        return "https://wa.me/" + numero(p.whats) + "?text=" + encodeURIComponent(m === "cobrar" ? textoCobranca(ev, p) : m === "agradecer" ? textoAgradecer(ev, p) : textoConvite(ev, p));
+        return linkZap(numero(p.whats), m === "cobrar" ? textoCobranca(ev, p) : m === "agradecer" ? textoAgradecer(ev, p) : textoConvite(ev, p));
     }
 
     function abrirSequencia(ev, modo) {
@@ -5945,8 +5952,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             case "mandar-grupo":
                 var txtG = COPIAS[alvo.getAttribute("data-k")];
                 if (txtG == null) break;
-                if (alvo.hasAttribute("data-foto") && enviarComFoto(ev, "https://wa.me/?text=" + encodeURIComponent(txtG), "whats-convite", "")) break;
-                window.open("https://wa.me/?text=" + encodeURIComponent(txtG), "whats-convite", "noopener");
+                if (alvo.hasAttribute("data-foto") && enviarComFoto(ev, linkZap("", txtG), "whats-convite", "")) break;
+                window.open(linkZap("", txtG), "whats-convite", "noopener");
                 break;
 
             case "copiar-texto":
