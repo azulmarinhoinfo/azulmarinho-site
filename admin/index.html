@@ -1178,6 +1178,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 : (modo === "nao" ? '<span class="dica-foto">Hoje o convite vai só com o texto (com a prévia do link). Escolha uma foto para o convite ir já com ela.</span>' : ''));
     }
     function redesenharFotoConvite(ev) {
+        prepararPreviaLink(ev);
         painel.querySelectorAll("[data-foto-convite-box]").forEach(function (el) { el.innerHTML = fotoConviteMiolo(ev); });
         prepararFotoConvite(ev);
         travarOperador();
@@ -1283,6 +1284,58 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         else { var pp = convidados(ev.id)[+a.getAttribute("data-i")]; nome = pp ? primeiroNome(pp) : ""; }
         if (enviarComFoto(ev, a.href, a.getAttribute("target") === "_blank" ? "_blank" : a.getAttribute("target"), esc(nome), a.hasAttribute("data-anexo"))) e.preventDefault();
     }, true);
+
+    /* ---------------- Imagem da prévia do link (WhatsApp) ----------------
+       Foto em pé (retrato) deixa o balão do WhatsApp estreito e o texto todo quebrado (Farley, 05/dez/2026).
+       Então, para foto em pé, o painel monta uma versão quadrada (1080x1080): a foto inteira no meio, com ela mesma
+       desfocada no fundo. Fica em ev.previaImg; ev.previaDe guarda de qual foto ela saiu (mudou a foto, monta de novo).
+       functions/eventos/evento.js usa ev.previaImg no og:image. Foto deitada ou quadrada: vai a original. */
+    var previaFazendo = {};
+    function fontePrevia(ev) {
+        var f = String(ev.conviteFoto || "").trim();
+        return f && f !== "capa" ? f : String(ev.capa || "").trim();
+    }
+    function prepararPreviaLink(ev) {
+        if (!ev || !ev.id || ehOperador() || ev._ini) return;
+        var src = fontePrevia(ev);
+        if ((ev.previaDe || "") === src) return;
+        if (!src) { delete ev.previaImg; delete ev.previaDe; marcarSujo(); return; }
+        if (previaFazendo[src]) return;
+        previaFazendo[src] = true;
+        var im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = function () {
+            var w = im.naturalWidth, h = im.naturalHeight;
+            if (!w || !h || h <= w * 1.05) {      // deitada ou quadrada: a original já fica larga
+                delete previaFazendo[src];
+                if (fontePrevia(ev) !== src) return;
+                delete ev.previaImg; ev.previaDe = src; marcarSujo(); return;
+            }
+            var L = 1080, c = document.createElement("canvas"); c.width = L; c.height = L;
+            var g = c.getContext("2d");
+            try {
+                var k = Math.max(L / w, L / h) * 1.15;    // fundo: a foto cobrindo tudo, desfocada e mais escura
+                g.filter = "blur(28px) brightness(0.8)";
+                g.drawImage(im, (L - w * k) / 2, (L - h * k) / 2, w * k, h * k);
+                g.filter = "none";
+                var k2 = Math.min(L * 0.94 / w, L * 0.94 / h), dw = w * k2, dh = h * k2;
+                g.shadowColor = "rgba(0,0,0,.35)"; g.shadowBlur = 24;
+                g.drawImage(im, (L - dw) / 2, (L - dh) / 2, dw, dh);
+                c.toBlob(function (b) {
+                    if (!b) { delete previaFazendo[src]; return; }
+                    fetch("/api/admin/capa", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "image/jpeg" }, body: b })
+                        .then(function (r) { return r.json().then(function (d) { if (!r.ok || !d.caminho) throw new Error("envio"); return d; }); })
+                        .then(function (d) {
+                            delete previaFazendo[src];
+                            if (fontePrevia(ev) !== src) return;
+                            ev.previaImg = d.caminho; ev.previaDe = src; marcarSujo();
+                        }).catch(function () { delete previaFazendo[src]; });
+                }, "image/jpeg", 0.86);
+            } catch (e) { /* imagem de outro site que não deixa copiar: fica a original (não tenta de novo) */ }
+        };
+        im.onerror = function () { /* não carregou: fica a original (não tenta de novo nesta tela) */ };
+        im.src = EV.img(src);
+    }
 
     /* Mexeu em algo: salva sozinho (ver "Salvar (sozinho)" lá embaixo) */
     function marcarSujo() {
@@ -1488,7 +1541,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
               '<p class="nota-lista">Toque em um evento para ver os detalhes, os convidados, as compras e as tarefas dele.</p>');
         ligarEditor();
         travarOperador();
-        if (aberto) prepararFotoConvite(evento(atual));
+        if (aberto) { prepararFotoConvite(evento(atual)); prepararPreviaLink(evento(atual)); }
     }
 
     function listaHTML() {
@@ -4134,6 +4187,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     }
 
     function atualizarPrevias(ev) {
+        prepararPreviaLink(ev);
         atualizarNomeAlbum(ev);
         if (!String(ev.conviteTexto || "").trim()) painel.querySelectorAll('[data-c="conviteTexto"]').forEach(function (el) {
             if (el !== document.activeElement) el.value = modeloConvite(ev);
