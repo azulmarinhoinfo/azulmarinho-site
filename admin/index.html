@@ -613,6 +613,13 @@ body.seq-aberto{ overflow:hidden; }
 .reusar-forn{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:12px; }
 .reusar-forn .rotulo small{ display:block; font-weight:400; color:var(--texto-claro); font-size:12px; }
 .chip-agenda{ display:inline-flex; align-items:center; gap:2px; }
+.fam-chip.auto{ background:#F1F5F9; border-style:dashed; padding-right:12px; }
+.aviso-sexo{ color:#B45309; }
+.forn-fora{ width:100%; margin-top:10px; }
+.forn-fora summary{ cursor:pointer; color:var(--texto-claro); font-size:13.5px; font-weight:600; }
+.forn-fora[open] summary{ margin-bottom:6px; }
+.linhas-forn.fora{ list-style:none; padding:0; margin:6px 0 0; }
+.linha-forn.fora{ display:flex; justify-content:space-between; align-items:center; gap:8px; opacity:.75; padding:6px 10px; }
 .chip-agenda .esquecer-ag{ border:0; background:none; color:var(--texto-claro); font-size:17px; line-height:1; padding:2px 5px; cursor:pointer; border-radius:6px; }
 .chip-agenda .esquecer-ag:hover{ color:#B91C1C; background:#FEE2E2; }
 .chips-forn{ display:flex; gap:6px; flex-wrap:wrap; margin-top:16px; }
@@ -927,23 +934,33 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         return conviteAuto(ev, nome, link, !!p.c, fraseFamilia(fam, true));
     }
 
-    /* ---------------- Família: crianças com responsáveis e esposo(a)/parceiro(a) ----------------
+    /* ---------------- Família: crianças com responsáveis e esposo/esposa ----------------
+       Regra do Farley (03/dez/2026): casal é sempre homem e mulher (esposo e esposa); não existe "parceiro(a)".
        Na criança: resp = [ { c: código do responsável, t: "pai" | "mae" | "outro" } ]
-       No adulto:  parc = código do esposo(a)/parceiro(a) (gravado nos dois)
+       No adulto:  parc = código do esposo ou da esposa (gravado nos dois; o nome do campo ficou do jeito antigo)
        A família de alguém = esposo(a) + as crianças dele ou do esposo(a).
        O convite cita a família e, no link, a pessoa confirma cada um (functions/eventos/confirmar.js usa a mesma regra). */
     function porCodigo(lista, c) { return c ? lista.filter(function (x) { return x && x.c === c; })[0] || null : null; }
     function parceiroDe(lista, p) {
         return porCodigo(lista, p.parc) || (p.c ? lista.filter(function (x) { return x && x.parc === p.c; })[0] : null) || null;
     }
-    function relParceiro(x) { return x.sexo === "f" ? "esposa" : x.sexo === "m" ? "esposo" : "parceiro(a)"; }
+    /* x é esposo ou esposa de ref: vale o sexo de quem está olhando (homem -> esposa, mulher -> esposo); sem isso, o sexo de x */
+    function relParceiro(x, ref) {
+        if (casalComSexoIgual(x, ref)) return "confira o sexo";
+        if (ref && ref.sexo === "m") return "esposa";
+        if (ref && ref.sexo === "f") return "esposo";
+        return x.sexo === "f" ? "esposa" : x.sexo === "m" ? "esposo" : "esposo(a)";
+    }
+    function sexoOposto(s) { return s === "m" ? "f" : s === "f" ? "m" : ""; }
+    /* Casal com o mesmo sexo marcado: é engano no cadastro (ex.: Breno marcado como Feminino) */
+    function casalComSexoIgual(a, b) { return !!(a && b && a.sexo && a.sexo === b.sexo); }
     function familiaDe(lista, p) {
         var fora = {}, saida = [];
         if (!p || !p.c) return saida;
         fora[p.c] = true;
         function add(x, rel, tipo) { if (!x || !x.c || fora[x.c] || !String(x.nome || "").trim()) return; fora[x.c] = true; saida.push({ p: x, rel: rel, tipo: tipo }); }
         var parc = parceiroDe(lista, p);
-        if (parc) add(parc, relParceiro(parc), "parc");
+        if (parc) add(parc, relParceiro(parc, p), "parc");
         var pais = {};
         pais[p.c] = true;
         if (parc) pais[parc.c] = true;
@@ -962,7 +979,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (!fam.length) return "";
         var partes = [];
         fam.filter(function (f) { return f.tipo === "parc"; }).forEach(function (f) {
-            partes.push((f.rel === "esposa" ? "sua esposa " : f.rel === "esposo" ? "seu esposo " : "seu(sua) parceiro(a) ") + primeiroNome(f.p));
+            partes.push((f.rel === "esposa" ? "sua esposa " : f.rel === "esposo" ? "seu esposo " : "") + primeiroNome(f.p));
         });
         var filhos = fam.filter(function (f) { return f.tipo === "filho"; }), outras = fam.filter(function (f) { return f.tipo === "crianca"; });
         if (filhos.length) {
@@ -973,7 +990,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (outras.length) partes.push(juntarNomes(outras.map(function (f) { return primeiroNome(f.p); })));
         var um = fam.length === 1;
         if (curta) return "💙 O convite também vale para " + juntarNomes(partes) + ".";
-        return "💙 O convite também vale para " + juntarNomes(partes) + ". No link, confirme a sua presença e a " + (um ? "de " + (fam[0].tipo === "parc" ? (fam[0].rel === "esposa" ? "dela" : fam[0].rel === "esposo" ? "dele" : "dele(a)") : primeiroNome(fam[0].p)) : "de cada um") + ".";
+        return "💙 O convite também vale para " + juntarNomes(partes) + ". No link, confirme a sua presença e a " + (um ? "de " + (fam[0].tipo === "parc" ? (fam[0].rel === "esposa" ? "dela" : fam[0].rel === "esposo" ? "dele" : "de " + primeiroNome(fam[0].p)) : primeiroNome(fam[0].p)) : "de cada um") + ".";
     }
     /* Convite editado à mão: [família] vira a frase da família (ou some, se a pessoa não tem família vinculada).
        Sem [família] no texto, a frase entra sozinha antes do parágrafo do link. */
@@ -986,7 +1003,31 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var j = t.lastIndexOf("\n\n", i);
         return j < 0 ? fam + "\n\n" + t : t.slice(0, j) + "\n\n" + fam + t.slice(j);
     }
+    /* "👥 Está no grupo": todo adulto pode ser marcado (mesmo sem WhatsApp cadastrado aqui); criança não entra em grupo */
+    function podeGrupo(p) { return !!p && p.tipo !== "crianca" && !!String(p.nome || "").trim(); }
     function garantirCodigo(p) { if (p && !p.c) { p.c = novoCodigo(); p._codigoNovo = true; } return p; }
+    /* Família vista pela criança: os responsáveis vinculados, o esposo/esposa do pai ou da mãe (o outro lado do casal)
+       e os irmãos (outras crianças do mesmo pai ou mãe). Ex.: Heitor ligado só ao Farley mostra também a Nayane e a Helena. */
+    function familiaDaCrianca(lista, x) {
+        var resp = responsaveisDe(lista, x), ja = {}, outrosPais = [], irmaos = [];
+        ja[x.c] = true;
+        resp.forEach(function (r) { ja[r.p.c] = true; });
+        resp.forEach(function (r) {
+            if (r.t !== "pai" && r.t !== "mae") return;
+            var o = parceiroDe(lista, r.p);
+            if (!o || ja[o.c] || !String(o.nome || "").trim()) return;
+            ja[o.c] = true;
+            outrosPais.push({ p: o, t: o.sexo === "f" ? "mae" : o.sexo === "m" ? "pai" : r.t === "pai" ? "mae" : "pai", de: r.p });
+        });
+        var pais = {};
+        resp.concat(outrosPais).forEach(function (r) { if (r.t === "pai" || r.t === "mae") pais[r.p.c] = true; });
+        lista.forEach(function (y) {
+            if (!y || y === x || ja[y.c] || !String(y.nome || "").trim() || !Array.isArray(y.resp)) return;
+            if (y.resp.some(function (v) { return v && pais[v.c] && (v.t === "pai" || v.t === "mae"); })) { ja[y.c] = true; irmaos.push(y); }
+        });
+        return { resp: resp, outrosPais: outrosPais, irmaos: irmaos };
+    }
+    function nomeIrmao(y) { return y.sexo === "f" ? "irmã" : y.sexo === "m" ? "irmão" : "irmão(ã)"; }
     /* Responsáveis de uma criança (quem está na lista) */
     function responsaveisDe(lista, x) {
         return (Array.isArray(x.resp) ? x.resp : []).map(function (v) { var r = porCodigo(lista, v.c); return r ? { p: r, t: v.t } : null; }).filter(Boolean);
@@ -1004,6 +1045,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         garantirCodigo(a); garantirCodigo(b);
         [a, b].forEach(function (x) { var o = parceiroDe(lista, x); if (o && o !== a && o !== b) delete o.parc; });
         a.parc = b.c; b.parc = a.c;
+        /* Casal é homem e mulher: quem não tem sexo marcado fica com o oposto do outro */
+        if (a.sexo && !b.sexo) b.sexo = sexoOposto(a.sexo);
+        else if (b.sexo && !a.sexo) a.sexo = sexoOposto(b.sexo);
         if (!a.tipo) a.tipo = "adulto";
         if (!b.tipo) b.tipo = "adulto";
     }
@@ -1031,7 +1075,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 var eu = aqui[chaveNome(x.nome)];
                 if (!eu) return;
                 var po = porCodigo(lo, x.parc), par = po && aqui[chaveNome(po.nome)];
-                if (par && par !== eu && !parceiroDe(lista, eu) && !parceiroDe(lista, par)) { vincularParceiro(lista, eu, par); feitos++; }
+                if (par && par !== eu && !casalComSexoIgual(eu, par) && !parceiroDe(lista, eu) && !parceiroDe(lista, par)) { vincularParceiro(lista, eu, par); feitos++; }
                 responsaveisDe(lo, x).forEach(function (r) {
                     var ra = aqui[chaveNome(r.p.nome)];
                     if (!ra || ra === eu || (eu.resp || []).some(function (v) { return v.c === ra.c; })) return;
@@ -3117,6 +3161,21 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Recreação e brinquedos", "🤹", /recrea|brinquedo|pula-pula|piscina de bolinha|devolver|emprestad/],
         ["Outros", "📌", null]
     ];
+    /* Fornecedor ligado a um item de Compras: só faz parte da festa se o item estiver marcado ("Vai ter na festa").
+       Ex.: festa sem salgados -> o fornecedor de Salgados não aparece para preencher valor e quantidade. */
+    var ITENS_DO_TIPO = {
+        "Bolo": ["bolo"], "Doces": ["doces"], "Salgados": ["salgados"],
+        "Personalizados e lembrancinhas": ["lembrancinhas", "personalizados", "bolo"],
+        "Açougue (carne)": ["churrasco", "almoco", "jantar"], "Churrasqueiro": ["churrasco", "almoco", "jantar"],
+        "Refrigerante": ["refri"], "Sucos": ["suco"], "Comida e buffet": ["almoco", "jantar"],
+        "Carvão e gelo": ["churrasco", "refri", "suco"]
+    };
+    function tipoNaFesta(tipo, tem) {
+        var its = ITENS_DO_TIPO[tipo];
+        return !its || its.some(function (i) { return tem[i]; });
+    }
+    /* Fornecedor do evento que fica de fora: o tipo não faz parte da festa e ele não foi adicionado à mão com esse tipo */
+    function fornFora(f, tem) { return !f.mao && !tipoNaFesta(f.tipo, tem); }
     function emojiTipo(tipo) { var x = TIPOS_FORNECEDOR.filter(function (y) { return y[0] === tipo; })[0]; return x ? x[1] : "📌"; }
     function fornecedores(id) { return estado.fornecedores[id] || (estado.fornecedores[id] = []); }
 
@@ -3878,7 +3937,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     (ev.capa ? '<div class="foto-grupo-capa"><img src="' + esc(ev.capa) + '" alt="Capa do evento" loading="lazy"><span>Ou use a <b>foto de capa</b> do evento: <a href="' + esc(ev.capa) + '" target="_blank" rel="noopener">abrir a capa</a> e salvar no celular.</span></div>' : '') +
                 '</div>' +
                 '<div class="subtitulo-info">4️⃣ Mensagem inicial <small>(mande no grupo depois que todos entrarem)</small></div>' + textoPronto("grupo-msg").replace("📋 Copiar o texto</button>", "📋 Copiar a mensagem</button>").replace('data-rot="📋 Copiar o texto"', 'data-rot="📋 Copiar a mensagem"') +
-                irAba("convidados", "👥 Abrir Convidados") + '</div>' +
+                irAba("convidados", "👥 Abrir Convidados") + '</div>' + quemNoGrupoHTML(ev, copiar) +
                 '<details class="ver-convite"><summary>💌 Ver o convite (para colar no grupo)</summary>' + textoPronto("convite") + '</div></details>');
         }
         else if (/convite/.test(k) || /grupo/.test(k) && /whats/.test(k)) {
@@ -3910,8 +3969,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var vai = lista.filter(function (p) { return p.confirmado; }).length, nao = lista.filter(function (p) { return p.naoVai; }).length;
             var sem = lista.filter(function (p) { return situacao(p) === "sem"; });
             var confT = lista.filter(function (p) { return p.confirmado; });
-            var semZapG = confT.filter(function (p) { return !numero(p.whats); });
-            var confG = confT.filter(function (p) { return numero(p.whats); }), noG = confG.filter(function (p) { return p.noGrupo; }).length;
+            var confG = confT.filter(podeGrupo), noG = confG.filter(function (p) { return p.noGrupo; }).length;
             var faltaG = confG.filter(function (p) { return !p.noGrupo; });
             botao = "✅ Ver respostas"; resumo = "✅ " + vai + " vão • ❌ " + nao + " não vão • ⏳ " + sem.length + " sem resposta" + (confG.length ? " • 👥 " + noG + " de " + confG.length + " no grupo" : "");
             var nCob = filaCobrar(ev).length;
@@ -3922,12 +3980,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<div class="subtitulo-info">👥 Grupo do WhatsApp (<span class="cont-grupo">' + noG + '</span> de ' + confG.length + ' confirmados já estão no grupo)</div>' +
                 (confG.length ? '<p class="nota-info">Quem confirmou precisa estar no grupo do WhatsApp do evento. Coloque a pessoa no grupo e marque <b>Já está no grupo</b>.</p>' +
                     '<ul class="pessoas-info lista-grupo">' + confG.map(function (p) {
-                        return '<li><span>' + esc(p.nome) + ' <small>' + esc(p.whats) + '</small>' + '</span>' +
+                        return '<li><span>' + esc(p.nome) + ' <small>' + (p.whats ? esc(p.whats) : "sem WhatsApp cadastrado") + '</small>' + '</span>' +
                             '<label class="marca conf"><input type="checkbox" data-grp data-i="' + convidados(ev.id).indexOf(p) + '"' + (p.noGrupo ? " checked" : "") + '>Já está no grupo</label></li>';
                     }).join("") + '</ul>' +
                     (faltaG.length ? '<div class="acoes-info">' + copiar("Colocar no grupo do WhatsApp (" + ev.titulo + "):\n" + faltaG.map(function (p) { return "• " + p.nome + (p.whats ? " — " + p.whats : ""); }).join("\n"), "📋 Copiar quem falta pôr no grupo") + '</div>' : '')
-                  : '<p class="nota-info">' + (semZapG.length ? 'Nenhum confirmado com WhatsApp ainda.' : 'Quando alguém confirmar, o nome aparece aqui para você marcar se já está no grupo do WhatsApp.') + '</p>') +
-                (semZapG.length ? '<p class="nota-info">Sem WhatsApp (não entram no grupo): ' + semZapG.map(function (p) { return esc(p.nome); }).join(", ") + '.</p>' : '') +
+                  : '<p class="nota-info">Quando alguém confirmar, o nome aparece aqui para você marcar se já está no grupo do WhatsApp.</p>') +
                 '<div class="subtitulo-info">Quem ainda não respondeu</div>' +
                 (sem.length ? '<ul class="pessoas-info">' + sem.map(function (p) {
                     return '<li><span>' + esc(p.nome) + (!p.enviado ? ' <small>(convite ainda não enviado)</small>' : p.cobrado ? ' <small>(confirmação pedida em ' + diaCurto(p.cobrado) + ')</small>' : '') + '</span>' +
@@ -4057,11 +4114,15 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* ---------------- Fornecedores do evento ---------------- */
 
     function fornecedoresHTML(ev) {
-        var lista = fornecedores(ev.id);
+        var lista = fornecedores(ev.id), tem = itensCompras(ev);
         var total = 0, pago = 0;
-        lista.forEach(function (f) { var v = valorReais(f.valor); total += v; if (f.pago) pago += v; });
+        lista.forEach(function (f) { if (fornFora(f, tem)) return; var v = valorReais(f.valor); total += v; if (f.pago) pago += v; });
+        function opcaoTipo(x, sel) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? " selected" : "") + '>' + x[1] + " " + esc(x[0]) + (x[3] ? " (" + x[3] + ")" : "") + '</option>'; }
         function opcoesTipo(sel) {
-            return TIPOS_FORNECEDOR.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === sel ? " selected" : "") + '>' + x[1] + " " + esc(x[0]) + (x[3] ? " (" + x[3] + ")" : "") + '</option>'; }).join("");
+            /* Primeiro os tipos que fazem parte da festa; os outros ficam embaixo, separados */
+            var dentro = TIPOS_FORNECEDOR.filter(function (x) { return tipoNaFesta(x[0], tem); }), fora = TIPOS_FORNECEDOR.filter(function (x) { return !tipoNaFesta(x[0], tem); });
+            return dentro.map(function (x) { return opcaoTipo(x, sel); }).join("") +
+                (fora.length ? '<optgroup label="Não fazem parte desta festa">' + fora.map(function (x) { return opcaoTipo(x, sel); }).join("") + '</optgroup>' : "");
         }
         /* Agenda de fornecedores, para trazer com um toque (só quem ainda não está neste evento) */
         var jaTem = {};
@@ -4072,7 +4133,29 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         });
         FORN_OUTROS = outros;
         var porTipo = {};
-        lista.forEach(function (f) { porTipo[f.tipo] = (porTipo[f.tipo] || 0) + 1; });
+        lista.forEach(function (f) { if (!fornFora(f, tem)) porTipo[f.tipo] = (porTipo[f.tipo] || 0) + 1; });
+        function chipAgenda(f) {
+            var i = outros.indexOf(f);
+            return '<span class="chip-agenda"><button class="b pequeno" data-acao="fornecedor-reusar" data-k="' + i + '"' + (f.whats ? ' title="' + esc(f.whats) + '"' : '') + '>＋ ' + emojiTipo(f.tipo) + " " + esc(f.nome) + '</button>' +
+                '<button class="esquecer-ag" data-acao="agenda-esquecer" data-k="' + i + '" title="Tirar da agenda" aria-label="Tirar ' + esc(f.nome) + ' da agenda">×</button></span>';
+        }
+        var agDentro = outros.filter(function (f) { return tipoNaFesta(f.tipo, tem); }), agFora = outros.filter(function (f) { return !tipoNaFesta(f.tipo, tem); });
+        var foraIdx = [], dentroIdx = [];
+        lista.forEach(function (f, i) { (fornFora(f, tem) ? foraIdx : dentroIdx).push(i); });
+        function linhaForn(f, i) {
+            var nz = numero(f.whats);
+            return '<li class="linha-forn">' +
+                '<select data-fo="tipo" data-i="' + i + '" aria-label="Tipo">' + opcoesTipo(f.tipo) + '</select>' +
+                '<input data-fo="nome" data-i="' + i + '" value="' + esc(f.nome) + '" placeholder="Nome" aria-label="Nome">' +
+                '<input data-fo="whats" data-i="' + i + '" value="' + esc(f.whats || "") + '" placeholder="WhatsApp" inputmode="tel" aria-label="WhatsApp">' +
+                (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '<span class="convite inativo">sem WhatsApp</span>') +
+                '<button class="remover" data-acao="fornecedor-remover" data-i="' + i + '" title="Remover" aria-label="Remover ' + esc(f.nome) + '">×</button>' +
+                '<input class="obs" data-fo="obs" data-i="' + i + '" value="' + esc(f.obs || "") + '" placeholder="O que pediu, sabor, quantidade, endereço, dia de buscar..." aria-label="Observação">' +
+                '<input class="valor" data-fo="valor" data-i="' + i + '" value="' + esc(f.valor || "") + '" placeholder="Valor (R$)" inputmode="decimal" aria-label="Valor">' +
+                '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + i + '"' + (f.pago ? " checked" : "") + '>Pago</label>' +
+                (f.tipo === "Personalizados e lembrancinhas" ? '<label class="marca faz-topo"><input type="checkbox" data-fo="topo" data-i="' + i + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo do bolo</label>' : '') +
+            '</li>';
+        }
 
         return '<p class="nota-info" style="margin-top:0">Cadastre quem vai fornecer cada coisa da festa. Eles aparecem sozinhos nas tarefas do mesmo tipo (ex.: o fornecedor de <b>Bolo</b> aparece em "Encomendar bolo", "Pagar bolo" e "Buscar bolo"). <b>Topo de bolo</b> é de <b>Personalizados e lembrancinhas</b>: quem faz o topo (ex.: a Michele) entra nesse tipo, não em Bolo.</p>' +
             '<div class="add-forn">' +
@@ -4080,26 +4163,20 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<input id="nf-nome" placeholder="Nome do fornecedor" autocomplete="off" aria-label="Nome">' +
                 '<input id="nf-whats" placeholder="WhatsApp / telefone" inputmode="tel" autocomplete="off" aria-label="WhatsApp">' +
                 '<button class="b cheio" data-acao="fornecedor-add">Adicionar</button></div>' +
-            (outros.length ? '<div class="reusar-forn"><span class="rotulo">📒 Agenda de fornecedores:<small>Toque para trazer para este evento. Fica guardada mesmo se excluir um evento.</small></span>' + outros.map(function (f, i) {
-                return '<span class="chip-agenda"><button class="b pequeno" data-acao="fornecedor-reusar" data-k="' + i + '"' + (f.whats ? ' title="' + esc(f.whats) + '"' : '') + '>＋ ' + emojiTipo(f.tipo) + " " + esc(f.nome) + '</button>' +
-                    '<button class="esquecer-ag" data-acao="agenda-esquecer" data-k="' + i + '" title="Tirar da agenda" aria-label="Tirar ' + esc(f.nome) + ' da agenda">×</button></span>';
-            }).join("") + '</div>' : "") +
+            (outros.length ? '<div class="reusar-forn"><span class="rotulo">📒 Agenda de fornecedores:<small>Toque para trazer para este evento. Fica guardada mesmo se excluir um evento.</small></span>' +
+                (agDentro.length ? agDentro.map(chipAgenda).join("") : '<small class="nota-info">Ninguém da agenda para o que vai ter nesta festa.</small>') +
+                (agFora.length ? '<details class="forn-fora"><summary>Outros da agenda, que não fazem parte desta festa (' + agFora.length + ')</summary>' + agFora.map(chipAgenda).join("") + '</details>' : '') +
+                '</div>' : "") +
             (lista.length
                 ? '<div class="chips-forn">' + Object.keys(porTipo).map(function (tp) { return '<span>' + emojiTipo(tp) + " " + esc(tp) + ": <b>" + porTipo[tp] + '</b></span>'; }).join("") + '</div>' +
-                  '<ol class="linhas-forn">' + lista.map(function (f, i) {
-                    var nz = numero(f.whats);
-                    return '<li class="linha-forn">' +
-                        '<select data-fo="tipo" data-i="' + i + '" aria-label="Tipo">' + opcoesTipo(f.tipo) + '</select>' +
-                        '<input data-fo="nome" data-i="' + i + '" value="' + esc(f.nome) + '" placeholder="Nome" aria-label="Nome">' +
-                        '<input data-fo="whats" data-i="' + i + '" value="' + esc(f.whats || "") + '" placeholder="WhatsApp" inputmode="tel" aria-label="WhatsApp">' +
-                        (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '<span class="convite inativo">sem WhatsApp</span>') +
-                        '<button class="remover" data-acao="fornecedor-remover" data-i="' + i + '" title="Remover" aria-label="Remover ' + esc(f.nome) + '">×</button>' +
-                        '<input class="obs" data-fo="obs" data-i="' + i + '" value="' + esc(f.obs || "") + '" placeholder="O que pediu, sabor, quantidade, endereço, dia de buscar..." aria-label="Observação">' +
-                        '<input class="valor" data-fo="valor" data-i="' + i + '" value="' + esc(f.valor || "") + '" placeholder="Valor (R$)" inputmode="decimal" aria-label="Valor">' +
-                        '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + i + '"' + (f.pago ? " checked" : "") + '>Pago</label>' +
-                        (f.tipo === "Personalizados e lembrancinhas" ? '<label class="marca faz-topo"><input type="checkbox" data-fo="topo" data-i="' + i + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo do bolo</label>' : '') +
-                    '</li>';
-                  }).join("") + '</ol>' +
+                  '<ol class="linhas-forn">' + dentroIdx.map(function (i) { return linhaForn(lista[i], i); }).join("") + '</ol>' +
+                  (foraIdx.length ? '<details class="forn-fora"><summary>🚫 Não fazem parte desta festa (' + foraIdx.length + ')</summary>' +
+                    '<p class="nota-info">Esta festa não tem ' + esc(juntarNomes(foraIdx.map(function (i) { return lista[i].tipo.toLowerCase(); }).filter(function (v, k, a) { return a.indexOf(v) === k; }))) +
+                    ' (está desmarcado em <b>Compras → Vai ter na festa</b>). Por isso não precisa preencher valor nem quantidade, e eles não entram no total. Marcando o item de novo em Compras, eles voltam.</p>' +
+                    '<ul class="linhas-forn fora">' + foraIdx.map(function (i) { var f = lista[i];
+                        return '<li class="linha-forn fora"><span>' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome || "(sem nome)") + '</b> <small>' + esc(f.tipo) + '</small></span>' +
+                            '<button class="remover" data-acao="fornecedor-remover" data-i="' + i + '" title="Remover deste evento" aria-label="Remover ' + esc(f.nome) + '">×</button></li>';
+                    }).join("") + '</ul></details>' : '') +
                   '<div class="resumo-conv"><span id="resumo-forn">' + resumoForn(total, pago) + '</span></div>'
                 : '<p style="margin-top:18px;color:var(--texto-claro)">Nenhum fornecedor ainda.</p>');
     }
@@ -4368,6 +4445,41 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
 
     /* Convidados já salvos nos outros eventos (sem repetir nomes) */
     function chaveNome(n) { return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+    /* O grupo do WhatsApp é o mesmo de um evento para o outro (o link não muda): a cada evento entra gente nova e sai quem não foi convidado.
+       Evento anterior = o último com data antes deste. */
+    function eventoAnterior(ev) {
+        return estado.eventos.filter(function (o) { return o.id !== ev.id && o.data && (!ev.data || o.data < ev.data); })
+            .sort(function (a, b) { return (b.data || "").localeCompare(a.data || ""); })[0] || null;
+    }
+    function trocaDoGrupo(ev) {
+        var lista = convidados(ev.id), aqui = {};
+        lista.forEach(function (p) { if (String(p.nome || "").trim()) aqui[chaveNome(p.nome)] = p; });
+        var ant = eventoAnterior(ev), tirar = [];
+        if (ant) (estado.convidados[ant.id] || []).forEach(function (p) {
+            if (!p.noGrupo || !String(p.nome || "").trim()) return;
+            var agora = aqui[chaveNome(p.nome)];
+            if (!agora) tirar.push({ p: p, motivo: "não foi convidado" });
+            else if (agora.naoVai) tirar.push({ p: agora, motivo: "avisou que não vai" });
+        });
+        var colocar = lista.filter(function (p) { return p.confirmado && !p.noGrupo && podeGrupo(p); });
+        return { ant: ant, tirar: tirar, colocar: colocar };
+    }
+    function quemNoGrupoHTML(ev, copiar) {
+        var g = trocaDoGrupo(ev);
+        function nomeW(p) { return esc(p.nome) + (p.whats ? ' <small>' + esc(p.whats) + '</small>' : ''); }
+        return '<div class="subtitulo-info">5️⃣ Quem tirar do grupo' + (g.ant ? ' <small>(estava no grupo em "' + esc(g.ant.titulo || "evento anterior") + '")</small>' : '') + '</div>' +
+            (!g.ant ? '<p class="nota-info">Não há evento anterior para comparar.</p>'
+                : g.tirar.length ? '<ul class="pessoas-info lista-grupo">' + g.tirar.map(function (x) { return '<li><span>➖ ' + nomeW(x.p) + '</span><small>' + x.motivo + '</small></li>'; }).join("") + '</ul>' +
+                    '<div class="acoes-info">' + copiar("Tirar do grupo do WhatsApp:\n" + g.tirar.map(function (x) { return "• " + x.p.nome + (x.p.whats ? " — " + x.p.whats : "") + " (" + x.motivo + ")"; }).join("\n"), "📋 Copiar quem tirar") + '</div>'
+                : '<p class="nota-info">Ninguém para tirar: todos que estavam no grupo foram convidados de novo.</p>') +
+            '<div class="subtitulo-info">6️⃣ Quem colocar no grupo <small>(confirmou e ainda não está marcado)</small></div>' +
+            (g.colocar.length ? '<ul class="pessoas-info lista-grupo">' + g.colocar.map(function (p) {
+                    return '<li><span>➕ ' + nomeW(p) + '</span><label class="marca conf"><input type="checkbox" data-grp data-i="' + convidados(ev.id).indexOf(p) + '">Já está no grupo</label></li>';
+                }).join("") + '</ul>' +
+                '<div class="acoes-info">' + copiar("Colocar no grupo do WhatsApp:\n" + g.colocar.map(function (p) { return "• " + p.nome + (p.whats ? " — " + p.whats : ""); }).join("\n"), "📋 Copiar quem colocar") + '</div>'
+                : '<p class="nota-info">Ninguém esperando para entrar no grupo agora.</p>') +
+            '<p class="nota-info">A marcação <b>👥 Está no grupo</b> é de cada evento. Quem estava no grupo no evento anterior e é convidado de novo já vem marcado, porque continua no mesmo grupo.</p>';
+    }
     function contatos(ev) {
         var jaTem = {}, mapa = {};
         convidados(ev.id).forEach(function (p) { jaTem[chaveNome(p.nome)] = true; });
@@ -4418,7 +4530,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             q(conta(function (p) { return p.confirmado; }), "confirmado", "confirmados")];
         var nv = conta(function (p) { return p.naoVai; });
         if (nv) partes.push(q(nv, "não vai", "não vão"));
-        var ng = conta(function (p) { return p.noGrupo && numero(p.whats); });
+        var ng = conta(function (p) { return p.noGrupo && podeGrupo(p); });
         if (ng) partes.push(ng + " no grupo do WhatsApp");
         var ad = conta(function (p) { return p.tipo === "adulto"; }), cr = conta(function (p) { return p.tipo === "crianca"; });
         var m = conta(function (p) { return p.sexo === "m"; }), f = conta(function (p) { return p.sexo === "f"; });
@@ -4511,7 +4623,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     function famBotao(lista, p, i) {
         if (!String(p.nome || "").trim()) return "";
         var nomes;
-        if (p.tipo === "crianca") nomes = responsaveisDe(lista, p).map(function (r) { return primeiroNome(r.p) + " (" + NOME_RESP[r.t] + ")"; });
+        if (p.tipo === "crianca") { var fc = familiaDaCrianca(lista, p);
+            nomes = fc.resp.concat(fc.outrosPais).map(function (r) { return primeiroNome(r.p) + " (" + NOME_RESP[r.t] + ")"; })
+                .concat(fc.irmaos.map(function (y) { return primeiroNome(y) + " (" + nomeIrmao(y) + ")"; })); }
         else nomes = familiaDe(lista, p).map(function (f) { return primeiroNome(f.p) + " (" + f.rel + ")"; });
         return '<button type="button" class="fam-botao' + (nomes.length ? " tem" : "") + (famAberta === p.c ? " aberto" : "") + '" data-acao="fam-abrir" data-i="' + i + '">👨‍👩‍👧 ' +
             (nomes.length ? (p.tipo === "crianca" ? "Responsáveis: " : "Família: ") + esc(nomes.join(", ")) : "Vincular família") + '</button>';
@@ -4533,21 +4647,31 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var outros = lista.filter(function (x) { return x !== p && String(x.nome || "").trim(); });
         var h = '<div class="fam-caixa">';
         if (p.tipo === "crianca") {
-            var resp = responsaveisDe(lista, p);
+            var resp = responsaveisDe(lista, p), fcx = familiaDaCrianca(lista, p);
             var candR = outros.filter(function (x) { return x.tipo !== "crianca" && !resp.some(function (r) { return r.p === x; }); });
             h += '<div class="fam-sec"><b>Responsáveis por ' + nome + '</b> <small>(pai, mãe ou outro responsável que recebe o convite por ' + nome + ')</small>' +
-                (resp.length ? '<div class="fam-chips">' + resp.map(function (r) { return chip(esc(r.p.nome) + ' <small>' + NOME_RESP[r.t] + '</small>', 'data-resp="' + esc(r.p.c) + '"'); }).join("") + '</div>' : '<p class="nota-info">Ainda ninguém vinculado.</p>') +
+                (resp.length ? '<div class="fam-chips">' + resp.map(function (r) { return chip(esc(r.p.nome) + ' <small>' + NOME_RESP[r.t] + '</small>', 'data-resp="' + esc(r.p.c) + '"'); }).join("") +
+                    fcx.outrosPais.map(function (r) { return '<span class="fam-chip auto" title="Vem junto por ser ' + (r.t === "mae" ? "esposa" : "esposo") + ' de ' + esc(primeiroNome(r.de)) + '">' + esc(r.p.nome) + ' <small>' + NOME_RESP[r.t] + ' · ' + (r.t === "mae" ? "esposa" : "esposo") + ' de ' + esc(primeiroNome(r.de)) + '</small></span>'; }).join("") +
+                    '</div>' : '<p class="nota-info">Ainda ninguém vinculado.</p>') +
                 '<div class="fam-add"><select data-fam-sel="resp" aria-label="Responsável">' + famOpcoes(candR, "Cadastrar pessoa nova") + '</select>' +
                 '<select data-fam-tipo="resp" aria-label="É o quê da criança"><option value="pai">é o pai</option><option value="mae">é a mãe</option><option value="outro">outro responsável</option></select>' +
                 famNovo(i, "resp", "Nome do responsável", true) +
-                '<button type="button" class="b pequeno cheio" data-acao="fam-vincular" data-k="resp" data-i="' + i + '">Vincular</button></div></div>';
+                '<button type="button" class="b pequeno cheio" data-acao="fam-vincular" data-k="resp" data-i="' + i + '">Vincular</button></div></div>' +
+                '<div class="fam-sec"><b>👧 Irmãos de ' + nome + '</b> <small>(outras crianças do mesmo pai ou mãe; aparecem sozinhos)</small>' +
+                (fcx.irmaos.length ? '<div class="fam-chips">' + fcx.irmaos.map(function (y) { return '<span class="fam-chip auto">' + esc(y.nome) + ' <small>' + nomeIrmao(y) + '</small></span>'; }).join("") + '</div>'
+                    : '<p class="nota-info">Nenhum irmão na lista deste evento.</p>') + '</div>';
         } else {
             var parc = parceiroDe(lista, p);
             var candP = outros.filter(function (x) { return x.tipo !== "crianca" && !parceiroDe(lista, x); });
-            h += '<div class="fam-sec"><b>💑 Esposo(a) ou parceiro(a) de ' + nome + '</b>' +
-                (parc ? '<div class="fam-chips">' + chip(esc(parc.nome) + ' <small>' + relParceiro(parc) + '</small>', 'data-parc="1"') + '</div>'
-                    : '<div class="fam-add"><select data-fam-sel="parc" aria-label="Esposo(a) ou parceiro(a)">' + famOpcoes(candP, "Cadastrar pessoa nova") + '</select>' +
-                      famNovo(i, "parc", "Nome do esposo(a) ou parceiro(a)", true) +
+            var oQue = p.sexo === "m" ? "Esposa" : p.sexo === "f" ? "Esposo" : "Esposo ou esposa";
+            /* Só aparece para escolher quem é do sexo oposto (ou ainda sem sexo marcado) */
+            candP = candP.filter(function (x) { return !casalComSexoIgual(p, x); });
+            h += '<div class="fam-sec"><b>💑 ' + oQue + ' de ' + nome + '</b>' +
+                (!p.sexo ? '<p class="nota-info">Marque se ' + nome + ' é Masculino ou Feminino para o painel saber se é esposo ou esposa.</p>' : '') +
+                (parc ? '<div class="fam-chips">' + chip(esc(parc.nome) + ' <small>' + relParceiro(parc, p) + '</small>', 'data-parc="1"') + '</div>' +
+                    (casalComSexoIgual(p, parc) ? '<p class="nota-info aviso-sexo">⚠️ ' + nome + ' e ' + esc(primeiroNome(parc)) + ' estão marcados com o mesmo sexo (' + (p.sexo === "m" ? "Masculino" : "Feminino") + '). Confira o <b>Masculino/Feminino</b> de cada um na lista.</p>' : '')
+                    : '<div class="fam-add"><select data-fam-sel="parc" aria-label="' + oQue + '">' + famOpcoes(candP, "Cadastrar pessoa nova") + '</select>' +
+                      famNovo(i, "parc", "Nome " + (p.sexo === "m" ? "da esposa" : p.sexo === "f" ? "do esposo" : "do esposo ou da esposa"), true) +
                       '<button type="button" class="b pequeno cheio" data-acao="fam-vincular" data-k="parc" data-i="' + i + '">Vincular</button></div>') + '</div>';
             var meus = lista.filter(function (x) { return (x.resp || []).some(function (v) { return v.c === p.c; }); });
             var doParc = parc ? lista.filter(function (x) { return meus.indexOf(x) < 0 && (x.resp || []).some(function (v) { return v.c === parc.c; }); }) : [];
@@ -4591,12 +4715,18 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         } else outro = porCodigo(lista, sel.value);
         if (!outro) { sel.focus(); return; }
         var t = tipoSel ? tipoSel.value : "";
+        if (k === "parc" && casalComSexoIgual(p, outro)) {
+            if (sel.value === "novo") lista.splice(lista.indexOf(outro), 1);
+            mostrarBarra(String(outro.nome).trim() + " e " + String(p.nome).trim() + " estão marcados com o mesmo sexo. Casal é esposo e esposa: confira o Masculino/Feminino.", true);
+            return;
+        }
         if (k === "resp") vincularResp(p, outro, t);
         else if (k === "filho") vincularResp(outro, p, t);
         else vincularParceiro(lista, p, outro);
         marcarSujo();
         var y = window.scrollY; desenhar(); window.scrollTo(0, y);
-        mostrarBarra(String(outro.nome).trim() + " vinculado(a) a " + String(p.nome).trim() + ".", false);
+        mostrarBarra(k === "parc" ? String(outro.nome).trim() + " é " + (relParceiro(outro, p) === "esposa" ? "a esposa" : relParceiro(outro, p) === "esposo" ? "o esposo" : "esposo ou esposa") + " de " + String(p.nome).trim() + "."
+            : String(outro.nome).trim() + " vinculado(a) a " + String(p.nome).trim() + ".", false);
     }
 
     function convidadosLista(ev, lista, enviados, opcao) {
@@ -4627,7 +4757,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                             '<label class="marca" title="O convite já foi enviado"><input type="checkbox" data-i="' + i + '" data-m="enviado"' + (p.enviado ? " checked" : "") + '>Convidado</label>' +
                             '<label class="marca conf" title="A pessoa confirmou presença"><input type="checkbox" data-i="' + i + '" data-m="confirmado"' + (p.confirmado ? " checked" : "") + '>Confirmado</label>' +
                             '<label class="marca nao" title="A pessoa avisou que não vai"><input type="checkbox" data-i="' + i + '" data-m="naoVai"' + (p.naoVai ? " checked" : "") + '>Não vai</label>' +
-                            '<label class="marca grp' + (n ? '' : ' oculto') + '" title="Já coloquei a pessoa no grupo do WhatsApp do evento"><input type="checkbox" data-i="' + i + '" data-m="noGrupo"' + (p.noGrupo ? " checked" : "") + '>👥 Está no grupo</label>' +
+                            '<label class="marca grp' + (podeGrupo(p) ? '' : ' oculto') + '" title="Já coloquei a pessoa no grupo do WhatsApp do evento"><input type="checkbox" data-i="' + i + '" data-m="noGrupo"' + (p.noGrupo ? " checked" : "") + '>👥 Está no grupo</label>' +
                             '<span class="opcoes" role="group" aria-label="Adulto ou criança">' + opcao(i, "tipo", "adulto", p, "Adulto") + opcao(i, "tipo", "crianca", p, "Criança") + '</span>' +
                             '<span class="opcoes" role="group" aria-label="Sexo">' + opcao(i, "sexo", "m", p, "Masculino") + opcao(i, "sexo", "f", p, "Feminino") + '</span>' +
                             '<label class="idade' + (p.tipo === "crianca" ? " visivel" : "") + '">Idade <input data-i="' + i + '" data-c="idade" value="' + esc(p.idade || "") + '" type="number" min="0" max="17" inputmode="numeric" aria-label="Idade"> anos</label>' +
@@ -4843,7 +4973,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         li.querySelector('[data-m="confirmado"]').checked = !!p.confirmado;
         li.querySelector('[data-m="naoVai"]').checked = !!p.naoVai;
         li.querySelector('[data-m="noGrupo"]').checked = !!p.noGrupo;
-        li.querySelector(".marca.grp").classList.toggle("oculto", !numero(p.whats));
+        li.querySelector(".marca.grp").classList.toggle("oculto", !podeGrupo(p));
         li.querySelectorAll("[data-campo]").forEach(function (b) {
             var on = p[b.getAttribute("data-campo")] === b.getAttribute("data-v");
             b.classList.toggle("ativa", on);
@@ -4864,7 +4994,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         var p = convidados(ev.id)[i];
         if (!p) return;
         painel.querySelectorAll('[data-grp][data-i="' + i + '"], [data-m="noGrupo"][data-i="' + i + '"]').forEach(function (x) { x.checked = !!p.noGrupo; });
-        var n = convidados(ev.id).filter(function (q) { return q.confirmado && q.noGrupo && numero(q.whats); }).length;
+        var n = convidados(ev.id).filter(function (q) { return q.confirmado && q.noGrupo && podeGrupo(q); }).length;
         painel.querySelectorAll(".cont-grupo").forEach(function (x) { x.textContent = n; });
         painel.querySelectorAll(".resumo-t").forEach(function (x) { x.textContent = x.textContent.replace(/👥 \d+ de/, "👥 " + n + " de"); });
         atualizarResumo(ev);
@@ -4920,11 +5050,14 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var fo = fornecedores(ev.id)[+el.getAttribute("data-i")], cf = el.getAttribute("data-fo");
             if (!fo) return;
             if (el.type === "checkbox") { if (el.checked) fo[cf] = true; else delete fo[cf]; } else fo[cf] = el.value;
+            /* Escolheu à mão um tipo que não faz parte da festa: continua aparecendo normal (foi a pessoa que quis) */
+            if (cf === "tipo" && !tipoNaFesta(fo.tipo, itensCompras(ev))) fo.mao = true;
             marcarSujo();
             if (cf === "pago" || cf === "topo") pagoNasTarefas(ev, fo.tipo);
             if (cf === "valor" || cf === "pago") {
                 var tot = 0, pg = 0;
-                fornecedores(ev.id).forEach(function (f) { var v = valorReais(f.valor); tot += v; if (f.pago) pg += v; });
+                var temF = itensCompras(ev);
+                fornecedores(ev.id).forEach(function (f) { if (fornFora(f, temF)) return; var v = valorReais(f.valor); tot += v; if (f.pago) pg += v; });
                 var rf = document.getElementById("resumo-forn");
                 if (rf) rf.innerHTML = resumoForn(tot, pg);
             }
@@ -4962,11 +5095,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         }
         if (el.hasAttribute("data-i") && c) {
             convidados(ev.id)[+el.getAttribute("data-i")][c] = el.value;
-            if (c === "whats") {   // sem WhatsApp não tem como pôr no grupo
-                var lw = el.closest(".linha-conv"), gw = lw && lw.querySelector(".marca.grp");
-                if (gw) gw.classList.toggle("oculto", !numero(el.value));
-                atualizarResumo(ev);
-            }
+            if (c === "whats") atualizarResumo(ev);
             marcarSujo();
             return;
         }
@@ -5294,6 +5423,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (!nome) return false;
         var p = { nome: nome, whats: String(whats || "").trim() };
         if (de) ["tipo", "sexo", "idade"].forEach(function (x) { if (de[x]) p[x] = de[x]; });   // vem junto de outro evento
+        /* Estava no grupo do WhatsApp no evento anterior: continua no grupo (é o mesmo grupo), já vem marcado */
+        var evA = evento(atual), ant = evA && eventoAnterior(evA);
+        if (ant && (estado.convidados[ant.id] || []).some(function (q) { return q.noGrupo && chaveNome(q.nome) === chaveNome(nome); })) p.noGrupo = true;
         if (ehOperador()) { p.por = EU.uid; p.c = novoCodigo(); }      // o operador só mexe nos convidados que ele mesmo pôs
         convidados(atual).push(p);
         return true;
@@ -5685,6 +5817,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 var nfNome = document.getElementById("nf-nome");
                 if (!nfNome.value.trim()) { nfNome.focus(); break; }
                 var nfNovo = { tipo: document.getElementById("nf-tipo").value, nome: nfNome.value.trim(), whats: document.getElementById("nf-whats").value.trim() };
+                if (!tipoNaFesta(nfNovo.tipo, itensCompras(ev))) nfNovo.mao = true;   // adicionado à mão: aparece mesmo não fazendo parte da festa
                 fornecedores(ev.id).push(nfNovo);
                 guardarNaAgenda(nfNovo);
                 marcarSujo(); desenhar();
@@ -6197,7 +6330,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                     if (p.sexo === "m" || p.sexo === "f") o.sexo = p.sexo;
                     var id = parseInt(p.idade, 10);
                     if (o.tipo === "crianca" && id >= 0 && id < 18) o.idade = id;
-                    /* Família: esposo(a)/parceiro(a) e responsáveis (só códigos de quem está na lista) */
+                    /* Família: esposo/esposa e responsáveis (só códigos de quem está na lista) */
                     if (p.parc) o.parc = p.parc;
                     if (Array.isArray(p.resp)) o.resp = p.resp.filter(function (v) { return v && v.c && /^(pai|mae|outro)$/.test(v.t); }).map(function (v) { return { c: v.c, t: v.t }; });
                     if (p.respPor && p.respEm) o.respPor = String(p.respPor);
@@ -6228,6 +6361,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 var o = { tipo: String(f.tipo || "Outros"), nome: String(f.nome).trim() };
                 ["whats", "obs", "valor"].forEach(function (x) { if (String(f[x] || "").trim()) o[x] = String(f[x]).trim(); });
                 if (f.pago) o.pago = true;
+                if (f.topo) o.topo = true;     // "🎂 Faz o topo do bolo" (antes se perdia ao salvar)
+                if (f.mao) o.mao = true;       // adicionado à mão com um tipo que não faz parte da festa
                 return o;
             });
             if (l.length) forn[ev.id] = l;

@@ -5,7 +5,7 @@
      GET  ?e=<evento>&c=<código>
           → { nome, resposta, pessoas: [ { c, nome, rel, resposta, por } ] }
             "pessoas" = quem abriu o link (rel "você") + a família vinculada a ele no painel:
-            esposo(a)/parceiro(a) e os filhos/crianças dele ou do parceiro(a).
+            esposo ou esposa e os filhos/crianças do casal. (Sem "parceiro(a)": casal é esposo e esposa.)
      POST { e, c, resposta: "sim"|"nao" }                      → responde só por quem abriu
      POST { e, c, respostas: { <código>: "sim"|"nao", ... } }   → responde por si e pela família
           → devolve o mesmo que o GET, já atualizado
@@ -34,7 +34,7 @@ function familia(lista, p) {
     fora[p.c] = true;
     function add(x, rel) { if (!x || !x.c || fora[x.c] || !String(x.nome || "").trim()) return; fora[x.c] = true; saida.push({ p: x, rel: rel }); }
     var parc = porC(p.parc) || lista.filter(function (x) { return x && x.c && x.parc === p.c; })[0];
-    if (parc) add(parc, parc.sexo === "f" ? "esposa" : parc.sexo === "m" ? "esposo" : "parceiro(a)");
+    if (parc) add(parc, p.sexo === "m" ? "esposa" : p.sexo === "f" ? "esposo" : parc.sexo === "f" ? "esposa" : parc.sexo === "m" ? "esposo" : "esposo(a)");
     var pais = {};
     pais[p.c] = true;
     if (parc) pais[parc.c] = true;

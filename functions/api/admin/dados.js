@@ -7,7 +7,7 @@
                    naoVai, tipo: "adulto"|"crianca", sexo: "m"|"f", idade,
                    c: código do link de confirmação, respEm: última resposta já aplicada,
                    respPor: primeiro nome de quem respondeu por ele (alguém da família),
-                   parc: código do esposo(a)/parceiro(a), resp: [ { c: código do responsável, t: "pai"|"mae"|"outro" } ] (na criança) } ] }
+                   parc: código do esposo ou da esposa, resp: [ { c: código do responsável, t: "pai"|"mae"|"outro" } ] (na criança) } ] }
      resposta:<evento>:<código>  resposta do convidado pelo link (functions/eventos/confirmar.js),
                  só nos metadados: { r: "sim"|"nao", em, por: código de quem respondeu, se foi alguém da família }
      tarefas     cronograma de cada evento: { "id-do-evento": { base: data do evento quando
