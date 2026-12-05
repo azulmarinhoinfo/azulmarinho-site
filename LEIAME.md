@@ -53,7 +53,7 @@ No painel você:
   painel, o convidado já aparece como **Confirmado** ou **Não vai** ("📩 respondeu pelo link").
   Convites enviados antes desta função não têm o link pessoal: reenvie se quiser a confirmação.
 - **família no convite**: em cada convidado, o botão **👨‍👩‍👧 Vincular família** abre uma caixa para
-  ligar a criança ao pai, à mãe ou a outro responsável, e o adulto ao esposo(a)/parceiro(a) e aos filhos
+  ligar a criança ao pai, à mãe ou a outro responsável, e o adulto ao esposo ou à esposa e aos filhos
   (dá para escolher alguém da lista ou cadastrar uma pessoa nova ali mesmo). Campos: `resp` na criança
   (`[{ c, t: "pai"|"mae"|"outro" }]`) e `parc` no adulto (código do outro, gravado nos dois).
   A família de alguém = esposo(a) + crianças dele ou do esposo(a). O convite cita os nomes
