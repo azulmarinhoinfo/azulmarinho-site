@@ -34,7 +34,7 @@ function lerArquivo(js) {
     var blocos = js.split(/\n\s*\{\s*\n/);
     blocos.forEach(function (bloco) {
         var ev = {};
-        ["id", "titulo", "data", "hora", "local", "cidade", "capa", "conviteFoto"].forEach(function (campo) {
+        ["id", "titulo", "data", "hora", "local", "cidade", "capa", "conviteFoto", "previaImg", "previaDe"].forEach(function (campo) {
             var m = bloco.match(new RegExp("(?:^|\\n)\\s*" + campo + "\\s*:\\s*(\"(?:[^\"\\\\]|\\\\.)*\")"));
             if (m) { try { ev[campo] = JSON.parse(m[1]); } catch (e) { /* ignora */ } }
         });
@@ -93,7 +93,9 @@ export async function onRequestGet(context) {
     var desc = descricao(ev);
     /* Foto do convite escolhida no painel (diferente da capa): é ela que aparece na prévia do link do convite */
     var fotoConv = String(ev.conviteFoto || "").trim();
-    var img = imagem(fotoConv && fotoConv !== "capa" ? fotoConv : ev.capa, url.origin);
+    var fonte = fotoConv && fotoConv !== "capa" ? fotoConv : String(ev.capa || "").trim();
+    /* Foto em pé: o painel guarda uma versão quadrada (previaImg), para o balão do WhatsApp não ficar estreito */
+    var img = imagem(ev.previaImg && ev.previaDe === fonte ? ev.previaImg : fonte, url.origin);
     var endereco = url.origin + "/eventos/evento?id=" + encodeURIComponent(ev.id);
     var temCapa = !!String(ev.capa || "").trim() || (!!fotoConv && fotoConv !== "capa");
 
