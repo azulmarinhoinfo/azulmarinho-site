@@ -563,6 +563,12 @@ body.seq-aberto{ overflow:hidden; }
 .obs-tarefa small{ display:block; color:var(--texto-claro); margin-bottom:6px; }
 .ver-obs{ margin:5px 0 0 6px; border:1.5px solid #F59E0B; background:var(--branco); color:#B45309; border-radius:999px; padding:3px 10px; font:inherit; font-size:13px; cursor:pointer; }
 .ver-obs.tem{ background:#FEF3C7; }
+.pessoas-info.lista-conferir{ max-height:none; }
+.lista-conferir li.item-conferir{ flex-wrap:wrap; }
+.lista-conferir li.item-conferir > span{ flex:1 1 180px; min-width:0; }
+.lista-conferir .ver-obs.obs-do-item{ margin:0; flex:0 0 auto; padding:2px 9px; font-size:12.5px; }
+.lista-conferir small.obs-item{ color:#92400E; font-size:13px; margin-top:3px; white-space:pre-wrap; }
+.obs-item-caixa{ flex:1 1 100%; margin:6px 0 2px; }
 .info-tarefa{ grid-column:1 / -1; margin:6px 8px 4px 30px; background:var(--branco); border:1.5px solid #7DD3FC; border-radius:14px; padding:14px 16px; }
 .info-tarefa .campos-tarefa{ margin:6px 0 10px; gap:12px 14px; }
 .info-tarefa .campo textarea{ min-height:90px; }
@@ -3579,6 +3585,29 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (v) o[k] = v; else delete o[k];
         marcarSujo();
     }
+    /* Anotação de cada item da lista "Ver o que conferir": mesma ideia da observação da tarefa,
+       guardada pelo nome da tarefa + nome do item (estado.ajustes.obsItens) e aparece nos próximos eventos. */
+    var obsItemAberto = {};
+    function chaveObsItem(t, item) { return chaveObs(t) + " › " + chaveNome(item); }
+    function obsItemDe(t, item) { var o = estado.ajustes && estado.ajustes.obsItens; return (o && o[chaveObsItem(t, item)]) || ""; }
+    function itemConferirHTML(t, item, i) {
+        var o = ehOperador() ? "" : obsItemDe(t, item), ab = !ehOperador() && obsItemAberto[t.id + "|" + i];
+        var bt = ehOperador() ? "" : '<button class="ver-obs obs-do-item' + (o ? ' tem' : '') + '" data-acao="obs-item" data-id="' + t.id + '" data-i="' + i + '" title="' + (o ? esc(o) : 'Anotar só sobre este item') + '">📝 ' + (o ? 'Anotação' + (ab ? ' ▴' : ' ▾') : 'Anotar') + '</button>';
+        return '<li class="item-conferir"><span>☐ ' + esc(item) + (o && !ab ? '<small class="obs obs-item">📝 ' + esc(o) + '</small>' : '') + '</span>' + bt +
+            (ab ? '<div class="obs-tarefa obs-item-caixa"><small>📝 Anotação só deste item. Fica guardada e aparece de novo neste item nos próximos eventos.</small>' +
+                '<textarea data-obs-item data-id="' + t.id + '" data-i="' + i + '" placeholder="Ex.: a tomada da piscina desarma se ligar junto com a bomba.">' + esc(o) + '</textarea></div>' : '') + '</li>';
+    }
+    function gravarObsItem(t, item, v) {
+        var a = estado.ajustes = estado.ajustes || {}, o = a.obsItens = a.obsItens || {}, k = chaveObsItem(t, item);
+        v = String(v || "").trim();
+        if ((o[k] || "") === v) return;
+        if (v) o[k] = v; else delete o[k];
+        marcarSujo();
+    }
+    function itensConferir(t) {
+        var k = chaveNome(t.t), l = LISTAS_CONFERIR.filter(function (x) { return x[0].test(k); })[0];
+        return l ? l[2] : [];
+    }
     var COPIAS = {};          // textos dos botões "Copiar" do desenho atual
 
     /* Tipos de fornecedor: [nome, emoji, tarefas em que aparece (pelo nome da tarefa)] */
@@ -4503,9 +4532,9 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         }
         else if (LISTAS_CONFERIR.some(function (x) { return x[0].test(k); })) {
             var lcf = LISTAS_CONFERIR.filter(function (x) { return x[0].test(k); })[0];
-            var txtC = "☑️ " + t.t + " — " + ev.titulo + "\n" + lcf[2].map(function (x) { return "☐ " + x; }).join("\n");
+            var txtC = "☑️ " + t.t + " — " + ev.titulo + "\n" + lcf[2].map(function (x) { var oi = ehOperador() ? "" : obsItemDe(t, x); return "☐ " + x + (oi ? "\n   📝 " + oi : ""); }).join("\n");
             botao = "☑️ Ver o que conferir"; resumo = plural(lcf[2].length, "item", "itens") + " para conferir";
-            partes.push('<p class="nota-info">' + lcf[1] + '</p><ul class="pessoas-info">' + lcf[2].map(function (x) { return '<li><span>☐ ' + esc(x) + '</span></li>'; }).join("") + '</ul>' +
+            partes.push('<p class="nota-info">' + lcf[1] + '</p><ul class="pessoas-info lista-conferir">' + lcf[2].map(function (x, i) { return itemConferirHTML(t, x, i); }).join("") + '</ul>' +
                 '<div class="acoes-info">' + copiar(txtC, "📋 Copiar a lista") + '</div>');
         }
         else if (/previs|chuva/.test(k)) {
@@ -5609,6 +5638,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         }
 
         if (el.hasAttribute("data-sobra-fator")) { ajusteSobra[el.getAttribute("data-sobra-fator")] = el.value; return; }
+        if (el.hasAttribute("data-obs-item")) {
+            var tOi = tarefa(ev, el.getAttribute("data-id")), itOi = tOi && itensConferir(tOi)[+el.getAttribute("data-i")];
+            if (itOi) gravarObsItem(tOi, itOi, el.value);
+            var boi = painel.querySelector('[data-acao="obs-item"][data-id="' + el.getAttribute("data-id") + '"][data-i="' + el.getAttribute("data-i") + '"]');
+            if (boi) boi.classList.toggle("tem", !!el.value.trim());
+            return;
+        }
         if (el.hasAttribute("data-obs")) {
             var tObs = tarefa(ev, el.getAttribute("data-id"));
             if (tObs) gravarObs(tObs, el.value);
@@ -6339,6 +6375,13 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 salvar("✅ " + tCo.t + " concluída");
                 var card = alvo.closest(".tempo-card");
                 if (card) { card.classList.add("saindo"); setTimeout(redesenharTarefas, 350); } else redesenharTarefas();
+                break;
+
+            case "obs-item":
+                var kOi = alvo.getAttribute("data-id") + "|" + alvo.getAttribute("data-i");
+                if (obsItemAberto[kOi]) delete obsItemAberto[kOi]; else obsItemAberto[kOi] = true;
+                redesenharTarefas();
+                if (obsItemAberto[kOi]) { var tai = painel.querySelector('textarea[data-obs-item][data-id="' + alvo.getAttribute("data-id") + '"][data-i="' + alvo.getAttribute("data-i") + '"]'); if (tai) tai.focus(); }
                 break;
 
             case "obs-abrir":
