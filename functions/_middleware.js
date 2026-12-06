@@ -14,6 +14,7 @@
    dele: as da válvula e os recortes do equipamento (fotos/r-*.jpg).
 
    A Manutenção da casa (/manutencao/) também só abre com o login do painel.
+   Minhas assinaturas (/assinaturas/) só abre para o ADMINISTRADOR (Farley).
    ========================================================= */
 
 import { conferirAcesso } from "../lib/acesso.js";
@@ -34,6 +35,11 @@ export async function onRequest(context) {
     if (caminho === "/manutencao" || caminho.indexOf("/manutencao/") === 0) {
         var acessoM = await conferirAcesso(context.request, context.env);
         if (acessoM.erro) return paginaSenha(acessoM.codigo === "sem-login", { titulo: "Manutenção da casa", icone: "🔧", aberto: "" });
+    }
+    if (caminho === "/assinaturas" || caminho.indexOf("/assinaturas/") === 0) {
+        var acessoA = await conferirAcesso(context.request, context.env);
+        if (acessoA.erro) return paginaSenha(acessoA.codigo === "sem-login", { titulo: "Minhas assinaturas", icone: "📺", aberto: "" });
+        if (acessoA.papel === "operador") return paginaSenha(false, { titulo: "Minhas assinaturas", icone: "📺", aberto: "", soAdmin: true });
     }
     if (m && raiz) {
         return context.env.ASSETS.fetch(new Request(new URL("/" + m[1] + "/" + url.search, url), context.request));
