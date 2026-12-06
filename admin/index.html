@@ -518,6 +518,16 @@ body.seq-aberto{ overflow:hidden; }
 .tempo-dif{ font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; }
 .tempo-dif.mais{ background:#FFE4E6; color:#9F1239; } .tempo-dif.menos{ background:#DCFCE7; color:#166534; }
 .b.parar{ background:#E11D48; color:#fff; border-color:#E11D48; }
+/* Cronômetro direto na lista de tarefas */
+.tempo-lista{ display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; margin:5px 0 0 6px; vertical-align:middle; }
+.tempo-lista.rodando{ display:flex; margin-left:0; background:#FFF1F2; border:1.5px solid #FDA4AF; border-radius:12px; padding:5px 8px; }
+.tempo-lista.feito{ font-size:12.5px; color:var(--texto-claro); }
+.tempo-lista .tempo-rel{ font-size:18px; }
+.tempo-lista .tempo-rel.pausado{ font-size:13px; }
+.b-tempo{ border:1.5px solid #0EA5E9; background:var(--branco); color:#0369A1; border-radius:999px; padding:3px 10px; font:600 13px "Ubuntu",sans-serif; cursor:pointer; }
+.b-tempo:hover{ background:#0EA5E9; color:#fff; }
+.b-tempo.parar{ border-color:#E11D48; background:#E11D48; color:#fff; }
+.b-tempo.concluir{ border-color:#16A34A; background:#16A34A; color:#fff; }
 .b.concluir{ background:#16A34A; color:#fff; border-color:#16A34A; }
 .tempo-card .info-tarefa{ margin:10px 0 0; }
 /* Ajustar tempos do padrão */
@@ -2640,11 +2650,14 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (Math.abs(d) < 1) return '<span class="tempo-dif">no tempo certo</span>';
         return '<span class="tempo-dif ' + (d > 0 ? "mais" : "menos") + '">' + (d > 0 ? "+" + tempoFmt(d) + " a mais" : tempoFmt(-d) + " a menos") + '</span>';
     }
+    var temposPedindo = false;
     function carregarTempos() {
+        if (temposPedindo) return;
+        temposPedindo = true;
         fetch("/api/admin/tempos", { credentials: "same-origin", cache: "no-store" })
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (d) { if (!d) return; temposEv = d.tempos || {}; temposCarregados = true; if (aba === "tarefas") redesenharTarefas(); })
-            .catch(function () {});
+            .catch(function () {}).then(function () { temposPedindo = false; });
     }
     function tempoDe(ev, id) { return (temposEv[ev.id] || {})[id]; }
     /* Cronômetro com pausa: "seg" guarda os segundos já somados (as pausas não zeram nada).
@@ -2959,7 +2972,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                                 (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
                                 (t.feito && t.feitoPor ? ' · <span class="selo-por">✅ marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
                             (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') + botaoObs(t) +
-                            (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + '</span>' +
+                            (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + botaoTempoLista(ev, t) + '</span>' +
                         '<span class="quando">' +
                             (antes ? '<span class="selo-t trancada" title="Faça antes: ' + esc(antes.t) + '">🔒 depois de ' + esc(antes.t) + '</span>' : "") +
                             (s === "feita" ? '<span class="selo-t feita">Feita ✓</span>' : s === "atrasada" ? '<span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? '<span class="selo-t agora">Agora</span>' : "") +
@@ -2977,7 +2990,21 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 }).join("") + '</ul></div>';
         }).join("");
         html += padraoBoxHTML(ev);
+        if (!temposCarregados) carregarTempos();
+        setTimeout(tempoLigarRelogio, 0);
         return html;
+    }
+
+    /* Cronômetro direto na lista de tarefas: o MESMO do modo tempo (KV "tempos", ações tempo-comecar/parar/concluir).
+       Parado: "▶️ Começar" (ou "▶️ Continuar" se já tem tempo). Rodando: o relógio correndo + "⏸ Pausar" + "✓ Concluir". */
+    function botaoTempoLista(ev, t) {
+        var x = tempoDe(ev, t.id) || {}, sg = tempoSeg(x);
+        if (t.feito) return sg ? '<span class="tempo-lista feito">⏱️ ' + tempoFmt(x.min) + '</span>' : '';
+        if (x.rodando) return '<span class="tempo-lista rodando"><span class="tempo-rel" data-tempo-base="' + sg + '" data-tempo-rel="' + x.rodando + '"></span>' +
+            '<button class="b-tempo parar" data-acao="tempo-parar" data-id="' + t.id + '">⏸ Pausar</button>' +
+            '<button class="b-tempo concluir" data-acao="tempo-concluir" data-id="' + t.id + '">✓ Concluir</button></span>';
+        return '<span class="tempo-lista"><button class="b-tempo" data-acao="tempo-comecar" data-id="' + t.id + '" title="Começar a contar o tempo desta tarefa">▶️ ' + (sg ? 'Continuar' : 'Começar') + '</button>' +
+            (sg ? '<span class="tempo-rel pausado" title="Pausado">⏸ ' + Math.floor(sg / 60) + ':' + dois(sg % 60) + '</span>' : '') + '</span>';
     }
 
     function andamentoHTML(ev, c, a) {
@@ -5255,7 +5282,11 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
             var tf = el.getAttribute("data-tf"), tt = tarefa(ev, el.getAttribute("data-id"));
             if (!tt) return;
             if (tf === "feito") {
-                if (el.checked) { tt.feito = true; if (ehOperador()) tt.feitoPor = EU.uid; else delete tt.feitoPor; }
+                if (el.checked) {
+                    tt.feito = true; if (ehOperador()) tt.feitoPor = EU.uid; else delete tt.feitoPor;
+                    var xRod = tempoDe(ev, tt.id);
+                    if (xRod && xRod.rodando) { xRod = tempoPausar(Object.assign({}, xRod)); temposEv[ev.id][tt.id] = xRod; salvarTempo(ev, tt, xRod); }   // cronômetro ligado: para e anota
+                }
                 else { delete tt.feito; delete tt.feitoPor; }
                 ultimaConcluida = el.checked ? tt.id : null;
                 clearTimeout(timerConcluida);
@@ -5695,7 +5726,12 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 if (ehOperador()) tCo.feitoPor = EU.uid; else delete tCo.feitoPor;
                 marcarSujo();
                 salvar("✅ " + tCo.t + " concluída");
-                var card = alvo.closest(".tempo-card");
+                if (!modoTempo) {
+                    ultimaConcluida = tCo.id;
+                    clearTimeout(timerConcluida);
+                    timerConcluida = setTimeout(function () { ultimaConcluida = null; var fc = painel.querySelector(".faixa-concluida"); if (fc) fc.remove(); }, 8000);
+                }
+                var card = alvo.closest(".tempo-card") || (filtroTarefas !== "todas" && filtroTarefas !== "concluidas" && alvo.closest(".linha-tarefa"));
                 if (card) { card.classList.add("saindo"); setTimeout(redesenharTarefas, 350); } else redesenharTarefas();
                 break;
 
