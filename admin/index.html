@@ -1493,6 +1493,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         incluirSelecionarConvidados();
         incluirNotificacaoNoPadrao();
         atualizarPadraoAudios();
+        separarTarefasDoGrupo();
         estado.versao = d.versao || "";
         PAPEL = d.papel === "operador" ? "operador" : "admin";
         EU = { uid: d.uid || "", nome: d.nome || "" };
@@ -2394,7 +2395,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Planejamento", "Definir tema", -30, "20:00", "21:00"],
         ["Convites", "Fazer novo convite", -28, "20:00", "21:30"],
         ["Convites", "Selecionar os convidados", -26, "19:00", "20:30"],
-        ["Convites", "Atualizar grupo de WhatsApp", -25, "20:00", "20:30"],
+        ["Convites", "Criar o grupo do WhatsApp", -25, "20:00", "20:30"],
         ["Convites", "Enviar o convite", -21, "19:00", "20:30"],
         ["Encomendas", "Encomendar lembrancinhas", -20, "19:00", "19:30"],
         ["Encomendas", "Encomendar personalizados", -20, "19:30", "20:00"],
@@ -2404,6 +2405,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         ["Encomendas", "Encomendar salgadinhos", -10, "19:30", "20:00"],
         ["Planejamento", "Criar playlist", -7, "20:00", "21:00"],
         ["Convites", "Confirmar presenças na lista", -5, "19:00", "20:30"],
+        ["Convites", "Colocar as pessoas no grupo do WhatsApp", -4, "21:00", "21:30"],
+        ["Convites", "Enviar a mensagem inicial no grupo", -4, "21:30", "21:45"],
         ["Compras", "Comprar descartáveis, guardanapos e papel-toalha", -4, "18:00", "19:00"],
         ["Compras", "Compras supermercado (almoço)", -4, "19:00", "21:00"],
         ["Planejamento", "Ver previsão e plano B de chuva", -3, "18:00", "18:30"],
@@ -2662,7 +2665,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
 
     /* Tarefa que só pode ser feita depois de outra: [tarefa, a que vem antes]. Enquanto a de antes não estiver feita,
        a tarefa fica trancada (some da faixa das abas e não mostra o botão de enviar). */
-    var DEPOIS_DE = [[/enviar.*convite/, /selecion.*convidad/]];
+    var DEPOIS_DE = [[/enviar.*convite/, /selecion.*convidad/], [/mensagem inicial/, /colocar.*grupo/]];
     function tarefaAntes(ev, t) {
         var k = chaveNome(t.t), regra = DEPOIS_DE.filter(function (x) { return x[0].test(k); })[0];
         if (!regra) return null;
@@ -2716,6 +2719,32 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 pd.splice(j >= 0 ? j : pd.length, 0, ["Depois", "Registrar sobras", 1, "12:00", "12:30"]);
             }
         });
+    }
+    /* Grupo do WhatsApp em 3 momentos (pedido do Farley, 06/dez): 1) criar o grupo (nome, descrição e foto);
+       2) colocar as pessoas no grupo, depois de pedir a confirmação; 3) mandar a mensagem inicial, depois que todos entraram.
+       Muda só os PADRÕES guardados (domingo e sábado): vale para os próximos eventos. Nos eventos que já existem,
+       "Atualizar grupo de WhatsApp" só passa a lembrar que no padrão ela se chama "Criar o grupo do WhatsApp". */
+    var NOME_CRIAR_GRUPO = "Criar o grupo do WhatsApp", NOME_COLOCAR_GRUPO = "Colocar as pessoas no grupo do WhatsApp", NOME_MSG_GRUPO = "Enviar a mensagem inicial no grupo";
+    var RE_COLOCAR_GRUPO = /colocar.*grupo/, RE_MSG_GRUPO = /mensagem inicial/;
+    function separarTarefasDoGrupo() {
+        var antigo = "atualizar grupo de whatsapp";
+        Object.keys(estado.tarefas).forEach(function (id) {
+            var c = estado.tarefas[id];
+            if (c && Array.isArray(c.itens)) c.itens.forEach(function (t) { if (!t.p && chaveNome(t.t) === antigo) t.p = NOME_CRIAR_GRUPO; });
+        });
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (!Array.isArray(pd)) return;
+            pd.forEach(function (x) { if (chaveNome(x[1]) === antigo) x[1] = NOME_CRIAR_GRUPO; });
+            var tem = function (re) { return pd.some(function (x) { return re.test(chaveNome(x[1])); }); };
+            var i = pd.findIndex(function (x) { return /confirm/.test(chaveNome(x[1])) && /presenc/.test(chaveNome(x[1])); });
+            var dia = i >= 0 && typeof pd[i][2] === "number" ? pd[i][2] + 1 : -4;
+            var depois = function (re) { var j = pd.findIndex(function (x) { return re.test(chaveNome(x[1])); }); return j >= 0 ? j + 1 : (i >= 0 ? i + 1 : pd.length); };
+            if (!tem(RE_COLOCAR_GRUPO)) pd.splice(i >= 0 ? i + 1 : pd.length, 0, ["Convites", NOME_COLOCAR_GRUPO, dia, "21:00", "21:30"]);
+            if (!tem(RE_MSG_GRUPO)) pd.splice(depois(RE_COLOCAR_GRUPO), 0, ["Convites", NOME_MSG_GRUPO, dia, "21:30", "21:45"]);
+        });
+    }
+    function temTarefa(ev, re) {
+        return cronograma(ev).itens.some(function (t) { return re.test(chaveNome(t.t)) || (t.p && re.test(chaveNome(t.p))); });
     }
     function incluirNotificacaoNoPadrao() {
         var nome = "Criar notificação do evento", re = /notificacao/;
@@ -4441,19 +4470,57 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 '<div class="subtitulo-info">Como o convite chega no WhatsApp</div>' + textoPronto("convite") +
                 linkPagina(ev, "Ver página do convite") + '</div>' + editorConviteHTML(ev));
         }
+        /* ---- Grupo do WhatsApp, 2º momento: colocar no grupo TODOS da lista (no fim de cada evento todo mundo sai do grupo) ---- */
+        else if (RE_COLOCAR_GRUPO.test(k)) {
+            var gL = lista.filter(function (p) { return podeGrupo(p) && !p.naoVai; });
+            var gConf = gL.filter(function (p) { return p.confirmado; }), gSem = gL.filter(function (p) { return !p.confirmado; });
+            var gNo = gConf.filter(function (p) { return p.noGrupo; }).length, gFalta = gConf.filter(function (p) { return !p.noGrupo; });
+            var linhaG = function (p) {
+                return '<li><span>' + esc(p.nome) + ' <small>' + (p.whats ? esc(p.whats) : "sem WhatsApp cadastrado") + '</small></span>' +
+                    '<label class="marca conf"><input type="checkbox" data-grp data-i="' + convidados(ev.id).indexOf(p) + '"' + (p.noGrupo ? " checked" : "") + '>Já está no grupo</label></li>';
+            };
+            botao = "👥 Ver quem colocar"; resumo = "👥 " + gNo + " de " + gConf.length + " no grupo";
+            partes.push('<p class="nota-info">No fim de cada evento todo mundo sai do grupo. Por isso aqui aparecem <b>todas as pessoas da lista</b>, mesmo quem já estava no grupo na festa anterior. ' +
+                    'No WhatsApp: abra o grupo, toque no <b>nome do grupo</b> no topo e depois em <b>Adicionar membros</b>. Colocou a pessoa? Marque <b>Já está no grupo</b> aqui.</p>' +
+                '<div class="subtitulo-info">✅ Confirmados (<span class="cont-grupo">' + gNo + '</span> de ' + gConf.length + ' já estão no grupo)</div>' +
+                (gConf.length ? '<ul class="pessoas-info lista-grupo">' + gConf.map(linhaG).join("") + '</ul>' +
+                    (gFalta.length ? '<div class="acoes-info">' + copiar("Colocar no grupo do WhatsApp (" + ev.titulo + "):\n" + gFalta.map(function (p) { return "• " + p.nome + (p.whats ? " — " + p.whats : ""); }).join("\n"), "📋 Copiar quem falta pôr no grupo") + '</div>' : '')
+                  : '<p class="nota-info">Ninguém confirmou ainda. Faça antes a tarefa <b>Confirmar presenças na lista</b> (pedido de confirmação).</p>') +
+                (gSem.length ? '<div class="subtitulo-info">⏳ Ainda não responderam (' + gSem.length + ')</div>' +
+                    '<p class="nota-info">Estão na lista, mas ainda não disseram se vão. Pode colocar também, ou esperar a resposta. Quem respondeu <b>Não vou</b> não aparece aqui.</p>' +
+                    '<ul class="pessoas-info lista-grupo">' + gSem.map(linhaG).join("") + '</ul>' : '') +
+                '<p class="nota-info">Crianças não entram no grupo. Depois que todos estiverem no grupo, faça a tarefa <b>' + NOME_MSG_GRUPO + '</b>.</p>' +
+                '<div class="acoes-info">' + irAba("convidados", "👥 Abrir Convidados") + '</div>');
+        }
+        /* ---- Grupo do WhatsApp, 3º momento: a mensagem inicial, só depois que todos entraram ---- */
+        else if (RE_MSG_GRUPO.test(k)) {
+            var mConf = lista.filter(function (p) { return p.confirmado && podeGrupo(p); }), mNo = mConf.filter(function (p) { return p.noGrupo; }).length;
+            var mFalta = mConf.filter(function (p) { return !p.noGrupo; });
+            botao = "💬 Ver a mensagem"; resumo = "👥 " + mNo + " de " + mConf.length + " no grupo";
+            partes.push('<p class="nota-info">Mande esta mensagem no grupo <b>só depois que todo mundo já estiver no grupo</b>.</p>' +
+                (mFalta.length ? '<p class="nota-info">⚠️ Ainda não estão marcados no grupo (' + mFalta.length + '): <b>' + mFalta.map(function (p) { return esc(p.nome); }).join(", ") + '</b>. Veja na tarefa <b>' + NOME_COLOCAR_GRUPO + '</b>.</p>'
+                    : mConf.length ? '<p class="nota-info">👍 Todos os confirmados já estão no grupo.</p>' : '') +
+                '<div class="subtitulo-info">💬 Mensagem inicial</div>' + textoPronto("grupo-msg").replace("📋 Copiar o texto</button>", "📋 Copiar a mensagem</button>").replace('data-rot="📋 Copiar o texto"', 'data-rot="📋 Copiar a mensagem"') + '</div>' +
+                '<details class="ver-convite"><summary>💌 Ver o convite (para colar no grupo)</summary>' + textoPronto("convite") + '</div></details>');
+        }
+        /* ---- Grupo do WhatsApp, 1º momento: criar o grupo (nome, descrição e foto). Nos eventos antigos (sem a tarefa da
+           mensagem inicial), a mensagem continua aparecendo aqui. ---- */
         else if (/grupo/.test(k) && /whats/.test(k) && !/convite/.test(k)) {
-            var tmG = window.TEMAS[ev.tema] || window.TEMAS.padrao;
-            botao = "👥 Ver nome, descrição e mensagem"; resumo = "Grupo: " + nomeGrupoWhats(ev);
-            partes.push('<p class="nota-info">Tudo pronto de acordo com o tema <b>' + tmG.emoji + " " + esc(tmG.nome) + '</b>. No WhatsApp, abra o grupo e toque no nome dele no topo: lá você troca o <b>nome</b>, a <b>descrição</b> e a <b>foto</b>. Depois mande a <b>mensagem inicial</b> no grupo.</p>' +
+            var tmG = window.TEMAS[ev.tema] || window.TEMAS.padrao, separado = temTarefa(ev, RE_MSG_GRUPO);
+            botao = separado ? "👥 Ver nome, descrição e foto" : "👥 Ver nome, descrição e mensagem"; resumo = "Grupo: " + nomeGrupoWhats(ev);
+            partes.push('<p class="nota-info">Tudo pronto de acordo com o tema <b>' + tmG.emoji + " " + esc(tmG.nome) + '</b>. No WhatsApp, abra o grupo e toque no nome dele no topo: lá você troca o <b>nome</b>, a <b>descrição</b> e a <b>foto</b>. ' +
+                (separado ? 'As pessoas entram depois, na tarefa <b>' + NOME_COLOCAR_GRUPO + '</b> (depois do pedido de confirmação), e a mensagem inicial vai na tarefa <b>' + NOME_MSG_GRUPO + '</b>.</p>'
+                    : 'Depois mande a <b>mensagem inicial</b> no grupo.</p>') +
                 '<div class="subtitulo-info">1️⃣ Nome do grupo</div>' + textoPronto("grupo-nome").replace("📋 Copiar o texto</button>", "📋 Copiar o nome</button>").replace('data-rot="📋 Copiar o texto"', 'data-rot="📋 Copiar o nome"') + '</div>' +
                 '<div class="subtitulo-info">2️⃣ Descrição do grupo <small>(fica fixa para quem quiser consultar)</small></div>' + textoPronto("grupo-desc").replace("📋 Copiar o texto</button>", "📋 Copiar a descrição</button>").replace('data-rot="📋 Copiar o texto"', 'data-rot="📋 Copiar a descrição"') + '</div>' +
                 '<div class="subtitulo-info">3️⃣ Ideia de foto do grupo</div>' +
                 '<div class="ideias-tema"><b>📷 ' + esc(grupoTema(ev)[1]) + '</b>' +
                     (ev.capa ? '<div class="foto-grupo-capa"><img src="' + esc(ev.capa) + '" alt="Capa do evento" loading="lazy"><span>Ou use a <b>foto de capa</b> do evento: <a href="' + esc(ev.capa) + '" target="_blank" rel="noopener">abrir a capa</a> e salvar no celular.</span></div>' : '') +
                 '</div>' +
+                (separado ? '' :
                 '<div class="subtitulo-info">4️⃣ Mensagem inicial <small>(mande no grupo depois que todos entrarem)</small></div>' + textoPronto("grupo-msg").replace("📋 Copiar o texto</button>", "📋 Copiar a mensagem</button>").replace('data-rot="📋 Copiar o texto"', 'data-rot="📋 Copiar a mensagem"') +
-                irAba("convidados", "👥 Abrir Convidados") + '</div>' + quemNoGrupoHTML(ev, copiar) +
-                '<details class="ver-convite"><summary>💌 Ver o convite (para colar no grupo)</summary>' + textoPronto("convite") + '</div></details>');
+                irAba("convidados", "👥 Abrir Convidados") + '</div>' +
+                '<details class="ver-convite"><summary>💌 Ver o convite (para colar no grupo)</summary>' + textoPronto("convite") + '</div></details>'));
         }
         else if (/convite/.test(k) || /grupo/.test(k) && /whats/.test(k)) {
             var comW = lista.filter(function (p) { return numero(p.whats); }), env = comW.filter(function (p) { return p.enviado; }).length, falta = filaEnvio(ev).length;
@@ -4492,6 +4559,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                 (nCob ? '<div class="acoes-info"><button class="b verde" data-acao="sequencia-cobrar">' + I.whats + 'Pedir confirmação em sequência (' + nCob + ')</button></div>' : '') +
                 '<details class="ver-convite"><summary>👀 Ver a mensagem do pedido</summary><pre class="texto-pronto">' + esc(textoCobranca(ev, { nome: "Fulano", c: "codigo" }).replace("&c=codigo", "&c=…")) + '</pre></details>' +
                 '<div class="mini-totais"><span class="v">✅ <b>' + vai + '</b> vão</span><span class="x">❌ <b>' + nao + '</b> não vão</span><span class="s">⏳ <b>' + sem.length + '</b> sem resposta</span></div>' +
+                (temTarefa(ev, RE_COLOCAR_GRUPO) ? '<p class="nota-info">👥 Colocar as pessoas no grupo do WhatsApp fica na próxima tarefa: <b>' + NOME_COLOCAR_GRUPO + '</b>.</p>' :
                 '<div class="subtitulo-info">👥 Grupo do WhatsApp (<span class="cont-grupo">' + noG + '</span> de ' + confG.length + ' confirmados já estão no grupo)</div>' +
                 (confG.length ? '<p class="nota-info">Quem confirmou precisa estar no grupo do WhatsApp do evento. Coloque a pessoa no grupo e marque <b>Já está no grupo</b>.</p>' +
                     '<ul class="pessoas-info lista-grupo">' + confG.map(function (p) {
@@ -4499,7 +4567,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
                             '<label class="marca conf"><input type="checkbox" data-grp data-i="' + convidados(ev.id).indexOf(p) + '"' + (p.noGrupo ? " checked" : "") + '>Já está no grupo</label></li>';
                     }).join("") + '</ul>' +
                     (faltaG.length ? '<div class="acoes-info">' + copiar("Colocar no grupo do WhatsApp (" + ev.titulo + "):\n" + faltaG.map(function (p) { return "• " + p.nome + (p.whats ? " — " + p.whats : ""); }).join("\n"), "📋 Copiar quem falta pôr no grupo") + '</div>' : '')
-                  : '<p class="nota-info">Quando alguém confirmar, o nome aparece aqui para você marcar se já está no grupo do WhatsApp.</p>') +
+                  : '<p class="nota-info">Quando alguém confirmar, o nome aparece aqui para você marcar se já está no grupo do WhatsApp.</p>')) +
                 '<div class="subtitulo-info">Quem ainda não respondeu</div>' +
                 (sem.length ? '<ul class="pessoas-info">' + sem.map(function (p) {
                     return '<li><span>' + esc(p.nome) + (!p.enviado ? ' <small>(convite ainda não enviado)</small>' : p.cobrado ? ' <small>(confirmação pedida em ' + diaCurto(p.cobrado) + ')</small>' : '') + '</span>' +
@@ -4703,7 +4771,7 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
     /* Tarefas que pertencem a cada aba: aparecem no topo dela e marcar ali conclui a tarefa na aba Tarefas */
     var TAREFAS_DA_ABA = {
         detalhes: ["Tarefas do evento", /^definir|fazer novo convite|criar convite|playlist|album|\bfotos\b/, true],
-        convidados: ["Tarefas dos convites", /convite|selecion.*convidad|grupo de whats|lembrete|lembrar|confirm|agradec/, false],
+        convidados: ["Tarefas dos convites", /convite|selecion.*convidad|grupo|lembrete|lembrar|confirm|agradec/, false],
         respostas: ["Tarefas das respostas", /confirm|lembrete|lembrar/, false],
         compras: ["Tarefas de compras e encomendas", /compra|supermercado|refri|\bsuco\b|gelo|descartave|carne|carvao|\bbolo\b|salgad|doce|lembrancinha|cadeira|congelador/, true],
         fornecedores: ["Tarefas com fornecedores", /encomend|buscar|pagar|devolver|emprestad|cadeira|\bsom\b|carne|carvao|supermercado/, false]
@@ -5084,41 +5152,6 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
 
     /* Convidados já salvos nos outros eventos (sem repetir nomes) */
     function chaveNome(n) { return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
-    /* O grupo do WhatsApp é o mesmo de um evento para o outro (o link não muda): a cada evento entra gente nova e sai quem não foi convidado.
-       Evento anterior = o último com data antes deste. */
-    function eventoAnterior(ev) {
-        return estado.eventos.filter(function (o) { return o.id !== ev.id && o.data && (!ev.data || o.data < ev.data); })
-            .sort(function (a, b) { return (b.data || "").localeCompare(a.data || ""); })[0] || null;
-    }
-    function trocaDoGrupo(ev) {
-        var lista = convidados(ev.id), aqui = {};
-        lista.forEach(function (p) { if (String(p.nome || "").trim()) aqui[chaveNome(p.nome)] = p; });
-        var ant = eventoAnterior(ev), tirar = [];
-        if (ant) (estado.convidados[ant.id] || []).forEach(function (p) {
-            if (!p.noGrupo || !String(p.nome || "").trim()) return;
-            var agora = aqui[chaveNome(p.nome)];
-            if (!agora) tirar.push({ p: p, motivo: "não foi convidado" });
-            else if (agora.naoVai) tirar.push({ p: agora, motivo: "avisou que não vai" });
-        });
-        var colocar = lista.filter(function (p) { return p.confirmado && !p.noGrupo && podeGrupo(p); });
-        return { ant: ant, tirar: tirar, colocar: colocar };
-    }
-    function quemNoGrupoHTML(ev, copiar) {
-        var g = trocaDoGrupo(ev);
-        function nomeW(p) { return esc(p.nome) + (p.whats ? ' <small>' + esc(p.whats) + '</small>' : ''); }
-        return '<div class="subtitulo-info">5️⃣ Quem tirar do grupo' + (g.ant ? ' <small>(estava no grupo em "' + esc(g.ant.titulo || "evento anterior") + '")</small>' : '') + '</div>' +
-            (!g.ant ? '<p class="nota-info">Não há evento anterior para comparar.</p>'
-                : g.tirar.length ? '<ul class="pessoas-info lista-grupo">' + g.tirar.map(function (x) { return '<li><span>➖ ' + nomeW(x.p) + '</span><small>' + x.motivo + '</small></li>'; }).join("") + '</ul>' +
-                    '<div class="acoes-info">' + copiar("Tirar do grupo do WhatsApp:\n" + g.tirar.map(function (x) { return "• " + x.p.nome + (x.p.whats ? " — " + x.p.whats : "") + " (" + x.motivo + ")"; }).join("\n"), "📋 Copiar quem tirar") + '</div>'
-                : '<p class="nota-info">Ninguém para tirar: todos que estavam no grupo foram convidados de novo.</p>') +
-            '<div class="subtitulo-info">6️⃣ Quem colocar no grupo <small>(confirmou e ainda não está marcado)</small></div>' +
-            (g.colocar.length ? '<ul class="pessoas-info lista-grupo">' + g.colocar.map(function (p) {
-                    return '<li><span>➕ ' + nomeW(p) + '</span><label class="marca conf"><input type="checkbox" data-grp data-i="' + convidados(ev.id).indexOf(p) + '">Já está no grupo</label></li>';
-                }).join("") + '</ul>' +
-                '<div class="acoes-info">' + copiar("Colocar no grupo do WhatsApp:\n" + g.colocar.map(function (p) { return "• " + p.nome + (p.whats ? " — " + p.whats : ""); }).join("\n"), "📋 Copiar quem colocar") + '</div>'
-                : '<p class="nota-info">Ninguém esperando para entrar no grupo agora.</p>') +
-            '<p class="nota-info">A marcação <b>👥 Está no grupo</b> é de cada evento. Quem estava no grupo no evento anterior e é convidado de novo já vem marcado, porque continua no mesmo grupo.</p>';
-    }
     function contatos(ev) {
         var jaTem = {}, mapa = {};
         convidados(ev.id).forEach(function (p) { jaTem[chaveNome(p.nome)] = true; });
@@ -6116,9 +6149,8 @@ body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [d
         if (!nome) return false;
         var p = { nome: nome, whats: String(whats || "").trim() };
         if (de) ["tipo", "sexo", "idade"].forEach(function (x) { if (de[x]) p[x] = de[x]; });   // vem junto de outro evento
-        /* Estava no grupo do WhatsApp no evento anterior: continua no grupo (é o mesmo grupo), já vem marcado */
-        var evA = evento(atual), ant = evA && eventoAnterior(evA);
-        if (ant && (estado.convidados[ant.id] || []).some(function (q) { return q.noGrupo && chaveNome(q.nome) === chaveNome(nome); })) p.noGrupo = true;
+        /* "Está no grupo" sempre começa desmarcado: no fim de cada evento o Farley tira todo mundo do grupo,
+           então todos da lista precisam ser colocados de novo (mesmo quem estava no grupo do evento anterior). */
         if (ehOperador()) { p.por = EU.uid; p.c = novoCodigo(); }      // o operador só mexe nos convidados que ele mesmo pôs
         convidados(atual).push(p);
         return true;
