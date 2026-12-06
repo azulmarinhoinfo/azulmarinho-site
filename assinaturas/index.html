@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<title>Minhas assinaturas | Azul Marinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
+  --brand:#0F1F47; --brand-soft:#E6F7FE; --ciano:#00ADEF;
+  --ok:#e3f4e6; --ok-ink:#1e6b33; --warn:#fff6d6; --warn-ink:#7a5a00; --bad:#fde3e3; --bad-ink:#9b1c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+    --brand:#00ADEF; --brand-soft:#1A2C5A;
+    --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+  --brand:#00ADEF; --brand-soft:#1A2C5A;
+  --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:36px 48px}
+header.hero .wrap{padding-block:0}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:32px 52px}
+header.hero .wrap{padding-block:0}
+header.hero h1{margin:0 0 6px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
+header.hero p{margin:0;opacity:.92;max-width:640px}
+.anos{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.anos button{font:inherit;font-weight:700;font-size:15px;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);color:#fff;padding:6px 16px;border-radius:999px;cursor:pointer}
+.anos button[aria-pressed="true"]{background:#00ADEF;border-color:#00ADEF;color:#08122E}
+.anos button.novo{border-style:dashed}
+.abas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:-28px 0 0;position:relative}
+.abas button{font:inherit;font-weight:700;font-size:15px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px 6px;border-radius:14px;cursor:pointer;box-shadow:0 4px 14px rgba(15,40,80,.08)}
+.abas button[aria-selected="true"]{border-color:var(--ciano);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(0,173,239,.18)}
+.abas small{display:block;font-weight:500;font-size:12.5px;color:var(--muted)}
+.resumo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+.resumo div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.resumo b{display:block;font-size:22px;line-height:1.15}
+.resumo span{color:var(--muted);font-size:13.5px}
+.resumo .r-ok b{color:var(--ok-ink)} .resumo .r-bad b{color:var(--bad-ink)}
+.barra{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--brand)}
+.btn.prim{background:#0F1F47;border-color:#0F1F47;color:#fff}
+.btn.perigo{color:var(--bad-ink)}
+.btn.peq{font-size:13.5px;padding:5px 10px;border-radius:10px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.prim{background:var(--ciano);border-color:var(--ciano);color:#08122E}}
+.grupo-t{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 8px}
+.serv{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+.serv .cab{padding:14px 16px 10px;display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:start}
+.serv .ico{font-size:30px;line-height:1}
+.serv h3{margin:0;font-size:19px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.serv .info{color:var(--muted);font-size:13.5px;margin-top:2px}
+.serv .cab .bts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.prog{grid-column:1/-1;margin-top:8px}
+.prog .trilho{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog .cheio{height:100%;background:#1e9b4a;border-radius:99px}
+.prog .leg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:4px}
+.prog .leg b{color:var(--ink)}
+.tag{display:inline-block;padding:1px 9px;border-radius:999px;font-size:12.5px;font-weight:700;vertical-align:middle}
+.t-anual{background:var(--brand-soft);color:var(--brand)} .t-mensal{background:var(--warn);color:var(--warn-ink)}
+.t-ok{background:var(--ok);color:var(--ok-ink)} .t-bad{background:var(--bad);color:var(--bad-ink)} .t-cinza{background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.membros{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.membro{display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 16px;border-bottom:1px solid var(--line);align-items:center}
+.membro:last-child{border-bottom:0}
+.membro .nome{font-weight:600;overflow-wrap:anywhere}
+.membro .nome small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.membro .valor{font-weight:700;white-space:nowrap}
+.membro .valor small{font-weight:500;color:var(--muted)}
+.membro .acoes-m{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{font:inherit;font-size:13.5px;font-weight:700;border:2px solid var(--line);background:var(--bg);color:var(--muted);padding:4px 11px;border-radius:999px;cursor:pointer}
+.chip.sim{background:var(--ok);border-color:#1e9b4a;color:var(--ok-ink)}
+.chip.meio{background:var(--warn);border-color:#c9a227;color:var(--warn-ink)}
+.chip.nao{background:var(--bad);border-color:#d77;color:var(--bad-ink)}
+.meses{display:flex;flex-wrap:wrap;gap:4px}
+.meses button{font:inherit;font-size:12.5px;font-weight:700;width:38px;padding:4px 0;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer}
+.meses button.sim{background:var(--ok);border-color:#1e9b4a;color:var(--ok-ink)}
+.meses button.atrasado{border-color:#d77;color:var(--bad-ink)}
+.ed{border:0;background:none;font-size:17px;cursor:pointer;padding:2px 6px;border-radius:8px;color:var(--ink)}
+.ed:hover{background:var(--brand-soft)}
+.mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.vazio{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:20px;text-align:center;color:var(--muted)}
+.aviso{margin:12px 0;padding:10px 14px;border-radius:12px;background:var(--warn);color:var(--warn-ink);font-size:14px}
+.aviso.erro{background:var(--bad);color:var(--bad-ink)}
+.importar{background:var(--card);border:2px dashed var(--ciano);border-radius:16px;padding:22px;margin-top:20px}
+.importar h2{margin:0 0 6px}
+.importar ol{margin:8px 0 14px;padding-left:22px}
+.pessoa{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.pessoa .topo-p{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.pessoa h3{margin:0;font-size:17px}
+.pessoa ul{margin:6px 0 8px;padding-left:20px}
+.pessoa li{margin:2px 0}
+.pend{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
+.pend .q{min-width:0}
+.pend .q small{display:block;color:var(--muted);font-size:13px}
+.acesso{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
+.acesso h3{margin:0 0 4px;font-size:17px}
+.acesso .lg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
+.acesso code{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:14px;overflow-wrap:anywhere}
+.acesso ul{margin:6px 0 0;padding-left:20px;font-size:14.5px}
+.acesso li small{color:var(--muted)}
+details.fora{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+details.fora summary{cursor:pointer;padding:12px 16px;font-weight:700}
+details.fora .in{padding:0 12px 8px}
+dialog{border:0;border-radius:18px;padding:0;width:min(560px,calc(100% - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(8,18,46,.55)}
+dialog form{padding:20px}
+dialog h3{margin:0 0 12px;font-size:20px}
+.campo{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600}
+.campo small{font-weight:400;color:var(--muted)}
+.campo input,.campo textarea,.campo select{font:inherit;font-weight:400;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.campo textarea{min-height:64px;resize:vertical}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.linha-chk{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:12px}
+.linha-chk input{width:22px;height:22px;accent-color:#1e6b33}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.acoes .esq{margin-right:auto}
+.msg{min-height:1.4em;color:var(--bad-ink);font-size:14px;margin:0 0 8px}
+.renova{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:12px}
+.renova th{text-align:left;color:var(--muted);font-weight:600;padding:4px;border-bottom:1px solid var(--line)}
+.renova td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+.renova input[type=text]{font:inherit;font-size:15px;width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.renova input[type=checkbox]{width:20px;height:20px}
+#cob-texto{width:100%;min-height:220px;font:14px/1.45 Inter,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.dica{font-size:13.5px;color:var(--muted);margin:6px 0 12px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1}
+@media (max-width:700px){.resumo{grid-template-columns:1fr 1fr}.abas{grid-template-columns:1fr 1fr}.abas{margin-top:-30px}}
+@media (max-width:520px){.serv .cab{grid-template-columns:auto 1fr}.serv .cab .bts{grid-column:1/-1;justify-content:flex-start}.barra .btn{flex:1 1 auto;justify-content:center}.duas{grid-template-columns:1fr}.renova input[type=text]{width:70px}}
+@media print{#topo,.topo,.barra,.abas,.ed,.chip,.meses,dialog,.anos,.bts{display:none!important}.serv{break-inside:avoid}}
+/* Menu do topo, igual ao do portal (gerado por /assets/js/site.js). Só o necessário
+   do site.css, para não mexer no resto desta página. */
+.topo{--marinho:#0F1F47;--ciano:#00ADEF;position:relative;z-index:6;background:#fff;border-bottom:3px solid var(--ciano)}
+.topo .wrap{max-width:1180px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:14px}
+.topo .logo{text-decoration:none}
+.logo-grupo{display:flex;align-items:center;font-family:Montserrat,sans-serif;font-weight:700;font-size:30px;color:var(--marinho);letter-spacing:-.01em;white-space:nowrap;line-height:1}
+.logo-grupo .ls-icone{width:.8em;height:.8em;margin-left:.03em;color:var(--ciano)}
+.topo .menu{display:flex;align-items:center;gap:26px;list-style:none;margin:0;padding:0}
+.topo .menu a{text-decoration:none;font-weight:500;color:var(--marinho);font-size:16px;transition:color .2s}
+.topo .menu a:hover{color:var(--ciano)}
+.menu .selo-marca{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1;background:var(--marinho);border:2px solid var(--marinho);border-radius:12px;padding:7px 14px 6px;transition:border-color .2s,transform .2s}
+.menu .selo-marca:hover{border-color:var(--ciano);transform:translateY(-1px)}
+.menu .selo-marca[data-ativo]{border-color:var(--ciano);box-shadow:0 0 0 2px rgba(0,173,239,.25)}
+.ls-palavra{display:flex;align-items:center;font-family:Montserrat,sans-serif;font-weight:800;font-size:15px;color:#fff;white-space:nowrap;letter-spacing:-.01em}
+.sports-bola,.selo-marca .ls-icone{width:.84em;height:.84em;margin-left:.04em;color:var(--ciano);flex:none}
+.ls-sub{margin-top:2px;font-size:8.5px;font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:var(--ciano);margin-right:-.32em}
+.btn-menu{display:none;background:none;border:0;cursor:pointer;width:42px;height:42px;color:var(--marinho)}
+.btn-menu svg{width:28px;height:28px}
+@media (max-width:1060px) and (min-width:901px){.topo .menu{gap:14px}.logo-grupo{font-size:24px}.menu .selo-marca{padding:6px 10px 5px}.ls-palavra{font-size:13px}.ls-sub{font-size:7.5px}}
+@media (max-width:900px){
+  .btn-menu{display:grid;place-items:center}
+  .topo .menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:#fff;border-bottom:3px solid var(--ciano);box-shadow:0 12px 24px rgba(15,31,71,.12)}
+  .topo .menu.aberto{display:flex}
+  .topo .menu li{width:100%;text-align:center;border-top:1px solid #EEF2F8}
+  .topo .menu a{display:block;padding:14px}
+  .topo .menu .selo-marca{display:flex;align-items:center;border:0;border-radius:0;padding:12px}
+  .menu .selo-marca:hover{transform:none}
+  .menu .selo-marca[data-ativo]{box-shadow:none;border-left:4px solid var(--ciano)}
+  .ls-palavra{font-size:18px}.ls-sub{font-size:10px}
+}
+@media (max-width:560px){.topo .logo-grupo{font-size:24px}}
+.menu .menu-manut span{display:none}
+@media (max-width:900px){.menu .menu-manut span{display:inline}}
+.menu .menu-entrar{background:var(--marinho);color:#fff!important;border-radius:999px;padding:7px 16px;font-size:14px!important;font-weight:600;white-space:nowrap}
+.menu .menu-entrar:hover,.menu .menu-entrar.ativo{background:var(--ciano);color:var(--marinho)!important}
+@media (max-width:900px){.menu .menu-entrar{border-radius:0;display:block}}
+/* Quem entrou tem 🔧 e 📺 a mais no menu: aperta um pouco para caber (logado = site.js) */
+@media (min-width:901px){html.logado .topo .menu{gap:16px}}
+@media (max-width:1320px) and (min-width:901px){html.logado .topo .menu{gap:10px}html.logado .logo-grupo{font-size:24px}html.logado .menu .selo-marca{padding:6px 10px 5px}html.logado .ls-palavra{font-size:13px}html.logado .ls-sub{font-size:7.5px}html.logado .menu .menu-entrar{padding:6px 12px}}
+</style>
+</head>
+<body data-pagina="assinaturas" data-sem-whats>
+<div id="topo"></div>
+<header class="hero">
+  <div class="wrap">
+    <h1>📺 Minhas assinaturas</h1>
+    <p>Quem está em cada assinatura (Netflix, Disney, HBO, Office...), quem confirmou, quem pagou e quem falta pagar. Cada ano tem a sua lista: no fim do ano, crie a <b>renovação anual</b> do ano seguinte.</p>
+    <div class="anos" id="anos" role="group" aria-label="Escolher o ano"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="tudo" hidden>
+    <div class="abas" role="tablist" aria-label="Escolher a visão">
+      <button type="button" role="tab" data-aba="servicos" aria-selected="true">📺 Assinaturas<small id="n-serv">–</small></button>
+      <button type="button" role="tab" data-aba="pessoas" aria-selected="false">👥 Pessoas<small id="n-pess">–</small></button>
+      <button type="button" role="tab" data-aba="falta" aria-selected="false">⚠️ Falta pagar<small id="n-falta">–</small></button>
+      <button type="button" role="tab" data-aba="acessos" aria-selected="false">🔑 Acessos<small>logins</small></button>
+    </div>
+
+    <div class="resumo" aria-live="polite">
+      <div><b id="r-receber">–</b><span>a receber no ano</span></div>
+      <div class="r-ok"><b id="r-recebido">–</b><span>já recebido</span></div>
+      <div class="r-bad"><b id="r-falta">–</b><span>falta receber</span></div>
+      <div><b id="r-sobra">–</b><span id="r-sobra-l">sobra (recebe − custo)</span></div>
+    </div>
+
+    <div class="barra">
+      <button class="btn prim" id="b-renovar" type="button">🔄 Renovação anual</button>
+      <button class="btn" id="b-novo-serv" type="button">➕ Nova assinatura</button>
+      <button class="btn" id="b-pix" type="button">⚙️ Pix da cobrança</button>
+      <button class="btn" id="b-baixar" type="button">💾 Baixar cópia</button>
+    </div>
+    <div id="aviso"></div>
+    <div id="conteudo"></div>
+  </div>
+
+  <div id="carregando" class="vazio" style="margin-top:20px">Carregando…</div>
+
+  <section class="importar" id="importar" hidden>
+    <h2>📥 Colocar as suas assinaturas</h2>
+    <p>Ainda não tem nenhuma assinatura gravada. As informações do seu OneNote já foram organizadas no arquivo <b>assinaturas-importar.json</b>.</p>
+    <ol>
+      <li>Clique em <b>📂 Escolher o arquivo</b>.</li>
+      <li>Escolha o arquivo <b>assinaturas-importar.json</b>.</li>
+      <li>Pronto: as assinaturas aparecem aqui.</li>
+    </ol>
+    <label class="btn prim" for="arq">📂 Escolher o arquivo</label>
+    <input type="file" id="arq" accept=".json,application/json" hidden>
+    <p class="dica">Os dados ficam guardados só no banco do site, protegidos pelo seu login. Senhas não são guardadas aqui.</p>
+    <p style="margin:14px 0 0"><button class="btn" id="b-comecar-vazio" type="button">Começar do zero (sem arquivo)</button></p>
+  </section>
+</main>
+
+<!-- Pessoa (membro) de uma assinatura -->
+<dialog id="d-membro">
+  <form method="dialog" id="f-membro">
+    <h3 id="m-titulo">Pessoa</h3>
+    <label class="campo">Nome<input id="m-nome" maxlength="60" required list="lista-nomes" autocomplete="off"></label>
+    <datalist id="lista-nomes"></datalist>
+    <div class="duas">
+      <label class="campo">Como paga<select id="m-cob"><option value="anual">Por ano (anual)</option><option value="mensal">Por mês (mensal)</option></select></label>
+      <label class="campo"><span id="m-valor-l">Valor no ano (R$)</span><input id="m-valor" inputmode="decimal" placeholder="ex.: 180"></label>
+    </div>
+    <label class="campo" id="m-rec-c">Já pagou (R$)<small>Pago tudo = o mesmo valor. Pagou uma parte = coloque quanto.</small><input id="m-rec" inputmode="decimal" placeholder="0"></label>
+    <label class="linha-chk"><input type="checkbox" id="m-conf"> Confirmou que vai continuar</label>
+    <div class="duas">
+      <label class="campo">WhatsApp<small>Só números, com DDD</small><input id="m-tel" inputmode="tel" placeholder="31 9 9999-9999"></label>
+      <label class="campo">E-mail de acesso<small>Ex.: o e-mail no Office</small><input id="m-email" type="email" autocomplete="off"></label>
+    </div>
+    <label class="campo">Observação<textarea id="m-obs" maxlength="300"></textarea></label>
+    <p class="msg" id="m-msg"></p>
+    <div class="acoes">
+      <button class="btn perigo esq" type="button" id="m-apagar">🗑️ Tirar da assinatura</button>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Assinatura (serviço) -->
+<dialog id="d-serv">
+  <form method="dialog" id="f-serv">
+    <h3 id="s-titulo">Assinatura</h3>
+    <div class="duas">
+      <label class="campo">Nome<input id="s-nome" maxlength="60" required placeholder="ex.: Netflix"></label>
+      <label class="campo">Ícone<input id="s-icone" maxlength="8" placeholder="🎬"></label>
+    </div>
+    <div class="duas">
+      <label class="campo">Tipo<select id="s-cob"><option value="anual">Anual (renova 1 vez no ano)</option><option value="mensal">Mensal (paga todo mês)</option></select></label>
+      <label class="campo">Grupo<select id="s-grupo"><option>Entretenimento</option><option>Profissional</option><option>Casa</option><option>Outros</option></select></label>
+    </div>
+    <label class="campo">Plano<input id="s-plano" maxlength="120" placeholder="ex.: Premium 4K"></label>
+    <div class="duas">
+      <label class="campo"><span id="s-custo-l">Quanto custa no ano (R$)</span><small>O que você paga para a empresa</small><input id="s-custo" inputmode="decimal"></label>
+      <label class="campo">Vencimento<small>Anual: dia/mês · Mensal: dia</small><input id="s-venc" maxlength="20" placeholder="10/01"></label>
+    </div>
+    <div class="duas">
+      <label class="campo">Login (e-mail da conta)<input id="s-login" maxlength="120" autocomplete="off"></label>
+      <label class="campo">Vagas (quantas pessoas cabem)<input id="s-vagas" inputmode="numeric"></label>
+    </div>
+    <label class="campo">Site<input id="s-site" maxlength="300" placeholder="https://"></label>
+    <label class="campo">Observação<textarea id="s-obs" maxlength="600"></textarea></label>
+    <label class="linha-chk"><input type="checkbox" id="s-ativo" checked> Assinatura ativa (desmarque se cancelou)</label>
+    <p class="msg" id="s-msg"></p>
+    <div class="acoes">
+      <button class="btn perigo esq" type="button" id="s-apagar">🗑️ Apagar</button>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Renovação anual -->
+<dialog id="d-renova">
+  <form method="dialog" id="f-renova">
+    <h3 id="r-titulo">🔄 Renovação anual</h3>
+    <p class="dica" id="r-explica"></p>
+    <table class="renova">
+      <thead><tr><th></th><th>Assinatura</th><th>Custo no ano</th><th>Cada pessoa paga</th></tr></thead>
+      <tbody id="r-linhas"></tbody>
+    </table>
+    <label class="linha-chk"><input type="checkbox" id="r-pessoas" checked> Copiar as mesmas pessoas (todo mundo começa como ainda não confirmou e não pagou)</label>
+    <p class="msg" id="r-msg"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="r-criar">Criar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Pix -->
+<dialog id="d-pix">
+  <form method="dialog" id="f-pix">
+    <h3>⚙️ Pix da cobrança</h3>
+    <p class="dica">Vai na mensagem de cobrança do WhatsApp.</p>
+    <label class="campo">Chave Pix<input id="p-chave" maxlength="80"></label>
+    <label class="campo">Nome que aparece<input id="p-nome" maxlength="80"></label>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Cobrança -->
+<dialog id="d-cob">
+  <form method="dialog">
+    <h3 id="c-titulo">📲 Cobrança</h3>
+    <textarea id="cob-texto"></textarea>
+    <p class="dica" id="c-dica"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Fechar</button>
+      <button class="btn" type="button" id="c-copiar">📋 Copiar</button>
+      <a class="btn prim" id="c-whats" target="_blank" rel="noopener">📲 Abrir o WhatsApp</a>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function () {
+  var dados = null, rev = 0, ano = "", aba = "servicos";
+  var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+  var $ = function (id) { return document.getElementById(id); };
+  var abas = ["servicos", "pessoas", "falta", "acessos"];
+  if (abas.indexOf(location.hash.slice(1)) >= 0) aba = location.hash.slice(1);
+
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2600); }
+  function aviso(t, erro) { $("aviso").innerHTML = t ? '<div class="aviso' + (erro ? " erro" : "") + '">' + esc(t) + "</div>" : ""; }
+  function reais(n) { return "R$ " + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function numero(t) { var s = String(t == null ? "" : t).replace(/[^\d,.-]/g, ""); if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", "."); var n = Number(s); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }
+  function numTexto(n) { return n ? String(n).replace(".", ",") : ""; }
+  function novoId(p) { return (p || "m") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function idDe(nome) { var s = nome.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24); return s || novoId("s"); }
+  function chaveNome(n) { return String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim(); }
+  function fechar(e) { var d = e.target.closest("dialog"); if (d) d.close(); }
+  document.querySelectorAll("[data-fechar]").forEach(function (b) { b.onclick = fechar; });
+
+  /* ---------- contas ---------- */
+  function anoAtual() { return String(new Date().getFullYear()); }
+  /* Meses que já venceram neste ano (para o mensal saber o que está atrasado) */
+  function mesesVencidos() {
+    var hoje = new Date(), a = Number(ano);
+    if (a < hoje.getFullYear()) return 12;
+    if (a > hoje.getFullYear()) return 0;
+    return hoje.getMonth() + 1;
+  }
+  function esperado(m) { return m.cobranca === "mensal" ? m.valor * 12 : m.valor; }
+  function recebido(m) { return m.cobranca === "mensal" ? (m.meses || []).filter(Boolean).length * m.valor : Math.min(m.recebido || 0, m.valor || m.recebido || 0); }
+  function pago(m) { return m.cobranca === "mensal" ? (m.meses || []).every(Boolean) : (m.valor > 0 && (m.recebido || 0) >= m.valor); }
+  function emAtraso(m) {
+    if (m.cobranca === "mensal") { var n = mesesVencidos(), f = 0; for (var i = 0; i < n; i++) if (!(m.meses || [])[i]) f++; return f; }
+    return pago(m) ? 0 : 1;
+  }
+  function faltaValor(m) {
+    if (m.cobranca === "mensal") return emAtraso(m) * m.valor;
+    return Math.max(0, m.valor - (m.recebido || 0));
+  }
+  function doAno() { return (dados.anos[ano] = dados.anos[ano] || {}); }
+  function servico(id) { return dados.servicos.find(function (s) { return s.id === id; }); }
+  function servicosDoAno() { var a = doAno(); return dados.servicos.filter(function (s) { return a[s.id]; }); }
+
+  /* ---------- servidor ---------- */
+  async function carregar() {
+    try {
+      var r = await fetch("/api/assinaturas", { credentials: "same-origin", cache: "no-store" });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.erro || "Não deu para abrir.");
+      $("carregando").hidden = true;
+      rev = d.rev || 0;
+      if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
+      usar(d.dados);
+    } catch (e) { $("carregando").textContent = "⚠️ " + e.message + " Atualize a página."; }
+  }
+  function usar(d) {
+    dados = d; dados.anos = dados.anos || {}; dados.pessoas = dados.pessoas || {}; dados.pix = dados.pix || {};
+    var anos = Object.keys(dados.anos).sort();
+    if (!ano || !dados.anos[ano]) ano = anos.length ? (anos.indexOf(anoAtual()) >= 0 && !dados.anos[String(Number(anoAtual()) + 1)] ? anoAtual() : anos[anos.length - 1]) : anoAtual();
+    $("importar").hidden = true; $("tudo").hidden = false;
+    desenhar();
+  }
+  async function salvar(ok) {
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "salvar", dados: dados, rev: rev }) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) {
+        if (d.dados) { rev = d.rev; usar(d.dados); }
+        aviso(d.erro || "Não deu para salvar. Tente de novo.", true); return false;
+      }
+      rev = d.rev; dados = d.dados; aviso("");
+      if (ok) toast(ok);
+      desenhar();
+      return true;
+    } catch (e) { aviso("Sem internet? Não salvou. Tente de novo.", true); return false; }
+  }
+  async function importar(obj, substituir) {
+    var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "importar", dados: obj, substituir: !!substituir }) });
+    var d = await r.json().catch(function () { return {}; });
+    if (r.status === 409 && d.codigo === "ja-existe") {
+      if (confirm("Já existem assinaturas gravadas. Trocar TUDO pelo arquivo?")) return importar(obj, true);
+      return;
+    }
+    if (!r.ok) throw new Error(d.erro || "Não deu para importar.");
+    rev = d.rev; ano = ""; usar(d.dados); toast("✓ Assinaturas importadas");
+  }
+  $("arq").onchange = async function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    try { await importar(JSON.parse(await f.text())); }
+    catch (e) { alert("⚠️ " + (e.message || "Arquivo inválido.")); }
+    this.value = "";
+  };
+  $("b-comecar-vazio").onclick = function () {
+    usar({ pix: {}, servicos: [], anos: {}, pessoas: {} });
+    dados.anos[anoAtual()] = {}; ano = anoAtual(); desenhar(); abrirServ(null);
+  };
+
+  /* ---------- desenhar ---------- */
+  function desenhar() {
+    if (!dados) return;
+    var anos = Object.keys(dados.anos).sort(), prox = String(Number(anos[anos.length - 1] || anoAtual()) + 1);
+    $("anos").innerHTML = anos.map(function (a) { return '<button type="button" data-ano="' + a + '" aria-pressed="' + (a === ano) + '">' + a + "</button>"; }).join("") +
+      '<button type="button" class="novo" data-renovar>➕ Criar ' + prox + "</button>";
+    $("b-renovar").textContent = "🔄 Renovação anual " + prox;
+    document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
+
+    var servs = servicosDoAno(), todos = [];
+    servs.forEach(function (s) { doAno()[s.id].membros.forEach(function (m) { todos.push({ s: s, m: m }); }); });
+    var receber = 0, receb = 0, custo = 0, falta = 0, nFalta = 0;
+    todos.forEach(function (x) { receber += esperado(x.m); receb += recebido(x.m); var f = faltaValor(x.m); falta += f; if (f > 0 || !x.m.confirmado) nFalta++; });
+    servs.forEach(function (s) { custo += doAno()[s.id].custo || 0; });
+    $("r-receber").textContent = reais(receber);
+    $("r-recebido").textContent = reais(receb);
+    $("r-falta").textContent = reais(Math.max(0, receber - receb));
+    $("r-sobra").textContent = reais(receber - custo);
+    $("r-sobra").style.color = receber - custo < 0 ? "var(--bad-ink)" : "";
+    $("r-sobra-l").textContent = "sobra no ano (custo " + reais(custo) + ")";
+    $("n-serv").textContent = servs.length + " no ano";
+    $("n-pess").textContent = pessoas().length + " pessoas";
+    $("n-falta").textContent = nFalta ? nFalta + " pendências" : "tudo em dia ✓";
+    $("lista-nomes").innerHTML = pessoas().map(function (p) { return '<option value="' + esc(p.nome) + '">'; }).join("");
+
+    var h = "";
+    if (aba === "servicos") h = verServicos();
+    else if (aba === "pessoas") h = verPessoas();
+    else if (aba === "falta") h = verFalta();
+    else h = verAcessos();
+    $("conteudo").innerHTML = h;
+  }
+
+  function linhaMembro(s, m) {
+    var conf = m.confirmado, rec = recebido(m), atras = emAtraso(m);
+    var valor = m.cobranca === "mensal" ? reais(m.valor) + " <small>/mês</small>" : reais(m.valor) + " <small>/ano</small>";
+    var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + s.id + "|" + m.id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>";
+    if (m.cobranca === "mensal") {
+      var vencidos = mesesVencidos();
+      bt += '<span class="meses">' + MESES.map(function (n, i) {
+        var ok = (m.meses || [])[i];
+        return '<button type="button" class="' + (ok ? "sim" : (i < vencidos ? "atrasado" : "")) + '" data-mes="' + s.id + "|" + m.id + "|" + i + '" title="' + n + (ok ? " pago" : " não pago") + '" aria-pressed="' + !!ok + '">' + n + "</button>";
+      }).join("") + "</span>";
+    } else {
+      var cls = pago(m) ? "sim" : rec > 0 ? "meio" : "nao";
+      var tx = pago(m) ? "💰 Pagou" : rec > 0 ? "💰 Pagou " + reais(rec) + " (falta " + reais(m.valor - rec) + ")" : "💰 Não pagou";
+      bt += '<button type="button" class="chip ' + cls + '" data-pago="' + s.id + "|" + m.id + '" aria-pressed="' + pago(m) + '">' + tx + "</button>";
+    }
+    if (atras || !conf) bt += '<button type="button" class="ed" data-cobrar="' + esc(m.nome) + '" title="Cobrar no WhatsApp" aria-label="Cobrar ' + esc(m.nome) + ' no WhatsApp">📲</button>';
+    bt += '<button type="button" class="ed" data-membro="' + s.id + "|" + m.id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
+    var sub = [m.obs, m.email].filter(Boolean).map(esc).join(" · ");
+    return '<li class="membro"><div class="nome">' + esc(m.nome) + (sub ? "<small>" + sub + "</small>" : "") + '</div><div class="valor">' + valor + '</div><div class="acoes-m">' + bt + "</div></li>";
+  }
+
+  function cartaoServico(s) {
+    var c = doAno()[s.id], ms = c.membros;
+    var receber = 0, receb = 0; ms.forEach(function (m) { receber += esperado(m); receb += recebido(m); });
+    var pct = receber ? Math.round(receb / receber * 100) : 0, sobra = receber - (c.custo || 0);
+    var info = [s.plano, s.vencimento ? (s.cobranca === "mensal" ? "vence todo dia " + s.vencimento : "vence " + s.vencimento) : "", (s.vagas ? ms.length + " de " + s.vagas + " vagas" : ms.length + " pessoas")].filter(Boolean).map(esc).join(" · ");
+    var vagas = s.vagas && ms.length < s.vagas ? ' <span class="tag t-ok">' + (s.vagas - ms.length) + " vaga" + (s.vagas - ms.length > 1 ? "s" : "") + "</span>" : "";
+    return '<section class="serv" id="s-' + s.id + '"><div class="cab"><div class="ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div>" +
+      "<h3>" + esc(s.nome) + ' <span class="tag t-' + s.cobranca + '">' + (s.cobranca === "mensal" ? "Mensal" : "Anual") + "</span>" + vagas + "</h3>" +
+      '<div class="info">' + info + "</div>" + (s.obs ? '<div class="info">📝 ' + esc(s.obs) + "</div>" : "") + "</div>" +
+      '<div class="bts"><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button></div>' +
+      '<div class="prog"><div class="trilho"><div class="cheio" style="width:' + Math.min(100, pct) + '%"></div></div>' +
+      '<div class="leg"><span>Recebido <b>' + reais(receb) + "</b> de " + reais(receber) + " (" + pct + "%)</span><span>Custo " + reais(c.custo) + ' · <b style="color:' + (sobra < 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + (sobra < 0 ? "faltam " + reais(-sobra) : "sobra " + reais(sobra)) + "</b></span></div></div>" +
+      "</div>" + (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:0 16px 14px">Ninguém nesta assinatura ainda.</p>') + "</section>";
+  }
+
+  function verServicos() {
+    var servs = servicosDoAno(), grupos = {};
+    servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
+    var h = "";
+    Object.keys(grupos).forEach(function (g) {
+      h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
+    });
+    if (!servs.length) h = '<p class="vazio">Nenhuma assinatura em ' + ano + '. Clique em <b>➕ Nova assinatura</b>.</p>';
+    var fora = dados.servicos.filter(function (s) { return !doAno()[s.id]; });
+    if (fora.length) h += '<details class="fora"><summary>Fora de ' + ano + " (" + fora.length + ")</summary><div class=\"in\">" + fora.map(function (s) {
+      return '<div class="pend"><div class="q">' + esc((s.icone || "📺") + " " + s.nome) + "<small>" + (s.ativo === false ? "Cancelada / desativada" : "Não está neste ano") + "</small></div>" +
+        '<div><button class="btn peq" type="button" data-incluir="' + s.id + '">➕ Colocar em ' + ano + '</button> <button class="btn peq" type="button" data-serv="' + s.id + '">✏️</button></div></div>';
+    }).join("") + "</div></details>";
+    return h;
+  }
+
+  function pessoas() {
+    if (!dados) return [];
+    var mapa = {};
+    servicosDoAno().forEach(function (s) {
+      doAno()[s.id].membros.forEach(function (m) {
+        var k = chaveNome(m.nome);
+        (mapa[k] = mapa[k] || { nome: m.nome, itens: [] }).itens.push({ s: s, m: m });
+      });
+    });
+    return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
+  }
+  function telDe(nome) { var p = dados.pessoas[nome] || dados.pessoas[Object.keys(dados.pessoas).find(function (k) { return chaveNome(k) === chaveNome(nome); })]; return p ? p.tel : ""; }
+
+  function verPessoas() {
+    var ps = pessoas();
+    if (!ps.length) return '<p class="vazio">Ninguém em ' + ano + ".</p>";
+    return '<p class="dica">Cada pessoa com todas as assinaturas que ela tem em ' + ano + ".</p>" + ps.map(function (p) {
+      var tot = 0, rec = 0, falta = 0;
+      var lis = p.itens.map(function (x) {
+        tot += esperado(x.m); rec += recebido(x.m); falta += faltaValor(x.m);
+        var st = x.m.cobranca === "mensal" ? (emAtraso(x.m) ? '<span class="tag t-bad">' + emAtraso(x.m) + " mês(es) em aberto</span>" : '<span class="tag t-ok">em dia</span>')
+          : (pago(x.m) ? '<span class="tag t-ok">pagou</span>' : '<span class="tag t-bad">não pagou</span>');
+        if (!x.m.confirmado) st += ' <span class="tag t-cinza">não confirmou</span>';
+        return "<li>" + esc((x.s.icone || "") + " " + x.s.nome) + " — " + reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano") + " " + st + "</li>";
+      }).join("");
+      var tel = telDe(p.nome);
+      return '<div class="pessoa"><div class="topo-p"><h3>' + esc(p.nome) + (tel ? ' <small style="font-weight:400;color:var(--muted)">📱 ' + esc(tel) + "</small>" : "") + "</h3><span>" +
+        (falta > 0 ? '<span class="tag t-bad">falta ' + reais(falta) + "</span>" : '<span class="tag t-ok">em dia ✓</span>') + "</span></div>" +
+        "<ul>" + lis + "</ul>" +
+        '<div class="mini"><span class="dica" style="margin:0 8px 0 0">Total no ano ' + reais(tot) + " · pagou " + reais(rec) + "</span>" +
+        '<button class="btn peq" type="button" data-cobrar="' + esc(p.nome) + '">📲 ' + (falta > 0 ? "Cobrar" : "Mandar mensagem") + "</button></div></div>";
+    }).join("");
+  }
+
+  function verFalta() {
+    var naoConf = [], naoPagou = [];
+    servicosDoAno().forEach(function (s) {
+      doAno()[s.id].membros.forEach(function (m) {
+        if (!m.confirmado) naoConf.push({ s: s, m: m });
+        if (faltaValor(m) > 0) naoPagou.push({ s: s, m: m });
+      });
+    });
+    function linha(x, tipo) {
+      var q = esc(x.m.nome) + "<small>" + esc((x.s.icone || "") + " " + x.s.nome) + " · " +
+        (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>";
+      var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="chip" data-pago="' + x.s.id + "|" + x.m.id + '">💰 Marcar pago</button>'
+        : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
+      return '<div class="pend"><div class="q">' + q + '</div><div class="mini" style="margin:0">' + b + ' <button type="button" class="btn peq" data-cobrar="' + esc(x.m.nome) + '">📲 Cobrar</button></div></div>';
+    }
+    var h = '<h2 class="grupo-t">💰 Não pagaram (' + naoPagou.length + ")</h2>" + (naoPagou.length ? naoPagou.map(function (x) { return linha(x, "pagar"); }).join("") : '<p class="vazio">Todo mundo pagou ✓</p>');
+    h += '<h2 class="grupo-t">○ Ainda não confirmaram (' + naoConf.length + ")</h2>" + (naoConf.length ? naoConf.map(function (x) { return linha(x, "conf"); }).join("") : '<p class="vazio">Todo mundo confirmou ✓</p>');
+    return h;
+  }
+
+  function verAcessos() {
+    var servs = dados.servicos.filter(function (s) { return s.ativo !== false; });
+    return '<p class="aviso">🔒 Por segurança, as <b>senhas não ficam no site</b>. Guarde-as no gerenciador de senhas (ou no OneNote). Aqui fica o login de cada conta e quem tem acesso.</p>' +
+      servs.map(function (s) {
+        var c = doAno()[s.id], ms = c ? c.membros : [];
+        return '<div class="acesso"><h3>' + esc((s.icone || "📺") + " " + s.nome) + "</h3>" +
+          (s.login ? '<div class="lg">Login: <code>' + esc(s.login) + '</code><button type="button" class="btn peq" data-copiar="' + esc(s.login) + '">📋 Copiar</button></div>' : '<div class="dica">Sem login anotado. Clique em ✏️ Editar na aba Assinaturas.</div>') +
+          (s.site ? '<div class="lg"><a href="' + esc(s.site) + '" target="_blank" rel="noopener">↗️ Abrir o site</a></div>' : "") +
+          (ms.length ? "<ul>" + ms.map(function (m) { return "<li>" + esc(m.nome) + (m.email ? " <small>— " + esc(m.email) + "</small>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="dica">Ninguém com acesso em ' + ano + ".</p>") + "</div>";
+      }).join("");
+  }
+
+  /* ---------- cliques ---------- */
+  function achar(par) { var p = par.split("|"), s = servico(p[0]), c = doAno()[p[0]]; return { s: s, m: c && c.membros.find(function (m) { return m.id === p[1]; }), i: p[2] }; }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button,[data-ano]"); if (!b || !dados) return;
+    var d = b.dataset, x;
+    if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
+    if (d.ano) { ano = d.ano; desenhar(); return; }
+    if ("renovar" in d) { abrirRenova(); return; }
+    if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
+    if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : x.m.valor; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
+    if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
+    if (d.membro) { x = achar(d.membro); if (x.m) abrirMembro(x.s, x.m); return; }
+    if (d.novoMembro) { abrirMembro(servico(d.novoMembro), null); return; }
+    if (d.serv) { abrirServ(servico(d.serv)); return; }
+    if (d.incluir) { var s = servico(d.incluir); doAno()[s.id] = { custo: ultimoCusto(s.id), membros: [] }; s.ativo = true; salvar("✓ " + s.nome + " colocada em " + ano); return; }
+    if (d.cobrar) { abrirCobranca(d.cobrar); return; }
+    if (d.ir) { aba = "servicos"; desenhar(); var el = $("s-" + d.ir); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
+    if (d.copiar) { copiar(d.copiar, "📋 Login copiado"); return; }
+  });
+  async function copiar(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (e) { window.prompt("Copie:", t); } }
+  function ultimoCusto(sid) { var anos = Object.keys(dados.anos).sort().reverse(); for (var i = 0; i < anos.length; i++) { var c = dados.anos[anos[i]][sid]; if (c) return c.custo || 0; } return 0; }
+
+  /* ---------- pessoa ---------- */
+  var edM = null;
+  function trocaCob() {
+    var mensal = $("m-cob").value === "mensal";
+    $("m-valor-l").textContent = mensal ? "Valor por mês (R$)" : "Valor no ano (R$)";
+    $("m-rec-c").hidden = mensal;
+  }
+  $("m-cob").onchange = trocaCob;
+  function abrirMembro(s, m) {
+    edM = { s: s, m: m };
+    $("m-titulo").textContent = (m ? "✏️ " + m.nome : "➕ Nova pessoa") + " — " + s.nome + " " + ano;
+    $("m-nome").value = m ? m.nome : "";
+    $("m-cob").value = m ? m.cobranca : (s.cobranca || "anual");
+    var padrao = (doAno()[s.id].membros.find(function (x) { return x.cobranca === $("m-cob").value; }) || {}).valor;
+    $("m-valor").value = numTexto(m ? m.valor : padrao);
+    $("m-rec").value = numTexto(m ? m.recebido : 0);
+    $("m-conf").checked = m ? !!m.confirmado : true;
+    $("m-tel").value = m ? telDe(m.nome) : "";
+    $("m-email").value = m ? m.email || "" : "";
+    $("m-obs").value = m ? m.obs || "" : "";
+    $("m-apagar").hidden = !m; $("m-msg").textContent = "";
+    trocaCob();
+    $("d-membro").showModal();
+  }
+  $("m-nome").onchange = function () { if (!$("m-tel").value) $("m-tel").value = telDe(this.value); };
+  $("f-membro").onsubmit = async function (e) {
+    e.preventDefault();
+    var nome = $("m-nome").value.trim(); if (!nome) { $("m-msg").textContent = "Escreva o nome."; return; }
+    var m = edM.m || { id: novoId("m") }, novo = !edM.m;
+    m.nome = nome; m.cobranca = $("m-cob").value; m.valor = numero($("m-valor").value);
+    m.confirmado = $("m-conf").checked; m.email = $("m-email").value.trim(); m.obs = $("m-obs").value.trim();
+    if (m.cobranca === "mensal") { m.meses = m.meses || [false, false, false, false, false, false, false, false, false, false, false, false]; m.recebido = 0; }
+    else { m.recebido = Math.min(numero($("m-rec").value), m.valor || numero($("m-rec").value)); delete m.meses; }
+    var tel = $("m-tel").value.replace(/\D/g, "");
+    if (tel) dados.pessoas[nome] = { tel: tel }; else delete dados.pessoas[nome];
+    if (novo) doAno()[edM.s.id].membros.push(m);
+    $("d-membro").close();
+    await salvar(novo ? "✓ " + nome + " entrou em " + edM.s.nome : "✓ Salvo");
+  };
+  $("m-apagar").onclick = async function () {
+    if (!confirm("Tirar " + edM.m.nome + " de " + edM.s.nome + " em " + ano + "?")) return;
+    var l = doAno()[edM.s.id].membros; l.splice(l.indexOf(edM.m), 1);
+    $("d-membro").close(); await salvar("Tirado(a) da assinatura");
+  };
+
+  /* ---------- assinatura ---------- */
+  var edS = null;
+  function trocaCobS() { $("s-custo-l").textContent = $("s-cob").value === "mensal" ? "Quanto custa por mês (R$)" : "Quanto custa no ano (R$)"; }
+  $("s-cob").onchange = trocaCobS;
+  function abrirServ(s) {
+    edS = s;
+    $("s-titulo").textContent = s ? "✏️ " + s.nome + " (" + ano + ")" : "➕ Nova assinatura em " + ano;
+    $("s-nome").value = s ? s.nome : ""; $("s-icone").value = s ? s.icone || "" : "📺";
+    $("s-cob").value = s ? s.cobranca : "anual"; $("s-grupo").value = s && s.grupo ? s.grupo : "Entretenimento";
+    $("s-plano").value = s ? s.plano || "" : "";
+    var c = s && doAno()[s.id] ? doAno()[s.id].custo : (s ? ultimoCusto(s.id) : 0);
+    $("s-custo").value = numTexto(s && s.cobranca === "mensal" ? Math.round(c / 12 * 100) / 100 : c);
+    $("s-venc").value = s ? s.vencimento || "" : ""; $("s-login").value = s ? s.login || "" : "";
+    $("s-vagas").value = s && s.vagas ? s.vagas : ""; $("s-site").value = s ? s.site || "" : "";
+    $("s-obs").value = s ? s.obs || "" : ""; $("s-ativo").checked = s ? s.ativo !== false : true;
+    $("s-apagar").hidden = !s; $("s-msg").textContent = "";
+    trocaCobS();
+    $("d-serv").showModal();
+  }
+  $("f-serv").onsubmit = async function (e) {
+    e.preventDefault();
+    var nome = $("s-nome").value.trim(); if (!nome) { $("s-msg").textContent = "Escreva o nome."; return; }
+    var s = edS, novo = !s;
+    if (novo) { var id = idDe(nome); while (servico(id)) id = id.slice(0, 20) + Math.random().toString(36).slice(2, 5); s = { id: id }; dados.servicos.push(s); }
+    s.nome = nome; s.icone = $("s-icone").value.trim() || "📺"; s.cobranca = $("s-cob").value; s.grupo = $("s-grupo").value;
+    s.plano = $("s-plano").value.trim(); s.vencimento = $("s-venc").value.trim(); s.login = $("s-login").value.trim();
+    s.vagas = parseInt($("s-vagas").value, 10) || 0; s.site = $("s-site").value.trim(); s.obs = $("s-obs").value.trim(); s.ativo = $("s-ativo").checked;
+    var custo = numero($("s-custo").value); if (s.cobranca === "mensal") { s.custoMensal = custo; custo = Math.round(custo * 12 * 100) / 100; }
+    if (s.ativo && !doAno()[s.id]) doAno()[s.id] = { custo: custo, membros: [] };
+    if (doAno()[s.id]) doAno()[s.id].custo = custo;
+    if (!s.ativo && doAno()[s.id] && !doAno()[s.id].membros.length) delete doAno()[s.id];
+    $("d-serv").close();
+    await salvar(novo ? "✓ " + nome + " criada" : "✓ Salvo");
+  };
+  $("s-apagar").onclick = async function () {
+    if (!confirm("Apagar " + edS.nome + " de TODOS os anos (com as pessoas)? Se só cancelou, é melhor desmarcar \"Assinatura ativa\".")) return;
+    dados.servicos.splice(dados.servicos.indexOf(edS), 1);
+    Object.keys(dados.anos).forEach(function (a) { delete dados.anos[a][edS.id]; });
+    $("d-serv").close(); await salvar("Apagada");
+  };
+
+  /* ---------- renovação anual ---------- */
+  var novoAno = "";
+  function valorComum(l) {
+    var cont = {}, melhor = 0, n = 0;
+    l.forEach(function (m) { if (m.cobranca !== "mensal") { cont[m.valor] = (cont[m.valor] || 0) + 1; if (cont[m.valor] > n) { n = cont[m.valor]; melhor = m.valor; } } });
+    return melhor;
+  }
+  function abrirRenova() {
+    var anos = Object.keys(dados.anos).sort(), base = anos[anos.length - 1] || ano;
+    novoAno = String(Number(base || anoAtual()) + 1);
+    var b = dados.anos[base] || {};
+    $("r-titulo").textContent = "🔄 Renovação anual " + novoAno;
+    $("r-explica").textContent = "Cria o ano " + novoAno + " a partir de " + base + ". Confira o custo novo de cada assinatura e quanto cada pessoa vai pagar. Desmarque o que não vai renovar.";
+    var linhas = dados.servicos.filter(function (s) { return b[s.id] && s.ativo !== false; });
+    $("r-linhas").innerHTML = linhas.map(function (s) {
+      var c = b[s.id], v = valorComum(c.membros);
+      return '<tr data-sid="' + s.id + '"><td><input type="checkbox" checked aria-label="Renovar ' + esc(s.nome) + '"></td><td>' + esc((s.icone || "") + " " + s.nome) + '<br><small style="color:var(--muted)">' + c.membros.length + " pessoas · " + (s.cobranca === "mensal" ? "mensal" : "anual") + "</small></td>" +
+        '<td><input type="text" inputmode="decimal" class="r-custo" value="' + numTexto(c.custo) + '" aria-label="Custo no ano"></td>' +
+        '<td>' + (s.cobranca === "mensal" ? '<small style="color:var(--muted)">mantém o valor de cada um</small>' : '<input type="text" inputmode="decimal" class="r-valor" value="' + numTexto(v) + '" aria-label="Valor por pessoa"><br><small class="r-sug" style="color:var(--muted)"></small>') + "</td></tr>";
+    }).join("") || '<tr><td colspan="4">Nenhuma assinatura ativa para renovar.</td></tr>';
+    $("r-linhas").querySelectorAll("tr[data-sid]").forEach(sugerir);
+    $("r-criar").textContent = "Criar " + novoAno;
+    $("r-msg").textContent = dados.anos[novoAno] ? novoAno + " já existe." : "";
+    $("d-renova").showModal();
+  }
+  /* Sugestão: custo ÷ número de pessoas */
+  function sugerir(tr) {
+    var sug = tr.querySelector(".r-sug"); if (!sug) return;
+    var n = 0, b = dados.anos[Object.keys(dados.anos).sort().pop()][tr.dataset.sid];
+    b.membros.forEach(function (m) { if (m.cobranca !== "mensal") n++; });
+    var custo = numero(tr.querySelector(".r-custo").value);
+    sug.textContent = n && custo ? "custo ÷ " + n + " = " + reais(custo / n) : "";
+  }
+  $("r-linhas").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-sid]"); if (tr) sugerir(tr); });
+  $("f-renova").onsubmit = async function (e) {
+    e.preventDefault();
+    if (dados.anos[novoAno]) { $("r-msg").textContent = novoAno + " já existe."; return; }
+    var base = dados.anos[Object.keys(dados.anos).sort().pop()], copiarP = $("r-pessoas").checked, novo = {};
+    $("r-linhas").querySelectorAll("tr[data-sid]").forEach(function (tr) {
+      if (!tr.querySelector("input[type=checkbox]").checked) return;
+      var sid = tr.dataset.sid, c = base[sid], antigo = valorComum(c.membros);
+      var vEl = tr.querySelector(".r-valor"), v = vEl ? numero(vEl.value) : 0;
+      novo[sid] = { custo: numero(tr.querySelector(".r-custo").value), membros: !copiarP ? [] : c.membros.map(function (m) {
+        var n = { id: novoId("m"), nome: m.nome, cobranca: m.cobranca, valor: m.valor, confirmado: false, email: m.email || "", obs: "" };
+        if (m.cobranca === "mensal") { n.meses = [false, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; }
+        else { n.recebido = 0; if (v && m.valor === antigo) n.valor = v; }
+        return n;
+      }) };
+    });
+    dados.anos[novoAno] = novo; ano = novoAno;
+    $("d-renova").close();
+    await salvar("✓ " + novoAno + " criado");
+  };
+
+  /* ---------- pix ---------- */
+  $("b-pix").onclick = function () { $("p-chave").value = dados.pix.chave || ""; $("p-nome").value = dados.pix.nome || ""; $("d-pix").showModal(); };
+  $("f-pix").onsubmit = async function (e) { e.preventDefault(); dados.pix = { chave: $("p-chave").value.trim(), nome: $("p-nome").value.trim() }; $("d-pix").close(); await salvar("✓ Pix salvo"); };
+
+  /* ---------- cobrança (WhatsApp) ---------- */
+  function abrirCobranca(nome) {
+    var p = pessoas().find(function (x) { return chaveNome(x.nome) === chaveNome(nome); }); if (!p) return;
+    var itens = p.itens.filter(function (x) { return faltaValor(x.m) > 0 || !x.m.confirmado; });
+    if (!itens.length) itens = p.itens;
+    var primeiro = p.nome.split(/[\s(]/)[0], total = 0, nomes = [];
+    var t = "Olá, " + primeiro + "! Tudo bem? 😊\n\n";
+    var anuais = itens.filter(function (x) { return x.m.cobranca !== "mensal"; }), mensais = itens.filter(function (x) { return x.m.cobranca === "mensal"; });
+    if (anuais.length) {
+      t += "*Renovação anual " + ano + "* das assinaturas:\n";
+      anuais.forEach(function (x) { var f = faltaValor(x.m) || x.m.valor; total += f; nomes.push(x.s.nome); t += "• " + x.s.nome + ": " + reais(f) + (x.m.recebido > 0 && !pago(x.m) ? " (o que falta)" : "") + (x.s.vencimento ? " — vence " + x.s.vencimento : "") + "\n"; });
+    }
+    if (mensais.length) {
+      t += (anuais.length ? "\n" : "") + "*Mensalidade:*\n";
+      mensais.forEach(function (x) {
+        var abertos = []; for (var i = 0; i < mesesVencidos(); i++) if (!(x.m.meses || [])[i]) abertos.push(MESES[i]);
+        if (!abertos.length) abertos = [MESES[Math.min(11, mesesVencidos())]];
+        var f = abertos.length * x.m.valor; total += f; nomes.push(x.s.nome);
+        t += "• " + x.s.nome + ": " + reais(x.m.valor) + " por mês" + (x.s.vencimento ? " (vence todo dia " + x.s.vencimento + ")" : "") + " — em aberto: " + abertos.join(", ") + "\n";
+      });
+    }
+    if (itens.length > 1) t += "\n*Total: " + reais(total) + "*\n";
+    if (dados.pix.chave) t += "\n*Pix:* " + dados.pix.chave + "\n" + (dados.pix.nome ? "*" + dados.pix.nome + "*\n" : "");
+    t += "\nFavor colocar na descrição do PIX: (" + nomes.join(", ") + ")\n\nObrigado! 🙏";
+    var tel = telDe(p.nome);
+    $("c-titulo").textContent = "📲 Cobrar " + p.nome;
+    $("cob-texto").value = t;
+    $("c-dica").textContent = tel ? "Vai abrir a conversa com " + tel + "." : "Sem WhatsApp anotado: o WhatsApp abre para você escolher a pessoa. (Para anotar, clique em ✏️ na pessoa.)";
+    $("c-whats").onclick = function () {
+      var txt = encodeURIComponent($("cob-texto").value), cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var n = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
+      this.href = cel ? "https://wa.me/" + n + "?text=" + txt : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + txt;
+    };
+    $("d-cob").showModal();
+  }
+  $("c-copiar").onclick = function () { copiar($("cob-texto").value, "📋 Mensagem copiada"); };
+
+  /* ---------- cópia ---------- */
+  $("b-baixar").onclick = function () {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], { type: "application/json" }));
+    a.download = "assinaturas-copia-" + new Date().toISOString().slice(0, 10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    toast("💾 Cópia baixada");
+  };
+  $("b-novo-serv").onclick = function () { abrirServ(null); };
+  $("b-renovar").onclick = abrirRenova;
+
+  carregar();
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+</body>
+</html>
