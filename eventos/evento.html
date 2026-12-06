@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/site.css?v=20261205">
 
 <style>
 /* As cores abaixo são trocadas pelo tema de cada evento (eventos.js) */
@@ -103,6 +103,7 @@ main, .rodape{ position:relative; z-index:1; }
 .info-grande{ font-family:"Montserrat",sans-serif; font-weight:700; font-size:22px; color:var(--t-titulo); line-height:1.3; }
 .link-tema{ color:var(--t-destaque); font-weight:500; text-decoration:none; display:inline-block; margin-top:10px; }
 .link-tema:hover{ text-decoration:underline; }
+.btn-mapa{ display:flex; justify-content:center; width:100%; margin-top:16px; }
 
 .clima{ display:flex; align-items:center; gap:18px; }
 .clima .emoji{ font-size:58px; line-height:1; }
@@ -198,7 +199,7 @@ main, .rodape{ position:relative; z-index:1; }
 
 <div id="rodape"></div>
 
-<script src="/assets/js/site.js"></script>
+<script src="/assets/js/site.js?v=20261205"></script>
 <script src="/assets/js/eventos-comum.js?v=20261103a"></script>
 <script>document.write('<script src="/eventos/dados?id=' + encodeURIComponent(new URLSearchParams(location.search).get("id") || "") + '"><\/script>')</script>
 <script>window.EVENTOS || document.write('<script src="/eventos/eventos.js"><\/script>')</script>
@@ -267,6 +268,15 @@ main, .rodape{ position:relative; z-index:1; }
     }
 
     var dm = EV.diaMes(ev);
+    /* Se o título já fala o tema (ex.: "... — Patrulha Canina"), o selo do tema some para não repetir. */
+    function semAcento(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+    var temaNoTitulo = (function () {
+        var tit = semAcento(ev.titulo), nome = semAcento(t.nome);
+        if (!nome) return true;
+        var partes = [nome, nome.replace(/\s*\(.*\)\s*/g, " ").trim()];
+        (nome.match(/\(([^)]+)\)/g) || []).forEach(function (m) { partes.push(m.slice(1, -1).trim()); });
+        return partes.some(function (n) { return n.length > 2 && tit.indexOf(n) >= 0; });
+    })();
     var capa = ev.capa ? "background-image:url('" + esc(EV.img(ev.capa)) + "')" : "";
     var fotos = ev.fotos || [];
     /* Álbuns: "album" (normalmente o do iCloud) e "albumGoogle". O nome do botão vem do link. */
@@ -282,14 +292,10 @@ main, .rodape{ position:relative; z-index:1; }
         '<section class="ev-hero"><div class="wrap">' +
             '<a class="voltar" href="/eventos/">← Todos os eventos</a>' +
             '<div class="grade"><div>' +
-                '<span class="chip-tema">' + t.emoji + " " + esc(t.nome) + '</span>' +
+                (temaNoTitulo ? "" : '<span class="chip-tema">' + t.emoji + " " + esc(t.nome) + '</span>') +
                 '<h1>' + esc(ev.titulo) + '</h1>' +
-                '<div class="linha"><span>📅 ' + EV.dataLonga(ev) + '</span>' +
-                    (ev.hora ? '<span>🕗 ' + esc(ev.hora) + '</span>' : "") +
-                    (ev.local ? '<span>📍 ' + esc(ev.local) + '</span>' : "") + '</div>' +
                 '<span class="ev-contagem">' + EV.contagem(ev) + '</span>' +
                 '<div class="ev-botoes">' +
-                    '<a class="btn btn-tema" href="' + esc(linkMapa) + '" target="_blank" rel="noopener">📍 Abrir no mapa</a>' +
                     '<a class="btn btn-tema-contorno" href="https://wa.me/?text=' + encodeURIComponent(textoWhats) + '" target="_blank" rel="noopener">' + I.whats + ' Compartilhar</a>' +
                 '</div>' +
             '</div>' +
@@ -305,12 +311,11 @@ main, .rodape{ position:relative; z-index:1; }
             '<div class="bloco c4"><h2>📍 Local</h2>' +
                 '<div class="info-grande">' + esc(ev.local || "A definir") + '</div>' +
                 (ev.endereco ? '<p class="suave">' + esc(ev.endereco) + '</p>' : "") +
-                '<a class="link-tema" href="' + esc(linkMapa) + '" target="_blank" rel="noopener">Ver no mapa →</a></div>' +
+                '<a class="btn btn-tema btn-mapa" href="' + esc(linkMapa) + '" target="_blank" rel="noopener">📍 Abrir no mapa</a></div>' +
             '<div class="bloco c4"><h2>🌤️ Clima</h2><div id="clima" class="suave">Buscando a previsão do tempo...</div></div>' +
             '<div class="bloco c12 presencas" id="presencas" hidden></div>' +
 
-            '<div class="bloco ' + (ev.playlist ? "c7" : "c12") + '"><h2>✨ Sobre o evento</h2>' + paragrafos(ev.descricao) + '</div>' +
-            (ev.playlist ? '<div class="bloco c5 playlist"><h2>🎵 Playlist</h2>' + embedPlaylist(ev.playlist) + '</div>' : "") +
+            (String(ev.descricao || "").trim() ? '<div class="bloco c12"><h2>✨ Sobre o evento</h2>' + paragrafos(ev.descricao) + '</div>' : "") +
 
             '<div class="bloco c12"><h2>' + esc(t.album) + '</h2>' +
                 (fotos.length
@@ -325,8 +330,9 @@ main, .rodape{ position:relative; z-index:1; }
                         return '<a class="btn ' + (i ? "btn-tema-contorno" : "btn-tema") + '" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + a.rotulo + '</a>';
                     }).join("") + '</div>' : "") +
             '</div>' +
+            (ev.playlist ? '<div class="bloco c12 playlist"><h2>🎵 Playlist</h2>' + embedPlaylist(ev.playlist) + '</div>' : "") +
             '<p class="suave" style="grid-column:span 12;text-align:center;font-size:14px">👥 A lista de convidados é privada. ' +
-                '<a class="link-tema" style="margin:0" href="/admin/#' + encodeURIComponent(ev.id) + '">Área do organizador</a></p>' +
+                '<a class="link-tema so-logado" style="margin:0" href="/admin/#' + encodeURIComponent(ev.id) + '">Área do organizador</a></p>' +
         '</div></div>';
 
     alvo.innerHTML = html;

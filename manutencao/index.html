@@ -33,13 +33,14 @@
   --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 .wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
 header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:36px 48px}
 header.hero .wrap{padding-block:0}
 header.hero h1{margin:0 0 8px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
 header.hero p{margin:0;opacity:.92;max-width:620px}
-.resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:-26px}
+.resumo{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
 .resumo div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,40,80,.08)}
 .resumo b{display:block;font-size:26px;line-height:1.1}
 .resumo span{color:var(--muted);font-size:14px}
@@ -97,8 +98,39 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .msg{min-height:1.4em;color:var(--bad-ink);font-size:14px;margin:0 0 8px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1}
+/* Abas Tarefas / Compras */
+.abas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:-26px 0 0;position:relative}
+.abas button{font:inherit;font-weight:700;font-size:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:12px 10px;border-radius:14px;cursor:pointer;box-shadow:0 4px 14px rgba(15,40,80,.08)}
+.abas button[aria-selected="true"]{border-color:var(--ciano);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(0,173,239,.18)}
+.abas small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+.t-prof{background:#ede7fb;color:#4a2a8f}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .t-prof{background:#2d2350;color:#cdb9ff}}
+:root[data-theme="dark"] .t-prof{background:#2d2350;color:#cdb9ff}
+.t-alvo{background:var(--ok);color:var(--ok-ink)}
+.links{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.links a{display:flex;justify-content:space-between;gap:10px;align-items:center;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:7px 10px;font-size:14px}
+.links a:hover{border-color:var(--ciano)}
+.links a b{white-space:nowrap}
+.links a.menor{border-color:var(--ok-ink)}
+.links a.menor b::after{content:" 💰 menor";font-weight:600;color:var(--ok-ink);font-size:12px}
+.links a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mini .btn{font-size:13.5px;padding:6px 10px;border-radius:10px}
+.prof-box{border:1px dashed var(--line);border-radius:12px;padding:12px 12px 2px;margin-bottom:12px;background:var(--bg)}
+.prof-box .campo input{background:var(--card)}
+.prof-box h4{margin:0 0 8px;font-size:15px}
+.link-linha{display:grid;grid-template-columns:1fr 110px 36px;gap:6px;margin-bottom:6px}
+.link-linha input{font:inherit;font-weight:400;font-size:15px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+.link-linha button{border:0;background:none;font-size:18px;cursor:pointer;color:var(--bad-ink)}
+.ligado{font-size:13px;color:var(--muted);margin:-4px 0 12px}
+#c-texto{width:100%;min-height:240px;font:13.5px/1.45 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.modo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.modo button{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;border-radius:10px;cursor:pointer}
+.modo button[aria-pressed="true"]{border-color:var(--ciano);background:var(--brand-soft)}
+.dica{font-size:13.5px;color:var(--muted);margin:8px 0 12px}
+@media (max-width:520px){.link-linha{grid-template-columns:1fr 84px 30px}.modo{grid-template-columns:1fr}.abas button{font-size:14.5px;padding:10px 6px}}
 @media (max-width:520px){.resumo b{font-size:22px}.barra .btn{flex:1 1 auto;justify-content:center}}
-@media print{#topo,.topo,.barra,.filtros,.ed,dialog,details.feitos{display:none!important}.item{break-inside:avoid}}
+@media print{#topo,.topo,.barra,.filtros,.ed,.mini,.abas,dialog,details.feitos{display:none!important}.item{break-inside:avoid}}
 /* Menu do topo, igual ao do portal (gerado por /assets/js/site.js). Só o necessário
    do site.css, para não mexer no resto desta página. */
 .topo{--marinho:#0F1F47;--ciano:#00ADEF;position:relative;z-index:6;background:#fff;border-bottom:3px solid var(--ciano)}
@@ -139,21 +171,30 @@ dialog h3{margin:0 0 12px;font-size:20px}
 <header class="hero">
   <div class="wrap">
     <h1>🔧 Manutenção da casa</h1>
-    <p>O que precisa consertar ou trocar em casa. Marque ✓ quando ficar pronto. Dá para mandar a lista para o eletricista pelo WhatsApp.</p>
+    <p>Duas listas: <b>🔧 Tarefas</b> (o que fazer em casa) e <b>🛒 Compras</b> (o que comprar, com links das lojas e um texto pronto para o Claude conferir o preço).</p>
   </div>
 </header>
 
 <main class="wrap">
-  <div class="resumo" aria-live="polite">
-    <div><b id="n-pend">–</b><span>para fazer</span></div>
-    <div class="r-urg"><b id="n-urg">–</b><span>urgentes</span></div>
-    <div class="r-ok"><b id="n-ok">–</b><span>feitos</span></div>
+  <div class="abas" role="tablist" aria-label="Escolher a lista">
+    <button type="button" role="tab" id="aba-tarefas" data-aba="tarefas" aria-selected="true">🔧 Tarefas<small id="aba-n-tarefas">–</small></button>
+    <button type="button" role="tab" id="aba-compras" data-aba="compras" aria-selected="false">🛒 Compras para a casa<small id="aba-n-compras">–</small></button>
   </div>
 
-  <div class="barra">
-    <button class="btn prim" id="b-novo" type="button">➕ Novo serviço</button>
-    <button class="btn" id="b-whats" type="button">📲 Mandar para o eletricista</button>
+  <div class="resumo" aria-live="polite">
+    <div><b id="n-pend">–</b><span id="l-pend">para fazer</span></div>
+    <div class="r-urg"><b id="n-urg">–</b><span>urgentes</span></div>
+    <div class="r-ok"><b id="n-ok">–</b><span id="l-ok">feitas</span></div>
+  </div>
+
+  <div class="barra" id="barra-tarefas">
+    <button class="btn prim" id="b-novo" type="button">➕ Nova tarefa</button>
     <button class="btn" id="b-copiar" type="button">📋 Copiar a lista</button>
+  </div>
+  <div class="barra" id="barra-compras" hidden>
+    <button class="btn prim" id="b-nova-compra" type="button">➕ Novo item para comprar</button>
+    <button class="btn" id="b-claude-todos" type="button">🤖 Texto para o Claude (todos)</button>
+    <button class="btn" id="b-copiar-compras" type="button">📋 Copiar a lista</button>
   </div>
 
   <div class="filtros" id="filtros" role="group" aria-label="Filtrar por lugar"></div>
@@ -161,14 +202,15 @@ dialog h3{margin:0 0 12px;font-size:20px}
   <div id="lista"><div class="vazio">Carregando…</div></div>
 
   <details class="feitos" id="feitos" hidden>
-    <summary>✅ Já feitos (<span id="n-ok2">0</span>)</summary>
+    <summary><span id="t-feitos">✅ Já feitas</span> (<span id="n-ok2">0</span>)</summary>
     <div class="in" id="lista-feitos"></div>
   </details>
 </main>
 
+<!-- Nova tarefa / editar tarefa -->
 <dialog id="caixa">
   <form id="f" method="dialog">
-    <h3 id="f-tit">Novo serviço</h3>
+    <h3 id="f-tit">Nova tarefa</h3>
     <label class="campo">Onde é?
       <input id="f-local" list="dl-locais" maxlength="60" placeholder="ex.: Sala, Varanda, Laboratório" autocomplete="off">
       <span class="locais" id="f-locais"></span>
@@ -177,13 +219,30 @@ dialog h3{margin:0 0 12px;font-size:20px}
     <label class="campo">O que precisa ser feito?
       <textarea id="f-oque" maxlength="300" required placeholder="ex.: Trocar a lâmpada que queimou"></textarea>
     </label>
-    <label class="campo">Precisa comprar? <small>Peça ou material. Deixe em branco se não precisar.</small>
+    <label class="campo">Precisa comprar? <small>Peça ou material. Vai sozinho para a lista 🛒 Compras. Deixe em branco se não precisar.</small>
       <input id="f-comprar" maxlength="200" placeholder="ex.: 2 lâmpadas LED 9 W">
     </label>
     <label class="campo">Observação <small>Opcional.</small>
       <textarea id="f-obs" maxlength="1000"></textarea>
     </label>
     <label class="linha-chk"><input type="checkbox" id="f-urg"> ⚠️ É urgente</label>
+
+    <button class="btn" type="button" id="f-prof-btn" style="margin-bottom:12px">👷 Chamar profissional / especialista</button>
+    <div class="prof-box" id="f-prof" hidden>
+      <h4>👷 Profissional desta tarefa</h4>
+      <label class="campo">Nome do profissional
+        <input id="f-prof-nome" list="dl-prof" maxlength="60" placeholder="ex.: João" autocomplete="off">
+      </label>
+      <datalist id="dl-prof"></datalist>
+      <label class="campo">Especialidade <small>Opcional.</small>
+        <input id="f-prof-area" maxlength="60" placeholder="ex.: Pedreiro, Encanador, Vidraceiro">
+      </label>
+      <label class="campo">WhatsApp <small>Opcional. Com DDD, ex.: 31 98888-7777</small>
+        <input id="f-prof-tel" maxlength="20" inputmode="tel" placeholder="31 98888-7777">
+      </label>
+      <p><button class="btn perigo" type="button" id="f-prof-tirar">✖ Não precisa de profissional</button></p>
+    </div>
+
     <p class="msg" id="f-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="f-apagar" hidden>🗑 Apagar</button>
@@ -193,11 +252,66 @@ dialog h3{margin:0 0 12px;font-size:20px}
   </form>
 </dialog>
 
+<!-- Novo item / editar item de compra -->
+<dialog id="caixa-c">
+  <form id="fc" method="dialog">
+    <h3 id="fc-tit">Novo item para comprar</h3>
+    <label class="campo">O que comprar?
+      <input id="fc-nome" maxlength="200" required placeholder="ex.: Lâmpada LED 9 W bulbo branca">
+    </label>
+    <p class="ligado" id="fc-ligado" hidden></p>
+    <label class="campo">Quantidade <small>Opcional.</small>
+      <input id="fc-qtd" maxlength="40" placeholder="ex.: 4 unidades">
+    </label>
+    <label class="campo">Onde vai usar?
+      <input id="fc-local" list="dl-locais" maxlength="60" placeholder="ex.: Varanda, Piscina, Casa" autocomplete="off">
+      <span class="locais" id="fc-locais"></span>
+    </label>
+    <div class="campo">Links das lojas / ofertas <small>Cole o link e, se quiser, o preço que viu.</small>
+      <div id="fc-links"></div>
+      <p style="margin:2px 0 0"><button class="btn" type="button" id="fc-mais-link">➕ Outro link</button></p>
+    </div>
+    <label class="campo">Quero pagar até <small>Opcional. O Claude avisa quando achar por esse preço ou menos.</small>
+      <input id="fc-alvo" maxlength="30" placeholder="ex.: R$ 40,00">
+    </label>
+    <label class="campo">Observação <small>Opcional. Marca, modelo, voltagem, cor…</small>
+      <textarea id="fc-obs" maxlength="1000"></textarea>
+    </label>
+    <label class="linha-chk"><input type="checkbox" id="fc-urg"> ⚠️ É urgente</label>
+    <p class="msg" id="fc-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn perigo esq" type="button" id="fc-apagar" hidden>🗑 Apagar</button>
+      <button class="btn" type="button" id="fc-cancelar">Cancelar</button>
+      <button class="btn prim" type="submit" id="fc-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Texto para o Claude -->
+<dialog id="caixa-claude">
+  <form method="dialog" style="padding:20px">
+    <h3>🤖 Texto para o Claude</h3>
+    <div class="modo" role="group" aria-label="O que o Claude vai fazer">
+      <button type="button" data-modo="ofertas" aria-pressed="true">🔔 Pôr nas Ofertas</button>
+      <button type="button" data-modo="preco" aria-pressed="false">💰 Conferir o melhor preço agora</button>
+    </div>
+    <p class="dica" id="c-dica"></p>
+    <textarea id="c-texto" readonly></textarea>
+    <div class="acoes" style="margin-top:12px">
+      <button class="btn" type="button" id="c-fechar">Fechar</button>
+      <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener">↗️ Abrir o Claude</a>
+      <button class="btn prim" type="button" id="c-copiar">📋 Copiar texto</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" role="status"></div>
 
 <script>
 (function () {
-  var itens = [], papel = "admin", eu = "admin", filtro = "", editando = null;
+  var itens = [], compras = [], papel = "admin", eu = "admin", editando = null, editandoC = null;
+  var aba = location.hash === "#compras" ? "compras" : "tarefas";
+  var filtros = { tarefas: "", compras: "" };
   /* Igual ao OPERADOR_MARCA_TODOS de functions/api/manutencao.js */
   var OPERADOR_MARCA_TODOS = true;
   function meu(x) { return papel === "admin" || (eu && x.criadoPor === eu); }
@@ -207,66 +321,140 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2600); }
   function aviso(t, erro) { $("aviso").innerHTML = t ? '<div class="aviso' + (erro ? " erro" : "") + '">' + esc(t) + "</div>" : ""; }
   function dataBR(ms) { if (!ms) return ""; var d = new Date(ms); return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
+  function hoje() { return dataBR(Date.now()); }
 
-  function locais() {
-    var vistos = {}, l = [];
-    itens.forEach(function (x) { if (!vistos[x.local]) { vistos[x.local] = 1; l.push(x.local); } });
-    return l;
+  function locaisDe(l) {
+    var vistos = {}, r = [];
+    l.forEach(function (x) { if (x.local && !vistos[x.local]) { vistos[x.local] = 1; r.push(x.local); } });
+    return r;
   }
+  function todosLocais() { return locaisDe(itens.concat(compras)); }
   /* Ordem: urgentes primeiro, depois na ordem em que foram anotados */
   function ordenar(a, b) { return (b.urgente ? 1 : 0) - (a.urgente ? 1 : 0) || a.criadoEm - b.criadoEm; }
 
-  /* Quem criou, quem mudou por último e quem marcou feito */
-  function historico(x) {
+  /* Quem criou, quem mudou por último e quem marcou feito / comprado */
+  function historico(x, palavraFeito) {
     var autor = x.autor || (x.criadoPor && x.criadoPor !== "admin" ? "" : "Farley");
     var t = ["✍️ Criado por " + esc(autor || "?") + (x.criadoEm ? " em " + esc(dataBR(x.criadoEm)) : "")];
     if (x.editadoPor) t.push("✏️ Editado por " + esc(x.editadoPor) + " em " + esc(dataBR(x.editadoEm)));
-    if (x.feito && x.quem) t.push("✅ Feito por " + esc(x.quem) + " em " + esc(dataBR(x.feitoEm)));
+    var ok = x.feito || x.comprado, em = x.feitoEm || x.compradoEm;
+    if (ok && x.quem) t.push("✅ " + palavraFeito + " por " + esc(x.quem) + " em " + esc(dataBR(em)));
     return t.join(" · ");
   }
+  function botaoEditar(x, attr, oQue) {
+    return meu(x) ? '<button class="ed" type="button" ' + attr + '="' + esc(x.id) + '" aria-label="Editar" title="Editar">✏️</button>'
+      : '<span class="ed trava" title="' + oQue + ' do Farley: só ele muda ou apaga">🔒</span>';
+  }
 
+  /* ---------- Profissional ---------- */
+  function telWhats(tel) { tel = String(tel || "").replace(/\D/g, ""); if (!tel) return ""; if (tel.length <= 11) tel = "55" + tel; return tel; }
+  function linkProf(x) {
+    var t = "Olá, " + x.prof.nome + "! Preciso de um serviço em casa:\n\n• " + x.oque + (x.local ? " (" + x.local + ")" : "") + (x.obs ? "\n" + x.obs : "") + "\n\nVocê consegue fazer? Quando poderia vir?";
+    return "https://wa.me/" + telWhats(x.prof.tel) + "?text=" + encodeURIComponent(t);
+  }
+
+  /* ---------- Cartão de tarefa ---------- */
+  function compraDa(x) { return compras.find(function (c) { return c.tarefaId === x.id; }); }
   function cartao(x) {
     var det = "";
     if (x.urgente && !x.feito) det += '<span class="tag t-urg">⚠️ Urgente</span>';
-    if (x.comprar && !x.feito) det += '<span class="tag t-comp">🛒 Comprar: ' + esc(x.comprar) + "</span>";
+    var c = compraDa(x);
+    if (!x.feito && (x.comprar || c)) {
+      det += c && c.comprado ? '<span class="tag t-ok">🛒 Já comprado: ' + esc(c.nome) + "</span>"
+        : '<span class="tag t-comp">🛒 Comprar: ' + esc(c ? c.nome : x.comprar) + "</span>";
+    }
+    if (x.prof && x.prof.nome) det += '<span class="tag t-prof">👷 ' + esc(x.prof.nome) + (x.prof.area ? " (" + esc(x.prof.area) + ")" : "") + "</span>";
     if (x.feito) det += '<span class="tag t-loc">' + esc(x.local) + '</span><span class="tag t-ok">Feito ' + esc(dataBR(x.feitoEm)) + "</span>";
+    var mini = x.prof && x.prof.nome && !x.feito ? '<div class="mini"><a class="btn" target="_blank" rel="noopener" href="' + esc(linkProf(x)) + '">📲 Chamar ' + esc(x.prof.nome) + " no WhatsApp</a></div>" : "";
     return '<div class="item' + (x.urgente ? " urgente" : "") + (x.feito ? " feito" : "") + '">' +
-      '<input type="checkbox" data-feito="' + esc(x.id) + '"' + (x.feito ? " checked" : "") + (!meu(x) && !OPERADOR_MARCA_TODOS ? ' disabled title="Só o Farley marca este serviço"' : "") + ' aria-label="Marcar como feito: ' + esc(x.oque) + '">' +
+      '<input type="checkbox" data-feito="' + esc(x.id) + '"' + (x.feito ? " checked" : "") + (!meu(x) && !OPERADOR_MARCA_TODOS ? ' disabled title="Só o Farley marca esta tarefa"' : "") + ' aria-label="Marcar como feita: ' + esc(x.oque) + '">' +
       '<div class="txt"><div class="oque">' + esc(x.oque) + "</div>" +
       (det ? '<div class="det">' + det + "</div>" : "") +
-      (x.obs ? '<p class="obs">' + esc(x.obs) + "</p>" : "") +
-      '<p class="quem">' + historico(x) + "</p></div>" +
-      (meu(x) ? '<button class="ed" type="button" data-editar="' + esc(x.id) + '" aria-label="Editar" title="Editar">✏️</button>' : '<span class="ed trava" title="Serviço do Farley: só ele muda ou apaga">🔒</span>') +
-      "</div>";
+      (x.obs ? '<p class="obs">' + esc(x.obs) + "</p>" : "") + mini +
+      '<p class="quem">' + historico(x, "Feito") + "</p></div>" +
+      botaoEditar(x, "data-editar", "Tarefa") + "</div>";
   }
 
+  /* ---------- Cartão de compra ---------- */
+  function loja(url) {
+    var h = ""; try { h = new URL(url).hostname.replace(/^www\.|^m\.|^produto\.|^pt\./, ""); } catch (e) { return "Link"; }
+    var nomes = { "mercadolivre.com.br": "Mercado Livre", "mercadolivre.com": "Mercado Livre", "amazon.com.br": "Amazon", "magazineluiza.com.br": "Magazine Luiza", "magalu.com": "Magazine Luiza", "shopee.com.br": "Shopee", "casasbahia.com.br": "Casas Bahia", "americanas.com.br": "Americanas", "leroymerlin.com.br": "Leroy Merlin", "aliexpress.com": "AliExpress", "kabum.com.br": "KaBuM!", "carrefour.com.br": "Carrefour", "pelando.com.br": "Pelando", "promobit.com.br": "Promobit" };
+    if (nomes[h]) return nomes[h];
+    var m = Object.keys(nomes).find(function (k) { return h.slice(-k.length - 1) === "." + k; });
+    return m ? nomes[m] : h;
+  }
+  function valor(p) { var m = String(p || "").replace(/\s/g, "").match(/(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{1,2}))?/); return m ? parseFloat(m[1].replace(/\./g, "") + "." + (m[2] || "0")) : NaN; }
+  function cartaoCompra(c) {
+    var det = "";
+    if (c.urgente && !c.comprado) det += '<span class="tag t-urg">⚠️ Urgente</span>';
+    if (c.qtd) det += '<span class="tag t-loc">' + esc(c.qtd) + "</span>";
+    if (c.alvo && !c.comprado) det += '<span class="tag t-alvo">🎯 Até ' + esc(c.alvo) + "</span>";
+    var t = c.tarefaId && itens.find(function (x) { return x.id === c.tarefaId; });
+    if (t) det += '<span class="tag t-comp">🔧 Para a tarefa: ' + esc(t.oque) + "</span>";
+    if (c.comprado) det += '<span class="tag t-loc">' + esc(c.local) + '</span><span class="tag t-ok">Comprado ' + esc(dataBR(c.compradoEm)) + "</span>";
+    var links = c.links || [], menor = NaN;
+    links.forEach(function (l) { var v = valor(l.preco); if (!isNaN(v) && (isNaN(menor) || v < menor)) menor = v; });
+    var temVarios = links.filter(function (l) { return !isNaN(valor(l.preco)); }).length > 1;
+    var lh = links.length ? '<div class="links">' + links.map(function (l) {
+      var eMenor = temVarios && valor(l.preco) === menor;
+      return '<a href="' + esc(l.url) + '" target="_blank" rel="noopener"' + (eMenor ? ' class="menor"' : "") + "><span>🔗 " + esc(loja(l.url)) + "</span><b>" + esc(l.preco || "") + "</b></a>";
+    }).join("") + "</div>" : "";
+    var mini = c.comprado ? "" : '<div class="mini"><button class="btn" type="button" data-claude="' + esc(c.id) + '">🤖 Texto para o Claude</button></div>';
+    return '<div class="item' + (c.urgente ? " urgente" : "") + (c.comprado ? " feito" : "") + '">' +
+      '<input type="checkbox" data-comprado="' + esc(c.id) + '"' + (c.comprado ? " checked" : "") + (!meu(c) && !OPERADOR_MARCA_TODOS ? " disabled" : "") + ' aria-label="Marcar como comprado: ' + esc(c.nome) + '">' +
+      '<div class="txt"><div class="oque">' + esc(c.nome) + "</div>" +
+      (det ? '<div class="det">' + det + "</div>" : "") + lh +
+      (c.obs ? '<p class="obs">' + esc(c.obs) + "</p>" : "") + mini +
+      '<p class="quem">' + historico(c, "Comprado") + "</p></div>" +
+      botaoEditar(c, "data-editar-c", "Item") + "</div>";
+  }
+
+  /* ---------- Desenhar a aba atual ---------- */
   function desenhar() {
-    var pend = itens.filter(function (x) { return !x.feito; });
-    var feitos = itens.filter(function (x) { return x.feito; }).sort(function (a, b) { return b.feitoEm - a.feitoEm; });
+    var ehC = aba === "compras", lista = ehC ? compras : itens, okK = ehC ? "comprado" : "feito", emK = ehC ? "compradoEm" : "feitoEm";
+    var pendT = itens.filter(function (x) { return !x.feito; }).length, pendC = compras.filter(function (x) { return !x.comprado; }).length;
+    $("aba-n-tarefas").textContent = pendT + (pendT === 1 ? " para fazer" : " para fazer");
+    $("aba-n-compras").textContent = pendC + " para comprar";
+    $("aba-tarefas").setAttribute("aria-selected", !ehC);
+    $("aba-compras").setAttribute("aria-selected", ehC);
+    $("barra-tarefas").hidden = ehC; $("barra-compras").hidden = !ehC;
+    $("l-pend").textContent = ehC ? "para comprar" : "para fazer";
+    $("l-ok").textContent = ehC ? "comprados" : "feitas";
+    $("t-feitos").textContent = ehC ? "✅ Já comprados" : "✅ Já feitas";
+
+    var pend = lista.filter(function (x) { return !x[okK]; });
+    var feitos = lista.filter(function (x) { return x[okK]; }).sort(function (a, b) { return b[emK] - a[emK]; });
     $("n-pend").textContent = pend.length;
     $("n-urg").textContent = pend.filter(function (x) { return x.urgente; }).length;
     $("n-ok").textContent = feitos.length;
     $("n-ok2").textContent = feitos.length;
 
-    var ls = locais();
-    if (filtro && ls.indexOf(filtro) < 0) filtro = "";
+    var ls = locaisDe(lista), filtro = filtros[aba];
+    if (filtro && ls.indexOf(filtro) < 0) filtro = filtros[aba] = "";
     $("filtros").innerHTML = ['<button type="button" data-filtro="" aria-pressed="' + !filtro + '">Todos</button>'].concat(ls.map(function (l) {
       var n = pend.filter(function (x) { return x.local === l; }).length;
       return '<button type="button" data-filtro="' + esc(l) + '" aria-pressed="' + (filtro === l) + '">' + esc(l) + (n ? " (" + n + ")" : "") + "</button>";
     })).join("");
 
-    var html = "";
+    var fazer = ehC ? cartaoCompra : cartao, html = "";
     ls.forEach(function (l) {
       if (filtro && filtro !== l) return;
       var doLocal = pend.filter(function (x) { return x.local === l; }).sort(ordenar);
       if (!doLocal.length) return;
-      html += '<section class="grupo"><h2>' + esc(l) + "<small>" + doLocal.length + (doLocal.length === 1 ? " serviço" : " serviços") + "</small></h2>" + doLocal.map(cartao).join("") + "</section>";
+      var n = doLocal.length, pal = ehC ? (n === 1 ? " item" : " itens") : (n === 1 ? " tarefa" : " tarefas");
+      html += '<section class="grupo"><h2>' + esc(l) + "<small>" + n + pal + "</small></h2>" + doLocal.map(fazer).join("") + "</section>";
     });
-    $("lista").innerHTML = html || '<div class="vazio">🎉 Nada para fazer' + (filtro ? " em " + esc(filtro) : "") + ". Use ➕ Novo serviço para anotar algo.</div>";
+    $("lista").innerHTML = html || '<div class="vazio">🎉 ' + (ehC ? "Nada para comprar" : "Nada para fazer") + (filtro ? " em " + esc(filtro) : "") + ". Use " + (ehC ? "➕ Novo item para comprar" : "➕ Nova tarefa") + " para anotar algo.</div>";
 
     var fs = filtro ? feitos.filter(function (x) { return x.local === filtro; }) : feitos;
     $("feitos").hidden = !fs.length;
-    $("lista-feitos").innerHTML = fs.map(cartao).join("");
+    $("lista-feitos").innerHTML = fs.map(fazer).join("");
+  }
+
+  function trocarAba(a) {
+    aba = a;
+    history.replaceState(null, "", a === "compras" ? "#compras" : location.pathname + location.search);
+    desenhar();
   }
 
   async function api(corpo) {
@@ -274,6 +462,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var d = {}; try { d = await r.json(); } catch (e) {}
     if (r.status === 401) { location.reload(); throw new Error("login"); }
     if (Array.isArray(d.itens)) itens = d.itens;
+    if (Array.isArray(d.compras)) compras = d.compras;
     if (d.papel) papel = d.papel;
     if (d.eu !== undefined) eu = d.eu;
     if (!r.ok) throw new Error(d.erro || "Não deu certo. Tente de novo.");
@@ -283,96 +472,254 @@ dialog h3{margin:0 0 12px;font-size:20px}
   async function carregar() {
     try { await api(); aviso(""); }
     catch (e) { if (e.message !== "login") aviso(navigator.onLine === false ? "Sem internet. Tente de novo quando voltar." : e.message, true); }
-    $("b-novo").hidden = false;
     desenhar();
   }
 
-  /* ---------- marcar feito, filtrar, editar ---------- */
+  /* ---------- marcar feito / comprado, abas, filtros, editar ---------- */
   document.addEventListener("change", async function (e) {
-    var id = e.target.getAttribute && e.target.getAttribute("data-feito");
-    if (!id) return;
-    var cb = e.target; cb.disabled = true;
-    try { await api({ acao: "feito", id: id, feito: cb.checked }); toast(cb.checked ? "✓ Marcado como feito" : "Voltou para a lista"); aviso(""); }
-    catch (er) { aviso(er.message, true); }
+    var cb = e.target, id = cb.getAttribute && cb.getAttribute("data-feito"), idc = cb.getAttribute && cb.getAttribute("data-comprado");
+    if (!id && !idc) return;
+    cb.disabled = true;
+    try {
+      if (id) { await api({ acao: "feito", id: id, feito: cb.checked }); toast(cb.checked ? "✓ Marcada como feita" : "Voltou para a lista"); }
+      else { await api({ acao: "comprado", id: idc, comprado: cb.checked }); toast(cb.checked ? "✓ Marcado como comprado" : "Voltou para a lista de compras"); }
+      aviso("");
+    } catch (er) { aviso(er.message, true); }
     desenhar();
   });
   document.addEventListener("click", function (e) {
+    var a = e.target.closest("[data-aba]");
+    if (a) { trocarAba(a.getAttribute("data-aba")); return; }
     var b = e.target.closest("[data-filtro]");
-    if (b) { filtro = b.getAttribute("data-filtro"); desenhar(); return; }
+    if (b) { filtros[aba] = b.getAttribute("data-filtro"); desenhar(); return; }
     var ed = e.target.closest("[data-editar]");
-    if (ed) abrir(itens.find(function (x) { return x.id === ed.getAttribute("data-editar"); }));
+    if (ed) { abrir(itens.find(function (x) { return x.id === ed.getAttribute("data-editar"); })); return; }
+    var ec = e.target.closest("[data-editar-c]");
+    if (ec) { abrirCompra(compras.find(function (x) { return x.id === ec.getAttribute("data-editar-c"); })); return; }
+    var cl = e.target.closest("[data-claude]");
+    if (cl) abrirClaude([compras.find(function (x) { return x.id === cl.getAttribute("data-claude"); })]);
+  });
+
+  function chipsLocais(alvo, campo, foco) {
+    var ls = todosLocais();
+    $("dl-locais").innerHTML = ls.map(function (l) { return '<option value="' + esc(l) + '">'; }).join("");
+    $(alvo).innerHTML = ls.map(function (l) { return '<button type="button" data-local="' + esc(l) + '">' + esc(l) + "</button>"; }).join("");
+    $(alvo).onclick = function (e) { var b = e.target.closest("[data-local]"); if (b) { $(campo).value = b.getAttribute("data-local"); $(foco).focus(); } };
+  }
+
+  /* ---------- Caixa da tarefa ---------- */
+  function profissionais() {
+    var vistos = {}, r = [];
+    itens.forEach(function (x) { if (x.prof && x.prof.nome && !vistos[x.prof.nome.toLowerCase()]) { vistos[x.prof.nome.toLowerCase()] = 1; r.push(x.prof); } });
+    return r;
+  }
+  function mostrarProf(p) {
+    $("f-prof").hidden = !p; $("f-prof-btn").hidden = !!p;
+    $("f-prof-nome").value = p ? p.nome || "" : "";
+    $("f-prof-area").value = p ? p.area || "" : "";
+    $("f-prof-tel").value = p ? p.tel || "" : "";
+  }
+  $("f-prof-btn").onclick = function () { mostrarProf({}); $("f-prof-nome").focus(); };
+  $("f-prof-tirar").onclick = function () { mostrarProf(null); };
+  $("f-prof-nome").addEventListener("change", function () {
+    var n = this.value.trim().toLowerCase(), p = profissionais().find(function (x) { return x.nome.toLowerCase() === n; });
+    if (p) { if (!$("f-prof-area").value) $("f-prof-area").value = p.area || ""; if (!$("f-prof-tel").value) $("f-prof-tel").value = p.tel || ""; }
   });
 
   function abrir(x) {
     editando = x || null;
-    $("f-tit").textContent = x ? "Editar serviço" : "Novo serviço";
-    $("f-local").value = x ? x.local : (filtro || "");
+    $("f-tit").textContent = x ? "Editar tarefa" : "Nova tarefa";
+    $("f-local").value = x ? x.local : (filtros.tarefas || "");
     $("f-oque").value = x ? x.oque : "";
-    $("f-comprar").value = x ? x.comprar : "";
+    $("f-comprar").value = x ? x.comprar || "" : "";
     $("f-obs").value = x ? x.obs : "";
     $("f-urg").checked = x ? !!x.urgente : false;
+    mostrarProf(x && x.prof && x.prof.nome ? x.prof : null);
+    $("dl-prof").innerHTML = profissionais().map(function (p) { return '<option value="' + esc(p.nome) + '">' + esc(p.area || "") + "</option>"; }).join("");
     $("f-apagar").hidden = !x;
     $("f-msg").textContent = "";
-    var ls = locais();
-    $("dl-locais").innerHTML = ls.map(function (l) { return '<option value="' + esc(l) + '">'; }).join("");
-    $("f-locais").innerHTML = ls.map(function (l) { return '<button type="button" data-local="' + esc(l) + '">' + esc(l) + "</button>"; }).join("");
+    chipsLocais("f-locais", "f-local", "f-oque");
     $("caixa").showModal();
     setTimeout(function () { (x ? $("f-oque") : $("f-local")).focus(); }, 30);
   }
-  $("f-locais").addEventListener("click", function (e) { var b = e.target.closest("[data-local]"); if (b) { $("f-local").value = b.getAttribute("data-local"); $("f-oque").focus(); } });
   $("b-novo").onclick = function () { abrir(null); };
   $("f-cancelar").onclick = function () { $("caixa").close(); };
 
   $("f").addEventListener("submit", async function (e) {
     e.preventDefault();
-    var item = { local: $("f-local").value, oque: $("f-oque").value, comprar: $("f-comprar").value, obs: $("f-obs").value, urgente: $("f-urg").checked };
+    var item = { local: $("f-local").value, oque: $("f-oque").value, comprar: $("f-comprar").value, obs: $("f-obs").value, urgente: $("f-urg").checked,
+      prof: $("f-prof").hidden ? null : { nome: $("f-prof-nome").value, area: $("f-prof-area").value, tel: $("f-prof-tel").value } };
     if (!item.oque.trim()) { $("f-msg").textContent = "Escreva o que precisa ser feito."; return; }
+    if (item.prof && !item.prof.nome.trim()) { $("f-msg").textContent = "Escreva o nome do profissional, ou clique em ✖ Não precisa de profissional."; return; }
     $("f-salvar").disabled = true; $("f-msg").textContent = "Salvando…";
     try {
       if (editando) { item.id = editando.id; await api({ acao: "editar", item: item }); }
       else await api({ acao: "novo", item: item });
-      $("caixa").close(); toast("✓ Salvo"); aviso(""); desenhar();
+      $("caixa").close(); toast(item.comprar.trim() ? "✓ Salvo. O material foi para 🛒 Compras" : "✓ Salvo"); aviso(""); desenhar();
     } catch (er) { $("f-msg").textContent = er.message; }
     $("f-salvar").disabled = false;
   });
-  $("f-apagar").onclick = async function () {
-    if (!editando) return;
-    var b = this;
-    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
-    b.removeAttribute("data-certeza"); b.textContent = "🗑 Apagar";
-    try { await api({ acao: "apagar", id: editando.id }); $("caixa").close(); toast("Serviço apagado"); desenhar(); }
-    catch (er) { $("f-msg").textContent = er.message; }
-  };
-  $("caixa").addEventListener("close", function () { var b = $("f-apagar"); b.removeAttribute("data-certeza"); b.textContent = "🗑 Apagar"; });
+  function botaoApagar(botao, caixa, msg, fazer) {
+    $(botao).onclick = async function () {
+      var b = this;
+      if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+      b.removeAttribute("data-certeza"); b.textContent = "🗑 Apagar";
+      try { await fazer(); $(caixa).close(); toast("Apagado"); desenhar(); }
+      catch (er) { $(msg).textContent = er.message; }
+    };
+    $(caixa).addEventListener("close", function () { var b = $(botao); b.removeAttribute("data-certeza"); b.textContent = "🗑 Apagar"; });
+  }
+  botaoApagar("f-apagar", "caixa", "f-msg", function () { return api({ acao: "apagar", id: editando.id }); });
 
-  /* ---------- lista para o eletricista ---------- */
+  /* ---------- Caixa do item de compra ---------- */
+  function linhaLink(l) {
+    var d = document.createElement("div"); d.className = "link-linha";
+    d.innerHTML = '<input type="url" inputmode="url" placeholder="Cole o link da loja" aria-label="Link"><input placeholder="R$ 0,00" aria-label="Preço"><button type="button" title="Tirar este link" aria-label="Tirar este link">✖</button>';
+    d.children[0].value = l ? l.url : ""; d.children[1].value = l ? l.preco || "" : "";
+    d.children[2].onclick = function () { d.remove(); if (!$("fc-links").children.length) $("fc-links").appendChild(linhaLink()); };
+    return d;
+  }
+  $("fc-mais-link").onclick = function () { var l = linhaLink(); $("fc-links").appendChild(l); l.children[0].focus(); };
+
+  function abrirCompra(c) {
+    editandoC = c || null;
+    $("fc-tit").textContent = c ? "Editar item para comprar" : "Novo item para comprar";
+    $("fc-nome").value = c ? c.nome : "";
+    $("fc-qtd").value = c ? c.qtd || "" : "";
+    $("fc-local").value = c ? c.local : (filtros.compras || "");
+    $("fc-alvo").value = c ? c.alvo || "" : "";
+    $("fc-obs").value = c ? c.obs || "" : "";
+    $("fc-urg").checked = c ? !!c.urgente : false;
+    var t = c && c.tarefaId && itens.find(function (x) { return x.id === c.tarefaId; });
+    $("fc-ligado").hidden = !t; $("fc-ligado").textContent = t ? "🔧 Veio da tarefa: " + t.oque : "";
+    $("fc-links").innerHTML = "";
+    ((c && c.links && c.links.length) ? c.links : [null]).forEach(function (l) { $("fc-links").appendChild(linhaLink(l)); });
+    $("fc-apagar").hidden = !c;
+    $("fc-msg").textContent = "";
+    chipsLocais("fc-locais", "fc-local", "fc-alvo");
+    $("caixa-c").showModal();
+    setTimeout(function () { $("fc-nome").focus(); }, 30);
+  }
+  $("b-nova-compra").onclick = function () { abrirCompra(null); };
+  $("fc-cancelar").onclick = function () { $("caixa-c").close(); };
+  $("fc").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var links = Array.prototype.map.call($("fc-links").children, function (d) { return { url: d.children[0].value.trim(), preco: d.children[1].value.trim() }; }).filter(function (l) { return l.url; });
+    var compra = { nome: $("fc-nome").value, qtd: $("fc-qtd").value, local: $("fc-local").value, links: links, alvo: $("fc-alvo").value, obs: $("fc-obs").value, urgente: $("fc-urg").checked };
+    if (!compra.nome.trim()) { $("fc-msg").textContent = "Escreva o que precisa comprar."; return; }
+    $("fc-salvar").disabled = true; $("fc-msg").textContent = "Salvando…";
+    try {
+      if (editandoC) { compra.id = editandoC.id; await api({ acao: "editarCompra", compra: compra }); }
+      else await api({ acao: "novaCompra", compra: compra });
+      var salvo = compras.find(function (x) { return x.id === (editandoC ? editandoC.id : null); });
+      $("caixa-c").close(); aviso(""); desenhar();
+      toast(salvo && salvo.links.length < links.length ? "✓ Salvo (algum link não era válido e ficou de fora)" : "✓ Salvo");
+    } catch (er) { $("fc-msg").textContent = er.message; }
+    $("fc-salvar").disabled = false;
+  });
+  botaoApagar("fc-apagar", "caixa-c", "fc-msg", function () { return api({ acao: "apagarCompra", id: editandoC.id }); });
+
+  /* ---------- Texto para o Claude ---------- */
+  var claudeItens = [], modo = "ofertas";
+  var LOJAS = "Mercado Livre, Amazon, Shopee, Magazine Luiza, Casas Bahia, Americanas, Leroy Merlin, e também Buscapé, Zoom, Promobit, Pelando e sites de cupons";
+  function blocoProduto(c, n) {
+    var t = (n ? "=== PRODUTO NOVO " + n + ": " + c.nome + " ===\n" : "") + "Produto: " + c.nome + "\n";
+    if (c.qtd) t += "Quantidade: " + c.qtd + "\n";
+    t += "Para que é: manutenção da casa (" + c.local + ").\n";
+    if (c.obs) t += "Detalhes: " + c.obs.replace(/\s+/g, " ") + "\n";
+    if (c.links && c.links.length) {
+      t += "Links que eu já achei (em " + hoje() + "):\n" + c.links.map(function (l) { return "- " + loja(l.url) + (l.preco ? ": " + l.preco : "") + " — " + l.url; }).join("\n") + "\n";
+    }
+    return t;
+  }
+  function textoClaude() {
+    var lista = claudeItens;
+    if (modo === "ofertas") {
+      var um = lista.length === 1;
+      var t = "Claude, inclua " + (um ? "este produto" : "estes " + lista.length + " produtos") + " na minha tarefa agendada \"Ofertas\" (a que confere os preços várias vezes por dia), no mesmo formato dos produtos que já estão lá. Não mude nem tire os produtos que já estão na tarefa.\n\n";
+      lista.forEach(function (c, i) {
+        t += blocoProduto(c, um ? 0 : i + 1);
+        t += c.alvo ? "PREÇO BOM = preço FINAL (Pix/à vista, com cupom e frete) de " + c.alvo + " ou menos.\n"
+          : "PREÇO BOM: ainda não sei. Pesquise o preço normal de hoje e defina o preço bom uns 10% abaixo do menor preço normal confirmado (com frete).\n";
+        t += "Pesquise em: " + LOJAS + ". Ignore vendedores sem avaliação, usados e falsificações.\n";
+        t += "Linha do aviso: \"🔔 Farley, esse tá bom pra comprar: " + c.nome + " por R$ X na [loja][, cupom CÓDIGO].\"\n\n";
+      });
+      t += "Depois de incluir, me responda só com: o nome de cada produto, o preço bom que ficou e o menor preço que você achou hoje.";
+      return t;
+    }
+    var p = "Claude, confira agora o melhor preço para " + (lista.length === 1 ? "este produto" : "estes produtos") + " (moro no Brasil; considere o frete até a minha casa):\n\n";
+    lista.forEach(function (c, i) {
+      p += blocoProduto(c, lista.length === 1 ? 0 : i + 1);
+      if (c.alvo) p += "Quero pagar até: " + c.alvo + "\n";
+      p += "\n";
+    });
+    p += "Procure produto NOVO, em lojas com boa avaliação (" + LOJAS + "). Procure cupons ativos e calcule o preço FINAL (Pix/à vista, com cupom e frete).\n" +
+      "Me responda, para cada produto, com as 3 melhores opções: loja, preço final e link. Diga qual vale mais a pena" + (lista.some(function (c) { return c.alvo; }) ? " e se já está no preço que eu quero pagar" : "") + ". Não compre nada.";
+    return p;
+  }
+  function mostrarClaude() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-modo]"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-modo") === modo); });
+    $("c-dica").textContent = modo === "ofertas"
+      ? "Copie e cole numa conversa com o Claude. Ele põe " + (claudeItens.length === 1 ? "o produto" : "os produtos") + " na sua tarefa \"Ofertas\" e passa a avisar quando o preço ficar bom."
+      : "Copie e cole numa conversa com o Claude. Ele procura agora o menor preço com frete e responde com as melhores opções.";
+    $("c-texto").value = textoClaude();
+  }
+  function abrirClaude(lista) {
+    claudeItens = lista.filter(Boolean);
+    if (!claudeItens.length) { toast("Não tem nada para comprar" + (filtros.compras ? " em " + filtros.compras : "")); return; }
+    mostrarClaude();
+    $("caixa-claude").showModal();
+  }
+  document.querySelector(".modo").addEventListener("click", function (e) { var b = e.target.closest("[data-modo]"); if (b) { modo = b.getAttribute("data-modo"); mostrarClaude(); } });
+  $("c-fechar").onclick = function () { $("caixa-claude").close(); };
+  $("c-copiar").onclick = async function () {
+    var t = $("c-texto").value;
+    try { await navigator.clipboard.writeText(t); toast("📋 Texto copiado. É só colar no Claude."); }
+    catch (e) { $("c-texto").focus(); $("c-texto").select(); toast("Aperte Ctrl+C (ou Copiar) para copiar"); }
+  };
+  function comprasPendentes() { return compras.filter(function (c) { return !c.comprado && (!filtros.compras || c.local === filtros.compras); }).sort(ordenar); }
+  $("b-claude-todos").onclick = function () { abrirClaude(comprasPendentes()); };
+
+  /* ---------- Copiar as listas ---------- */
   function textoLista() {
-    var pend = itens.filter(function (x) { return !x.feito && (!filtro || x.local === filtro); });
+    var f = filtros.tarefas, pend = itens.filter(function (x) { return !x.feito && (!f || x.local === f); });
     if (!pend.length) return "";
-    var t = "🔧 *Serviços para fazer em casa*\n", comprar = [];
-    locais().forEach(function (l) {
+    var t = "🔧 *Tarefas para fazer em casa*\n", comprar = [];
+    locaisDe(itens).forEach(function (l) {
       var doLocal = pend.filter(function (x) { return x.local === l; }).sort(ordenar);
       if (!doLocal.length) return;
       t += "\n*" + l + "*\n";
       doLocal.forEach(function (x) {
-        t += "• " + (x.urgente ? "⚠️ " : "") + x.oque + (x.obs ? " (" + x.obs.replace(/\s+/g, " ") + ")" : "") + "\n";
-        if (x.comprar) comprar.push(x.comprar + " (" + l + ")");
+        t += "• " + (x.urgente ? "⚠️ " : "") + x.oque + (x.obs ? " (" + x.obs.replace(/\s+/g, " ") + ")" : "") + (x.prof && x.prof.nome ? " 👷 " + x.prof.nome : "") + "\n";
+        var c = compraDa(x);
+        if ((c && !c.comprado) || (!c && x.comprar)) comprar.push((c ? c.nome : x.comprar) + " (" + l + ")");
       });
     });
     if (comprar.length) t += "\n🛒 *Material*\n" + comprar.map(function (c) { return "• " + c; }).join("\n") + "\n";
     return t;
   }
-  $("b-whats").onclick = function () {
-    var t = textoLista();
-    if (!t) { toast("Não tem nada para fazer" + (filtro ? " em " + filtro : "")); return; }
-    window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
-  };
-  $("b-copiar").onclick = async function () {
-    var t = textoLista();
-    if (!t) { toast("Não tem nada para fazer" + (filtro ? " em " + filtro : "")); return; }
+  function textoCompras() {
+    var pend = comprasPendentes();
+    if (!pend.length) return "";
+    var t = "🛒 *Compras para a casa*\n";
+    locaisDe(compras).forEach(function (l) {
+      var doLocal = pend.filter(function (c) { return c.local === l; });
+      if (!doLocal.length) return;
+      t += "\n*" + l + "*\n";
+      doLocal.forEach(function (c) {
+        t += "• " + (c.urgente ? "⚠️ " : "") + c.nome + (c.qtd ? " — " + c.qtd : "") + (c.alvo ? " (até " + c.alvo + ")" : "") + "\n";
+        (c.links || []).forEach(function (k) { t += "   " + loja(k.url) + (k.preco ? " " + k.preco : "") + ": " + k.url + "\n"; });
+      });
+    });
+    return t;
+  }
+  async function copiar(t, vazio) {
+    if (!t) { toast(vazio); return; }
     try { await navigator.clipboard.writeText(t); toast("📋 Lista copiada. É só colar no WhatsApp."); }
     catch (e) { window.prompt("Copie a lista:", t); }
-  };
+  }
+  $("b-copiar").onclick = function () { copiar(textoLista(), "Não tem nada para fazer" + (filtros.tarefas ? " em " + filtros.tarefas : "")); };
+  $("b-copiar-compras").onclick = function () { copiar(textoCompras(), "Não tem nada para comprar" + (filtros.compras ? " em " + filtros.compras : "")); };
 
   carregar();
 })();
