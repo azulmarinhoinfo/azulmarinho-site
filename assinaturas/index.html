@@ -121,6 +121,12 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .acesso .mini{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .acesso ul.lk{list-style:none;padding:0;margin:10px 0 0}
 .acesso ul.lk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.tarefas-s{background:var(--card);border:2px solid #d77;border-radius:14px;padding:12px 16px;margin-bottom:12px}
+.tarefas-s h3{margin:0 0 6px}
+.tarefa-s{padding:8px 0;border-top:1px solid var(--line)}
+.tarefa-s small{color:var(--muted)}
+.tarefa-s ol{margin:6px 0 6px 18px;padding:0;font-size:14px}
+.tarefa-s .mini,.tarefas-s .mini{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .aviso.ruim-a{background:var(--bad);color:var(--bad-ink);border-color:#d77}
 @media (max-width:560px){.acesso .sg{grid-template-columns:1fr}}
 .acesso{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
@@ -671,7 +677,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function verServicos() {
     var servs = servicosDoAno(), grupos = {};
     servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
-    var h = bannerRascunho() + bannerDesfazer() + bannerSenhas() + (trocaPendente() ? tarefaTroca(true) : "");
+    var h = bannerRascunho() + bannerDesfazer() + bannerSenhas();
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
     });
@@ -851,44 +857,74 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return '<div class="aviso ruim-a">🔐 <b>Saiu gente:</b> ' + l.map(function (s) { return esc((s.icone || "") + " " + s.nome) + (porEmail(s) ? " → tire o e-mail da família/convite" : " → troque a senha") + " (saiu: " + esc(sairam(s.id).join(", ")) + ")"; }).join(" · ") +
       ' <button type="button" class="btn peq" data-aba="acessos">Ver na aba 🔑 Acessos</button></div>';
   }
-  /* 📅 Todo ano em 10/jan: trocar as senhas de todas as contas (elas circulam nos grupos) */
-  function anoTroca() { var h = new Date(); return h.getMonth() === 11 ? h.getFullYear() + 1 : h.getFullYear(); }
-  function trocaPendente() {
-    var h = new Date(), a = anoTroca(), feito = (dados.trocaSenhas || {})[a];
-    return !feito && h >= new Date(a, 0, 3) ? a : 0;   /* aparece a partir de 03/jan */
+  /* ---------- 🔐 Senhas para trocar: uma tarefa por assinatura, que vai acumulando ----------
+     Aparece quando (1) alguém SAI da assinatura, a qualquer momento, ou (2) o grupo do ano novo fecha e todos pagaram.
+     O Farley decide trocar uma agora ou várias juntas. Some ao gravar a senha nova ou apertar ✓ Já troquei. */
+  function anoNovo() { var a = Object.keys(dados.anos).sort(); return a.length > 1 ? a[a.length - 1] : ""; }
+  function todosPagaram(sid, y) {
+    var c = y && dados.anos[y] && dados.anos[y][sid]; if (!c || !c.membros.length) return false;
+    return c.membros.every(function (m) { return m.cobranca === "mensal" ? !!(m.meses || [])[0] : recebido(m) >= m.valor; });
   }
-  function tarefaTroca(abrir) {
-    var a = anoTroca(), feito = (dados.trocaSenhas || {})[a], pend = trocaPendente();
-    var passos = ["Em cada assinatura com senha (não as de convite por e-mail), entre na conta e troque a senha.",
-      "Troque também a senha do e-mail da conta (Outlook), porque os membros pegam os códigos nele.",
-      "Na conta, use “Sair de todos os aparelhos” (Netflix, Disney+, Max…), para quem saiu não continuar logado.",
-      "Aqui na aba 🔑 Acessos, coloque as senhas novas e aperte 💾 Gravar senhas: os links pessoais já mostram as novas.",
-      "Avise no grupo: “Senha nova no seu link pessoal”.",
-      "Volte aqui e aperte ✓ Feito " + a + "."];
-    return '<details class="aviso' + (pend ? " ruim-a" : "") + '"' + (abrir || pend ? " open" : "") + '><summary>📅 <b>Todo 10 de janeiro: trocar as senhas de todas as contas</b>' +
-      (feito ? " · ✓ feito em " + dataHora(feito) : pend ? " · ⚠️ falta fazer em " + a : "") + "</summary>" +
-      "<ol style=\"margin:8px 0 8px 18px;padding:0\">" + passos.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" +
-      '<div class="mini" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn peq" target="_blank" rel="noopener" href="' + linkAgenda() + '">📅 Pôr no Google Agenda (todo ano)</a>' +
-      '<button type="button" class="btn peq" data-ics>📥 Baixar para o calendário do celular (.ics)</button>' +
-      (feito ? "" : '<button type="button" class="btn peq prim" data-trocafeita="' + a + '">✓ Feito ' + a + "</button>") + "</div></details>";
+  function tarefasSenha() {
+    if (!acessos) return [];
+    var y = anoNovo();
+    return dados.servicos.filter(function (s) { return s.ativo !== false && !porEmail(s); }).map(function (s) {
+      var g = acessos.segredos[s.id] || {}, motivos = [], sai = sairam(s.id);
+      if (sai.length) motivos.push("saiu " + sai.join(", "));
+      if (y && todosPagaram(s.id, y) && g.trocadaAno !== y) motivos.push("o grupo de " + y + " fechou e todos pagaram");
+      return motivos.length ? { s: s, motivos: motivos } : null;
+    }).filter(Boolean);
   }
-  function dataICS(a) { return a + "0110"; }
-  function linkAgenda() {
-    var a = new Date().getMonth() === 11 || new Date().getMonth() === 0 && new Date().getDate() <= 10 ? anoTroca() : new Date().getFullYear() + 1;
-    var det = "Trocar a senha de todas as assinaturas e dos e-mails das contas, sair de todos os aparelhos, gravar as senhas novas em " + location.origin + "/assinaturas/#acessos e avisar nos grupos.";
-    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("🔐 Trocar as senhas das assinaturas") +
-      "&dates=" + dataICS(a) + "/" + a + "0111&details=" + encodeURIComponent(det) + "&recur=" + encodeURIComponent("RRULE:FREQ=YEARLY");
+  function passosTroca(s) {
+    return ["Entre na conta" + (s.login ? " " + s.login : "") + (s.site ? " (" + s.site + ")" : "") + " e troque a senha.",
+      "Se quiser, troque também a senha do e-mail da conta (os membros pegam os códigos nele).",
+      "Na conta, use “Sair de todos os aparelhos”, para quem saiu não continuar logado.",
+      "Aqui na aba 🔑 Acessos, coloque a senha nova e aperte 💾 Gravar senhas: a tarefa some e os links já mostram a nova.",
+      "Avise no grupo: “Senha nova no seu link pessoal”."];
   }
-  function baixarICS() {
-    var a = anoTroca(), uid = "troca-senhas-" + Date.now() + "@azulmarinhoinfo.com.br";
-    var t = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azul Marinho//Assinaturas//PT", "BEGIN:VEVENT", "UID:" + uid,
-      "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
-      "DTSTART;VALUE=DATE:" + dataICS(a), "DTEND;VALUE=DATE:" + a + "0111", "RRULE:FREQ=YEARLY",
-      "SUMMARY:🔐 Trocar as senhas das assinaturas",
-      "DESCRIPTION:Trocar a senha de todas as assinaturas e dos e-mails\\, sair de todos os aparelhos\\, gravar as senhas novas na aba Acessos e avisar nos grupos.",
-      "BEGIN:VALARM", "TRIGGER:PT9H", "ACTION:DISPLAY", "DESCRIPTION:Trocar as senhas das assinaturas", "END:VALARM",
-      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-    var el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([t], { type: "text/calendar" })); el.download = "trocar-senhas-assinaturas.ics"; el.click();
+  function bannerSenhas() {
+    var t = tarefasSenha(); if (!t.length) return "";
+    return '<div class="aviso ruim-a">🔐 <b>Senhas para trocar (' + t.length + "):</b> " + t.map(function (x) { return esc((x.s.icone || "") + " " + x.s.nome); }).join(", ") +
+      ' <button type="button" class="btn peq" data-aba="acessos">Ver as tarefas</button></div>';
+  }
+  function painelTarefas() {
+    var t = tarefasSenha();
+    var sairamEmail = dados.servicos.filter(function (s) { return s.ativo !== false && porEmail(s) && sairam(s.id).length; });
+    if (!t.length && !sairamEmail.length) return '<p class="aviso">✓ Nenhuma senha para trocar agora. Quando alguém sair de uma assinatura, ou quando o grupo do ano novo fechar e todos pagarem, a tarefa aparece aqui.</p>';
+    return '<div class="tarefas-s"><h3>🔐 Senhas para trocar (' + t.length + ")</h3>" +
+      (t.length > 1 ? '<div class="mini"><button type="button" class="btn peq" data-icsall>📅 Pôr todas no calendário (iPhone/Apple)</button></div>' : "") +
+      t.map(function (x) {
+        return '<div class="tarefa-s"><b>' + esc((x.s.icone || "") + " " + x.s.nome) + "</b> <small>— " + esc(x.motivos.join(" · ")) + "</small>" +
+          "<details><summary>Como fazer</summary><ol>" + passosTroca(x.s).map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ol></details>" +
+          '<div class="mini"><button type="button" class="btn peq" data-ics="' + x.s.id + '">📅 Calendário (iPhone/Apple)</button>' +
+          '<a class="btn peq" target="_blank" rel="noopener" href="' + linkAgenda([x]) + '">📅 Google Agenda</a>' +
+          '<button type="button" class="btn peq prim" data-jatroquei="' + x.s.id + '">✓ Já troquei</button></div></div>';
+      }).join("") +
+      sairamEmail.map(function (s) { return '<div class="tarefa-s"><b>' + esc((s.icone || "") + " " + s.nome) + "</b> <small>— saiu " + esc(sairam(s.id).join(", ")) + ': tire o e-mail da família/convite</small><div class="mini"><button type="button" class="btn peq prim" data-jatroquei="' + s.id + '">✓ Já tirei</button></div></div>'; }).join("") +
+      "</div>";
+  }
+  /* Calendário: amanhã às 9h (dá para mudar no próprio calendário), com alerta */
+  function amanha9() { var d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); return d; }
+  function fmtICS(d) { return d.getFullYear() + ("0" + (d.getMonth() + 1)).slice(-2) + ("0" + d.getDate()).slice(-2) + "T" + ("0" + d.getHours()).slice(-2) + ("0" + d.getMinutes()).slice(-2) + "00"; }
+  function tituloT(lista) { return "🔐 Trocar senha: " + lista.map(function (x) { return x.s.nome; }).join(", "); }
+  function descT(lista) {
+    return lista.map(function (x) { return x.s.nome + " (" + x.motivos.join("; ") + ")"; }).join(" | ") + ". Passos: " + passosTroca(lista[0].s).slice(1).join(" ") + " Site: " + location.origin + "/assinaturas/#acessos";
+  }
+  function linkAgenda(lista) {
+    var d = amanha9(), f = new Date(d.getTime() + 30 * 60000);
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(tituloT(lista)) + "&dates=" + fmtICS(d) + "/" + fmtICS(f) + "&details=" + encodeURIComponent(descT(lista));
+  }
+  function escICS(t) { return String(t).replace(/\\/g, "\\\\").replace(/[,;]/g, function (c) { return "\\" + c; }); }
+  function baixarICS(lista) {
+    var d = amanha9(), f = new Date(d.getTime() + 30 * 60000);
+    var ev = lista.map(function (x, i) {
+      return ["BEGIN:VEVENT", "UID:senha-" + x.s.id + "-" + Date.now() + "-" + i + "@azulmarinhoinfo.com.br", "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+        "DTSTART:" + fmtICS(d), "DTEND:" + fmtICS(f), "SUMMARY:" + escICS(tituloT([x])), "DESCRIPTION:" + escICS(descT([x])), "URL:" + location.origin + "/assinaturas/#acessos",
+        "BEGIN:VALARM", "TRIGGER:-PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + escICS(tituloT([x])), "END:VALARM", "END:VEVENT"].join("\r\n");
+    });
+    var t = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azul Marinho//Assinaturas//PT", "CALSCALE:GREGORIAN"].concat(ev, ["END:VCALENDAR"]).join("\r\n");
+    var el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([t], { type: "text/calendar" })); el.download = "trocar-senha.ics"; el.click();
+    toast("📅 No iPhone: toque em “Adicionar ao Calendário”. Dá para mudar a data lá.");
   }
   function campoSenha(cls, val, ph) {
     return '<span class="sen"><input type="password" class="' + cls + '" value="' + esc(val || "") + '" placeholder="' + ph + '" autocomplete="off"><button type="button" class="btn peq" data-olho title="Mostrar">👁️</button></span>';
@@ -896,11 +932,11 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function verAcessos() {
     if (!acessos) { carregarAcessos(); return '<p class="dica">Carregando…</p>'; }
     var servs = dados.servicos.filter(function (s) { return s.ativo !== false; });
-    return tarefaTroca(false) + '<p class="aviso">🔐 As senhas ficam <b>só aqui</b>, na sua área trancada. Cada pessoa vê login e senha <b>no link pessoal dela</b>, só das assinaturas em que está e se estiver em dia. Trocou a senha aqui, todo mundo já vê a nova no link.</p>' + bannerSenhas() +
+    return painelTarefas() + '<p class="aviso">🔐 As senhas ficam <b>só aqui</b>, na sua área trancada. Cada pessoa vê login e senha <b>no link pessoal dela</b>, só das assinaturas em que está e se estiver em dia. Trocou a senha aqui, todo mundo já vê a nova no link.</p>' +
       servs.map(function (s) {
         var c = doAno()[s.id], ms = c ? c.membros : [], g = acessos.segredos[s.id] || {}, sai = sairam(s.id);
         return '<div class="acesso" data-sid="' + s.id + '"><h3>' + esc((s.icone || "📺") + " " + s.nome) + "</h3>" +
-          (sai.length ? (porEmail(s) ? '<div class="aviso ruim-a">🔐 <b>Tire do convite</b>: saiu ' + esc(sai.join(", ")) + '. Remova o e-mail da família/assinatura e aperte <button type="button" class="btn peq" data-jatroquei="' + s.id + '">✓ Já tirei</button></div>'
+          (false ? (porEmail(s) ? '<div class="aviso ruim-a">🔐 <b>Tire do convite</b>: saiu ' + esc(sai.join(", ")) + '. Remova o e-mail da família/assinatura e aperte <button type="button" class="btn peq" data-jatroquei="' + s.id + '">✓ Já tirei</button></div>'
             : '<div class="aviso ruim-a">🔐 <b>Troque a senha</b>: saiu ' + esc(sai.join(", ")) + '. Depois grave a senha nova aqui (ou aperte <button type="button" class="btn peq" data-jatroquei="' + s.id + '">✓ Já troquei</button>).</div>') : "") +
           (s.login ? '<div class="lg">Login: <code>' + esc(s.login) + '</code><button type="button" class="btn peq" data-copiar="' + esc(s.login) + '">📋 Copiar</button></div>' : '<div class="dica">Sem login anotado. Clique em ✏️ Editar na aba Assinaturas.</div>') +
           (s.site ? '<div class="lg"><a href="' + esc(s.site) + '" target="_blank" rel="noopener">↗️ Abrir o site</a></div>' : "") +
@@ -955,8 +991,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.ano) { ano = d.ano; desenhar(); return; }
     if ("renovar" in d) { abrirRenova(); return; }
     if (d.gravasenha) { gravarSenhas(d.gravasenha); return; }
-    if ("ics" in d) { baixarICS(); return; }
-    if (d.trocafeita) { dados.trocaSenhas = dados.trocaSenhas || {}; dados.trocaSenhas[d.trocafeita] = Date.now(); salvar("✓ Senhas trocadas em " + d.trocafeita); return; }
+    if (d.ics) { baixarICS(tarefasSenha().filter(function (x) { return x.s.id === d.ics; })); return; }
+    if ("icsall" in d) { baixarICS(tarefasSenha()); return; }
     if (d.link) { abrirLink(d.link); return; }
     if (d.jatroquei) { carregarAcessos({ jaTroquei: d.jatroquei }); toast("✓ Lembrete apagado"); return; }
     if ("olho" in d) { var inp = b.parentNode.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; return; }
@@ -1365,7 +1401,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var lv = Object.keys(vals).map(Number).sort(function (a, b) { return b - a; });
     t += "💵 Valor " + (mensal ? "mensal" : "anual") + ": " + (lv.length > 1 ? lv.map(reais).join(" ou ") + " (conforme o plano de cada um)" : reais(lv[0] || r.padrao)) + "\n\n";
     if (pix.chave) t += "💸 PIX: " + pix.chave + "\n" + (tit ? "👤 Titular: " + tit + "\n" : "") + (inst ? "🏦 Instituição: " + inst + "\n" : "");
-    t += "📝 Na descrição do PIX escreva: (" + s.nome + ")\n";
+    t += "📝 Na descrição do PIX escreva: (" + (/^apple/.test(s.id) ? "iCloud" : s.nome) + ")\n";
     t += "\n" + L + "\n\n📌 REGRAS DO GRUPO\n" + (porEmail(s) ? "• Use só com o seu e-mail; não passe o convite para outra pessoa.\n• Não saia nem convide ninguém pela sua conta.\n" : "• Cada um usa só o próprio perfil.\n• Não troque senha, e-mail nem dados da conta.\n") + "• Não passe o acesso para quem não está no grupo.\n• Pagamento até o vencimento; quem não pagar perde a vaga.\n• Dúvidas e comprovantes: no meu privado.\n";
     t += "\n" + fechamento(s);
     return t;

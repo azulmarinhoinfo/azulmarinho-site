@@ -17,6 +17,7 @@ import { lerAcessos, gravarAcessos, limparSegredo, novoCodigo, codigoDe, chaveNo
 import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina } from "../../lib/contatos.js";
 
 /* Quem está em cada assinatura agora (ano atual + próximo): para o lembrete de trocar a senha */
+function ultimoAno(d) { var a = Object.keys((d && d.anos) || {}).sort(); return a[a.length - 1] || ""; }
 function membrosAgora(d) {
     var r = {}, y = new Date().getFullYear();
     if (!d) return r;
@@ -71,7 +72,10 @@ export async function onRequest(context) {
         var mudouAc = false, agora = membrosAgora(dados);
         Object.keys(agora).forEach(function (sid) {
             var g = ac.segredos[sid] = ac.segredos[sid] || {};
-            if (acao === "senhas" && sid === String(corpo.sid) || corpo.jaTroquei === sid || !Array.isArray(g.membros)) { g.membros = agora[sid]; mudouAc = true; return; }
+            var trocou = acao === "senhas" && sid === String(corpo.sid) || corpo.jaTroquei === sid;
+            /* trocadaAno: o ano (o mais novo da lista) em que a senha foi trocada; tira a tarefa "grupo fechou e todos pagaram" */
+            if (trocou) g.trocadaAno = ultimoAno(dados);
+            if (trocou || !Array.isArray(g.membros)) { g.membros = agora[sid]; mudouAc = true; return; }
             /* Quem ENTROU passa a contar (colocar não pede troca de senha); quem SAIU fica na lista até trocar a senha */
             agora[sid].forEach(function (k) { if (g.membros.indexOf(k) < 0) { g.membros.push(k); mudouAc = true; } });
         });
