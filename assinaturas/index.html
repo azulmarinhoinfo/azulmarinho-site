@@ -178,6 +178,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .sug .btn{margin-top:6px}
 .rv{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .rv.off{opacity:.5}
+.rv.feito{background:var(--brand-soft);opacity:.85;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 12px}
+.rv.feito .t{font-size:15px}
+.feitos-t{font-size:14px;color:var(--muted);margin:14px 0 6px}
+.pend-t{font-size:14px;margin:0 0 8px}
 .rv .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:16px}
 .rv .t input{width:22px;height:22px}
 .rv .t small{font-weight:500;color:var(--muted)}
@@ -1392,7 +1396,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         /* NUNCA troca o valor que o Farley digitou: só anota quantos e-mails */
         r.pessoas.forEach(function (p) { var mb = cb && cb.membros.find(function (m) { return m.nome === p.nome; }); p.qtd = mb ? qtdDe(mb, cb, r.s) : 1; });
       }
-      r.mexido = true;
+      r.mexido = true; r.pronto = !!g.pronto;
       r.novidades = g.novidades || ""; r.grupoAvisado = !!g.grupoAvisado; r.msgGrupo = g.msgGrupo || ""; r.msgInd = g.msgInd || "";
     });
     aviso2 = { prazo: (ras && ras.prazo) || baseAno + "-12-15", renovaEm: (ras && ras.renovaEm) || novoAno + "-01-10" };
@@ -1428,7 +1432,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var servs = {};
     Object.keys(renova).forEach(function (id) {
       var r = renova[id];
-      servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas, novidades: r.novidades || "", grupoAvisado: !!r.grupoAvisado, msgGrupo: r.msgGrupo || "", msgInd: r.msgInd || "" };
+      servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas, pronto: !!r.pronto, novidades: r.novidades || "", grupoAvisado: !!r.grupoAvisado, msgGrupo: r.msgGrupo || "", msgInd: r.msgInd || "" };
     });
     return { base: baseAno, em: Date.now(), servs: servs, prazo: aviso2.prazo, renovaEm: aviso2.renovaEm };
   }
@@ -1475,7 +1479,20 @@ dialog h3{margin:0 0 12px;font-size:20px}
     passoAtual = 1;
     $("r-explica").innerHTML = barraPassos() + "<b>Passo 1 de 3.</b> Para cada assinatura: o custo de " + novoAno + " (já veio com a pesquisa de preços), quantas pessoas vão dividir e quanto cada uma paga. Desmarque o que não vai renovar.";
     var ids = Object.keys(renova);
-    $("r-linhas").innerHTML = ids.length ? ids.map(function (id) {
+    var pend1 = ids.filter(function (id) { return !renova[id].pronto; }), feitos1 = ids.filter(function (id) { return renova[id].pronto; });
+    $("r-linhas").innerHTML = ids.length ? '<p class="pend-t">' + (pend1.length ? "⏳ <b>Faltam " + pend1.length + "</b> de " + ids.length + ". Quando terminar uma, aperte <b>✓ Pronto</b> e ela desce para ✓ Já definidas." : "✓ <b>Todas definidas.</b> Pode ir para o próximo passo.") + "</p>" +
+      pend1.map(cartaoValores).join("") +
+      (feitos1.length ? '<h4 class="feitos-t">✓ Já definidas (' + feitos1.length + ")</h4>" + feitos1.map(function (id) {
+        var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
+        return '<div class="rv feito" data-sid="' + id + '"><div class="t">✓ ' + esc((s.icone || "") + " " + s.nome) + " <small>" +
+          (r.incluir ? reais(r.custo) + " no ano · " + r.n + (porLicenca(s) ? " e-mails" : " pessoas") + " · " + reais(r.padrao) + (mensal ? "/mês" : "/ano") + (porLicenca(s) ? " por e-mail" : " cada") : "não vai renovar") +
+          '</small></div><button type="button" class="btn peq" data-editar1="' + id + '">✏️ Editar</button></div>';
+      }).join("") : "") : '<p class="vazio">Nenhuma assinatura ativa para renovar.</p>';
+    $("r-linhas").querySelectorAll(".rv:not(.feito)").forEach(atualizaRv);
+    $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: avisar os grupos →";
+    $("r-copiar-l").hidden = true;
+  }
+  function cartaoValores(id) {
       var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
       return '<div class="rv' + (r.incluir ? "" : " off") + '" data-sid="' + id + '"><label class="t"><input type="checkbox" data-r="incluir"' + (r.incluir ? " checked" : "") + "> " + esc((s.icone || "") + " " + s.nome) +
         " <small>" + (mensal ? "mensal" : "anual") + " · em " + baseAno + ": custo " + reais(r.custoAntes) + ", " + (r.antigo ? reais(r.antigo) + (mensal ? "/mês" : "/ano") + (porLicenca(s) ? " por e-mail" : " cada") : "") + "</small></label>" +
@@ -1487,13 +1504,17 @@ dialog h3{margin:0 0 12px;font-size:20px}
         "</div>" +
         '<div class="conta"></div>' +
         (precoDe(s) ? '<details class="sug"><summary>💡 Ver a pesquisa de preços</summary>' + caixaSug(s, true) + "</details>" : "") +
-        '<div class="mini"><button type="button" class="btn peq" data-reset="1">↺ Voltar ao padrão</button></div>' +
+        '<div class="mini"><button type="button" class="btn peq prim" data-pronto1="' + id + '">✓ Pronto</button> <button type="button" class="btn peq" data-reset="1">↺ Voltar ao padrão</button></div>' +
         "</div>";
-    }).join("") : '<p class="vazio">Nenhuma assinatura ativa para renovar.</p>';
-    $("r-linhas").querySelectorAll(".rv").forEach(atualizaRv);
-    $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: avisar os grupos →";
-    $("r-copiar-l").hidden = true;
   }
+  /* ✓ Pronto / ✏️ Editar no passo Valores: o que já foi definido desce e fica recolhido */
+  $("r-linhas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pronto1],[data-editar1]"); if (!b || passoAtual !== 1) return;
+    var id = b.dataset.pronto1 || b.dataset.editar1, r = renova[id]; if (!r) return;
+    r.pronto = !!b.dataset.pronto1; guardar();
+    var y = $("d-renova").scrollTop; passo1(); $("d-renova").scrollTop = y;
+    if (!r.pronto) { var el = $("r-linhas").querySelector('.rv[data-sid="' + id + '"]'); if (el) el.scrollIntoView({ block: "center" }); }
+  });
   function atualizaRv(div) {
     var r = renova[div.dataset.sid], mensal = r.s.cobranca === "mensal";
     div.classList.toggle("off", !r.incluir);
@@ -1656,8 +1677,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
     g.fillText(nome, 320, 450); g.font = "bold 72px system-ui,sans-serif"; g.fillText(novoAno, 320, 540);
     return c;
   }
+  /* Grupo já avisado (mensagem no grupo + todo mundo avisado): fica recolhido embaixo, com ✏️ Editar */
+  var abertoAv = {};
+  function avisoFeito(r) { return (semGrupo(r.s) || r.grupoAvisado) && r.pessoas.every(function (p) { return p.avisado; }); }
   function cartaoAviso(id) {
     var r = renova[id], s = r.s, ps = r.pessoas, av = ps.filter(function (p) { return p.avisado; }).length;
+    if (avisoFeito(r) && !abertoAv[id]) return '<div class="rv av feito" data-sid="' + id + '"><div class="t">✓ ' + esc((s.icone || "") + " " + s.nome) + " <small>" + (semGrupo(s) ? "" : "grupo ✓ · ") + av + " de " + ps.length + ' avisados</small></div><button type="button" class="btn peq" data-editar2="' + id + '">✏️ Editar</button><div class="seq" hidden></div></div>';
     return '<div class="rv av" data-sid="' + id + '">' +
       '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + av + " de " + ps.length + " avisados" + (r.grupoAvisado ? " · grupo ✓" : "") + "</small></div>" +
       '<label class="cx">Recado extra (opcional, uma linha cada; entra na mensagem do grupo)<textarea data-nov rows="2" placeholder="Ex.: o plano agora é 4K">' + esc(r.novidades || "") + "</textarea></label>" +
@@ -1690,6 +1715,17 @@ dialog h3{margin:0 0 12px;font-size:20px}
         "</div></div></details>" + (semGrupo(s) ? "</div>" : "") +
       "</div>";
   }
+  function listaAvisos(ids) {
+    var pend = ids.filter(function (id) { return !avisoFeito(renova[id]) || abertoAv[id]; }), feitos = ids.filter(function (id) { return avisoFeito(renova[id]) && !abertoAv[id]; });
+    return '<p class="pend-t">' + (pend.length ? "⏳ <b>Faltam avisar " + pend.length + "</b> de " + ids.length + ". Quando o grupo e todas as pessoas estiverem ✓, a assinatura desce para ✓ Já avisados." : "✓ <b>Todos os grupos avisados.</b> Pode ir para quem continua.") + "</p>" +
+      pend.map(cartaoAviso).join("") + (feitos.length ? '<h4 class="feitos-t">✓ Já avisados (' + feitos.length + ")</h4>" + feitos.map(cartaoAviso).join("") : "");
+  }
+  $("r-linhas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-editar2]"); if (!b) return;
+    abertoAv[b.dataset.editar2] = true;
+    var y = $("d-renova").scrollTop; passoAvisar(); $("d-renova").scrollTop = y;
+    var el = $("r-linhas").querySelector('.av[data-sid="' + b.dataset.editar2 + '"]'); if (el) el.scrollIntoView({ block: "center" });
+  });
   function passoAvisar() {
     passoAtual = 2;
     $("r-explica").innerHTML = barraPassos() + "<b>Passo 2 de 3.</b> Antes de marcar quem continua, avise cada grupo: mensagem no grupo, mensagem para cada pessoa e, se quiser, renove o título, a descrição e a foto do grupo. Tudo fica salvo.";
@@ -1700,7 +1736,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<label>Responder até<input type="date" id="av-prazo" value="' + aviso2.prazo + '"></label>' +
       '<label>Renova a partir de<input type="date" id="av-renova" value="' + aviso2.renovaEm + '"></label></div></div>' +
       (ids.length ? '<div id="av-grupos">' + painelGruposAv() + "</div>" + campoBuscaAv() + '<div id="av-pessoa"></div>' : "") +
-      (ids.length ? ids.map(cartaoAviso).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>');
+      (ids.length ? listaAvisos(ids) : '<p class="vazio">Nenhuma assinatura marcada.</p>');
     $("r-linhas").querySelectorAll(".av").forEach(function (d) { desenhaFoto(d); });
     if (buscaAv) aplicaBuscaAv();
     $("r-voltar").hidden = false; $("r-criar").textContent = "Próximo: quem continua →";
@@ -1778,6 +1814,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   }
   function filtraCartaoAv(div) {
     var q = semAcento(buscaAv).trim(), r = renova[div.dataset.sid], algum = false;
+    if (div.classList.contains("feito")) { div.hidden = !!q && !r.pessoas.some(function (p) { return bateAv(q, p); }); return; }   /* recolhido: aparece se a pessoa está nele */
     div.querySelectorAll(".avl li[data-i]").forEach(function (li) {
       var ok = !q || bateAv(q, r.pessoas[Number(li.dataset.i)]);
       li.hidden = !ok; if (ok) algum = true;
@@ -1870,7 +1907,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (e.target.value) aviso2[e.target.id === "av-prazo" ? "prazo" : "renovaEm"] = e.target.value;
       guardar();
       $("r-linhas").querySelectorAll(".av").forEach(function (d) {
-        var r = renova[d.dataset.sid];
+        var r = renova[d.dataset.sid]; if (!d.querySelector("[data-mg]")) return;
         if (!r.msgGrupo) d.querySelector("[data-mg]").value = textoGrupoAuto(r);
         if (!r.msgInd) d.querySelector("[data-mi]").value = textoIndAuto(r);
         d.querySelector(".g-desc").value = descricaoGrupo(r);
@@ -1975,6 +2012,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var un2 = p.cobranca === "mensal" ? " por mês" : " por ano", q = porLicenca(r.s) ? p.qtd || 1 : 1;
     return q > 1 ? textoQtd(q) + " (" + reais(r2(p.valor / q)) + " cada) = *total " + reais(p.valor) + un2 + "*" : reais(p.valor) + un2;
   }
+  function pendDe(g) { return g.itens.filter(function (x) { return x.p.fica && !x.p.confirmado; }); }
   function ficamDe(g) { return g.itens.filter(function (x) { return x.p.fica; }); }
   function msgTodas(g) {
     var fi = ficamDe(g); if (!fi.length) return "";
@@ -2012,7 +2050,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<div class="mini"><a class="btn prim" data-pzap="' + esc(g.k) + '" data-seqenv="1" target="whats-ass" rel="noopener" href="#">📲 Abrir mensagem de ' + esc(primeiroNome(g.nome)) + '</a> <button type="button" class="btn peq" data-ppular="' + esc(g.k) + '">Pular</button> <button type="button" class="btn peq" data-pseqfim>Parar</button></div>';
   }
   function cartaoPP(g) {
-    if (!ficamDe(g).length) return "";   /* saiu de tudo: some da tela (fica em ❌ Saíram) */
+    if (!pendDe(g).length) return "";   /* nada pendente: some da tela (fica em ✓ Confirmaram / ❌ Saíram) */
     var ficam = g.itens.filter(function (x) { return x.p.fica; }).length;
     var ja = {}; g.itens.forEach(function (x) { ja[x.sid] = 1; });
     var outras = Object.keys(renova).filter(function (sid) { return renova[sid].incluir && !ja[sid]; });
@@ -2023,7 +2061,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       (ficamDe(g).length ? '<span style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="btn peq' + (avisadoTodas(g) ? "" : " prim") + '" data-pzap="' + esc(g.k) + '" target="whats-ass" rel="noopener" href="#">📲 ' +
         (ficamDe(g).some(function (x) { return !x.p.confirmado; }) ? "Perguntar se continua" : "Mandar resumo") + " (" + ficamDe(g).length + ")</a>" + (avisadoTodas(g) ? ' <span class="tag t-ok">✓ mensagem enviada</span>' : "") + "</span>" : "") +
       "</div>" +
-      ficamDe(g).map(linhaPP).join("") +
+      pendDe(g).map(linhaPP).join("") +
       (outras.length ? '<div class="mais">➕ Pôr ' + esc(g.nome.split(/[\s(]/)[0]) + ' também em <select data-pmais="1"><option value="">escolha…</option>' +
         outras.map(function (sid) { var s = renova[sid].s; return '<option value="' + sid + '">' + esc((s.icone || "") + " " + s.nome) + "</option>"; }).join("") + "</select></div>" : "") +
       "</div>";
@@ -2032,22 +2070,29 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return '<details class="sug" style="margin:0 0 10px"><summary>📊 Quantos ficam em cada assinatura</summary><div class="conta" style="margin:6px 0 0">' + Object.keys(renova).filter(function (sid) { return renova[sid].incluir && renova[sid].pessoas; }).map(function (sid) {
       var r = renova[sid], f = r.pessoas.filter(function (p) { return p.fica; }), rec = 0;
       f.forEach(function (p) { rec += anoDe(p); });
-      return esc((r.s.icone || "") + " " + r.s.nome) + ": <b>" + f.length + " de " + r.n + "</b>" + (f.length > r.n ? ' <b class="ruim">⚠️ passou</b>' : f.length < r.n ? " (" + (r.n - f.length) + " vaga" + (r.n - f.length > 1 ? "s" : "") + ")" : "") + " · recebe " + reais(rec) + " de " + reais(r.custo);
+      var nc = f.filter(function (p) { return !p.confirmado; }).length, np = f.filter(function (p) { return !p.pago; }).length;
+      return esc((r.s.icone || "") + " " + r.s.nome) + ": <b>" + f.length + " de " + r.n + "</b>" + (f.length > r.n ? ' <b class="ruim">⚠️ passou</b>' : f.length < r.n ? " (" + (r.n - f.length) + " vaga" + (r.n - f.length > 1 ? "s" : "") + ")" : "") + " · recebe " + reais(rec) + " de " + reais(r.custo) +
+        "<br><small style=\"margin-left:22px\">" + (nc ? "⏳ " + nc + " não confirm" + (nc > 1 ? "aram" : "ou") : "✓ todos confirmaram") + " · " + (np ? "💰 " + np + " não paga" + (np > 1 ? "ram" : "ou") : "💰 todos pagaram") + "</small>";
     }).join("<br>") + "</div></details>";
   }
   /* 🟢 Vagas disponíveis: só aparece a assinatura que ficou com MENOS pessoas do que as vagas deste ano
      (quem tem gente a mais não aparece). Embaixo, ❌ Saíram: quem não continua, com ↩️ para desfazer. */
   function painelVagas() {
-    var vagas = [], sairam = [];
+    var vagas = [], sairam = [], confs = [], pend = 0;
     Object.keys(renova).forEach(function (sid) {
       var r = renova[sid]; if (!r.incluir || !r.pessoas) return;
       var f = r.pessoas.filter(function (p) { return p.fica; }).length;
       if (r.n && f < r.n) vagas.push({ r: r, livre: r.n - f, f: f });
-      r.pessoas.forEach(function (p, i) { if (!p.fica) sairam.push({ sid: sid, i: i, p: p, r: r }); });
+      r.pessoas.forEach(function (p, i) { var x = { sid: sid, i: i, p: p, r: r }; if (!p.fica) sairam.push(x); else if (p.confirmado) confs.push(x); else pend++; });
     });
-    var h = '<div class="conta" style="background:#e3f4e6"><b>🟢 Vagas disponíveis em ' + esc(novoAno) + "</b><br>" +
+    var h = '<p class="pend-t">' + (pend ? "⏳ <b>Faltam responder: " + pend + "</b> · ✓ confirmaram: " + confs.length + " · ❌ saíram: " + sairam.length : "✓ <b>Todo mundo respondeu.</b> ✓ " + confs.length + " confirmaram · ❌ " + sairam.length + " saíram") + "</p>" +
+      '<div class="conta" style="background:#e3f4e6"><b>🟢 Vagas disponíveis em ' + esc(novoAno) + "</b><br>" +
       (vagas.length ? vagas.map(function (v) { return esc((v.r.s.icone || "") + " " + v.r.s.nome) + ": <b>" + v.livre + " vaga" + (v.livre > 1 ? "s" : "") + "</b> <small>(" + v.f + " de " + v.r.n + ")</small>"; }).join("<br>")
         : '<span class="dica">Nenhuma vaga sobrando por enquanto.</span>') + "</div>";
+    confs.sort(function (a, b) { return (a.p.pago ? 1 : 0) - (b.p.pago ? 1 : 0); });
+    var npg = confs.filter(function (x) { return !x.p.pago; }).length;
+    if (confs.length) h += '<details class="sug" style="margin:0 0 6px"><summary>✓ Confirmaram (' + confs.length + ")" + (npg ? " · 💰 " + npg + " falta" + (npg > 1 ? "m" : "") + " pagar" : " · 💰 todos pagaram") + "</summary>" +
+      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="chip' + (x.p.pago ? " sim" : "") + '" data-rpago="' + x.sid + "|" + x.i + '">' + (x.p.pago ? "💰 ✓ Pagou" : "💰 Pagou?") + '</button> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
     if (sairam.length) h += '<details class="sug" style="margin:0 0 10px"><summary>❌ Saíram (' + sairam.length + ")</summary>" +
       sairam.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + (x.p.desistiu ? " · desistiu" : "") + '</small> <button type="button" class="btn peq" data-volta="' + x.sid + "|" + x.i + '">↩️ Continua</button></div>'; }).join("") + "</details>";
     return h;
@@ -2059,11 +2104,18 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (ab && el.querySelector("details")) el.querySelector("details").open = true;
   }
   $("r-linhas").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-volta]"); if (!b) return;
-    var a = b.dataset.volta.split("|"), r = renova[a[0]], p = r && r.pessoas[Number(a[1])]; if (!p) return;
-    p.fica = true; p.desistiu = false;
+    var g = e.target.closest("[data-rpago]"); if (!g) return;
+    var k = g.dataset.rpago.split("|"), r = renova[k[0]], p = r && r.pessoas[Number(k[1])]; if (!p) return;
+    p.pago = !p.pago; guardar(); refazVagas();
+    var rs = $("pp-resumo"); if (rs) novoResumo();
+    toast(p.pago ? "💰 " + p.nome + " pagou " + r.s.nome : "Desmarcado");
+  });
+  $("r-linhas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-volta],[data-editc]"); if (!b) return;
+    var a = (b.dataset.volta || b.dataset.editc).split("|"), r = renova[a[0]], p = r && r.pessoas[Number(a[1])]; if (!p) return;
+    p.fica = true; p.desistiu = false; p.confirmado = false;
     var y = $("d-renova").scrollTop; passo2(); $("d-renova").scrollTop = y;
-    guardar(); toast("↩️ " + p.nome + " volta para " + r.s.nome);
+    guardar(); toast(b.dataset.editc ? "✏️ " + p.nome + " voltou para a lista (" + r.s.nome + ")" : "↩️ " + p.nome + " volta para " + r.s.nome);
   });
   function desenhaPorPessoa() {
     var gs = gruposPessoas(), op = Object.keys(renova).filter(function (sid) { return renova[sid].incluir; });
@@ -2190,7 +2242,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var un = s.cobranca === "mensal" ? "/mês" : "/ano";
     div.innerHTML = '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + ficam.length + " de " + r.n + " pessoas · " + conf + " confirmaram · padrão " + reais(r.padrao) + un + "</small></div>" +
       '<ul class="membros" style="border:0;margin-top:6px">' + r.pessoas.map(function (p, i) {
-        if (!p.fica) return "";   /* quem não continua some daqui (fica em ❌ Saíram, no painel de vagas) */
+        if (!p.fica || p.confirmado) return "";   /* resolvido some daqui (fica em ✓ Confirmaram / ❌ Saíram, no painel do alto) */
         return '<li class="membro" data-i="' + i + '" style="padding:8px 0' + (p.fica ? "" : ";opacity:.5") + '"><div class="nome">' + (p.novo ? "🆕 " : "") + esc(p.nome) +
           "<small>" + (p.fica ? "" : (p.desistiu ? "❌ desistiu · vaga livre em " : "❌ sai em ") + novoAno + " · ") + (p.diferente && !p.novo ? "pagava " + reais(p.valorAntes) + (p.cobranca === "mensal" ? "/mês" : "/ano") + " (diferente do padrão)" : "") + "</small></div>" +
           '<div class="valor"><button type="button" class="btn peq' + (p.fica ? "" : " prim") + '" data-tira="' + i + '">' + (p.novo ? "🗑️ Tirar" : p.fica ? "❌ Sai" : "↩️ Continua") + "</button></div>" +
@@ -2276,7 +2328,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
       novo[id] = { custo: r.custo, membros: r.pessoas.filter(function (p) { return p.fica && p.nome; }).map(function (p) {
         var n = { id: novoId("m"), nome: p.nome, cobranca: p.cobranca, valor: p.valor, confirmado: !!p.confirmado, email: p.email || "", obs: p.novo ? "Novo em " + novoAno : "" };
         if (porLicenca(r.s) && p.qtd > 0) n.emails = p.qtd;
-        if (p.cobranca === "mensal") { n.meses = [false, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; } else n.recebido = 0;
+        if (p.cobranca === "mensal") { n.meses = [!!p.pago, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; }
+        else { n.recebido = p.pago ? p.valor : 0; if (p.pago) n.pagoEm = Date.now(); }   /* 💰 marcado na renovação: já entra pago (mensal: 1º mês) */
         if (p.tel) porPessoa(p.nome, p.tel);
         return n;
       }) };
