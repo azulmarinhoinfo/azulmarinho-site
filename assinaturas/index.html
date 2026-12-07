@@ -515,7 +515,6 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
-      carregarAcessos();
     } catch (e) { $("carregando").textContent = "⚠️ " + e.message + " Atualize a página."; }
   }
   function usar(d) {
@@ -524,6 +523,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!ano || !dados.anos[ano]) ano = anos.length ? (anos.indexOf(anoAtual()) >= 0 && !dados.anos[String(Number(anoAtual()) + 1)] ? anoAtual() : anos[anos.length - 1]) : anoAtual();
     $("importar").hidden = true; $("tudo").hidden = false;
     desenhar();
+    if (!acessos) carregarAcessos();
   }
   var erroSalvar = "";
   async function salvar(ok) {
@@ -894,6 +894,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var falta = l.filter(function (x) { return !x.ok; }).length;
     return '<details class="pend-q"' + (falta ? " open" : "") + '><summary>📋 <b>Pendências</b> ' + (falta ? "(" + falta + ")" : "✓ tudo em dia") + "</summary><ul>" + l.map(function (x) {
       return '<li class="' + (x.ok ? "ok" : "") + '"><span>' + (x.ok ? "✅ " : "⬜ ") + esc(x.t) + "</span>" +
+        (x.cal && x.ok ? '<button type="button" class="btn peq" data-caldesfaz="' + x.cal + '">↺ Desfazer</button>' : "") +
         (!x.ok && x.ir === "acessos" ? '<button type="button" class="btn peq" data-aba="acessos">Abrir</button>' : "") +
         (!x.ok && x.ir === "renova" ? '<button type="button" class="btn peq" data-renovar>Abrir</button>' : "") +
         (x.cal && !x.ok ? '<span class="bts"><button type="button" class="btn peq" data-icsano="' + x.cal + '">📅 iPhone/Apple</button><a class="btn peq" target="_blank" rel="noopener" href="' + agendaAno(x.cal) + '">📅 Google</a><button type="button" class="btn peq prim" data-calok="' + x.cal + '">✓ Já pus</button></span>' : "") +
@@ -952,7 +953,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function painelTarefas() {
     var t = tarefasSenha();
     var sairamEmail = dados.servicos.filter(function (s) { return s.ativo !== false && porEmail(s) && sairam(s.id).length; });
-    if (!t.length && !sairamEmail.length) return '<p class="aviso">✓ Nenhuma senha para trocar agora. Quando alguém sair de uma assinatura, ou quando o grupo do ano novo fechar e todos pagarem, a tarefa aparece aqui.</p>';
+    var recentes = dados.servicos.filter(function (s) { var g = acessos.segredos[s.id]; return g && g.antes && Date.now() - g.antes.em < 7 * 864e5; });
+    var desf = recentes.length ? '<p class="dica">Marcou sem querer? ' + recentes.map(function (s) { return esc(s.nome) + ' <button type="button" class="btn peq" data-desfazertroca="' + s.id + '">↺ Desfazer “Já troquei”</button>'; }).join(" ") + "</p>" : "";
+    if (!t.length && !sairamEmail.length) return desf + '<p class="aviso">✓ Nenhuma senha para trocar agora. Quando alguém sair de uma assinatura, ou quando o grupo do ano novo fechar e todos pagarem, a tarefa aparece aqui.</p>';
     return '<div class="tarefas-s"><h3>🔐 Senhas para trocar (' + t.length + ")</h3>" +
       (t.length > 1 ? '<div class="mini"><button type="button" class="btn peq" data-icsall>📅 Pôr todas no calendário (iPhone/Apple)</button></div>' : "") +
       t.map(function (x) {
@@ -962,7 +965,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
           '<a class="btn peq" target="_blank" rel="noopener" href="' + linkAgenda([x]) + '">📅 Google Agenda</a>' +
           '<button type="button" class="btn peq prim" data-jatroquei="' + x.s.id + '">✓ Já troquei</button></div></div>';
       }).join("") +
-      sairamEmail.map(function (s) { return '<div class="tarefa-s"><b>' + esc((s.icone || "") + " " + s.nome) + "</b> <small>— saiu " + esc(sairam(s.id).join(", ")) + ': tire o e-mail da família/convite</small><div class="mini"><button type="button" class="btn peq prim" data-jatroquei="' + s.id + '">✓ Já tirei</button></div></div>'; }).join("") +
+      desf + sairamEmail.map(function (s) { return '<div class="tarefa-s"><b>' + esc((s.icone || "") + " " + s.nome) + "</b> <small>— saiu " + esc(sairam(s.id).join(", ")) + ': tire o e-mail da família/convite</small><div class="mini"><button type="button" class="btn peq prim" data-jatroquei="' + s.id + '">✓ Já tirei</button></div></div>'; }).join("") +
       "</div>";
   }
   /* Calendário: amanhã às 9h (dá para mudar no próprio calendário), com alerta */
@@ -1056,6 +1059,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.ics) { baixarICS(tarefasSenha().filter(function (x) { return x.s.id === d.ics; })); return; }
     if ("icsall" in d) { baixarICS(tarefasSenha()); return; }
     if (d.icsano) { icsAno(d.icsano); return; }
+    if (d.caldesfaz) { if (dados.trocaSenhas) delete dados.trocaSenhas[d.caldesfaz]; salvar("↺ Desfeito"); return; }
+    if (d.desfazertroca) { carregarAcessos({ desfazerTroca: d.desfazertroca }); toast("↺ A tarefa voltou"); return; }
     if (d.calok) { dados.trocaSenhas = dados.trocaSenhas || {}; dados.trocaSenhas[d.calok] = Date.now(); salvar("✓ Anotado: está no calendário"); return; }
     if (d.link) { abrirLink(d.link); return; }
     if (d.jatroquei) { carregarAcessos({ jaTroquei: d.jatroquei }); toast("✓ Lembrete apagado"); return; }

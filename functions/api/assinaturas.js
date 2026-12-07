@@ -68,12 +68,18 @@ export async function onRequest(context) {
             }
             return json({ ok: true, codigo: cod });
         }
+        /* ↺ Desfazer o "✓ Já troquei" (apertou sem querer) */
+        if (acao === "acessos" && corpo.desfazerTroca) {
+            var gd = ac.segredos[String(corpo.desfazerTroca)];
+            if (gd && gd.antes) { gd.membros = gd.antes.membros; gd.trocadaAno = gd.antes.trocadaAno; delete gd.antes; await gravarAcessos(env, ac); }
+        }
         /* Lembrete de trocar a senha: guarda quem estava na assinatura quando a senha foi gravada (ou a 1ª vez que abriu) */
         var mudouAc = false, agora = membrosAgora(dados);
         Object.keys(agora).forEach(function (sid) {
             var g = ac.segredos[sid] = ac.segredos[sid] || {};
             var trocou = acao === "senhas" && sid === String(corpo.sid) || corpo.jaTroquei === sid;
             /* trocadaAno: o ano (o mais novo da lista) em que a senha foi trocada; tira a tarefa "grupo fechou e todos pagaram" */
+            if (trocou && corpo.jaTroquei === sid) g.antes = { membros: (g.membros || []).slice(), trocadaAno: g.trocadaAno || "", em: Date.now() };   /* para ↺ Desfazer */
             if (trocou) g.trocadaAno = ultimoAno(dados);
             if (trocou || !Array.isArray(g.membros)) { g.membros = agora[sid]; mudouAc = true; return; }
             /* Quem ENTROU passa a contar (colocar não pede troca de senha); quem SAIU fica na lista até trocar a senha */
