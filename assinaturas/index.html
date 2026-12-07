@@ -1724,7 +1724,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
   }
   /* Grupo já avisado (mensagem no grupo + todo mundo avisado): fica recolhido embaixo, com ✏️ Editar */
   var abertoAv = {};
-  function avisoFeito(r) { return (semGrupo(r.s) || r.grupoAvisado) && r.pessoas.every(function (p) { return p.avisado; }); }
+  /* Quem já está marcado ❌ Sai não precisa de aviso: não segura a assinatura em "Faltam avisar" */
+  function avisoFeito(r) { return (semGrupo(r.s) || r.grupoAvisado) && r.pessoas.every(function (p) { return p.avisado || p.fica === false; }); }
   function cartaoAviso(id) {
     var r = renova[id], s = r.s, ps = r.pessoas, av = ps.filter(function (p) { return p.avisado; }).length;
     if (avisoFeito(r) && !abertoAv[id]) return '<div class="rv av feito" data-sid="' + id + '"><div class="t">✓ ' + esc((s.icone || "") + " " + s.nome) + " <small>" + (semGrupo(s) ? "" : "grupo ✓ · ") + av + " de " + ps.length + ' avisados</small></div><button type="button" class="btn peq" data-editar2="' + id + '">✏️ Editar</button><div class="seq" hidden></div></div>';
@@ -1904,7 +1905,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       refazPainelAv();
     }, 300);
   });
-  function proximoSeq(r) { return r.pessoas.findIndex(function (p) { return !p.avisado; }); }
+  function proximoSeq(r) { return r.pessoas.findIndex(function (p) { return !p.avisado && p.fica !== false; }); }
   function mostraSeq(div) {
     var r = renova[div.dataset.sid], box = div.querySelector(".seq"), i = proximoSeq(r);
     box.hidden = false;
