@@ -161,7 +161,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 @media (max-width:560px){.rv .g{grid-template-columns:1fr 1fr}}
 .vis{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .vis.passos{margin:0 0 8px}
-.av textarea,.av input.g-tit{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.av textarea,.av input.g-tit,.av input.g-senha{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .av .cx{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:8px}
 .av .mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .av a.btn{text-decoration:none}
@@ -1182,12 +1182,30 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, reais(p.valor) + (p.cobranca === "mensal" ? " por mês" : " por ano") + antes);
   }
   function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
+  /* Descrição do grupo no modelo que o Farley já usa (acesso, pagamento, Pix), mais regras.
+     A senha NÃO fica salva em lugar nenhum: é digitada na hora só para montar o texto. */
+  var senhaDesc = {};
+  function fechamento(s) {
+    var id = s.id;
+    if (/^premiere|^sky|esporte|futebol/.test(id)) return "⚽🔥 Bons jogos e boa torcida a todos!";
+    if (/^office|^microsoft/.test(id)) return "💼 Bom trabalho a todos!";
+    if (/^youtube|^apple|^spotify|^deezer/.test(id)) return "🎧✨ Bom proveito a todos!";
+    return "🎬🍿 Bom entretenimento a todos! ✨";
+  }
   function descricaoGrupo(r) {
-    var s = r.s, t = (s.icone ? s.icone + " " : "") + "Grupo da assinatura " + s.nome + " " + novoAno + (s.plano ? " (" + s.plano + ")" : "") + ".\n\n";
-    t += "📅 Renova a partir de " + diaMes(aviso2.renovaEm) + " de " + novoAno + ".\n";
-    t += "💰 Valor: " + reais(r.padrao) + un(r) + " por pessoa" + (s.cobranca === "mensal" ? ", pago todo mês" : ", pago uma vez no ano") + ".\n";
-    if (dados.pix && dados.pix.chave) t += "🔑 Pix: " + dados.pix.chave + (dados.pix.nome ? " (" + dados.pix.nome + ")" : "") + "\n";
-    t += "\n📌 Regras:\n• Cada um usa só o próprio perfil/acesso.\n• Não troque senha nem dados da conta.\n• Quem não pagar até a data combinada perde a vaga.\n• Dúvidas: fale comigo no privado.";
+    var s = r.s, ic = s.icone || "📺", mensal = s.cobranca === "mensal", L = "──────────────────";
+    var pix = dados.pix || {}, tit = String(pix.nome || ""), inst = "";
+    if (tit.indexOf(" - ") > 0) { inst = tit.split(" - ").slice(1).join(" - ").trim(); tit = tit.split(" - ")[0].trim(); }
+    var t = ic + " " + s.nome.toUpperCase() + " — PLANO " + (mensal ? "MENSAL" : "ANUAL") + " " + novoAno + " " + ic + "\n\n";
+    t += "🔐 Acesso da conta\n📧 Login: " + (s.login || "(e-mail da conta)") + "\n🔑 Senha: " + (senhaDesc[s.id] || "(senha nova de " + novoAno + ")") + "\n";
+    if (s.site) t += "\n🌐 Site oficial\n🔗 " + s.site + "\n";
+    t += "\n" + L + "\n\n💰 PAGAMENTO " + novoAno + "\n";
+    t += mensal ? "📅 Vencimento: todo dia " + (s.vencimento || Number(String(aviso2.renovaEm).slice(8))) + "\n" : "📅 Vencimento anual: " + diaMes(aviso2.renovaEm) + "\n";
+    t += "💵 Valor " + (mensal ? "mensal" : "anual") + ": " + reais(r.padrao) + "\n\n";
+    if (pix.chave) t += "💸 PIX: " + pix.chave + "\n" + (tit ? "👤 Titular: " + tit + "\n" : "") + (inst ? "🏦 Instituição: " + inst + "\n" : "");
+    t += "📝 Na descrição do PIX escreva: (" + s.nome + ")\n";
+    t += "\n" + L + "\n\n📌 REGRAS DO GRUPO\n• Cada um usa só o próprio perfil.\n• Não troque senha, e-mail nem dados da conta.\n• Não passe o acesso para quem não está no grupo.\n• Pagamento até o vencimento; quem não pagar perde a vaga.\n• Dúvidas e comprovantes: no meu privado.\n";
+    t += "\n" + fechamento(s);
     return t;
   }
   /* Foto sugerida do grupo: desenhada aqui mesmo (ícone + nome + ano), sem usar logotipo de ninguém */
@@ -1229,7 +1247,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
         '<div class="gw"><canvas class="foto" width="640" height="640"></canvas><div>' +
         '<label class="cx">Novo título do grupo<input class="g-tit" value="' + esc(tituloGrupo(r)) + '" readonly></label>' +
         '<div class="mini"><button type="button" class="btn peq" data-cp="titulo">📋 Copiar título</button></div>' +
-        '<label class="cx">Descrição do grupo<textarea class="g-desc" rows="9" readonly>' + esc(descricaoGrupo(r)) + "</textarea></label>" +
+                '<label class="cx">Senha nova de ' + novoAno + ' (só para montar o texto: não fica salva)<input class="g-senha" autocomplete="off" value="' + esc(senhaDesc[id] || "") + '"></label>' +
+        '<label class="cx">Descrição do grupo<textarea class="g-desc" rows="12" readonly>'  + esc(descricaoGrupo(r)) + "</textarea></label>" +
         '<div class="mini"><button type="button" class="btn peq" data-cp="desc">📋 Copiar descrição</button> <button type="button" class="btn peq" data-foto>📷 Baixar foto</button></div>' +
         "</div></div></details>" +
       "</div>";
@@ -1329,6 +1348,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
     var div = e.target.closest(".av"); if (!div) return;
     var r = renova[div.dataset.sid];
+    if (e.target.classList.contains("g-senha")) { senhaDesc[r.s.id] = e.target.value.trim(); div.querySelector(".g-desc").value = descricaoGrupo(r); return; }
     if (e.target.dataset.nov != null) { r.novidades = e.target.value; if (!r.msgGrupo) div.querySelector("[data-mg]").value = textoGrupoAuto(r); guardar(); return; }
     if (e.target.dataset.mg != null) { r.msgGrupo = e.target.value === textoGrupoAuto(r) ? "" : e.target.value; guardar(); return; }
     if (e.target.dataset.mi != null) { r.msgInd = e.target.value === textoIndAuto(r) ? "" : e.target.value; guardar(); return; }
