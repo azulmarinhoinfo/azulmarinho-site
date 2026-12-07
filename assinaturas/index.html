@@ -208,6 +208,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .pp .ln.sai .sn,.pp .ln.sai .pv{opacity:.45}
 .pp .ln .sn{font-weight:600}
 .pp .ln .chip{justify-content:center;width:100%;box-sizing:border-box;padding:4px 6px;font-size:13px}
+.pp .ln .resp{display:flex;flex-direction:column;gap:4px}
 .pp .ln input.ent{width:72px!important}
 .pp .ln .pem{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);flex-wrap:wrap}
 .pp .ln .pem input{flex:1;min-width:180px;font-size:14.5px}
@@ -618,6 +619,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var tx = pago(m) ? "💰 Pagou" : rec > 0 ? "💰 Pagou " + reais(rec) + " (falta " + reais(m.valor - rec) + ")" : "💰 Não pagou";
       bt += '<button type="button" class="chip ' + cls + '" data-pago="' + s.id + "|" + m.id + '" aria-pressed="' + pago(m) + '">' + tx + "</button>";
     }
+    if (!conf) bt += '<button type="button" class="chip" data-desist="' + s.id + "|" + m.id + '" title="Respondeu que não vai continuar">❌ Desistiu</button>';
     if (atras || !conf) bt += '<button type="button" class="ed" data-cobrar="' + esc(m.nome) + '" title="Cobrar no WhatsApp" aria-label="Cobrar ' + esc(m.nome) + ' no WhatsApp">📲</button>';
     bt += '<button type="button" class="ed" data-membro="' + s.id + "|" + m.id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
     var sub = [m.obs, m.email].filter(Boolean).map(esc).join(" · ");
@@ -761,7 +763,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var q = esc(x.m.nome) + "<small>" + esc((x.s.icone || "") + " " + x.s.nome) + " · " +
         (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>";
       var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="chip" data-pago="' + x.s.id + "|" + x.m.id + '">💰 Marcar pago</button>'
-        : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
+        : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button> <button type="button" class="chip" data-desist="' + x.s.id + "|" + x.m.id + '">❌ Desistiu</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
       return '<div class="pend"><div class="q">' + q + '</div><div class="mini" style="margin:0">' + b + ' <button type="button" class="btn peq" data-cobrar="' + esc(x.m.nome) + '">📲 Cobrar</button></div></div>';
     }
     var h = '<h2 class="grupo-t">💰 Não pagaram (' + naoPagou.length + ")</h2>" + (naoPagou.length ? naoPagou.map(function (x) { return linha(x, "pagar"); }).join("") : '<p class="vazio">Todo mundo pagou ✓</p>');
@@ -1066,6 +1068,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.jatroquei) { carregarAcessos({ jaTroquei: d.jatroquei }); toast("✓ Lembrete apagado"); return; }
     if ("olho" in d) { var inp = b.parentNode.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; return; }
     if (d.desfazer) { desfazerAno(d.desfazer); return; }
+    if (d.desist) {
+      x = achar(d.desist); if (!x.m) return;
+      if (!confirm(x.m.nome + " desistiu de " + x.s.nome + "?\n\nSai da assinatura em " + ano + " e a vaga fica livre." + (porEmail(x.s) ? " Depois tire o e-mail dela da família/convite." : " Vai aparecer a tarefa de trocar a senha."))) return;
+      var lm = doAno()[x.s.id].membros; lm.splice(lm.indexOf(x.m), 1);
+      salvar("❌ " + x.m.nome + " desistiu · vaga livre"); return;
+    }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
     if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : x.m.valor; x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
     if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
@@ -1387,7 +1395,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var u = e.target.closest("[data-usar]");
     if (u && r) { r.custo = Number(u.dataset.usar); div.querySelector('[data-r="custo"]').value = numTexto(r.custo); div.querySelector('[data-r="custoMes"]').value = numTexto(r2(r.custo / 12)); atualizaRv(div); guardar(); return; }
     var tira = e.target.closest("[data-tira]");
-    if (tira && r) { var pp = r.pessoas[Number(tira.dataset.tira)]; if (pp.novo) r.pessoas.splice(Number(tira.dataset.tira), 1); else pp.fica = !pp.fica; desenhaP2(div); guardar(); return; }
+    if (tira && r) { var pp = r.pessoas[Number(tira.dataset.tira)]; if (pp.novo) r.pessoas.splice(Number(tira.dataset.tira), 1); else { pp.fica = !pp.fica; if (pp.fica) pp.desistiu = false; } desenhaP2(div); guardar(); return; }
+    var des = e.target.closest("[data-des]");
+    if (des && r) { desistiu(r, r.pessoas[Number(des.dataset.des)]); desenhaP2(div); guardar(); return; }
     var add = e.target.closest("[data-add]");
     if (add && r) {
       var nome = div.querySelector(".n-nome").value.trim(); if (!nome) { div.querySelector(".n-nome").focus(); toast("Escreva o nome do novo contato"); return; }
@@ -1677,9 +1687,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<div class="sn">' + esc((s.icone || "") + " " + s.nome) + "<small>" +
         (p.novo ? "🆕 novo em " + novoAno : p.diferente ? "pagava " + reais(p.valorAntes) + (mensal ? "/mês" : "/ano") : "padrão " + reais(r.padrao) + (mensal ? "/mês" : "/ano")) +
         (desc ? ' · <span class="tag t-ok">desconto ' + reais(r.padrao - p.valor) + "</span>" : "") + "</small></div>" +
-      '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : "❌ Sai") + "</button>" +
+      '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : p.desistiu ? "❌ Desistiu" : "❌ Sai") + "</button>" +
       '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (mensal ? "/mês" : "/ano") + "</label>" +
-      (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" : "<span></span>") +
+      (p.fica ? '<span class="resp"><label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : ' <button type="button" class="chip" data-pdes="1" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') + "</span>" : p.desistiu ? '<span class="tag t-cinza">vaga livre</span>' : "<span></span>") +
       (porEmail(s) && p.fica ? '<label class="pem">📧 E-mail para o convite <input class="ent" data-pem="1" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail da pessoa">' + (p.email && !emailOk(p.email) ? ' <b class="ruim">e-mail incompleto</b>' : !p.email ? ' <b class="ruim">falta o e-mail</b>' : "") + "</label>" : "") +
       "</div>";
   }
@@ -1734,8 +1744,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (card && ln && e.target.closest("[data-pf]")) {
       var r = renova[ln.dataset.sid], i = Number(ln.dataset.i), p = r.pessoas[i];
       if (p.novo && p.fica && !confirm("Tirar " + p.nome + " de " + r.s.nome + "? (foi colocado agora, sai da lista)")) return;
-      if (p.novo && p.fica) r.pessoas.splice(i, 1); else p.fica = !p.fica;
+      if (p.novo && p.fica) r.pessoas.splice(i, 1); else { p.fica = !p.fica; if (p.fica) p.desistiu = false; }
       refazCartao(card.dataset.k); guardar(); return;
+    }
+    if (card && ln && e.target.closest("[data-pdes]")) {
+      var rd = renova[ln.dataset.sid], pd = rd.pessoas[Number(ln.dataset.i)];
+      desistiu(rd, pd); refazCartao(card.dataset.k); guardar(); return;
     }
     if (e.target.closest("[data-pnovo]")) {
       var box = e.target.closest(".rv"), nome = box.querySelector(".pn-nome").value.trim();
@@ -1785,6 +1799,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-linhas").addEventListener("focusout", function (e) {
     if (e.target.dataset && (e.target.dataset.ppv != null || e.target.dataset.pem != null)) { var card = e.target.closest(".pp"); if (card) setTimeout(function () { if (!card.contains(document.activeElement)) refazCartao(card.dataset.k); }, 0); }
   });
+  /* "❌ Desistiu" na renovação: a pessoa sai do ano novo e a vaga fica livre (↩️ Continua desfaz) */
+  function desistiu(r, p) {
+    if (p.novo) { if (!confirm(p.nome + " desistiu? Sai da lista de " + r.s.nome + ".")) return; r.pessoas.splice(r.pessoas.indexOf(p), 1); toast("❌ " + p.nome + " desistiu"); return; }
+    p.fica = false; p.confirmado = false; p.desistiu = true;
+    toast("❌ " + p.nome + " desistiu de " + r.s.nome + " · vaga livre");
+  }
   function pessoasPadrao(r) {
     var c = dados.anos[baseAno][r.s.id];
     return c.membros.map(function (m) {
@@ -1800,10 +1820,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     div.innerHTML = '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + ficam.length + " de " + r.n + " pessoas · " + conf + " confirmaram · padrão " + reais(r.padrao) + un + "</small></div>" +
       '<ul class="membros" style="border:0;margin-top:6px">' + r.pessoas.map(function (p, i) {
         return '<li class="membro" style="padding:8px 0' + (p.fica ? "" : ";opacity:.5") + '"><div class="nome">' + (p.novo ? "🆕 " : "") + esc(p.nome) +
-          "<small>" + (p.fica ? "" : "❌ sai em " + novoAno + " · ") + (p.diferente && !p.novo ? "pagava " + reais(p.valorAntes) + (p.cobranca === "mensal" ? "/mês" : "/ano") + " (diferente do padrão)" : "") + "</small></div>" +
+          "<small>" + (p.fica ? "" : (p.desistiu ? "❌ desistiu · vaga livre em " : "❌ sai em ") + novoAno + " · ") + (p.diferente && !p.novo ? "pagava " + reais(p.valorAntes) + (p.cobranca === "mensal" ? "/mês" : "/ano") + " (diferente do padrão)" : "") + "</small></div>" +
           '<div class="valor"><button type="button" class="btn peq' + (p.fica ? "" : " prim") + '" data-tira="' + i + '">' + (p.novo ? "🗑️ Tirar" : p.fica ? "❌ Sai" : "↩️ Continua") + "</button></div>" +
           '<div class="acoes-m" style="gap:8px">' +
-          (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pc="' + i + '"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" : "") +
+          (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pc="' + i + '"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : '<button type="button" class="chip" data-des="' + i + '" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') : "") +
           '<label style="font-size:13px;color:var(--muted)">Valor ' + (p.cobranca === "mensal" ? "por mês" : "no ano") + ' <input data-pv="' + i + '" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:90px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"' + (p.fica ? "" : " disabled") + "></label>" +
           (p.valor < r.padrao && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual") ? '<span class="tag t-ok">desconto ' + reais(r.padrao - p.valor) + "</span>" : "") +
           '<label style="font-size:13px;color:var(--muted)">📱 <input data-pt="' + i + '" inputmode="tel" value="' + esc(p.tel || "") + '" placeholder="WhatsApp" style="width:140px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
