@@ -1960,7 +1960,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return '<details class="sug" style="margin:0 0 10px"><summary>📊 Quantos ficam em cada assinatura</summary><div class="conta" style="margin:6px 0 0">' + Object.keys(renova).filter(function (sid) { return renova[sid].incluir && renova[sid].pessoas; }).map(function (sid) {
       var r = renova[sid], f = r.pessoas.filter(function (p) { return p.fica; }), rec = 0;
       f.forEach(function (p) { rec += anoDe(p); });
-      return esc((r.s.icone || "") + " " + r.s.nome) + ": <b>" + f.length + " de " + r.n + "</b>" + (f.length > r.n ? ' <b class="ruim">⚠️ passou</b>' : f.length < r.n ? " (" + (r.n - f.length) + " vaga" + (r.n - f.length > 1 ? "s" : "") + ")" : "") + " · recebe " + reais(rec) + " de " + reais(r.custo);
+      var nc = f.filter(function (p) { return !p.confirmado; }).length, np = f.filter(function (p) { return !p.pago; }).length;
+      return esc((r.s.icone || "") + " " + r.s.nome) + ": <b>" + f.length + " de " + r.n + "</b>" + (f.length > r.n ? ' <b class="ruim">⚠️ passou</b>' : f.length < r.n ? " (" + (r.n - f.length) + " vaga" + (r.n - f.length > 1 ? "s" : "") + ")" : "") + " · recebe " + reais(rec) + " de " + reais(r.custo) +
+        "<br><small style=\"margin-left:22px\">" + (nc ? "⏳ " + nc + " não confirm" + (nc > 1 ? "aram" : "ou") : "✓ todos confirmaram") + " · " + (np ? "💰 " + np + " não paga" + (np > 1 ? "ram" : "ou") : "💰 todos pagaram") + "</small>";
     }).join("<br>") + "</div></details>";
   }
   /* 🟢 Vagas disponíveis: só aparece a assinatura que ficou com MENOS pessoas do que as vagas deste ano
@@ -1977,8 +1979,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<div class="conta" style="background:#e3f4e6"><b>🟢 Vagas disponíveis em ' + esc(novoAno) + "</b><br>" +
       (vagas.length ? vagas.map(function (v) { return esc((v.r.s.icone || "") + " " + v.r.s.nome) + ": <b>" + v.livre + " vaga" + (v.livre > 1 ? "s" : "") + "</b> <small>(" + v.f + " de " + v.r.n + ")</small>"; }).join("<br>")
         : '<span class="dica">Nenhuma vaga sobrando por enquanto.</span>') + "</div>";
-    if (confs.length) h += '<details class="sug" style="margin:0 0 6px"><summary>✓ Confirmaram (' + confs.length + ")</summary>" +
-      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
+    confs.sort(function (a, b) { return (a.p.pago ? 1 : 0) - (b.p.pago ? 1 : 0); });
+    var npg = confs.filter(function (x) { return !x.p.pago; }).length;
+    if (confs.length) h += '<details class="sug" style="margin:0 0 6px"><summary>✓ Confirmaram (' + confs.length + ")" + (npg ? " · 💰 " + npg + " falta" + (npg > 1 ? "m" : "") + " pagar" : " · 💰 todos pagaram") + "</summary>" +
+      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="chip' + (x.p.pago ? " sim" : "") + '" data-pago="' + x.sid + "|" + x.i + '">' + (x.p.pago ? "💰 ✓ Pagou" : "💰 Pagou?") + '</button> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
     if (sairam.length) h += '<details class="sug" style="margin:0 0 10px"><summary>❌ Saíram (' + sairam.length + ")</summary>" +
       sairam.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + (x.p.desistiu ? " · desistiu" : "") + '</small> <button type="button" class="btn peq" data-volta="' + x.sid + "|" + x.i + '">↩️ Continua</button></div>'; }).join("") + "</details>";
     return h;
@@ -1989,6 +1993,13 @@ dialog h3{margin:0 0 12px;font-size:20px}
     el.innerHTML = painelVagas();
     if (ab && el.querySelector("details")) el.querySelector("details").open = true;
   }
+  $("r-linhas").addEventListener("click", function (e) {
+    var g = e.target.closest("[data-pago]"); if (!g) return;
+    var k = g.dataset.pago.split("|"), r = renova[k[0]], p = r && r.pessoas[Number(k[1])]; if (!p) return;
+    p.pago = !p.pago; guardar(); refazVagas();
+    var rs = $("pp-resumo"); if (rs) novoResumo();
+    toast(p.pago ? "💰 " + p.nome + " pagou " + r.s.nome : "Desmarcado");
+  });
   $("r-linhas").addEventListener("click", function (e) {
     var b = e.target.closest("[data-volta],[data-editc]"); if (!b) return;
     var a = (b.dataset.volta || b.dataset.editc).split("|"), r = renova[a[0]], p = r && r.pessoas[Number(a[1])]; if (!p) return;
@@ -2207,7 +2218,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
       novo[id] = { custo: r.custo, membros: r.pessoas.filter(function (p) { return p.fica && p.nome; }).map(function (p) {
         var n = { id: novoId("m"), nome: p.nome, cobranca: p.cobranca, valor: p.valor, confirmado: !!p.confirmado, email: p.email || "", obs: p.novo ? "Novo em " + novoAno : "" };
         if (porLicenca(r.s) && p.qtd > 0) n.emails = p.qtd;
-        if (p.cobranca === "mensal") { n.meses = [false, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; } else n.recebido = 0;
+        if (p.cobranca === "mensal") { n.meses = [!!p.pago, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; }
+        else { n.recebido = p.pago ? p.valor : 0; if (p.pago) n.pagoEm = Date.now(); }   /* 💰 marcado na renovação: já entra pago (mensal: 1º mês) */
         if (p.tel) porPessoa(p.nome, p.tel);
         return n;
       }) };
