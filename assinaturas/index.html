@@ -1654,7 +1654,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     t += "Chegou a renovação do *" + r.s.nome + "* para " + novoAno + ".\n\n";
     t += "💵 Seu valor em " + novoAno + ": *[valor]*\n";
     t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n\n";
-    if (porEmail(r.s)) t += "[email]\n\n";
+    if (porEmail(r.s) && !porLicenca(r.s)) t += "[email]\n\n";   /* Office: sem a frase do convite (pedido do Farley) */
     t += "Você vai continuar " + (semGrupo(r.s) ? "na assinatura" : "no grupo") + "? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para continuar ou *NÃO* para sair. Obrigado! 🙏";
     return t;
   }
@@ -1664,7 +1664,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     t += "Tenho uma vaga para você " + (semGrupo(r.s) ? "na assinatura do" : "no grupo do") + " *" + r.s.nome + "* em " + novoAno + ".\n\n";
     t += "💵 Seu valor em " + novoAno + ": *[valor]*\n";
     t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n\n";
-    if (porEmail(r.s)) t += "[email]\n\n";
+    if (porEmail(r.s) && !porLicenca(r.s)) t += "[email]\n\n";   /* Office: sem a frase do convite (pedido do Farley) */
     t += "Você quer entrar? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para entrar ou *NÃO* se não quiser. Obrigado! 🙏";
     return t;
   }
@@ -1673,7 +1673,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var antes = "";
     var em = p.email ? "📧 O convite vai para o seu e-mail: *" + p.email + "*. Se quiser usar outro, me mande aqui."
       : "📧 Me mande o *e-mail* que você usa no " + r.s.nome + " para eu te mandar o convite.";
-    return (p.novo ? textoIndNovo(r) : r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, valorMsg(r, p).replace(/\*/g, "") + antes).replace(/\[email\]/g, em);
+    return (p.novo ? textoIndNovo(r) : r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, valorMsg(r, p).replace(/\*/g, "") + antes).replace(/\[email\]/g, porLicenca(r.s) ? "" : em).replace(/\n{3,}/g, "\n\n");
   }
   function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
   /* Descrição do grupo no modelo que o Farley já usa (acesso, pagamento, Pix), mais regras.
@@ -1738,7 +1738,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         (r.msgGrupo ? ' <button type="button" class="btn peq" data-auto="msgGrupo">↺ Texto automático</button>' : "") +
         ' <label class="chip' + (r.grupoAvisado ? " sim" : "") + '" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-ga' + (r.grupoAvisado ? " checked" : "") + '> ' + (r.grupoAvisado ? "✓ Mandei no grupo" : "Mandei no grupo?") + "</label></div></details>" +
       (semGrupo(s) ? "</div>" : "") +
-      '<details class="sug"><summary>💬 Mensagem individual (modelo: [nome], [valor]' + (porEmail(s) ? " e [email]" : "") + ' trocam sozinhos)</summary>' +
+      '<details class="sug"><summary>💬 Mensagem individual (modelo: [nome], [valor]' + (porEmail(s) && !porLicenca(s) ? " e [email]" : "") + ' trocam sozinhos)</summary>' +
         '<textarea data-mi rows="8">' + esc(r.msgInd || textoIndAuto(r)) + "</textarea>" +
         (r.msgInd ? '<div class="mini"><button type="button" class="btn peq" data-auto="msgInd">↺ Texto automático</button></div>' : "") + "</details>" +
       '<ul class="avl">' + ps.map(function (p, i) {
