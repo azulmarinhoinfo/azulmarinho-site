@@ -369,6 +369,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
       <label class="campo">Como paga<select id="m-cob"><option value="anual">Por ano (anual)</option><option value="mensal">Por mês (mensal)</option></select></label>
       <label class="campo"><span id="m-valor-l">Valor no ano (R$)</span><input id="m-valor" inputmode="decimal" placeholder="ex.: 180"></label>
     </div>
+    <div class="duas">
+      <label class="campo">🏷️ Desconto na fatura (R$)<small>Vazio = sem desconto. O valor normal fica guardado.</small><input id="m-desc" inputmode="decimal" placeholder="ex.: 20"></label>
+      <label class="campo">Por quanto tempo<small id="m-descm-d">Depois volta ao valor normal</small><select id="m-descm"></select></label>
+    </div>
     <label class="campo" id="m-rec-c">Já pagou (R$)<small>Pago tudo = o mesmo valor. Pagou uma parte = coloque quanto.</small><input id="m-rec" inputmode="decimal" placeholder="0"></label>
     <label class="linha-chk"><input type="checkbox" id="m-conf"> Confirmou que vai continuar</label>
     <div class="duas">
@@ -504,16 +508,35 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (a > hoje.getFullYear()) return 0;
     return hoje.getMonth() + 1;
   }
-  function esperado(m) { return m.cobranca === "mensal" ? m.valor * 12 : m.valor; }
-  function recebido(m) { return m.cobranca === "mensal" ? (m.meses || []).filter(Boolean).length * m.valor : Math.min(m.recebido || 0, m.valor || m.recebido || 0); }
-  function pago(m) { return m.cobranca === "mensal" ? (m.meses || []).every(Boolean) : (m.valor > 0 && (m.recebido || 0) >= m.valor); }
+  /* 🏷️ Desconto na fatura: m.desconto (R$), m.descMeses (mensal: quantos meses a partir de m.descIni; 0 = sempre.
+     anual: 0 = todo ano, também nas renovações; 1 = só este ano). Depois do prazo volta ao valor normal (m.valor). */
+  function temDesc(m, i) {
+    if (!(m.desconto > 0)) return false;
+    if (m.cobranca !== "mensal") return true;
+    var ini = m.descIni || 0; return i >= ini && (!m.descMeses || i < ini + m.descMeses);
+  }
+  function valorMes(m, i) { return Math.round(Math.max(0, m.valor - (temDesc(m, i) ? m.desconto : 0)) * 100) / 100; }
+  /* Valor da fatura: anual = o ano com desconto; mensal = o mês atual (ou o 1º mês em aberto) */
+  function valorCob(m, i) { return m.cobranca === "mensal" ? valorMes(m, i == null ? Math.min(11, mesesVencidos()) : i) : Math.round(Math.max(0, m.valor - (m.desconto > 0 ? m.desconto : 0)) * 100) / 100; }
+  function textoDesc(m) {
+    if (!(m.desconto > 0)) return "";
+    if (m.cobranca !== "mensal") return "🏷️ desconto " + reais(m.desconto) + (m.descMeses ? " só este ano" : " todo ano");
+    var ini = m.descIni || 0;
+    return "🏷️ desconto " + reais(m.desconto) + (m.descMeses ? " por " + m.descMeses + (m.descMeses > 1 ? " meses" : " mês") + " (desde " + MESES[ini] + (ini + m.descMeses > 12 ? ", o resto passa para a renovação" : "") + ")" : " sempre");
+  }
+  function esperado(m) { if (m.cobranca !== "mensal") return valorCob(m); var t = 0; for (var i = 0; i < 12; i++) t += valorMes(m, i); return t; }
+  function recebido(m) {
+    if (m.cobranca === "mensal") { var t = 0; (m.meses || []).forEach(function (ok, i) { if (ok) t += valorMes(m, i); }); return t; }
+    var v = valorCob(m); return Math.min(m.recebido || 0, v || m.recebido || 0);
+  }
+  function pago(m) { return m.cobranca === "mensal" ? (m.meses || []).every(Boolean) : (m.valor > 0 && (m.recebido || 0) >= valorCob(m)); }
   function emAtraso(m) {
     if (m.cobranca === "mensal") { var n = mesesVencidos(), f = 0; for (var i = 0; i < n; i++) if (!(m.meses || [])[i]) f++; return f; }
     return pago(m) ? 0 : 1;
   }
   function faltaValor(m) {
-    if (m.cobranca === "mensal") return emAtraso(m) * m.valor;
-    return Math.max(0, m.valor - (m.recebido || 0));
+    if (m.cobranca === "mensal") { var n = mesesVencidos(), f = 0; for (var i = 0; i < n; i++) if (!(m.meses || [])[i]) f += valorMes(m, i); return f; }
+    return Math.max(0, valorCob(m) - (m.recebido || 0));
   }
   function doAno() { return (dados.anos[ano] = dados.anos[ano] || {}); }
   function servico(id) { return dados.servicos.find(function (s) { return s.id === id; }); }
@@ -620,7 +643,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 
   function linhaMembro(s, m) {
     var conf = m.confirmado, rec = recebido(m), atras = emAtraso(m);
-    var valor = m.cobranca === "mensal" ? reais(m.valor) + " <small>/mês</small>" : reais(m.valor) + " <small>/ano</small>";
+    var valor = (m.cobranca === "mensal" ? reais(valorCob(m)) + " <small>/mês</small>" : reais(valorCob(m)) + " <small>/ano</small>") + (m.desconto > 0 ? '<br><small>' + esc(textoDesc(m)) + " · normal " + reais(m.valor) + "</small>" : "");
     var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + s.id + "|" + m.id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>";
     if (m.cobranca === "mensal") {
       var vencidos = mesesVencidos();
@@ -630,7 +653,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       }).join("") + "</span>";
     } else {
       var cls = pago(m) ? "sim" : rec > 0 ? "meio" : "nao";
-      var tx = pago(m) ? "💰 Pagou" : rec > 0 ? "💰 Pagou " + reais(rec) + " (falta " + reais(m.valor - rec) + ")" : "💰 Não pagou";
+      var tx = pago(m) ? "💰 Pagou" : rec > 0 ? "💰 Pagou " + reais(rec) + " (falta " + reais(valorCob(m) - rec) + ")" : "💰 Não pagou";
       bt += '<button type="button" class="chip ' + cls + '" data-pago="' + s.id + "|" + m.id + '" aria-pressed="' + pago(m) + '">' + tx + "</button>";
     }
     if (!conf) bt += '<button type="button" class="chip" data-desist="' + s.id + "|" + m.id + '" title="Respondeu que não vai continuar">❌ Desistiu</button>';
@@ -686,9 +709,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (y) { r.custo = y.custo || r.custo; r.n = s.vagas || r.n; var vc = valorComum(y.membros, s.cobranca === "mensal" ? "mensal" : "anual"); if (vc && !porLicenca(s)) r.padrao = vc; }
       var pessoas = c.membros.map(function (m) {
         var am = y && y.membros.find(function (x, i) { if (!usados[i] && chaveNome(x.nome) === chaveNome(m.nome)) { usados[i] = 1; return true; } return false; });
-        return { qtd: porLicenca(s) ? (am && am.emails) || qtdDe(m, c, s) : undefined, nome: m.nome, tel: telDe(m.nome), valor: am ? am.valor : r.padrao, valorAntes: m.valor, diferente: m.valor !== r.antigo, cobranca: am ? am.cobranca : m.cobranca, email: m.email || "", fica: !!am, confirmado: !!(am && am.confirmado) };
+        return { qtd: porLicenca(s) ? (am && am.emails) || qtdDe(m, c, s) : undefined, nome: m.nome, tel: telDe(m.nome), valor: am ? am.valor : r.padrao, valorAntes: m.valor, diferente: m.valor !== r.antigo, cobranca: am ? am.cobranca : m.cobranca, desconto: am && am.desconto > 0 ? am.desconto : 0, descMeses: am ? am.descMeses || 0 : 0, email: m.email || "", fica: !!am, confirmado: !!(am && am.confirmado) };
       });
-      if (y) y.membros.forEach(function (x, i) { if (!usados[i]) pessoas.push({ nome: x.nome, tel: telDe(x.nome), valor: x.valor, cobranca: x.cobranca, email: x.email || "", fica: true, novo: true, confirmado: !!x.confirmado }); });
+      if (y) y.membros.forEach(function (x, i) { if (!usados[i]) pessoas.push({ nome: x.nome, tel: telDe(x.nome), valor: x.valor, cobranca: x.cobranca, desconto: x.desconto > 0 ? x.desconto : 0, descMeses: x.descMeses || 0, email: x.email || "", fica: true, novo: true, confirmado: !!x.confirmado }); });
       servs[s.id] = { incluir: !!y, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: pessoas };
     });
     delete dados.anos[a]; ano = B;
@@ -847,7 +870,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         var st = x.m.cobranca === "mensal" ? (emAtraso(x.m) ? '<span class="tag t-bad">' + emAtraso(x.m) + " mês(es) em aberto</span>" : '<span class="tag t-ok">em dia</span>')
           : (pago(x.m) ? '<span class="tag t-ok">pagou</span>' : '<span class="tag t-bad">não pagou</span>');
         if (!x.m.confirmado) st += ' <span class="tag t-cinza">não confirmou</span>';
-        return "<li>" + esc((x.s.icone || "") + " " + x.s.nome) + " — " + reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano") + " " + st + "</li>";
+        return "<li>" + esc((x.s.icone || "") + " " + x.s.nome) + " — " + reais(valorCob(x.m)) + (x.m.cobranca === "mensal" ? "/mês" : "/ano") + (x.m.desconto > 0 ? " (" + esc(textoDesc(x.m)) + ")" : "") + " " + st + "</li>";
       }).join("");
       var tel = telDe(p.nome), em = emailDe(p.nome);
       return '<div class="pessoa assin" data-pnome="' + esc(p.nome) + '" data-tel="' + esc(tel) + '" data-email="' + esc(em) + '" data-nota="' + esc(notaDe(p.nome)) + '"><div class="topo-p"><h3>' + esc(p.nome) + "</h3><span>" +
@@ -875,7 +898,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     });
     function linha(x, tipo) {
       var q = esc(x.m.nome) + "<small>" + esc((x.s.icone || "") + " " + x.s.nome) + " · " +
-        (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>" + notaHtml(x.m.nome);
+        (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(valorCob(x.m)) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>" + notaHtml(x.m.nome);
       var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="chip" data-pago="' + x.s.id + "|" + x.m.id + '">💰 Marcar pago</button>'
         : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button> <button type="button" class="chip" data-desist="' + x.s.id + "|" + x.m.id + '">❌ Desistiu</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
       return '<div class="pend"><div class="q">' + q + '</div><div class="mini" style="margin:0">' + b + ' <button type="button" class="btn peq" data-cobrar="' + esc(x.m.nome) + '">📲 Cobrar</button></div></div>';
@@ -895,7 +918,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var x = { s: s, previsto: 0, recebido: 0, custo: c.custo || 0 };
       c.membros.forEach(function (m) {
         x.previsto += esperado(m); x.recebido += recebido(m);
-        if (m.cobranca === "mensal") (m.meses || []).forEach(function (ok, i) { if (ok) r.meses[i] += m.valor; });
+        if (m.cobranca === "mensal") (m.meses || []).forEach(function (ok, i) { if (ok) r.meses[i] += valorMes(m, i); });
         else if (recebido(m) > 0) {
           var d = m.pagoEm ? new Date(m.pagoEm) : null;
           if (!d) r.semData += recebido(m);
@@ -1042,7 +1065,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function anoNovo() { var a = Object.keys(dados.anos).sort(); return a.length > 1 ? a[a.length - 1] : ""; }
   function todosPagaram(sid, y) {
     var c = y && dados.anos[y] && dados.anos[y][sid]; if (!c || !c.membros.length) return false;
-    return c.membros.every(function (m) { return m.cobranca === "mensal" ? !!(m.meses || [])[0] : recebido(m) >= m.valor; });
+    return c.membros.every(function (m) { return m.cobranca === "mensal" ? !!(m.meses || [])[0] : recebido(m) >= valorCob(m); });
   }
   function tarefasSenha() {
     if (!acessos) return [];
@@ -1205,7 +1228,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       salvar("❌ " + x.m.nome + " desistiu · vaga livre"); return;
     }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
-    if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : x.m.valor; x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
+    if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : valorCob(x.m); x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
     if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
     if (d.membro) { x = achar(d.membro); if (x.m) abrirMembro(x.s, x.m); return; }
     if (d.novoMembro) { abrirMembro(servico(d.novoMembro), null); return; }
@@ -1233,6 +1256,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var mensal = $("m-cob").value === "mensal";
     $("m-valor-l").textContent = mensal ? "Valor por mês (R$)" : "Valor no ano (R$)";
     $("m-rec-c").hidden = mensal;
+    var sel = $("m-descm"), v = sel.value;
+    sel.innerHTML = mensal ? '<option value="0">Sempre</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return '<option value="' + n + '">' + n + (n > 1 ? " meses" : " mês") + "</option>"; }).join("")
+      : '<option value="0">Todo ano (também nas renovações)</option><option value="1">Só este ano</option>';
+    if (v && sel.querySelector('option[value="' + v + '"]')) sel.value = v;
   }
   $("m-cob").onchange = trocaCob;
   function abrirMembro(s, m) {
@@ -1243,6 +1270,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var padrao = (doAno()[s.id].membros.find(function (x) { return x.cobranca === $("m-cob").value; }) || {}).valor;
     $("m-valor").value = numTexto(m ? m.valor : padrao);
     $("m-rec").value = numTexto(m ? m.recebido : 0);
+    $("m-desc").value = numTexto(m ? m.desconto : 0); $("m-descm").innerHTML = '<option value="' + (m && m.descMeses || 0) + '"></option>'; $("m-descm").value = String(m && m.descMeses || 0);
     $("m-conf").checked = m ? !!m.confirmado : true;
     $("m-tel").value = m ? telDe(m.nome) : "";
     $("m-email").value = m ? m.email || "" : "";
@@ -1257,10 +1285,14 @@ dialog h3{margin:0 0 12px;font-size:20px}
     e.preventDefault();
     var nome = $("m-nome").value.trim(); if (!nome) { $("m-msg").textContent = "Escreva o nome."; return; }
     var m = edM.m || { id: novoId("m") }, novo = !edM.m;
+    var dAntes = (m.desconto || 0) + "|" + (m.descMeses || 0) + "|" + m.cobranca;
     m.nome = nome; m.cobranca = $("m-cob").value; m.valor = numero($("m-valor").value);
+    m.desconto = Math.min(numero($("m-desc").value), m.valor || 0); m.descMeses = m.desconto > 0 ? parseInt($("m-descm").value, 10) || 0 : 0;
+    if (!(m.desconto > 0)) { delete m.desconto; delete m.descMeses; delete m.descIni; }
+    else if (m.cobranca === "mensal" && dAntes !== m.desconto + "|" + m.descMeses + "|mensal") m.descIni = Number(ano) === new Date().getFullYear() ? new Date().getMonth() : 0;   /* conta a partir deste mês */
     m.confirmado = $("m-conf").checked; m.email = $("m-email").value.trim(); m.obs = $("m-obs").value.trim();
     if (m.cobranca === "mensal") { m.meses = m.meses || [false, false, false, false, false, false, false, false, false, false, false, false]; m.recebido = 0; }
-    else { var antes = m.recebido || 0; m.recebido = Math.min(numero($("m-rec").value), m.valor || numero($("m-rec").value)); delete m.meses; if (m.recebido !== antes) m.pagoEm = m.recebido ? Date.now() : 0; }
+    else { var antes = m.recebido || 0; m.recebido = Math.min(numero($("m-rec").value), valorCob(m) || numero($("m-rec").value)); delete m.meses; if (m.recebido !== antes) m.pagoEm = m.recebido ? Date.now() : 0; }
     var tel = $("m-tel").value.replace(/\D/g, "");
     porPessoa(nome, tel, $("m-nota").value.trim().slice(0, 1000));
     if (novo) doAno()[edM.s.id].membros.push(m);
@@ -1989,7 +2021,31 @@ dialog h3{margin:0 0 12px;font-size:20px}
     lista.sort(function (a, b) { return a.k.localeCompare(b.k); });
     return lista;
   }
-  function anoDe(p) { return p.cobranca === "mensal" ? p.valor * 12 : p.valor; }
+  function anoDe(p) {
+    var d = p.desconto > 0 ? p.desconto : 0;
+    return p.cobranca === "mensal" ? r2(p.valor * 12 - d * (p.descMeses ? Math.min(12, p.descMeses) : 12)) : r2(Math.max(0, p.valor - d));
+  }
+  /* 🏷️ Desconto na renovação: R$ por fatura e por quanto tempo (o valor normal continua no campo de valor) */
+  function campoDesc(p) {
+    if (!p.fica) return "";
+    var mensal = p.cobranca === "mensal", dm = p.descMeses || 0;
+    var ops = mensal ? [[0, "sempre"]].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return [n, n + (n > 1 ? " meses" : " mês")]; })) : [[0, "todo ano"], [1, "só " + novoAno]];
+    return '<label class="pem" style="font-size:13px;color:var(--muted)">🏷️ Desconto R$ <input class="ent" data-rdsc="1" inputmode="decimal" value="' + numTexto(p.desconto) + '" placeholder="0" style="width:70px!important"> ' +
+      '<select data-rdm="1" style="font:inherit;font-size:14px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">' + ops.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === dm ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>" +
+      (p.desconto > 0 ? ' <span class="tag t-ok">paga ' + reais(Math.max(0, p.valor - p.desconto)) + (mensal ? "/mês" : "/ano") + (mensal && dm ? " por " + dm + (dm > 1 ? " meses" : " mês") + ", depois " + reais(p.valor) : "") + "</span>" : "") + "</label>";
+  }
+  $("r-linhas").addEventListener("change", function (e) {
+    if (e.target.dataset.rdsc == null && e.target.dataset.rdm == null) return;
+    var ln = e.target.closest(".ln"), li = e.target.closest("li.membro"), sid, i;
+    if (ln) { sid = ln.dataset.sid; i = Number(ln.dataset.i); } else if (li) { sid = li.closest(".rv").dataset.sid; i = Number(li.dataset.i); } else return;
+    var r = renova[sid], p = r && r.pessoas[i]; if (!p) return;
+    var box = e.target.closest("label");
+    p.desconto = Math.min(numero(box.querySelector("[data-rdsc]").value), p.valor || 0);
+    p.descMeses = p.desconto > 0 ? parseInt(box.querySelector("[data-rdm]").value, 10) || 0 : 0;
+    if (!(p.desconto > 0)) p.desconto = 0;
+    guardar();
+    var card = e.target.closest(".pp"); if (card) refazCartao(card.dataset.k); else desenhaP2(e.target.closest(".rv"));
+  });
   function totalPessoa(g) { var t = 0; g.itens.forEach(function (x) { if (x.p.fica) t += anoDe(x.p); }); return t; }
   function linhaPP(x) {
     var p = x.p, r = x.r, s = r.s, mensal = p.cobranca === "mensal";
@@ -2002,6 +2058,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : p.desistiu ? "❌ Desistiu" : "❌ Sai") + "</button>" +
       '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (mensal ? "/mês" : "/ano") + "</label>" +
       (p.fica ? '<span class="resp"><label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : ' <button type="button" class="chip" data-pdes="1" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') + "</span>" : p.desistiu ? '<span class="tag t-cinza">vaga livre</span>' : "<span></span>") +
+      campoDesc(p) +
       (porLicenca(s) && p.fica ? '<label class="pem">📧 Quantos e-mails <input class="ent" data-ppq="1" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px!important"></label>' : "") +
       (porEmail(s) && p.fica ? '<label class="pem">📧 E-mail para o convite <input class="ent" data-pem="1" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail da pessoa">' + (p.email && !emailOk(p.email) ? ' <b class="ruim">e-mail incompleto</b>' : !p.email ? ' <b class="ruim">falta o e-mail</b>' : "") + "</label>" : "") +
       "</div>";
@@ -2010,7 +2067,11 @@ dialog h3{margin:0 0 12px;font-size:20px}
   /* Valor na mensagem; no Office com vários e-mails mostra quanto dá cada um e o TOTAL (pedido do Farley) */
   function valorMsg(r, p) {
     var un2 = p.cobranca === "mensal" ? " por mês" : " por ano", q = porLicenca(r.s) ? p.qtd || 1 : 1;
-    return q > 1 ? textoQtd(q) + " (" + reais(r2(p.valor / q)) + " cada) = *total " + reais(p.valor) + un2 + "*" : reais(p.valor) + un2;
+    var base = q > 1 ? textoQtd(q) + " (" + reais(r2(p.valor / q)) + " cada) = *total " + reais(p.valor) + un2 + "*" : reais(p.valor) + un2;
+    if (!(p.desconto > 0)) return base;
+    var com = reais(Math.max(0, p.valor - p.desconto)) + un2;
+    return p.cobranca === "mensal" && p.descMeses ? com + " nos " + (p.descMeses > 1 ? p.descMeses + " primeiros meses" : "primeiro mês") + " (desconto de " + reais(p.desconto) + "), depois " + reais(p.valor) + un2
+      : com + " (já com desconto de " + reais(p.desconto) + ")";
   }
   function pendDe(g) { return g.itens.filter(function (x) { return x.p.fica && !x.p.confirmado; }); }
   function ficamDe(g) { return g.itens.filter(function (x) { return x.p.fica; }); }
@@ -2092,7 +2153,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     confs.sort(function (a, b) { return (a.p.pago ? 1 : 0) - (b.p.pago ? 1 : 0); });
     var npg = confs.filter(function (x) { return !x.p.pago; }).length;
     if (confs.length) h += '<details class="sug" style="margin:0 0 6px"><summary>✓ Confirmaram (' + confs.length + ")" + (npg ? " · 💰 " + npg + " falta" + (npg > 1 ? "m" : "") + " pagar" : " · 💰 todos pagaram") + "</summary>" +
-      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="chip' + (x.p.pago ? " sim" : "") + '" data-rpago="' + x.sid + "|" + x.i + '">' + (x.p.pago ? "💰 ✓ Pagou" : "💰 Pagou?") + '</button> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
+      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.desconto > 0 ? Math.max(0, x.p.valor - x.p.desconto) : x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="chip' + (x.p.pago ? " sim" : "") + '" data-rpago="' + x.sid + "|" + x.i + '">' + (x.p.pago ? "💰 ✓ Pagou" : "💰 Pagou?") + '</button> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
     if (sairam.length) h += '<details class="sug" style="margin:0 0 10px"><summary>❌ Saíram (' + sairam.length + ")</summary>" +
       sairam.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + (x.p.desistiu ? " · desistiu" : "") + '</small> <button type="button" class="btn peq" data-volta="' + x.sid + "|" + x.i + '">↩️ Continua</button></div>'; }).join("") + "</details>";
     return h;
@@ -2226,19 +2287,27 @@ dialog h3{margin:0 0 12px;font-size:20px}
     p.fica = false; p.confirmado = false; p.desistiu = true;
     toast("❌ " + p.nome + " desistiu de " + r.s.nome + " · vaga livre");
   }
+  /* Desconto que passa para o ano novo: o "sempre" e os meses que sobraram (ex.: começou em Dez por 3 meses → 2 no ano novo) */
+  function descQueFica(m) {
+    if (!(m.desconto > 0)) return { d: 0, n: 0 };
+    if (m.cobranca !== "mensal") return m.descMeses ? { d: 0, n: 0 } : { d: m.desconto, n: 0 };
+    if (!m.descMeses) return { d: m.desconto, n: 0 };
+    var resto = (m.descIni || 0) + m.descMeses - 12;
+    return resto > 0 ? { d: m.desconto, n: resto } : { d: 0, n: 0 };
+  }
   function pessoasPadrao(r) {
     var c = dados.anos[baseAno][r.s.id];
     var lic = porLicenca(r.s);
     return c.membros.map(function (m) {
       var q = lic ? qtdDe(m, c, r.s) : 1;
       var mesmo = m.cobranca === (r.s.cobranca === "mensal" ? "mensal" : "anual") && Math.abs(m.valor - r.antigo * q) < 0.01;
-      return { qtd: lic ? q : undefined, nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r2(r.padrao * q) : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, email: m.email || (porEmail(r.s) ? emailDe(m.nome, r.s.id) : ""), fica: true, confirmado: false };
+      return { qtd: lic ? q : undefined, nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r2(r.padrao * q) : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, desconto: descQueFica(m).d, descMeses: descQueFica(m).n, email: m.email || (porEmail(r.s) ? emailDe(m.nome, r.s.id) : ""), fica: true, confirmado: false };
     });
   }
   function desenhaP2(div) {
     var r = renova[div.dataset.sid], s = r.s, ficam = r.pessoas.filter(function (p) { return p.fica; });
     var conf = ficam.filter(function (p) { return p.confirmado; }).length;
-    var recebe = 0; ficam.forEach(function (p) { recebe += p.cobranca === "mensal" ? p.valor * 12 : p.valor; });
+    var recebe = 0; ficam.forEach(function (p) { recebe += anoDe(p); });
     var un = s.cobranca === "mensal" ? "/mês" : "/ano";
     div.innerHTML = '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + ficam.length + " de " + r.n + " pessoas · " + conf + " confirmaram · padrão " + reais(r.padrao) + un + "</small></div>" +
       '<ul class="membros" style="border:0;margin-top:6px">' + r.pessoas.map(function (p, i) {
@@ -2251,6 +2320,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
           '<label style="font-size:13px;color:var(--muted)">Valor ' + (p.cobranca === "mensal" ? "por mês" : "no ano") + ' <input data-pv="' + i + '" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:90px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"' + (p.fica ? "" : " disabled") + "></label>" +
           (p.valor < r.padrao * (porLicenca(s) ? p.qtd || 1 : 1) && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual") ? '<span class="tag t-ok">desconto ' + reais(r.padrao * (porLicenca(s) ? p.qtd || 1 : 1) - p.valor) + "</span>" : "") +
           '<label style="font-size:13px;color:var(--muted)">📱 <input data-pt="' + i + '" inputmode="tel" value="' + esc(p.tel || "") + '" placeholder="WhatsApp" style="width:140px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
+          campoDesc(p) +
           (porLicenca(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">Quantos e-mails <input data-pq="' + i + '" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' : "") +
           (porEmail(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">📧 <input data-pe="' + i + '" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail para o convite" style="width:220px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' : "") +
           "</div></li>";
@@ -2276,7 +2346,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   /* Só refaz a conta e as etiquetas (sem redesenhar os campos, para não perder o cursor) */
   function refazConta(div) {
     var r = renova[div.dataset.sid], ficam = r.pessoas.filter(function (p) { return p.fica; }), recebe = 0;
-    ficam.forEach(function (p) { recebe += p.cobranca === "mensal" ? p.valor * 12 : p.valor; });
+    ficam.forEach(function (p) { recebe += anoDe(p); });
     div.querySelector(".conta").innerHTML = textoConta(r.custo, ficam.length, recebe) +
       (ficam.length < r.n ? "<br>🟢 " + (r.n - ficam.length) + " vaga(s) livre(s)" : ficam.length > r.n ? '<br><b class="ruim">⚠️ ' + ficam.length + " pessoas para um grupo de " + r.n + "</b>" : "");
   }
@@ -2327,9 +2397,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
       r.s.vagas = r.n; r.s.custoMensal = r2(r.custo / 12);
       novo[id] = { custo: r.custo, membros: r.pessoas.filter(function (p) { return p.fica && p.nome; }).map(function (p) {
         var n = { id: novoId("m"), nome: p.nome, cobranca: p.cobranca, valor: p.valor, confirmado: !!p.confirmado, email: p.email || "", obs: p.novo ? "Novo em " + novoAno : "" };
+        if (p.desconto > 0) { n.desconto = p.desconto; n.descMeses = p.descMeses || 0; n.descIni = 0; }
         if (porLicenca(r.s) && p.qtd > 0) n.emails = p.qtd;
         if (p.cobranca === "mensal") { n.meses = [!!p.pago, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; }
-        else { n.recebido = p.pago ? p.valor : 0; if (p.pago) n.pagoEm = Date.now(); }   /* 💰 marcado na renovação: já entra pago (mensal: 1º mês) */
+        else { n.recebido = p.pago ? valorCob(n) : 0; if (p.pago) n.pagoEm = Date.now(); }   /* 💰 marcado na renovação: já entra pago (mensal: 1º mês) */
         if (p.tel) porPessoa(p.nome, p.tel);
         return n;
       }) };
@@ -2355,15 +2426,16 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var anuais = itens.filter(function (x) { return x.m.cobranca !== "mensal"; }), mensais = itens.filter(function (x) { return x.m.cobranca === "mensal"; });
     if (anuais.length) {
       t += "*Renovação anual " + ano + "* das assinaturas:\n";
-      anuais.forEach(function (x) { var f = faltaValor(x.m) || x.m.valor; total += f; nomes.push(x.s.nome); t += "• " + x.s.nome + ": " + reais(f) + (x.m.recebido > 0 && !pago(x.m) ? " (o que falta)" : "") + (x.s.vencimento ? " — vence " + x.s.vencimento : "") + "\n"; });
+      anuais.forEach(function (x) { var f = faltaValor(x.m) || valorCob(x.m); total += f; nomes.push(x.s.nome); t += "• " + x.s.nome + ": " + reais(f) + (x.m.recebido > 0 && !pago(x.m) ? " (o que falta)" : "") + (x.s.vencimento ? " — vence " + x.s.vencimento : "") + "\n"; });
     }
     if (mensais.length) {
       t += (anuais.length ? "\n" : "") + "*Mensalidade:*\n";
       mensais.forEach(function (x) {
-        var abertos = []; for (var i = 0; i < mesesVencidos(); i++) if (!(x.m.meses || [])[i]) abertos.push(MESES[i]);
-        if (!abertos.length) abertos = [MESES[Math.min(11, mesesVencidos())]];
-        var f = abertos.length * x.m.valor; total += f; nomes.push(x.s.nome);
-        t += "• " + x.s.nome + ": " + reais(x.m.valor) + " por mês" + (x.s.vencimento ? " (vence todo dia " + x.s.vencimento + ")" : "") + " — em aberto: " + abertos.join(", ") + "\n";
+        var abertos = [], f = 0; for (var i = 0; i < mesesVencidos(); i++) if (!(x.m.meses || [])[i]) { abertos.push(MESES[i]); f += valorMes(x.m, i); }
+        if (!abertos.length) { var ia = Math.min(11, mesesVencidos()); abertos = [MESES[ia]]; f = valorMes(x.m, ia); }
+        total += f; nomes.push(x.s.nome);
+        var vm = valorCob(x.m);
+        t += "• " + x.s.nome + ": " + reais(vm) + " por mês" + (temDesc(x.m, Math.min(11, mesesVencidos())) ? " (com desconto de " + reais(x.m.desconto) + ")" : "") + (abertos.length > 1 ? " — total " + reais(f) : "") + (x.s.vencimento ? " (vence todo dia " + x.s.vencimento + ")" : "") + " — em aberto: " + abertos.join(", ") + "\n";
       });
     }
     if (itens.length > 1) t += "\n*Total: " + reais(total) + "*\n";
