@@ -1511,8 +1511,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     passoAtual = 1;
     $("r-explica").innerHTML = barraPassos() + "<b>Passo 1 de 3.</b> Para cada assinatura: o custo de " + novoAno + " (já veio com a pesquisa de preços), quantas pessoas vão dividir e quanto cada uma paga. Desmarque o que não vai renovar.";
     var ids = Object.keys(renova);
-    var pend1 = ids.filter(function (id) { return !renova[id].pronto; }), feitos1 = ids.filter(function (id) { return renova[id].pronto; });
-    $("r-linhas").innerHTML = ids.length ? '<p class="pend-t">' + (pend1.length ? "⏳ <b>Faltam " + pend1.length + "</b> de " + ids.length + ". Quando terminar uma, aperte <b>✓ Pronto</b> e ela desce para ✓ Já definidas." : "✓ <b>Todas definidas.</b> Pode ir para o próximo passo.") + "</p>" +
+    var pend1 = ids.filter(function (id) { return !feito1(id); }), feitos1 = ids.filter(function (id) { return feito1(id); });
+    $("r-linhas").innerHTML = ids.length ? '<p class="pend-t">' + (pend1.length ? "⏳ <b>Faltam " + pend1.length + "</b> de " + ids.length + ". Quando terminar uma, aperte <b>✓ Pronto</b> e ela sai daqui (desce para ✓ Já definidas). Desmarcar a assinatura (não vai renovar) também tira daqui. <button type=\"button\" class=\"btn peq\" data-todas1>✓ Marcar todas como prontas</button>" : "✓ <b>Todas definidas.</b> Pode ir para o próximo passo.") + "</p>" +
       pend1.map(cartaoValores).join("") +
       (feitos1.length ? '<h4 class="feitos-t">✓ Já definidas (' + feitos1.length + ")</h4>" + feitos1.map(function (id) {
         var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
@@ -1524,10 +1524,14 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: avisar os grupos →";
     $("r-copiar-l").hidden = true;
   }
+  /* Em Valores, sai da lista o que tem ✓ Pronto e o que não vai renovar; ✏️ Editar abre de novo */
+  var aberto1 = {};
+  function feito1(id) { var r = renova[id]; return (r.pronto || !r.incluir) && !aberto1[id]; }
   function cartaoValores(id) {
       var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
-      return '<div class="rv' + (r.incluir ? "" : " off") + '" data-sid="' + id + '"><label class="t"><input type="checkbox" data-r="incluir"' + (r.incluir ? " checked" : "") + "> " + esc((s.icone || "") + " " + s.nome) +
+      return '<div class="rv' + (r.incluir ? "" : " off") + '" data-sid="' + id + '"><div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between"><label class="t"><input type="checkbox" data-r="incluir"' + (r.incluir ? " checked" : "") + "> " + esc((s.icone || "") + " " + s.nome) +
         " <small>" + (mensal ? "mensal" : "anual") + " · em " + baseAno + ": custo " + reais(r.custoAntes) + ", " + (r.antigo ? reais(r.antigo) + (mensal ? "/mês" : "/ano") + (porLicenca(s) ? " por e-mail" : " cada") : "") + "</small></label>" +
+        '<button type="button" class="btn peq prim" data-pronto1="' + id + '" style="flex:none">✓ Pronto</button></div>' +
         '<div class="g">' +
         '<label>Custo por mês<input data-r="custoMes" inputmode="decimal" value="' + numTexto(r2(r.custo / 12)) + '"></label>' +
         '<label>Custo no ano<input data-r="custo" inputmode="decimal" value="' + numTexto(r.custo) + '"></label>' +
@@ -1543,9 +1547,13 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-linhas").addEventListener("click", function (e) {
     var b = e.target.closest("[data-pronto1],[data-editar1]"); if (!b || passoAtual !== 1) return;
     var id = b.dataset.pronto1 || b.dataset.editar1, r = renova[id]; if (!r) return;
-    r.pronto = !!b.dataset.pronto1; guardar();
+    r.pronto = !!b.dataset.pronto1; if (r.pronto) delete aberto1[id]; else aberto1[id] = true; guardar();
     var y = $("d-renova").scrollTop; passo1(); $("d-renova").scrollTop = y;
     if (!r.pronto) { var el = $("r-linhas").querySelector('.rv[data-sid="' + id + '"]'); if (el) el.scrollIntoView({ block: "center" }); }
+  });
+  $("r-linhas").addEventListener("click", function (e) {
+    if (!e.target.closest("[data-todas1]") || passoAtual !== 1) return;
+    Object.keys(renova).forEach(function (id) { renova[id].pronto = true; }); aberto1 = {}; guardar(); passo1();
   });
   function atualizaRv(div) {
     var r = renova[div.dataset.sid], mensal = r.s.cobranca === "mensal";
@@ -1569,6 +1577,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-linhas").addEventListener("change", function (e) {
     if (e.target.dataset.r !== "incluir") return;
     var div = e.target.closest(".rv"); renova[div.dataset.sid].incluir = e.target.checked; atualizaRv(div); guardar();
+    if (!e.target.checked && passoAtual === 1) { delete aberto1[div.dataset.sid]; var y = $("d-renova").scrollTop; passo1(); $("d-renova").scrollTop = y; toast("Não vai renovar: desceu para ✓ Já definidas"); }
   });
   $("r-linhas").addEventListener("change", function (e) {
     if (e.target.dataset.pv == null) return;
@@ -1970,6 +1979,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var div = e.target.closest(".av"); renova[div.dataset.sid].grupoAvisado = e.target.checked; guardar(); refazAviso(div);
   });
 
+  $("r-linhas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-abre3]"); if (!b) return;
+    aberto3[b.dataset.abre3] = true; desenhaP2(b.closest(".rv"));
+  });
   /* Passo 3: quem continua */
   function passo2() {
     passoAtual = 3; syncTodos();
@@ -2323,8 +2336,17 @@ dialog h3{margin:0 0 12px;font-size:20px}
       return { qtd: lic ? q : undefined, nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r2(r.padrao * q) : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, desconto: descQueFica(m).d, descMeses: descQueFica(m).n, email: m.email || (porEmail(r.s) ? emailDe(m.nome, r.s.id) : ""), fica: true, confirmado: false };
     });
   }
+  var aberto3 = {};
   function desenhaP2(div) {
     var r = renova[div.dataset.sid], s = r.s, ficam = r.pessoas.filter(function (p) { return p.fica; });
+    var pend3 = ficam.filter(function (p) { return !p.confirmado; }).length;
+    div.classList.toggle("feito", !pend3 && !aberto3[div.dataset.sid]);
+    if (!pend3 && !aberto3[div.dataset.sid]) {
+      var sai3 = r.pessoas.length - ficam.length;
+      div.innerHTML = '<div class="t">✓ ' + esc((s.icone || "") + " " + s.nome) + " <small>" + ficam.length + " confirmaram" + (sai3 ? " · " + sai3 + " saíram" : "") + " · " + ficam.length + " de " + r.n + " vagas</small></div>" +
+        '<button type="button" class="btn peq" data-abre3="' + div.dataset.sid + '">✏️ Abrir</button>';
+      refazVagas(); return;
+    }
     var conf = ficam.filter(function (p) { return p.confirmado; }).length;
     var recebe = 0; ficam.forEach(function (p) { recebe += anoDe(p); });
     var un = s.cobranca === "mensal" ? "/mês" : "/ano";
@@ -2409,6 +2431,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     e.preventDefault();
     if (dados.anos[novoAno]) { $("r-msg").textContent = novoAno + " já existe."; return; }
     if (e.submitter && e.submitter.id !== "r-criar") return;
+    if (passoAtual === 1) {
+      var falta1 = Object.keys(renova).filter(function (id) { return !feito1(id); });
+      if (falta1.length && confirm("Faltam " + falta1.length + " assinatura(s) sem ✓ Pronto em Valores.\n\nOK = marcar como prontas e seguir. Cancelar = seguir sem marcar.")) { falta1.forEach(function (id) { renova[id].pronto = true; }); aberto1 = {}; guardar(); }
+    }
     if (passoAtual < 3) { irPasso(passoAtual + 1); return; }
     if (!confirm("Terminou tudo e quer CRIAR " + novoAno + " agora?\n\nSe ainda vai preencher mais, aperte Cancelar e use 💾 Continuar depois.")) return;
     var novo = {};
