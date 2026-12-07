@@ -7,10 +7,13 @@
      POST { acao: "importar", dados, substituir }   primeira carga (arquivo .json);
           se já existe e substituir não for true, recusa.
    Fica no KV "DADOS", chave "assinaturas" (+ "assinaturas:rev").
+   Nomes e telefones também vão para o cadastro único "contatos" (lib/contatos.js),
+   sem dizer de qual assinatura a pessoa é.
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, gravarDados, limparDados } from "../../lib/assinaturas.js";
+import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina } from "../../lib/contatos.js";
 
 export async function onRequest(context) {
     var env = context.env, request = context.request;
@@ -22,7 +25,11 @@ export async function onRequest(context) {
 
     var dados = await lerDados(env);
     var rev = Number(await env.DADOS.get("assinaturas:rev")) || 0;
-    if (request.method === "GET") return json({ ok: true, dados: dados, rev: rev });
+    if (request.method === "GET") {
+        /* Cadastro único de contatos (só nome e telefone): a página usa para completar o telefone */
+        var cts = await atualizarContatos(env.DADOS, dados ? dasAssinaturas(dados) : [], function () { return tudoQueExiste(env.DADOS); });
+        return json({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts) });
+    }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
 
     var corpo = {};
@@ -41,5 +48,7 @@ export async function onRequest(context) {
     novo.atualizadoEm = Date.now();
     await gravarDados(env, novo);
     await env.DADOS.put("assinaturas:rev", String(rev + 1));
-    return json({ ok: true, dados: novo, rev: rev + 1 });
+    /* Quem foi salvo aqui entra no cadastro único de contatos (só nome e telefone) */
+    var lista = await atualizarContatos(env.DADOS, dasAssinaturas(novo), function () { return tudoQueExiste(env.DADOS); });
+    return json({ ok: true, dados: novo, rev: rev + 1, contatos: paraPagina(lista) });
 }

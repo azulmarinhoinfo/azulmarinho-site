@@ -19,6 +19,8 @@
      agendaFornecedores  agenda fixa de fornecedores, que não some quando um evento é excluído: [ { tipo, nome, whats } ]
      ajustes     ajustes do organizador que valem para os próximos eventos:
                  { obs: { "nome-da-tarefa": "observação" }, sucos: [ sabores de suco ], fatores: { item: multiplicador das contas de Compras } }
+     contatos    cadastro único de contatos { nome, tel } dos convidados e das assinaturas (lib/contatos.js);
+                 o painel só lê (contatosGerais); cada gravação de convidados junta os novos
      usuarios    quem tem acesso de operador (functions/api/admin/usuarios.js; aqui só os nomes)
                  Convidado ou tarefa criado por um operador leva "por": <id dele>;
                  tarefa marcada como feita por ele leva "feitoPor". Regras em lib/operador.js.
@@ -31,6 +33,7 @@
 
 import { conferirAcesso, lerUsuarios, nomeAdmin, json } from "../../../lib/acesso.js";
 import { mesclarOperador } from "../../../lib/operador.js";
+import { atualizarContatos, dosConvidados, tudoQueExiste, paraPagina, lerContatos } from "../../../lib/contatos.js";
 
 var ID_OK = /^[a-z0-9][a-z0-9-]{0,79}$/;
 var DATA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -134,6 +137,8 @@ export async function onRequestGet(context) {
         fornecedores: await lerJSON(p.kv, "fornecedores", {}),
         agendaFornecedores: await lerJSON(p.kv, "agendaFornecedores", null),
         ajustes: await lerJSON(p.kv, "ajustes", null),
+        /* Cadastro único (convidados + assinaturas): só nome e telefone, nunca de onde veio */
+        contatosGerais: paraPagina((await lerContatos(p.kv)) || await atualizarContatos(p.kv, [], function () { return tudoQueExiste(p.kv); })),
         versao: (await p.kv.get("versao")) || ""
     });
 }
@@ -202,6 +207,7 @@ export async function onRequestPut(context) {
         if (JSON.stringify(m.convidados) !== JSON.stringify(antes.convidados)) await p.kv.put("convidados", JSON.stringify(m.convidados));
         if (JSON.stringify(m.tarefas) !== JSON.stringify(antes.tarefas)) await p.kv.put("tarefas", JSON.stringify(m.tarefas));
         await p.kv.put("versao", vo);
+        await atualizarContatos(p.kv, dosConvidados(m.convidados), function () { return tudoQueExiste(p.kv); });
         return json({ ok: true, versao: vo, recarregar: true });
     }
 
@@ -214,5 +220,7 @@ export async function onRequestPut(context) {
     await p.kv.put("versao", versao);
     /* O administrador salvou: não tem mais novidade de operador para juntar (apaga só se existir, para não gastar gravação) */
     if (await p.kv.get("versaoAdmin")) await p.kv.delete("versaoAdmin");
+    /* Convidado novo ou com WhatsApp novo entra no cadastro único de contatos */
+    if (mudou.convidados) await atualizarContatos(p.kv, dosConvidados(mudou.convidados), function () { return tudoQueExiste(p.kv); });
     return json({ ok: true, versao: versao });
 }
