@@ -114,6 +114,15 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .pend{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
 .pend .q{min-width:0}
 .pend .q small{display:block;color:var(--muted);font-size:13px}
+.acesso .sg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.acesso .sg label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.acesso .sg input{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0;box-sizing:border-box}
+.acesso .sen{display:flex;gap:4px}
+.acesso .mini{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.acesso ul.lk{list-style:none;padding:0;margin:10px 0 0}
+.acesso ul.lk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.aviso.ruim-a{background:var(--bad);color:var(--bad-ink);border-color:#d77}
+@media (max-width:560px){.acesso .sg{grid-template-columns:1fr}}
 .acesso{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
 .acesso h3{margin:0 0 4px;font-size:17px}
 .acesso .lg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
@@ -160,6 +169,22 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .rv .sug{margin:8px 0 0}
 @media (max-width:560px){.rv .g{grid-template-columns:1fr 1fr}}
 .vis{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.vis.passos{margin:0 0 8px}
+.av textarea,.av input.g-tit{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.av .cx{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:8px}
+.av .mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.av a.btn{text-decoration:none}
+.avl{list-style:none;margin:8px 0 0;padding:0}
+.avl li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
+.avl li.ok b{color:var(--muted)}
+.avl small{color:var(--muted)}
+.avl .bts{display:flex;gap:6px;align-items:center}
+.av .seq{margin-top:8px;padding:10px;border:2px solid #25d366;border-radius:12px;background:var(--bg)}
+.av .seq small{display:block;color:var(--muted);font-size:12px}
+.av .seq b{font-size:17px}
+.av .gw{display:grid;grid-template-columns:180px 1fr;gap:12px;margin-top:8px}
+.av canvas.foto{width:180px;height:180px;border-radius:14px}
+@media (max-width:560px){.av .gw{grid-template-columns:1fr}.av canvas.foto{width:160px;height:160px}}
 .vis .btn.prim{pointer-events:none}
 .pp{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .pp .pt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-weight:700;font-size:17px}
@@ -172,6 +197,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .pp .ln .sn{font-weight:600}
 .pp .ln .chip{justify-content:center;width:100%;box-sizing:border-box;padding:4px 6px;font-size:13px}
 .pp .ln input.ent{width:72px!important}
+.pp .ln .pem{grid-column:1/-1;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.pp .ln .pem input{flex:1;min-width:180px;font-size:14.5px}
 .pp .ln .sn small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
 .pp .mais{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}
 .pp select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
@@ -361,6 +388,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     </div>
     <label class="campo">Site<input id="s-site" maxlength="300" placeholder="https://"></label>
     <label class="campo">Observação<textarea id="s-obs" maxlength="600"></textarea></label>
+    <label class="linha-chk"><input type="checkbox" id="s-email"> 📧 Cada pessoa entra por convite no próprio e-mail (sem senha). Ex.: YouTube, iCloud, Office</label>
+    <label class="linha-chk"><input type="checkbox" id="s-semgrupo"> Não tem grupo de WhatsApp</label>
     <label class="linha-chk"><input type="checkbox" id="s-ativo" checked> Assinatura ativa (desmarque se cancelou)</label>
     <p class="msg" id="s-msg"></p>
     <div class="acoes">
@@ -474,6 +503,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
+      carregarAcessos();
     } catch (e) { $("carregando").textContent = "⚠️ " + e.message + " Atualize a página."; }
   }
   function usar(d) {
@@ -526,9 +556,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function desenhar() {
     if (!dados) return;
     var anos = Object.keys(dados.anos).sort(), prox = String(Number(anos[anos.length - 1] || anoAtual()) + 1);
-    $("anos").innerHTML = anos.map(function (a) { return '<button type="button" data-ano="' + a + '" aria-pressed="' + (a === ano) + '">' + a + "</button>"; }).join("") +
-      '<button type="button" class="novo" data-renovar>➕ Criar ' + prox + "</button>";
-    $("b-renovar").textContent = "🔄 Renovação anual " + prox;
+    /* Um caminho só para o próximo ano: o botão grande (sem o "➕ Criar" repetido ao lado dos anos) */
+    $("anos").innerHTML = anos.map(function (a) { return '<button type="button" data-ano="' + a + '" aria-pressed="' + (a === ano) + '">' + a + "</button>"; }).join("");
+    var temRas = !!(dados.rascunhos || {})[prox];
+    $("b-renovar").textContent = temRas ? "📝 Continuar a renovação " + prox : "🔄 Renovação anual " + prox;
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
 
     var servs = servicosDoAno(), todos = [];
@@ -602,7 +633,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!k) return "";
     var servs = r[k].servs || {}, tot = 0, conf = 0;
     Object.keys(servs).forEach(function (id) { (servs[id].pessoas || []).forEach(function (p) { if (p.fica) { tot++; if (p.confirmado) conf++; } }); });
-    return '<div class="aviso" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>📝 <b>Renovação ' + k + " em andamento</b> (salva em " + dataHora(r[k].em) + ")" + (tot ? " · " + conf + " de " + tot + " pessoas confirmaram" : "") + '</span><button type="button" class="btn peq prim" data-renovar>Continuar ' + k + "</button></div>";
+    return '<div class="aviso" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>📝 <b>Renovação ' + k + " em andamento</b> (salva em " + dataHora(r[k].em) + ")" + (tot ? " · " + conf + " de " + tot + " pessoas confirmaram" : "") + ' · para continuar, aperte <b>📝 Continuar a renovação ' + k + "</b> aqui em cima.</span></div>";
   }
   /* O último ano foi criado sem querer (ex.: apertou Criar antes de terminar)? Volta para rascunho, sem perder nada.
      Só aparece enquanto ninguém tiver pagamento marcado nesse ano. */
@@ -640,7 +671,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function verServicos() {
     var servs = servicosDoAno(), grupos = {};
     servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
-    var h = bannerRascunho() + bannerDesfazer();
+    var h = bannerRascunho() + bannerDesfazer() + bannerSenhas() + (trocaPendente() ? tarefaTroca(true) : "");
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
     });
@@ -663,6 +694,18 @@ dialog h3{margin:0 0 12px;font-size:20px}
       });
     });
     return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
+  }
+  /* YouTube, iCloud, Office: cada pessoa entra por convite no próprio e-mail (sem senha). Office não tem grupo de WhatsApp. */
+  function porEmail(s) { return typeof s.porEmail === "boolean" ? s.porEmail : /^(youtube|apple|office)/.test(s.id || ""); }
+  function semGrupo(s) { return typeof s.semGrupo === "boolean" ? s.semGrupo : /^office/.test(s.id || ""); }
+  function emailOk(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || "").trim()); }
+  /* E-mail da pessoa: o que já está em alguma assinatura dela, senão o do cadastro de contatos */
+  function emailDe(nome, sid) {
+    var k = chaveNome(nome), achou = "", anos = Object.keys(dados.anos).sort().reverse();
+    if (sid) anos.forEach(function (a) { var c = dados.anos[a][sid]; (c ? c.membros : []).forEach(function (m) { if (!achou && m.email && chaveNome(m.nome) === k) achou = m.email; }); });
+    if (!achou) anos.forEach(function (a) { Object.keys(dados.anos[a]).forEach(function (s2) { (dados.anos[a][s2].membros || []).forEach(function (m) { if (!achou && m.email && chaveNome(m.nome) === k) achou = m.email; }); }); });
+    if (!achou) { var c = contatosG.find(function (x) { return x.email && chaveNome(x.nome) === k; }); if (c) achou = c.email; }
+    return achou;
   }
   function telDe(nome) {
     var p = dados.pessoas[nome] || dados.pessoas[Object.keys(dados.pessoas).find(function (k) { return chaveNome(k) === chaveNome(nome); })];
@@ -689,7 +732,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
         (falta > 0 ? '<span class="tag t-bad">falta ' + reais(falta) + "</span>" : '<span class="tag t-ok">em dia ✓</span>') + "</span></div>" +
         "<ul>" + lis + "</ul>" +
         '<div class="mini"><span class="dica" style="margin:0 8px 0 0">Total no ano ' + reais(tot) + " · pagou " + reais(rec) + "</span>" +
-        '<button class="btn peq" type="button" data-cobrar="' + esc(p.nome) + '">📲 ' + (falta > 0 ? "Cobrar" : "Mandar mensagem") + "</button></div></div>";
+        '<button class="btn peq" type="button" data-cobrar="' + esc(p.nome) + '">📲 ' + (falta > 0 ? "Cobrar" : "Mandar mensagem") + "</button>" +
+        ' <button class="btn peq" type="button" data-link="' + esc(p.nome) + '">🔗 Link de acesso</button></div></div>';
     }).join("");
   }
 
@@ -774,16 +818,132 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return h;
   }
 
+  /* ---------- 🔑 Acessos: senhas (só no site, área trancada) + link pessoal de cada membro + lembrete de trocar a senha ---------- */
+  var acessos = null, acessosCarregando = false;
+  async function carregarAcessos(extra) {
+    if (acessosCarregando) return; acessosCarregando = true;
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ acao: "acessos" }, extra || {})) });
+      var d = await r.json(); if (r.ok) acessos = d;
+    } catch (e) {}
+    acessosCarregando = false; desenhar();
+  }
+  /* Quem saiu (estava quando a senha foi trocada e não está mais) */
+  function nomeDaChave(k) {
+    var achou = "";
+    Object.keys(dados.anos).forEach(function (a) { Object.keys(dados.anos[a]).forEach(function (sid) { (dados.anos[a][sid].membros || []).forEach(function (m) { if (!achou && chaveNome(m.nome) === k) achou = m.nome; }); }); });
+    return achou || k.replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); });
+  }
+  function membrosAgoraC(sid) {
+    var y = new Date().getFullYear(), l = {};
+    [String(y), String(y + 1)].forEach(function (a) { var c = dados.anos[a] && dados.anos[a][sid]; (c ? c.membros : []).forEach(function (m) { l[chaveNome(m.nome)] = 1; }); });
+    return l;
+  }
+  function sairam(sid) {
+    var g = acessos && acessos.segredos[sid]; if (!g || !Array.isArray(g.membros)) return [];
+    var agora = membrosAgoraC(sid);
+    return g.membros.filter(function (k) { return !agora[k]; }).map(nomeDaChave);
+  }
+  function bannerSenhas() {
+    if (!acessos) return "";
+    var l = dados.servicos.filter(function (s) { return s.ativo !== false && sairam(s.id).length; });
+    if (!l.length) return "";
+    return '<div class="aviso ruim-a">🔐 <b>Saiu gente:</b> ' + l.map(function (s) { return esc((s.icone || "") + " " + s.nome) + (porEmail(s) ? " → tire o e-mail da família/convite" : " → troque a senha") + " (saiu: " + esc(sairam(s.id).join(", ")) + ")"; }).join(" · ") +
+      ' <button type="button" class="btn peq" data-aba="acessos">Ver na aba 🔑 Acessos</button></div>';
+  }
+  /* 📅 Todo ano em 10/jan: trocar as senhas de todas as contas (elas circulam nos grupos) */
+  function anoTroca() { var h = new Date(); return h.getMonth() === 11 ? h.getFullYear() + 1 : h.getFullYear(); }
+  function trocaPendente() {
+    var h = new Date(), a = anoTroca(), feito = (dados.trocaSenhas || {})[a];
+    return !feito && h >= new Date(a, 0, 3) ? a : 0;   /* aparece a partir de 03/jan */
+  }
+  function tarefaTroca(abrir) {
+    var a = anoTroca(), feito = (dados.trocaSenhas || {})[a], pend = trocaPendente();
+    var passos = ["Em cada assinatura com senha (não as de convite por e-mail), entre na conta e troque a senha.",
+      "Troque também a senha do e-mail da conta (Outlook), porque os membros pegam os códigos nele.",
+      "Na conta, use “Sair de todos os aparelhos” (Netflix, Disney+, Max…), para quem saiu não continuar logado.",
+      "Aqui na aba 🔑 Acessos, coloque as senhas novas e aperte 💾 Gravar senhas: os links pessoais já mostram as novas.",
+      "Avise no grupo: “Senha nova no seu link pessoal”.",
+      "Volte aqui e aperte ✓ Feito " + a + "."];
+    return '<details class="aviso' + (pend ? " ruim-a" : "") + '"' + (abrir || pend ? " open" : "") + '><summary>📅 <b>Todo 10 de janeiro: trocar as senhas de todas as contas</b>' +
+      (feito ? " · ✓ feito em " + dataHora(feito) : pend ? " · ⚠️ falta fazer em " + a : "") + "</summary>" +
+      "<ol style=\"margin:8px 0 8px 18px;padding:0\">" + passos.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" +
+      '<div class="mini" style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn peq" target="_blank" rel="noopener" href="' + linkAgenda() + '">📅 Pôr no Google Agenda (todo ano)</a>' +
+      '<button type="button" class="btn peq" data-ics>📥 Baixar para o calendário do celular (.ics)</button>' +
+      (feito ? "" : '<button type="button" class="btn peq prim" data-trocafeita="' + a + '">✓ Feito ' + a + "</button>") + "</div></details>";
+  }
+  function dataICS(a) { return a + "0110"; }
+  function linkAgenda() {
+    var a = new Date().getMonth() === 11 || new Date().getMonth() === 0 && new Date().getDate() <= 10 ? anoTroca() : new Date().getFullYear() + 1;
+    var det = "Trocar a senha de todas as assinaturas e dos e-mails das contas, sair de todos os aparelhos, gravar as senhas novas em " + location.origin + "/assinaturas/#acessos e avisar nos grupos.";
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("🔐 Trocar as senhas das assinaturas") +
+      "&dates=" + dataICS(a) + "/" + a + "0111&details=" + encodeURIComponent(det) + "&recur=" + encodeURIComponent("RRULE:FREQ=YEARLY");
+  }
+  function baixarICS() {
+    var a = anoTroca(), uid = "troca-senhas-" + Date.now() + "@azulmarinhoinfo.com.br";
+    var t = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azul Marinho//Assinaturas//PT", "BEGIN:VEVENT", "UID:" + uid,
+      "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z",
+      "DTSTART;VALUE=DATE:" + dataICS(a), "DTEND;VALUE=DATE:" + a + "0111", "RRULE:FREQ=YEARLY",
+      "SUMMARY:🔐 Trocar as senhas das assinaturas",
+      "DESCRIPTION:Trocar a senha de todas as assinaturas e dos e-mails\\, sair de todos os aparelhos\\, gravar as senhas novas na aba Acessos e avisar nos grupos.",
+      "BEGIN:VALARM", "TRIGGER:PT9H", "ACTION:DISPLAY", "DESCRIPTION:Trocar as senhas das assinaturas", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    var el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([t], { type: "text/calendar" })); el.download = "trocar-senhas-assinaturas.ics"; el.click();
+  }
+  function campoSenha(cls, val, ph) {
+    return '<span class="sen"><input type="password" class="' + cls + '" value="' + esc(val || "") + '" placeholder="' + ph + '" autocomplete="off"><button type="button" class="btn peq" data-olho title="Mostrar">👁️</button></span>';
+  }
   function verAcessos() {
+    if (!acessos) { carregarAcessos(); return '<p class="dica">Carregando…</p>'; }
     var servs = dados.servicos.filter(function (s) { return s.ativo !== false; });
-    return '<p class="aviso">🔒 Por segurança, as <b>senhas não ficam no site</b>. Guarde-as no gerenciador de senhas (ou no OneNote). Aqui fica o login de cada conta e quem tem acesso.</p>' +
+    return tarefaTroca(false) + '<p class="aviso">🔐 As senhas ficam <b>só aqui</b>, na sua área trancada. Cada pessoa vê login e senha <b>no link pessoal dela</b>, só das assinaturas em que está e se estiver em dia. Trocou a senha aqui, todo mundo já vê a nova no link.</p>' + bannerSenhas() +
       servs.map(function (s) {
-        var c = doAno()[s.id], ms = c ? c.membros : [];
-        return '<div class="acesso"><h3>' + esc((s.icone || "📺") + " " + s.nome) + "</h3>" +
+        var c = doAno()[s.id], ms = c ? c.membros : [], g = acessos.segredos[s.id] || {}, sai = sairam(s.id);
+        return '<div class="acesso" data-sid="' + s.id + '"><h3>' + esc((s.icone || "📺") + " " + s.nome) + "</h3>" +
+          (sai.length ? (porEmail(s) ? '<div class="aviso ruim-a">🔐 <b>Tire do convite</b>: saiu ' + esc(sai.join(", ")) + '. Remova o e-mail da família/assinatura e aperte <button type="button" class="btn peq" data-jatroquei="' + s.id + '">✓ Já tirei</button></div>'
+            : '<div class="aviso ruim-a">🔐 <b>Troque a senha</b>: saiu ' + esc(sai.join(", ")) + '. Depois grave a senha nova aqui (ou aperte <button type="button" class="btn peq" data-jatroquei="' + s.id + '">✓ Já troquei</button>).</div>') : "") +
           (s.login ? '<div class="lg">Login: <code>' + esc(s.login) + '</code><button type="button" class="btn peq" data-copiar="' + esc(s.login) + '">📋 Copiar</button></div>' : '<div class="dica">Sem login anotado. Clique em ✏️ Editar na aba Assinaturas.</div>') +
           (s.site ? '<div class="lg"><a href="' + esc(s.site) + '" target="_blank" rel="noopener">↗️ Abrir o site</a></div>' : "") +
-          (ms.length ? "<ul>" + ms.map(function (m) { return "<li>" + esc(m.nome) + (m.email ? " <small>— " + esc(m.email) + "</small>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="dica">Ninguém com acesso em ' + ano + ".</p>") + "</div>";
+          (porEmail(s) ? '<p class="dica">📧 Acesso por convite no e-mail de cada pessoa: sem senha para guardar. O link pessoal mostra o e-mail do convite.</p>' : '<div class="sg"><label>Senha da assinatura' + campoSenha("a-senha", g.senha, "senha") + "</label>" +
+          '<label>E-mail da conta (para os códigos)<input class="a-email" value="' + esc(g.emailConta || s.login || "") + '" autocomplete="off"></label>' +
+          '<label>Senha do e-mail' + campoSenha("a-esenha", g.emailSenha, "senha do e-mail") + "</label>" +
+          '<label>Onde abrir o e-mail<input class="a-esite" value="' + esc(g.emailSite || "https://outlook.live.com") + '" placeholder="https://"></label></div>' +
+          '<div class="mini"><button type="button" class="btn peq prim" data-gravasenha="' + s.id + '">💾 Gravar senhas</button>' + (g.em ? ' <small class="dica" style="margin:0">gravadas em ' + dataHora(g.em) + "</small>" : "") + "</div>") +
+          (ms.length ? '<ul class="lk">' + ms.map(function (m) {
+            var tem = acessos.temLink[chaveNome(m.nome)];
+            return "<li><span>" + esc(m.nome) + (m.email ? " <small>— 📧 " + esc(m.email) + "</small>" : porEmail(s) ? ' <small class="ruim">— sem e-mail</small>' : "") + '</span><button type="button" class="btn peq" data-link="' + esc(m.nome) + '">🔗 ' + (tem ? "Link" : "Criar link") + "</button></li>";
+          }).join("") + "</ul>" : '<p class="dica">Ninguém com acesso em ' + ano + ".</p>") + "</div>";
       }).join("");
+  }
+  async function gravarSenhas(sid) {
+    var d = $("conteudo").querySelector('.acesso[data-sid="' + sid + '"]');
+    var seg = { senha: d.querySelector(".a-senha").value, emailConta: d.querySelector(".a-email").value, emailSenha: d.querySelector(".a-esenha").value, emailSite: d.querySelector(".a-esite").value };
+    var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "senhas", sid: sid, segredo: seg }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) { toast("⚠️ " + (j.erro || "Não gravou")); return; }
+    acessos = j; toast("🔐 Senhas gravadas. Os links já mostram as novas."); desenhar();
+  }
+  /* Link pessoal: cria (ou mostra) e monta a mensagem para mandar no privado */
+  async function abrirLink(nome, trocar) {
+    var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "link", nome: nome, trocar: !!trocar }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) { toast("⚠️ " + (j.erro || "Não deu")); return; }
+    if (acessos) acessos.temLink[chaveNome(nome)] = 1;
+    var url = location.origin + "/acesso/#" + j.codigo, tel = telDe(nome);
+    var t = "Olá, " + nome.split(/[\s(]/)[0] + "! 🔐\n\nEste é o seu *link pessoal* para ver o login, a senha e o e-mail dos códigos das suas assinaturas:\n" + url +
+      "\n\nQuando a senha mudar, é só abrir o link de novo: ele mostra sempre a senha atual.\n⚠️ O link é só seu: não passe para ninguém.";
+    $("c-titulo").textContent = "🔗 Link de acesso de " + nome;
+    $("cob-texto").value = t;
+    $("c-dica").innerHTML = (tel ? "Vai abrir a conversa com " + esc(tel) + "." : "Sem WhatsApp anotado: o WhatsApp abre para você escolher a pessoa.") +
+      ' <button type="button" class="btn peq" id="c-trocar">🔄 Trocar link</button> <small>(o link antigo para de funcionar)</small>';
+    $("c-trocar").onclick = function () { if (confirm("Trocar o link de " + nome + "? O link antigo para de funcionar.")) abrirLink(nome, true); };
+    $("c-whats").onclick = function () {
+      var txt = encodeURIComponent($("cob-texto").value), cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var n = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
+      this.href = cel ? "https://wa.me/" + n + "?text=" + txt : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + txt;
+    };
+    if (!$("d-cob").open) $("d-cob").showModal();
+    if (trocar) toast("🔄 Link novo criado");
   }
 
   /* ---------- cliques ---------- */
@@ -794,6 +954,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); return; }
     if ("renovar" in d) { abrirRenova(); return; }
+    if (d.gravasenha) { gravarSenhas(d.gravasenha); return; }
+    if ("ics" in d) { baixarICS(); return; }
+    if (d.trocafeita) { dados.trocaSenhas = dados.trocaSenhas || {}; dados.trocaSenhas[d.trocafeita] = Date.now(); salvar("✓ Senhas trocadas em " + d.trocafeita); return; }
+    if (d.link) { abrirLink(d.link); return; }
+    if (d.jatroquei) { carregarAcessos({ jaTroquei: d.jatroquei }); toast("✓ Lembrete apagado"); return; }
+    if ("olho" in d) { var inp = b.parentNode.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; return; }
     if (d.desfazer) { desfazerAno(d.desfazer); return; }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
     if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : x.m.valor; x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
@@ -833,7 +999,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     trocaCob();
     $("d-membro").showModal();
   }
-  $("m-nome").onchange = function () { if (!$("m-tel").value) $("m-tel").value = telDe(this.value); };
+  $("m-nome").onchange = function () { if (!$("m-tel").value) $("m-tel").value = telDe(this.value); if (!$("m-email").value) $("m-email").value = emailDe(this.value); };
   $("f-membro").onsubmit = async function (e) {
     e.preventDefault();
     var nome = $("m-nome").value.trim(); if (!nome) { $("m-msg").textContent = "Escreva o nome."; return; }
@@ -917,6 +1083,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var membros = s && doAno()[s.id] ? doAno()[s.id].membros.length : 0;
     $("s-vagas").value = s ? (s.vagas || membros || "") : ""; $("s-site").value = s ? s.site || "" : "";
     $("s-obs").value = s ? s.obs || "" : ""; $("s-ativo").checked = s ? s.ativo !== false : true;
+    $("s-email").checked = s ? porEmail(s) : false; $("s-semgrupo").checked = s ? semGrupo(s) : false;
     $("s-apagar").hidden = !s; $("s-msg").textContent = "";
     var sug = caixaSug(s, true); $("s-sug").innerHTML = sug; $("s-sug").hidden = !sug;
     contaServ();
@@ -930,6 +1097,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     s.nome = nome; s.icone = $("s-icone").value.trim() || "📺"; s.cobranca = $("s-cob").value; s.grupo = $("s-grupo").value;
     s.plano = $("s-plano").value.trim(); s.vencimento = $("s-venc").value.trim(); s.login = $("s-login").value.trim();
     s.vagas = parseInt($("s-vagas").value, 10) || 0; s.site = $("s-site").value.trim(); s.obs = $("s-obs").value.trim(); s.ativo = $("s-ativo").checked;
+    s.porEmail = $("s-email").checked; s.semGrupo = $("s-semgrupo").checked;
     var custo = numero($("s-custo").value); s.custoMensal = r2(custo / 12);
     if (s.ativo && !doAno()[s.id]) doAno()[s.id] = { custo: custo, membros: [] };
     if (doAno()[s.id]) doAno()[s.id].custo = custo;
@@ -969,7 +1137,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
       r.incluir = g.incluir !== false; r.custo = Number(g.custo) || 0; r.n = Number(g.n) || 0; r.padrao = Number(g.padrao) || 0;
       r.pessoas = Array.isArray(g.pessoas) ? g.pessoas.map(function (p) { return Object.assign({}, p); }) : null;
       r.mexido = true;
+      r.novidades = g.novidades || ""; r.grupoAvisado = !!g.grupoAvisado; r.msgGrupo = g.msgGrupo || ""; r.msgInd = g.msgInd || "";
     });
+    aviso2 = { prazo: (ras && ras.prazo) || baseAno + "-12-15", renovaEm: (ras && ras.renovaEm) || novoAno + "-01-10" };
     $("r-titulo").textContent = "🔄 Renovação anual " + novoAno;
     $("r-msg").textContent = dados.anos[novoAno] ? novoAno + " já existe." : "";
     $("r-salvo").textContent = ras && ras.em ? "📝 Rascunho salvo em " + dataHora(ras.em) + ". Pode continuar de onde parou." : "📝 Tudo o que você preencher aqui fica salvo sozinho. Pode fazer aos poucos.";
@@ -1002,9 +1172,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var servs = {};
     Object.keys(renova).forEach(function (id) {
       var r = renova[id];
-      servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas };
+      servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas, novidades: r.novidades || "", grupoAvisado: !!r.grupoAvisado, msgGrupo: r.msgGrupo || "", msgInd: r.msgInd || "" };
     });
-    return { base: baseAno, em: Date.now(), servs: servs };
+    return { base: baseAno, em: Date.now(), servs: servs, prazo: aviso2.prazo, renovaEm: aviso2.renovaEm };
   }
   /* Cópia no próprio aparelho, na hora (se a internet falhar ou o celular fechar a página, nada se perde) */
   var CHAVE_LOCAL = "ass-rascunho";
@@ -1038,8 +1208,16 @@ dialog h3{margin:0 0 12px;font-size:20px}
     guardar();
   }
   function recebeEstimado(r) { return r.s.cobranca === "mensal" ? r.padrao * 12 * r.n : r.padrao * r.n; }
+  var passoAtual = 1;
+  function barraPassos() {
+    return '<div class="vis passos">' + [[1, "1 · Valores"], [2, "2 · 📣 Avisar os grupos"], [3, "3 · ✅ Quem continua"]].map(function (x) {
+      return '<button type="button" class="btn peq' + (x[0] === passoAtual ? " prim" : "") + '" data-passo="' + x[0] + '">' + x[1] + "</button>";
+    }).join("") + "</div>";
+  }
+  function irPasso(n) { if (n === 1) passo1(); else if (n === 2) passoAvisar(); else passo2(); $("d-renova").scrollTop = 0; }
   function passo1() {
-    $("r-explica").innerHTML = "<b>Passo 1 de 2.</b> Para cada assinatura: o custo de " + novoAno + " (já veio com a pesquisa de preços), quantas pessoas vão dividir e quanto cada uma paga. Desmarque o que não vai renovar.";
+    passoAtual = 1;
+    $("r-explica").innerHTML = barraPassos() + "<b>Passo 1 de 3.</b> Para cada assinatura: o custo de " + novoAno + " (já veio com a pesquisa de preços), quantas pessoas vão dividir e quanto cada uma paga. Desmarque o que não vai renovar.";
     var ids = Object.keys(renova);
     $("r-linhas").innerHTML = ids.length ? ids.map(function (id) {
       var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
@@ -1057,7 +1235,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         "</div>";
     }).join("") : '<p class="vazio">Nenhuma assinatura ativa para renovar.</p>';
     $("r-linhas").querySelectorAll(".rv").forEach(atualizaRv);
-    $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: quem continua →";
+    $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: avisar os grupos →";
     $("r-copiar-l").hidden = true;
   }
   function atualizaRv(div) {
@@ -1095,7 +1273,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (q && r) { r.n = Math.max(0, Math.min(50, r.n + Number(q.dataset.rq))); div.querySelector('[data-r="n"]').value = r.n; atualizaRv(div); guardar(); return; }
     var rs = e.target.closest("[data-reset]");
     if (rs && r) {
-      var p2 = !$("r-voltar").hidden;
+      var p2 = passoAtual === 3;
       if (!confirm("Voltar " + r.s.nome + " ao padrão?" + (p2 ? " Quem continua, descontos e contatos novos desta assinatura voltam como em " + baseAno + "." : " Custo, pessoas e valor voltam aos valores sugeridos."))) return;
       resetServ(div.dataset.sid);
       if (p2) { renova[div.dataset.sid].pessoas = pessoasPadrao(renova[div.dataset.sid]); desenhaP2(div); } else passo1();
@@ -1113,9 +1291,241 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
   });
 
-  /* Passo 2: quem continua */
+  /* ---------- Passo 2: avisar os grupos (mensagem do grupo, individual, título/descrição/foto do grupo) ---------- */
+  var aviso2 = { prazo: "", renovaEm: "" }, seqAviso = null;
+  var MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  function diaMes(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? Number(p[2]) + " de " + MESES_EXT[Number(p[1]) - 1] : ""; }
+  function un(r) { return r.s.cobranca === "mensal" ? " por mês" : " por ano"; }
+  function garantePessoas(r) { if (!r.pessoas) { r.pessoas = pessoasPadrao(r); return true; } return false; }
+  function primeiroNome(n) { return String(n || "").split(/[\s(]/)[0]; }
+  function linkZapA(tel, txt) {
+    var cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), n = String(tel || "").replace(/\D/g, "");
+    if (n && n.length <= 11) n = "55" + n;
+    return cel ? (n ? "https://wa.me/" + n + "?text=" : "https://api.whatsapp.com/send?text=") + encodeURIComponent(txt)
+      : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(txt);
+  }
+  function linhaValor(r) {
+    var t = "• Valor de cada um em " + novoAno + ": *" + reais(r.padrao) + un(r) + "*";
+    if (r.antigo && r.antigo !== r.padrao) t += " (em " + baseAno + " foi " + reais(r.antigo) + ")";
+    return t;
+  }
+  function textoGrupoAuto(r) {
+    var s = r.s, t = "Olá, pessoal do grupo *" + s.nome + "*! 👋\n\n";
+    t += "Chegou a hora da renovação de *" + novoAno + "*. A assinatura renova a partir de *" + diaMes(aviso2.renovaEm) + "*.\n\n";
+    t += "📌 *Novidades de " + novoAno + ":*\n";
+    if (r.custoAntes && r.custo && Math.abs(r.custo - r.custoAntes) >= 1) t += "• O plano " + (r.custo > r.custoAntes ? "subiu" : "baixou") + " de " + reais(r.custoAntes) + " para " + reais(r.custo) + " no ano.\n";
+    t += linhaValor(r) + "\n";
+    String(r.novidades || "").split("\n").forEach(function (l) { if (l.trim()) t += "• " + l.trim().replace(/^[•\-]\s*/, "") + "\n"; });
+    if (porEmail(s)) t += "• O acesso continua por convite no e-mail de cada um. Quem trocou de e-mail, me mande o novo.\n";
+    t += "\n✅ Preciso que cada um me responda *até " + diaMes(aviso2.prazo) + "* se vai continuar no grupo em " + novoAno + ".\n";
+    t += "Quem não confirmar até essa data, vamos procurar outra pessoa para ficar com a vaga.\n\nVou mandar mensagem para cada um também. Obrigado! 🙏";
+    return t;
+  }
+  function textoIndAuto(r) {
+    var t = "Olá, [nome]! Tudo bem? 😊\n\n";
+    t += "A assinatura do *" + r.s.nome + "* renova a partir de *" + diaMes(aviso2.renovaEm) + "*.\n";
+    t += "Seu valor em " + novoAno + ": *[valor]*.\n\n";
+    if (porEmail(r.s)) t += "[email]\n\n";
+    t += "Você vai continuar " + (semGrupo(r.s) ? "na assinatura" : "no grupo") + " em " + novoAno + "? Preciso da sua resposta *até " + diaMes(aviso2.prazo) + "*, porque quem não confirmar a gente precisa colocar outra pessoa no lugar.\n\n";
+    t += "É só responder aqui: *SIM* para continuar ou *NÃO* para sair. Obrigado! 🙏";
+    return t;
+  }
+  function msgGrupo(r) { return r.msgGrupo || textoGrupoAuto(r); }
+  function msgPessoa(r, p) {
+    var antes = p.valorAntes && p.valorAntes !== p.valor && !p.novo ? " (em " + baseAno + ": " + reais(p.valorAntes) + ")" : "";
+    var em = p.email ? "📧 O convite vai para o seu e-mail: *" + p.email + "*. Se quiser usar outro, me mande aqui."
+      : "📧 Me mande o *e-mail* que você usa no " + r.s.nome + " para eu te mandar o convite.";
+    return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, reais(p.valor) + (p.cobranca === "mensal" ? " por mês" : " por ano") + antes).replace(/\[email\]/g, em);
+  }
+  function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
+  /* Descrição do grupo no modelo que o Farley já usa (acesso, pagamento, Pix), mais regras.
+     A senha NÃO vai na descrição: cada um vê no link pessoal (aba 🔑 Acessos). */
+  function fechamento(s) {
+    var id = s.id;
+    if (/^premiere|esporte|futebol/.test(id)) return "⚽🔥 Bons jogos e boa torcida a todos!";
+    if (/^sky/.test(id)) return "📺✨ Boa diversão a todos!";
+    if (/^hbo|^max/.test(id)) return "🍿🎥 Aproveitem os filmes e séries!";
+    if (/^amazon|^prime/.test(id)) return "🍿✨ Bons filmes e séries!";
+    if (/^office|^microsoft/.test(id)) return "💼 Bom trabalho a todos!";
+    if (/^youtube|^apple|^spotify|^deezer/.test(id)) return "🎧✨ Bom proveito a todos!";
+    return "🎬🍿 Bom entretenimento a todos! ✨";
+  }
+  function descricaoGrupo(r) {
+    var s = r.s, ic = s.icone || "📺", mensal = s.cobranca === "mensal", L = "──────────────────";
+    var pix = dados.pix || {}, tit = String(pix.nome || ""), inst = "";
+    if (tit.indexOf(" - ") > 0) { inst = tit.split(" - ").slice(1).join(" - ").trim(); tit = tit.split(" - ")[0].trim(); }
+    var t = ic + " " + s.nome.toUpperCase() + " — PLANO " + (mensal ? "MENSAL" : "ANUAL") + " " + novoAno + " " + ic + "\n\n";
+    if (porEmail(s)) t += "📧 Como entrar\nCada um entra com o SEU próprio e-mail: eu mando o convite e é só aceitar (vem no e-mail" + (/^youtube/.test(s.id) ? " da sua conta Google" : /^apple/.test(s.id) ? " do seu Apple ID" : "") + ").\nTrocou de e-mail? Me avise no privado para eu mandar outro convite.\nNão tem senha compartilhada.\n";
+    else t += "🔐 Acesso da conta\n📧 Login: " + (s.login || "(e-mail da conta)") + "\n🔑 Senha e e-mail dos códigos: no seu *link pessoal* (mandei no seu privado). A senha sempre atualizada fica lá.\n";
+    if (s.site) t += "\n🌐 Site oficial\n🔗 " + s.site + "\n";
+    t += "\n" + L + "\n\n💰 PAGAMENTO " + novoAno + "\n";
+    t += mensal ? "📅 Vencimento: todo dia " + (s.vencimento || Number(String(aviso2.renovaEm).slice(8))) + "\n" : "📅 Vencimento anual: " + diaMes(aviso2.renovaEm) + "\n";
+    /* Valores diferentes no mesmo grupo (ex.: SKY Plus com gravação e Slim sem gravação) aparecem todos */
+    var vals = {}; (r.pessoas || []).forEach(function (p) { if (p.fica && p.valor) vals[p.valor] = 1; });
+    var lv = Object.keys(vals).map(Number).sort(function (a, b) { return b - a; });
+    t += "💵 Valor " + (mensal ? "mensal" : "anual") + ": " + (lv.length > 1 ? lv.map(reais).join(" ou ") + " (conforme o plano de cada um)" : reais(lv[0] || r.padrao)) + "\n\n";
+    if (pix.chave) t += "💸 PIX: " + pix.chave + "\n" + (tit ? "👤 Titular: " + tit + "\n" : "") + (inst ? "🏦 Instituição: " + inst + "\n" : "");
+    t += "📝 Na descrição do PIX escreva: (" + s.nome + ")\n";
+    t += "\n" + L + "\n\n📌 REGRAS DO GRUPO\n" + (porEmail(s) ? "• Use só com o seu e-mail; não passe o convite para outra pessoa.\n• Não saia nem convide ninguém pela sua conta.\n" : "• Cada um usa só o próprio perfil.\n• Não troque senha, e-mail nem dados da conta.\n") + "• Não passe o acesso para quem não está no grupo.\n• Pagamento até o vencimento; quem não pagar perde a vaga.\n• Dúvidas e comprovantes: no meu privado.\n";
+    t += "\n" + fechamento(s);
+    return t;
+  }
+  /* Foto sugerida do grupo: desenhada aqui mesmo (ícone + nome + ano), sem usar logotipo de ninguém */
+  var CORES_FOTO = ["#0F1F47", "#7a1f2b", "#1e5b3a", "#4b2a7a", "#8a4b00", "#0b5c7a", "#5a1f5f", "#2d3a4a"];
+  function fotoGrupo(r) {
+    var c = document.createElement("canvas"); c.width = c.height = 640;
+    var g = c.getContext("2d"), h = 0; for (var i = 0; i < r.s.id.length; i++) h = (h * 31 + r.s.id.charCodeAt(i)) >>> 0;
+    var cor = CORES_FOTO[h % CORES_FOTO.length], gr = g.createLinearGradient(0, 0, 640, 640);
+    gr.addColorStop(0, cor); gr.addColorStop(1, "#00ADEF"); g.fillStyle = gr; g.fillRect(0, 0, 640, 640);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "220px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.fillText(r.s.icone || "📺", 320, 250);
+    g.fillStyle = "#fff"; var nome = r.s.nome, tam = 64; g.font = "bold " + tam + "px system-ui,sans-serif";
+    while (g.measureText(nome).width > 580 && tam > 28) { tam -= 4; g.font = "bold " + tam + "px system-ui,sans-serif"; }
+    g.fillText(nome, 320, 450); g.font = "bold 72px system-ui,sans-serif"; g.fillText(novoAno, 320, 540);
+    return c;
+  }
+  function cartaoAviso(id) {
+    var r = renova[id], s = r.s, ps = r.pessoas, av = ps.filter(function (p) { return p.avisado; }).length;
+    return '<div class="rv av" data-sid="' + id + '">' +
+      '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + av + " de " + ps.length + " avisados" + (r.grupoAvisado ? " · grupo ✓" : "") + "</small></div>" +
+      '<label class="cx">Novidades de ' + novoAno + ' (opcional, uma por linha; entra na mensagem do grupo)<textarea data-nov rows="2" placeholder="Ex.: agora com 4K; vamos trocar de plano">' + esc(r.novidades || "") + "</textarea></label>" +
+      (semGrupo(s) ? '<p class="dica" style="margin:6px 0 0">Sem grupo de WhatsApp: só mensagem individual.</p><div hidden>' : "") +
+      '<details class="sug" open><summary>💬 Mensagem para o grupo</summary>' +
+        '<textarea class="m-grupo" data-mg rows="9">' + esc(msgGrupo(r)) + "</textarea>" +
+        '<div class="mini"><a class="btn peq prim" data-zapgrupo target="whats-ass" rel="noopener" href="#">📣 Mandar no grupo</a> <button type="button" class="btn peq" data-cp="grupo">📋 Copiar</button>' +
+        (r.msgGrupo ? ' <button type="button" class="btn peq" data-auto="msgGrupo">↺ Texto automático</button>' : "") +
+        ' <label class="chip' + (r.grupoAvisado ? " sim" : "") + '" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-ga' + (r.grupoAvisado ? " checked" : "") + '> ' + (r.grupoAvisado ? "✓ Mandei no grupo" : "Mandei no grupo?") + "</label></div></details>" +
+      (semGrupo(s) ? "</div>" : "") +
+      '<details class="sug"><summary>💬 Mensagem individual (modelo: [nome], [valor]' + (porEmail(s) ? " e [email]" : "") + ' trocam sozinhos)</summary>' +
+        '<textarea data-mi rows="8">' + esc(r.msgInd || textoIndAuto(r)) + "</textarea>" +
+        (r.msgInd ? '<div class="mini"><button type="button" class="btn peq" data-auto="msgInd">↺ Texto automático</button></div>' : "") + "</details>" +
+      '<ul class="avl">' + ps.map(function (p, i) {
+        var tel = p.tel || telDe(p.nome);
+        return '<li' + (p.avisado ? ' class="ok"' : "") + '><span><b>' + (p.novo ? "🆕 " : "") + esc(p.nome) + "</b> <small>" + (tel ? "📱 " + esc(tel) : "sem WhatsApp") + " · " + reais(p.valor) + (p.cobranca === "mensal" ? "/mês" : "/ano") +
+          (porEmail(s) ? (p.email ? " · 📧 " + esc(p.email) : ' · <b class="ruim">sem e-mail</b>') : "") + "</small></span>" +
+          '<span class="bts"><a class="btn peq' + (p.avisado ? "" : " prim") + '" data-zap="' + i + '" target="whats-ass" rel="noopener" href="#">📲 ' + (p.avisado ? "Enviar de novo" : "Enviar") + "</a>" +
+          '<button type="button" class="chip' + (p.avisado ? " sim" : "") + '" data-avis="' + i + '">' + (p.avisado ? "✓ Avisado" : "Avisado?") + "</button></span></li>";
+      }).join("") + "</ul>" +
+      '<div class="mini"><button type="button" class="btn" data-seq>▶️ Enviar em sequência (' + (ps.length - av) + " faltam)</button></div>" +
+      '<div class="seq" hidden></div>' +
+      (semGrupo(s) ? "<div hidden>" : "") +
+      '<details class="sug"><summary>🔄 Renovar o grupo do WhatsApp (título, descrição e foto)</summary>' +
+        '<div class="gw"><canvas class="foto" width="640" height="640"></canvas><div>' +
+        '<label class="cx">Novo título do grupo<input class="g-tit" value="' + esc(tituloGrupo(r)) + '" readonly></label>' +
+        '<div class="mini"><button type="button" class="btn peq" data-cp="titulo">📋 Copiar título</button></div>' +
+        '<label class="cx">Descrição do grupo<textarea class="g-desc" rows="12" readonly>'  + esc(descricaoGrupo(r)) + "</textarea></label>" +
+        '<div class="mini"><button type="button" class="btn peq" data-cp="desc">📋 Copiar descrição</button> <button type="button" class="btn peq" data-foto>📷 Baixar foto</button></div>' +
+        "</div></div></details>" + (semGrupo(s) ? "</div>" : "") +
+      "</div>";
+  }
+  function passoAvisar() {
+    passoAtual = 2;
+    $("r-explica").innerHTML = barraPassos() + "<b>Passo 2 de 3.</b> Antes de marcar quem continua, avise cada grupo: mensagem no grupo, mensagem para cada pessoa e, se quiser, renove o título, a descrição e a foto do grupo. Tudo fica salvo.";
+    var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir; }), novoP = false;
+    ids.forEach(function (id) { if (garantePessoas(renova[id])) novoP = true; });
+    if (novoP) guardar();
+    $("r-linhas").innerHTML = '<div class="rv"><div class="g" style="grid-template-columns:1fr 1fr">' +
+      '<label>Responder até<input type="date" id="av-prazo" value="' + aviso2.prazo + '"></label>' +
+      '<label>Renova a partir de<input type="date" id="av-renova" value="' + aviso2.renovaEm + '"></label></div></div>' +
+      (ids.length ? ids.map(cartaoAviso).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>');
+    $("r-linhas").querySelectorAll(".av").forEach(function (d) { desenhaFoto(d); });
+    $("r-voltar").hidden = false; $("r-criar").textContent = "Próximo: quem continua →";
+    $("r-copiar-l").hidden = true;
+  }
+  function desenhaFoto(div) {
+    var cv = div.querySelector("canvas.foto"); if (!cv) return;
+    cv.getContext("2d").drawImage(fotoGrupo(renova[div.dataset.sid]), 0, 0);
+  }
+  function refazAviso(div, manterSeq) {
+    var sq = manterSeq && div.querySelector(".seq") && !div.querySelector(".seq").hidden;
+    var abertos = Array.prototype.map.call(div.querySelectorAll("details"), function (d) { return d.open; });
+    var novo = document.createElement("div"); novo.innerHTML = cartaoAviso(div.dataset.sid); novo = novo.firstChild;
+    div.replaceWith(novo);
+    novo.querySelectorAll("details").forEach(function (d, i) { if (abertos[i] != null) d.open = abertos[i]; });
+    desenhaFoto(novo);
+    if (sq) mostraSeq(novo);
+    return novo;
+  }
+  function proximoSeq(r) { return r.pessoas.findIndex(function (p) { return !p.avisado; }); }
+  function mostraSeq(div) {
+    var r = renova[div.dataset.sid], box = div.querySelector(".seq"), i = proximoSeq(r);
+    box.hidden = false;
+    if (i < 0) { box.innerHTML = "<b>✓ Todos de " + esc(r.s.nome) + " foram avisados.</b>"; return; }
+    var p = r.pessoas[i], tel = p.tel || telDe(p.nome);
+    box.innerHTML = '<small>Próximo</small><b>' + esc(p.nome) + "</b> <small>" + (tel ? esc(tel) : "sem WhatsApp: escolha a conversa") + "</small>" +
+      '<div class="mini"><a class="btn prim" data-zap="' + i + '" data-seqenv="1" target="whats-ass" rel="noopener" href="#">📲 Abrir mensagem de ' + esc(primeiroNome(p.nome)) + '</a> <button type="button" class="btn peq" data-pular="' + i + '">Pular</button> <button type="button" class="btn peq" data-seqfim>Parar</button></div>';
+  }
+  $("r-linhas").addEventListener("click", function (e) {
+    var div = e.target.closest(".av"); if (!div) return;
+    var r = renova[div.dataset.sid], t;
+    var z = e.target.closest("[data-zap]");
+    if (z) {
+      var p = r.pessoas[Number(z.dataset.zap)];
+      z.href = linkZapA(p.tel || telDe(p.nome), msgPessoa(r, p));
+      if (!p.avisado) { p.avisado = true; guardar(); }
+      var seq = !!z.dataset.seqenv;
+      setTimeout(function () { var nd = refazAviso(div, seq); if (seq) mostraSeq(nd); }, 300);
+      return;
+    }
+    if (e.target.closest("[data-zapgrupo]")) {
+      e.target.closest("[data-zapgrupo]").href = linkZapA("", div.querySelector("[data-mg]").value);
+      if (!r.grupoAvisado) { r.grupoAvisado = true; guardar(); setTimeout(function () { refazAviso(div); }, 300); }
+      return;
+    }
+    if ((t = e.target.closest("[data-avis]"))) { var pa = r.pessoas[Number(t.dataset.avis)]; pa.avisado = !pa.avisado; guardar(); refazAviso(div, true); return; }
+    if (e.target.closest("[data-seq]")) { mostraSeq(div); return; }
+    if ((t = e.target.closest("[data-pular]"))) {
+      /* pula: põe no fim da fila só nesta tela */
+      var box = div.querySelector(".seq"), ii = Number(t.dataset.pular), resto = r.pessoas.map(function (p, k) { return k; }).filter(function (k) { return !r.pessoas[k].avisado && k > ii; });
+      if (!resto.length) { box.innerHTML = "<b>Fim da fila.</b> Os que pulou continuam sem ✓."; return; }
+      var p2 = r.pessoas[resto[0]], tel2 = p2.tel || telDe(p2.nome);
+      box.innerHTML = '<small>Próximo</small><b>' + esc(p2.nome) + "</b> <small>" + (tel2 ? esc(tel2) : "sem WhatsApp") + '</small><div class="mini"><a class="btn prim" data-zap="' + resto[0] + '" data-seqenv="1" target="whats-ass" rel="noopener" href="#">📲 Abrir mensagem de ' + esc(primeiroNome(p2.nome)) + '</a> <button type="button" class="btn peq" data-pular="' + resto[0] + '">Pular</button> <button type="button" class="btn peq" data-seqfim>Parar</button></div>';
+      return;
+    }
+    if (e.target.closest("[data-seqfim]")) { div.querySelector(".seq").hidden = true; return; }
+    if ((t = e.target.closest("[data-auto]"))) { r[t.dataset.auto] = ""; guardar(); refazAviso(div); return; }
+    if ((t = e.target.closest("[data-cp]"))) {
+      var k = t.dataset.cp;
+      copiar(k === "grupo" ? div.querySelector("[data-mg]").value : k === "titulo" ? tituloGrupo(r) : descricaoGrupo(r), k === "titulo" ? "📋 Título copiado" : k === "desc" ? "📋 Descrição copiada" : "📋 Mensagem copiada");
+      return;
+    }
+    if (e.target.closest("[data-foto]")) {
+      var cv = fotoGrupo(r), nome = "grupo-" + r.s.id + "-" + novoAno + ".png";
+      cv.toBlob(async function (b) {
+        var f = new File([b], nome, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [f] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [f] }); return; } catch (er) {} }
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome; a.click();
+      });
+      return;
+    }
+  });
+  $("r-linhas").addEventListener("input", function (e) {
+    if (e.target.id === "av-prazo" || e.target.id === "av-renova") {
+      if (e.target.value) aviso2[e.target.id === "av-prazo" ? "prazo" : "renovaEm"] = e.target.value;
+      guardar();
+      $("r-linhas").querySelectorAll(".av").forEach(function (d) {
+        var r = renova[d.dataset.sid];
+        if (!r.msgGrupo) d.querySelector("[data-mg]").value = textoGrupoAuto(r);
+        if (!r.msgInd) d.querySelector("[data-mi]").value = textoIndAuto(r);
+        d.querySelector(".g-desc").value = descricaoGrupo(r);
+      });
+      return;
+    }
+    var div = e.target.closest(".av"); if (!div) return;
+    var r = renova[div.dataset.sid];
+    if (e.target.dataset.nov != null) { r.novidades = e.target.value; if (!r.msgGrupo) div.querySelector("[data-mg]").value = textoGrupoAuto(r); guardar(); return; }
+    if (e.target.dataset.mg != null) { r.msgGrupo = e.target.value === textoGrupoAuto(r) ? "" : e.target.value; guardar(); return; }
+    if (e.target.dataset.mi != null) { r.msgInd = e.target.value === textoIndAuto(r) ? "" : e.target.value; guardar(); return; }
+  });
+  $("r-linhas").addEventListener("change", function (e) {
+    if (e.target.dataset.ga == null) return;
+    var div = e.target.closest(".av"); renova[div.dataset.sid].grupoAvisado = e.target.checked; guardar(); refazAviso(div);
+  });
+
+  /* Passo 3: quem continua */
   function passo2() {
-    $("r-explica").innerHTML = "<b>Passo 2 de 2.</b> Quem continua em " + novoAno + "? Desmarque quem sai, coloque contatos novos (nome e telefone) e mude o valor de quem vai ter desconto.";
+    passoAtual = 3;
+    $("r-explica").innerHTML = barraPassos() + "<b>Passo 3 de 3.</b> Quem continua em " + novoAno + "? Desmarque quem sai, coloque contatos novos (nome e telefone) e mude o valor de quem vai ter desconto.";
     var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir; }), novoP = false;
     $("r-linhas").innerHTML = ids.length ? ids.map(function (id) { return '<div class="rv" data-sid="' + id + '"></div>'; }).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>';
     ids.forEach(function (id) {
@@ -1166,6 +1576,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : "❌ Sai") + "</button>" +
       '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (mensal ? "/mês" : "/ano") + "</label>" +
       (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" : "<span></span>") +
+      (porEmail(s) && p.fica ? '<label class="pem">📧 E-mail para o convite <input class="ent" data-pem="1" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail da pessoa">' + (p.email && !emailOk(p.email) ? ' <b class="ruim">e-mail incompleto</b>' : !p.email ? ' <b class="ruim">falta o e-mail</b>' : "") + "</label>" : "") +
       "</div>";
   }
   function cartaoPP(g) {
@@ -1203,7 +1614,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<button type="button" class="btn" data-pnovo="1">➕ Pôr</button></div></div>';
   }
   function novaPessoa(r, nome, tel, valor) {
-    return { nome: nome, tel: tel || "", valor: valor || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: "", fica: true, novo: true, confirmado: false };
+    return { nome: nome, tel: tel || "", valor: valor || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: porEmail(r.s) ? emailDe(nome) : "", fica: true, novo: true, confirmado: false };
   }
   /* Redesenha só o cartão da pessoa e o resumo (mantém a rolagem da tela) */
   function refazCartao(k) {
@@ -1253,6 +1664,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (g) card.querySelector(".tot").textContent = "Total: " + reais(totalPessoa(g)) + " no ano";
       novoResumo(); guardar(); return;
     }
+    if (ln && e.target.dataset.pem != null) { renova[ln.dataset.sid].pessoas[Number(ln.dataset.i)].email = e.target.value.trim().toLowerCase(); guardar(); return; }
     if (e.target.dataset.ptel != null) {
       var tel = e.target.value.replace(/\D/g, "");
       gruposPessoas().forEach(function (g) { if (g.k === card.dataset.k) g.itens.forEach(function (x) { x.p.tel = tel; }); });
@@ -1267,13 +1679,13 @@ dialog h3{margin:0 0 12px;font-size:20px}
   });
   /* Ao sair do campo de valor, redesenha o cartão para mostrar a etiqueta de desconto */
   $("r-linhas").addEventListener("focusout", function (e) {
-    if (e.target.dataset && e.target.dataset.ppv != null) { var card = e.target.closest(".pp"); if (card) setTimeout(function () { if (!card.contains(document.activeElement)) refazCartao(card.dataset.k); }, 0); }
+    if (e.target.dataset && (e.target.dataset.ppv != null || e.target.dataset.pem != null)) { var card = e.target.closest(".pp"); if (card) setTimeout(function () { if (!card.contains(document.activeElement)) refazCartao(card.dataset.k); }, 0); }
   });
   function pessoasPadrao(r) {
     var c = dados.anos[baseAno][r.s.id];
     return c.membros.map(function (m) {
       var mesmo = m.cobranca === (r.s.cobranca === "mensal" ? "mensal" : "anual") && m.valor === r.antigo;
-      return { nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r.padrao : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, email: m.email || "", fica: true, confirmado: false };
+      return { nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r.padrao : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, email: m.email || (porEmail(r.s) ? emailDe(m.nome, r.s.id) : ""), fica: true, confirmado: false };
     });
   }
   function desenhaP2(div) {
@@ -1291,6 +1703,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
           '<label style="font-size:13px;color:var(--muted)">Valor ' + (p.cobranca === "mensal" ? "por mês" : "no ano") + ' <input data-pv="' + i + '" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:90px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"' + (p.fica ? "" : " disabled") + "></label>" +
           (p.valor < r.padrao && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual") ? '<span class="tag t-ok">desconto ' + reais(r.padrao - p.valor) + "</span>" : "") +
           '<label style="font-size:13px;color:var(--muted)">📱 <input data-pt="' + i + '" inputmode="tel" value="' + esc(p.tel || "") + '" placeholder="WhatsApp" style="width:140px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
+          (porEmail(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">📧 <input data-pe="' + i + '" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail para o convite" style="width:220px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' : "") +
           "</div></li>";
       }).join("") + "</ul>" +
       '<div class="g" style="grid-template-columns:2fr 1.5fr 1fr auto;align-items:end">' +
@@ -1307,6 +1720,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var r = renova[div.dataset.sid];
     if (e.target.dataset.pv != null) { r.pessoas[Number(e.target.dataset.pv)].valor = numero(e.target.value); refazConta(div); guardar(); }
     if (e.target.dataset.pt != null) { r.pessoas[Number(e.target.dataset.pt)].tel = e.target.value.replace(/\D/g, ""); guardar(); }
+    if (e.target.dataset.pe != null) { r.pessoas[Number(e.target.dataset.pe)].email = e.target.value.trim().toLowerCase(); guardar(); }
   });
   /* Só refaz a conta e as etiquetas (sem redesenhar os campos, para não perder o cursor) */
   function refazConta(div) {
@@ -1315,7 +1729,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     div.querySelector(".conta").innerHTML = textoConta(r.custo, ficam.length, recebe) +
       (ficam.length < r.n ? "<br>🟢 " + (r.n - ficam.length) + " vaga(s) livre(s)" : ficam.length > r.n ? '<br><b class="ruim">⚠️ ' + ficam.length + " pessoas para um grupo de " + r.n + "</b>" : "");
   }
-  $("r-voltar").onclick = passo1;
+  $("r-voltar").onclick = function () { irPasso(passoAtual - 1); };
+  $("r-explica").addEventListener("click", function (e) { var b = e.target.closest("[data-passo]"); if (b) irPasso(Number(b.dataset.passo)); });
   $("r-descartar").onclick = async function () {
     if (!confirm("Apagar TUDO o que foi preenchido para " + novoAno + " e começar do padrão?")) return;
     clearTimeout(tRas); tRas = null;
@@ -1351,7 +1766,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     e.preventDefault();
     if (dados.anos[novoAno]) { $("r-msg").textContent = novoAno + " já existe."; return; }
     if (e.submitter && e.submitter.id !== "r-criar") return;
-    if ($("r-voltar").hidden) { passo2(); $("d-renova").scrollTop = 0; return; }
+    if (passoAtual < 3) { irPasso(passoAtual + 1); return; }
     if (!confirm("Terminou tudo e quer CRIAR " + novoAno + " agora?\n\nSe ainda vai preencher mais, aperte Cancelar e use 💾 Continuar depois.")) return;
     var novo = {};
     clearTimeout(tRas);
