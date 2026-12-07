@@ -1699,7 +1699,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("r-linhas").innerHTML = '<div class="rv"><div class="g" style="grid-template-columns:1fr 1fr">' +
       '<label>Responder até<input type="date" id="av-prazo" value="' + aviso2.prazo + '"></label>' +
       '<label>Renova a partir de<input type="date" id="av-renova" value="' + aviso2.renovaEm + '"></label></div></div>' +
-      (ids.length ? campoBuscaAv() + '<div id="av-pessoa"></div>' : "") +
+      (ids.length ? '<div id="av-grupos">' + painelGruposAv() + "</div>" + campoBuscaAv() + '<div id="av-pessoa"></div>' : "") +
       (ids.length ? ids.map(cartaoAviso).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>');
     $("r-linhas").querySelectorAll(".av").forEach(function (d) { desenhaFoto(d); });
     if (buscaAv) aplicaBuscaAv();
@@ -1719,8 +1719,33 @@ dialog h3{margin:0 0 12px;font-size:20px}
     desenhaFoto(novo);
     if (sq) mostraSeq(novo);
     if (buscaAv) { filtraCartaoAv(novo); refazPainelAv(); }
+    refazGruposAv();
     return novo;
   }
+  /* 📣 Grupos que faltam avisar: um quadro no alto com cada grupo de WhatsApp ainda sem a mensagem,
+     e um botão que já abre o WhatsApp com a mensagem daquele grupo (a mesma do cartão dele). */
+  function painelGruposAv() {
+    var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir && !semGrupo(renova[id].s); });
+    if (!ids.length) return "";
+    var falta = ids.filter(function (id) { return !renova[id].grupoAvisado; });
+    if (!falta.length) return '<div class="conta" style="background:#e3f4e6;margin:0 0 10px">✓ <b>Todos os ' + ids.length + " grupos avisados.</b></div>";
+    return '<div class="conta" style="background:#fff4d6;margin:0 0 10px"><b>📣 Faltam avisar ' + falta.length + " de " + ids.length + " grupos</b>" +
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' + falta.map(function (id) {
+        var s = renova[id].s;
+        return '<a class="btn peq prim" style="text-decoration:none" data-avgrupo="' + id + '" target="whats-ass" rel="noopener" href="#">📣 ' + esc((s.icone || "") + " " + s.nome) + "</a>";
+      }).join("") + "</div></div>";
+  }
+  function refazGruposAv() { var el = $("av-grupos"); if (el) el.innerHTML = painelGruposAv(); }
+  $("r-linhas").addEventListener("click", function (e) {
+    var a = e.target.closest("[data-avgrupo]"); if (!a) return;
+    var id = a.dataset.avgrupo, r = renova[id]; if (!r) return;
+    a.href = linkZapA("", msgGrupo(r));
+    r.grupoAvisado = true; guardar();
+    setTimeout(function () {
+      var d = $("r-linhas").querySelector('.av[data-sid="' + CSS.escape(id) + '"]');
+      if (d) refazAviso(d); else refazGruposAv();
+    }, 300);
+  });
   /* 🔎 Avisar uma pessoa: digita o nome, aparecem as assinaturas dela.
      Dá para mandar UMA mensagem com todas (a mesma do ✅ Quem continua) ou só a de uma assinatura.
      Os cartões de baixo ficam só com as assinaturas dela (para mandar no grupo, se quiser).
