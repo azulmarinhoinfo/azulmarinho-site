@@ -383,7 +383,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     <div class="acoes">
       <button class="btn esq" type="button" id="r-voltar" hidden>← Voltar</button>
       <button class="btn perigo" type="button" id="r-descartar" hidden>🗑️ Apagar rascunho</button>
-      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn" type="button" id="r-depois">💾 Continuar depois</button>
       <button class="btn prim" type="submit" id="r-criar">Criar</button>
     </div>
   </form>
@@ -483,11 +483,14 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("importar").hidden = true; $("tudo").hidden = false;
     desenhar();
   }
+  var erroSalvar = "";
   async function salvar(ok) {
+    erroSalvar = "";
     try {
       var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "salvar", dados: dados, rev: rev }) });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) {
+        erroSalvar = d.codigo || "erro";
         if (d.dados) { rev = d.rev; usar(d.dados); }
         aviso(d.erro || "Não deu para salvar. Tente de novo.", true); return false;
       }
@@ -496,7 +499,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (ok) toast(ok);
       desenhar();
       return true;
-    } catch (e) { aviso("Sem internet? Não salvou. Tente de novo.", true); return false; }
+    } catch (e) { erroSalvar = "rede"; aviso("Sem internet? Não salvou. Tente de novo.", true); return false; }
   }
   async function importar(obj, substituir) {
     var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "importar", dados: obj, substituir: !!substituir }) });
@@ -601,10 +604,43 @@ dialog h3{margin:0 0 12px;font-size:20px}
     Object.keys(servs).forEach(function (id) { (servs[id].pessoas || []).forEach(function (p) { if (p.fica) { tot++; if (p.confirmado) conf++; } }); });
     return '<div class="aviso" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>📝 <b>Renovação ' + k + " em andamento</b> (salva em " + dataHora(r[k].em) + ")" + (tot ? " · " + conf + " de " + tot + " pessoas confirmaram" : "") + '</span><button type="button" class="btn peq prim" data-renovar>Continuar ' + k + "</button></div>";
   }
+  /* O último ano foi criado sem querer (ex.: apertou Criar antes de terminar)? Volta para rascunho, sem perder nada.
+     Só aparece enquanto ninguém tiver pagamento marcado nesse ano. */
+  function podeDesfazer() {
+    var anos = Object.keys(dados.anos).sort(), a = anos[anos.length - 1];
+    if (anos.length < 2 || ano !== a) return "";
+    var y = dados.anos[a], algum = false;
+    Object.keys(y).forEach(function (sid) { (y[sid].membros || []).forEach(function (m) { if (m.recebido > 0 || (m.meses || []).some(Boolean)) algum = true; }); });
+    return algum ? "" : a;
+  }
+  function bannerDesfazer() {
+    var a = podeDesfazer(); if (!a) return "";
+    return '<div class="aviso" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>Criou ' + a + ' antes de terminar? Dá para voltar para a renovação (rascunho) com tudo o que já foi preenchido.</span><button type="button" class="btn peq" data-desfazer="' + a + '">↩️ Voltar ' + a + " para rascunho</button></div>";
+  }
+  async function desfazerAno(a) {
+    var anos = Object.keys(dados.anos).sort(), B = anos[anos.indexOf(a) - 1], A = dados.anos[a];
+    if (!B || !confirm("Voltar " + a + " para rascunho?\n\nQuem continua, valores, descontos e confirmações voltam para a tela da renovação, para você continuar preenchendo. " + a + " só é criado de novo quando apertar ✓ Criar.")) return;
+    baseAno = B; novoAno = a;
+    var servs = {};
+    dados.servicos.filter(function (s) { return dados.anos[B][s.id] && s.ativo !== false; }).forEach(function (s) {
+      var r = padraoServ(s), c = dados.anos[B][s.id], y = A[s.id], usados = {};
+      if (y) { r.custo = y.custo || r.custo; r.n = s.vagas || r.n; var vc = valorComum(y.membros, s.cobranca === "mensal" ? "mensal" : "anual"); if (vc) r.padrao = vc; }
+      var pessoas = c.membros.map(function (m) {
+        var am = y && y.membros.find(function (x, i) { if (!usados[i] && chaveNome(x.nome) === chaveNome(m.nome)) { usados[i] = 1; return true; } return false; });
+        return { nome: m.nome, tel: telDe(m.nome), valor: am ? am.valor : r.padrao, valorAntes: m.valor, diferente: m.valor !== r.antigo, cobranca: am ? am.cobranca : m.cobranca, email: m.email || "", fica: !!am, confirmado: !!(am && am.confirmado) };
+      });
+      if (y) y.membros.forEach(function (x, i) { if (!usados[i]) pessoas.push({ nome: x.nome, tel: telDe(x.nome), valor: x.valor, cobranca: x.cobranca, email: x.email || "", fica: true, novo: true, confirmado: !!x.confirmado }); });
+      servs[s.id] = { incluir: !!y, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: pessoas };
+    });
+    delete dados.anos[a]; ano = B;
+    dados.rascunhos = dados.rascunhos || {};
+    dados.rascunhos[a] = { base: B, em: Date.now(), servs: servs };
+    if (await salvar("↩️ " + a + " voltou para rascunho")) abrirRenova();
+  }
   function verServicos() {
     var servs = servicosDoAno(), grupos = {};
     servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
-    var h = bannerRascunho();
+    var h = bannerRascunho() + bannerDesfazer();
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
     });
@@ -758,6 +794,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); return; }
     if ("renovar" in d) { abrirRenova(); return; }
+    if (d.desfazer) { desfazerAno(d.desfazer); return; }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
     if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : x.m.valor; x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
     if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
@@ -925,7 +962,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     renova = {};
     dados.servicos.filter(function (s) { return b[s.id] && s.ativo !== false; }).forEach(function (s) { renova[s.id] = padraoServ(s); });
     /* Rascunho: o que já foi preenchido antes volta como estava */
-    var ras = (dados.rascunhos || {})[novoAno];
+    var ras = (dados.rascunhos || {})[novoAno], loc = lerLocal(novoAno), doAparelho = false;
+    if (loc && (!ras || (loc.em || 0) > (ras.em || 0))) { ras = loc; doAparelho = true; }
     if (ras && ras.servs) Object.keys(ras.servs).forEach(function (id) {
       var r = renova[id], g = ras.servs[id]; if (!r || !g) return;
       r.incluir = g.incluir !== false; r.custo = Number(g.custo) || 0; r.n = Number(g.n) || 0; r.padrao = Number(g.padrao) || 0;
@@ -937,6 +975,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("r-salvo").textContent = ras && ras.em ? "📝 Rascunho salvo em " + dataHora(ras.em) + ". Pode continuar de onde parou." : "📝 Tudo o que você preencher aqui fica salvo sozinho. Pode fazer aos poucos.";
     $("r-descartar").hidden = !ras;
     passo1();
+    if (doAparelho) { guardar(); $("r-salvo").textContent = "📱 Voltei o que estava guardado neste aparelho (" + dataHora(ras.em) + "). Salvando no site…"; }
     $("d-renova").showModal();
   }
   /* Valores padrão de uma assinatura na renovação (pesquisa de preços + pessoas do ano anterior) */
@@ -955,23 +994,41 @@ dialog h3{margin:0 0 12px;font-size:20px}
   /* ---------- rascunho da renovação: grava sozinho 1 segundo depois de cada mudança ---------- */
   var tRas = null, gravando = false, deNovo = false;
   function guardar() {
+    guardarLocal();
     $("r-salvo").textContent = "✏️ Salvando…";
     clearTimeout(tRas); tRas = setTimeout(gravarRascunho, 1000);
   }
-  async function gravarRascunho() {
-    clearTimeout(tRas); tRas = null;
-    if (gravando) { deNovo = true; return; }
-    gravando = true;
+  function montaRascunho() {
     var servs = {};
     Object.keys(renova).forEach(function (id) {
       var r = renova[id];
       servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas };
     });
+    return { base: baseAno, em: Date.now(), servs: servs };
+  }
+  /* Cópia no próprio aparelho, na hora (se a internet falhar ou o celular fechar a página, nada se perde) */
+  var CHAVE_LOCAL = "ass-rascunho";
+  function guardarLocal() {
+    if (!novoAno || dados.anos[novoAno]) return;
+    try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify({ ano: novoAno, r: montaRascunho() })); } catch (e) {}
+  }
+  function lerLocal(a) {
+    try { var x = JSON.parse(localStorage.getItem(CHAVE_LOCAL) || "null"); return x && x.ano === a && x.r && x.r.servs ? x.r : null; } catch (e) { return null; }
+  }
+  function apagarLocal() { try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) {} }
+  async function gravarRascunho(tentativa) {
+    clearTimeout(tRas); tRas = null;
+    if (gravando) { deNovo = true; return; }
+    if (!novoAno || dados.anos[novoAno]) return;
+    gravando = true;
     dados.rascunhos = dados.rascunhos || {};
-    dados.rascunhos[novoAno] = { base: baseAno, em: Date.now(), servs: servs };
+    dados.rascunhos[novoAno] = montaRascunho();
     var ok = await salvar("");
     gravando = false;
-    $("r-salvo").textContent = ok ? "✓ Salvo às " + dataHora(Date.now()).split(" às ")[1] + ". Pode fechar e continuar depois." : "⚠️ Não salvou. Confira a internet.";
+    /* Outro aparelho gravou antes: junta o que está nesta tela com o que veio e grava de novo */
+    if (!ok && erroSalvar === "conflito" && !tentativa) return gravarRascunho(true);
+    if (ok) aviso("");
+    $("r-salvo").textContent = ok ? "✓ Salvo às " + dataHora(Date.now()).split(" às ")[1] + ". Pode fechar e continuar depois." : "⚠️ Não salvou no site agora (está guardado neste aparelho). Confira a internet: tento de novo na próxima mudança.";
     $("r-descartar").hidden = false;
     if (deNovo) { deNovo = false; gravarRascunho(); }
   }
@@ -1263,15 +1320,39 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!confirm("Apagar TUDO o que foi preenchido para " + novoAno + " e começar do padrão?")) return;
     clearTimeout(tRas); tRas = null;
     if (dados.rascunhos) delete dados.rascunhos[novoAno];
+    apagarLocal();
     await salvar("🗑️ Rascunho apagado");
     abrirRenova();
   };
   /* Fechou com alguma coisa ainda para gravar: grava na hora */
   $("d-renova").addEventListener("close", function () { if (tRas) gravarRascunho(); });
+  /* Celular: trocou de app, bloqueou a tela ou fechou a aba com alguma coisa ainda para gravar */
+  function gravarJaSaindo() {
+    if (!tRas || gravando) return;
+    clearTimeout(tRas); tRas = null;
+    dados.rascunhos = dados.rascunhos || {};
+    dados.rascunhos[novoAno] = montaRascunho();
+    try { fetch("/api/assinaturas", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "salvar", dados: dados, rev: rev }) })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d && d.ok) { rev = d.rev; dados = d.dados; $("r-salvo").textContent = "✓ Salvo."; } }).catch(function () {}); } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") gravarJaSaindo(); });
+  window.addEventListener("pagehide", gravarJaSaindo);
+  /* 💾 Continuar depois: grava agora e fecha */
+  $("r-depois").onclick = async function () {
+    if (tRas || !(dados.rascunhos || {})[novoAno]) { $("r-salvo").textContent = "✏️ Salvando…"; await gravarRascunho(); }
+    $("d-renova").close();
+    toast("💾 Guardado. Para continuar: botão “Continuar " + novoAno + "”");
+  };
+  /* Enter no teclado do celular NÃO cria o ano (só o botão, e com confirmação) */
+  $("r-linhas").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); e.target.blur(); }
+  });
   $("f-renova").onsubmit = async function (e) {
     e.preventDefault();
     if (dados.anos[novoAno]) { $("r-msg").textContent = novoAno + " já existe."; return; }
+    if (e.submitter && e.submitter.id !== "r-criar") return;
     if ($("r-voltar").hidden) { passo2(); $("d-renova").scrollTop = 0; return; }
+    if (!confirm("Terminou tudo e quer CRIAR " + novoAno + " agora?\n\nSe ainda vai preencher mais, aperte Cancelar e use 💾 Continuar depois.")) return;
     var novo = {};
     clearTimeout(tRas);
     Object.keys(renova).forEach(function (id) {
@@ -1287,6 +1368,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     });
     dados.anos[novoAno] = novo; ano = novoAno;
     if (dados.rascunhos) delete dados.rascunhos[novoAno];
+    apagarLocal();
     $("d-renova").close();
     await salvar("✓ " + novoAno + " criado");
   };
