@@ -14,7 +14,7 @@
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, gravarDados, limparDados } from "../../lib/assinaturas.js";
 import { lerAcessos, gravarAcessos, limparSegredo, novoCodigo, codigoDe, chaveNome } from "../../lib/assinaturas-acessos.js";
-import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina } from "../../lib/contatos.js";
+import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina, editarContato } from "../../lib/contatos.js";
 
 /* Quem está em cada assinatura agora (ano atual + próximo): para o lembrete de trocar a senha */
 function ultimoAno(d) { var a = Object.keys((d && d.anos) || {}).sort(); return a[a.length - 1] || ""; }
@@ -105,5 +105,17 @@ export async function onRequest(context) {
     await env.DADOS.put("assinaturas:rev", String(rev + 1));
     /* Quem foi salvo aqui entra no cadastro único de contatos (só nome e telefone) */
     var lista = await atualizarContatos(env.DADOS, dasAssinaturas(novo), function () { return tudoQueExiste(env.DADOS); });
+    /* Cadastro editado na aba 👥 Pessoas: grava no cadastro único; se trocou o nome, o link pessoal e o lembrete de senha acompanham */
+    var ce = corpo.contato;
+    if (ce && typeof ce === "object" && String(ce.nome || "").trim()) {
+        lista = await editarContato(env.DADOS, String(ce.antes || ""), { nome: ce.nome, tel: ce.tel, email: ce.email });
+        var ka = chaveNome(String(ce.antes || "")), kn = chaveNome(String(ce.nome));
+        if (ka && kn && ka !== kn) {
+            var acx = await lerAcessos(env), mud = false;
+            Object.keys(acx.links).forEach(function (c) { if (acx.links[c] === ka) { acx.links[c] = kn; mud = true; } });
+            Object.keys(acx.segredos).forEach(function (sid) { var g = acx.segredos[sid]; if (Array.isArray(g.membros)) g.membros = g.membros.map(function (k) { if (k === ka) { mud = true; return kn; } return k; }); });
+            if (mud) await gravarAcessos(env, acx);
+        }
+    }
     return json({ ok: true, dados: novo, rev: rev + 1, contatos: paraPagina(lista) });
 }
