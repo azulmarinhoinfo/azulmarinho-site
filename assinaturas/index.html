@@ -110,6 +110,11 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .pessoa .topo-p{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
 .pessoa h3{margin:0;font-size:17px}
 .pessoa ul{margin:6px 0 8px;padding-left:20px}
+.pessoa .cad{font-size:14px;margin-top:4px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pessoa .cad-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0;padding:10px;border:1px dashed var(--line);border-radius:10px}
+.pessoa .cad-f label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px}
+.pessoa .cad-f input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pessoa .cad-f .mini{grid-column:1/-1}
 .pessoa li{margin:2px 0}
 .pend{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
 .pend .q{min-width:0}
@@ -527,10 +532,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!acessos) carregarAcessos();
   }
   var erroSalvar = "";
-  async function salvar(ok) {
+  async function salvar(ok, extra) {
     erroSalvar = "";
     try {
-      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "salvar", dados: dados, rev: rev }) });
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ acao: "salvar", dados: dados, rev: rev }, extra || {})) });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) {
         erroSalvar = d.codigo || "erro";
@@ -730,6 +735,29 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!achou) { var c = contatosG.find(function (x) { return x.email && chaveNome(x.nome) === k; }); if (c) achou = c.email; }
     return achou;
   }
+  function fmtTel(t) {
+    var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2);
+    return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d;
+  }
+  /* ✏️ Editar cadastro (aba 👥 Pessoas): nome, WhatsApp e e-mail; grava nas assinaturas e no cadastro único de contatos */
+  async function salvarCadastro(antes, nome, tel, email) {
+    nome = nome.replace(/\s+/g, " ").trim(); tel = tel.replace(/\D/g, ""); email = email.trim().toLowerCase();
+    if (!nome) { toast("Escreva o nome"); return; }
+    if (tel && (tel.length < 10 || tel.length > 13)) { toast("WhatsApp incompleto: use DDD + número"); return; }
+    if (email && !emailOk(email)) { toast("E-mail incompleto"); return; }
+    var ka = chaveNome(antes), kn = chaveNome(nome), achou = false;
+    if (ka !== kn && pessoas().some(function (x) { return chaveNome(x.nome) === kn; }) && !confirm("Já existe " + nome + ". Juntar as duas pessoas num cadastro só?")) return;
+    Object.keys(dados.anos).forEach(function (a) { Object.keys(dados.anos[a]).forEach(function (sid) {
+      var sv = servico(sid);
+      (dados.anos[a][sid].membros || []).forEach(function (m) { if (chaveNome(m.nome) === ka) { achou = true; m.nome = nome; if (email && sv && porEmail(sv) && a >= ano) m.email = email; } });
+    }); });
+    Object.keys(dados.rascunhos || {}).forEach(function (a) { var sv = dados.rascunhos[a].servs || {}; Object.keys(sv).forEach(function (sid) { (sv[sid].pessoas || []).forEach(function (p) { if (chaveNome(p.nome) === ka) { achou = true; p.nome = nome; p.tel = tel; var s2 = servico(sid); if (email && s2 && porEmail(s2)) p.email = email; } }); }); });
+    Object.keys(dados.pessoas).forEach(function (k) { if (chaveNome(k) === ka) { achou = true; delete dados.pessoas[k]; } });
+    if (tel && achou) dados.pessoas[nome] = { tel: tel };
+    contatosG = contatosG.filter(function (c) { return chaveNome(c.nome) !== ka; }).concat([{ nome: nome, tel: tel, email: email }]);
+    try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) {}
+    await salvar("✓ Cadastro de " + nome + " salvo", { contato: { antes: antes, nome: nome, tel: tel, email: email } });
+  }
   function telDe(nome) {
     var p = dados.pessoas[nome] || dados.pessoas[Object.keys(dados.pessoas).find(function (k) { return chaveNome(k) === chaveNome(nome); })];
     if (p && p.tel) return p.tel;
@@ -738,9 +766,31 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return c ? c.tel : "";
   }
 
+  function cadHtml(nome, tel, em) {
+    return '<div class="cad">' + (tel ? '📱 <a href="' + esc(linkZapA(tel, "")) + '" target="whats-ass" rel="noopener">' + esc(fmtTel(tel)) + "</a>" : '<b class="ruim">📱 sem WhatsApp</b>') +
+        (em ? " · 📧 " + esc(em) : "") + ' <button type="button" class="btn peq" data-cad="1">✏️ ' + (tel ? "Editar cadastro" : "Pôr WhatsApp") + "</button></div>" +
+      '<form class="cad-f" hidden><label>Nome<input name="nome" maxlength="60" value="' + esc(nome) + '"></label>' +
+        '<label>WhatsApp<input name="tel" inputmode="tel" placeholder="31 9 9999-9999" value="' + esc(tel ? fmtTel(tel) : "") + '"></label>' +
+        '<label>E-mail<input name="email" type="email" inputmode="email" placeholder="opcional" value="' + esc(em || "") + '"></label>' +
+        '<div class="mini"><button type="submit" class="btn prim">✓ Salvar cadastro</button> <button type="button" class="btn peq" data-cadfim="1">Cancelar</button></div></form>';
+  }
+  /* Contatos do cadastro único (convidados dos eventos etc.) que não estão em nenhuma assinatura deste ano */
+  function verOutros(ps) {
+    var tem = {}; ps.forEach(function (p) { tem[chaveNome(p.nome)] = 1; });
+    var ou = contatosG.filter(function (c) { return c.nome && !tem[chaveNome(c.nome)]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
+    var op = servicosDoAno().map(function (s) { return '<option value="' + s.id + '">' + esc((s.icone || "") + " " + s.nome) + "</option>"; }).join("");
+    return '<h2 class="grupo-t" style="margin-top:22px">📇 Outros contatos (' + ou.length + ")</h2>" +
+      '<p class="dica">Pessoas dos eventos e do cadastro que ainda não estão em nenhuma assinatura de ' + ano + '. Dá para corrigir o cadastro ou pôr numa assinatura.</p>' +
+      '<input id="busca-ct" type="search" placeholder="🔎 Procurar pelo nome ou telefone" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-bottom:8px">' +
+      ou.map(function (c) {
+        return '<div class="pessoa outro" data-pnome="' + esc(c.nome) + '" data-busca="' + esc((chaveNome(c.nome) + " " + (c.tel || "") + " " + (c.email || "")).toLowerCase()) + '"><div class="topo-p"><h3>' + esc(c.nome) + "</h3>" +
+          '<label style="font-size:13px;color:var(--muted)">➕ Pôr em <select data-porem="1" style="font:inherit;font-size:14px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><option value="">escolha…</option>' + op + "</select></label></div>" +
+          cadHtml(c.nome, c.tel, c.email) + "</div>";
+      }).join("");
+  }
   function verPessoas() {
     var ps = pessoas();
-    if (!ps.length) return '<p class="vazio">Ninguém em ' + ano + ".</p>";
+    if (!ps.length) return '<p class="vazio">Ninguém em ' + ano + ".</p>" + verOutros(ps);
     return '<p class="dica">Cada pessoa com todas as assinaturas que ela tem em ' + ano + ".</p>" + ps.map(function (p) {
       var tot = 0, rec = 0, falta = 0;
       var lis = p.itens.map(function (x) {
@@ -750,14 +800,15 @@ dialog h3{margin:0 0 12px;font-size:20px}
         if (!x.m.confirmado) st += ' <span class="tag t-cinza">não confirmou</span>';
         return "<li>" + esc((x.s.icone || "") + " " + x.s.nome) + " — " + reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano") + " " + st + "</li>";
       }).join("");
-      var tel = telDe(p.nome);
-      return '<div class="pessoa"><div class="topo-p"><h3>' + esc(p.nome) + (tel ? ' <small style="font-weight:400;color:var(--muted)">📱 ' + esc(tel) + "</small>" : "") + "</h3><span>" +
+      var tel = telDe(p.nome), em = emailDe(p.nome);
+      return '<div class="pessoa" data-pnome="' + esc(p.nome) + '"><div class="topo-p"><h3>' + esc(p.nome) + "</h3><span>" +
         (falta > 0 ? '<span class="tag t-bad">falta ' + reais(falta) + "</span>" : '<span class="tag t-ok">em dia ✓</span>') + "</span></div>" +
+        cadHtml(p.nome, tel, em) +
         "<ul>" + lis + "</ul>" +
         '<div class="mini"><span class="dica" style="margin:0 8px 0 0">Total no ano ' + reais(tot) + " · pagou " + reais(rec) + "</span>" +
         '<button class="btn peq" type="button" data-cobrar="' + esc(p.nome) + '">📲 ' + (falta > 0 ? "Cobrar" : "Mandar mensagem") + "</button>" +
         ' <button class="btn peq" type="button" data-link="' + esc(p.nome) + '">🔗 Link de acesso</button></div></div>';
-    }).join("");
+    }).join("") + verOutros(ps);
   }
 
   function verFalta() {
@@ -1060,6 +1111,23 @@ dialog h3{margin:0 0 12px;font-size:20px}
 
   /* ---------- cliques ---------- */
   function achar(par) { var p = par.split("|"), s = servico(p[0]), c = doAno()[p[0]]; return { s: s, m: c && c.membros.find(function (m) { return m.id === p[1]; }), i: p[2] }; }
+  document.addEventListener("submit", function (e) {
+    var f = e.target.closest(".cad-f"); if (!f) return;
+    e.preventDefault();
+    salvarCadastro(f.closest(".pessoa").dataset.pnome, f.elements.nome.value, f.elements.tel.value, f.elements.email.value);
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id !== "busca-ct") return;
+    var q = e.target.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(), qd = q.replace(/\D/g, "");
+    document.querySelectorAll(".pessoa.outro").forEach(function (el) { var t = el.dataset.busca.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); el.hidden = !!q && t.indexOf(q) < 0 && !(qd.length >= 3 && t.replace(/\D/g, "").indexOf(qd) >= 0); });
+  });
+  document.addEventListener("change", function (e) {
+    if (e.target.dataset.porem == null || !e.target.value) return;
+    var el = e.target.closest(".pessoa"), nome = el.dataset.pnome, sv = servico(e.target.value); e.target.value = "";
+    if (!sv) return;
+    abrirMembro(sv, null);
+    $("m-nome").value = nome; $("m-tel").value = telDe(nome) ? fmtTel(telDe(nome)) : ""; $("m-email").value = emailDe(nome) || "";
+  });
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button,[data-ano]"); if (!b || !dados) return;
     var d = b.dataset, x;
@@ -1091,6 +1159,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.serv) { abrirServ(servico(d.serv)); return; }
     if (d.incluir) { var s = servico(d.incluir); doAno()[s.id] = { custo: ultimoCusto(s.id), membros: [] }; s.ativo = true; salvar("✓ " + s.nome + " colocada em " + ano); return; }
     if (d.cobrar) { abrirCobranca(d.cobrar); return; }
+    if (d.cad) { var pc = b.closest(".pessoa"); pc.querySelector(".cad-f").hidden = false; pc.querySelector(".cad").hidden = true; pc.querySelector('.cad-f [name="tel"]').focus(); return; }
+    if (d.cadfim) { var pf = b.closest(".pessoa"); pf.querySelector(".cad-f").hidden = true; pf.querySelector(".cad").hidden = false; return; }
     if (d.ir) { aba = "servicos"; desenhar(); var el = $("s-" + d.ir); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
     if (d.copiar) { copiar(d.copiar, "📋 Login copiado"); return; }
   });
