@@ -56,6 +56,9 @@ main{max-width:620px;margin:0 auto;padding:14px}
     if (!d.ok) { m.innerHTML = '<p class="msg">' + esc(d.erro || "Não deu para abrir.") + "</p>"; return; }
     document.getElementById("ola").textContent = "Olá, " + d.nome + "! Estas são as suas assinaturas.";
     m.innerHTML = d.itens.map(function (x) {
+      if (x.porEmail && !x.pendente) return '<div class="card"><h2>' + esc(x.icone + " " + x.nome) + '</h2><p class="aviso" style="margin:0 0 6px">📧 Você entra com o <b>seu próprio e-mail</b>, pelo convite que o Farley manda. Não tem senha compartilhada.</p>' +
+        (x.email ? campo("Seu e-mail do convite", x.email) : '<div class="pend">Falta o seu e-mail. Mande para o Farley no WhatsApp.</div>') +
+        (x.site ? '<div class="lin"><a class="btn" href="' + esc(x.site) + '" target="_blank" rel="noopener noreferrer">↗️ Abrir o site</a></div>' : "") + "</div>";
       if (x.pendente) return '<div class="card"><h2>' + esc(x.icone + " " + x.nome) + '</h2><div class="pend">🔒 Pagamento pendente. Fale com o Farley para liberar.</div></div>';
       return '<div class="card"><h2>' + esc(x.icone + " " + x.nome) + "</h2>" +
         campo("Login", x.login) + campo("Senha", x.senha, true) +
