@@ -160,6 +160,22 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .rv .sug{margin:8px 0 0}
 @media (max-width:560px){.rv .g{grid-template-columns:1fr 1fr}}
 .vis{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.vis.passos{margin:0 0 8px}
+.av textarea,.av input.g-tit{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.av .cx{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:8px}
+.av .mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.av a.btn{text-decoration:none}
+.avl{list-style:none;margin:8px 0 0;padding:0}
+.avl li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
+.avl li.ok b{color:var(--muted)}
+.avl small{color:var(--muted)}
+.avl .bts{display:flex;gap:6px;align-items:center}
+.av .seq{margin-top:8px;padding:10px;border:2px solid #25d366;border-radius:12px;background:var(--bg)}
+.av .seq small{display:block;color:var(--muted);font-size:12px}
+.av .seq b{font-size:17px}
+.av .gw{display:grid;grid-template-columns:180px 1fr;gap:12px;margin-top:8px}
+.av canvas.foto{width:180px;height:180px;border-radius:14px}
+@media (max-width:560px){.av .gw{grid-template-columns:1fr}.av canvas.foto{width:160px;height:160px}}
 .vis .btn.prim{pointer-events:none}
 .pp{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .pp .pt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-weight:700;font-size:17px}
@@ -969,7 +985,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
       r.incluir = g.incluir !== false; r.custo = Number(g.custo) || 0; r.n = Number(g.n) || 0; r.padrao = Number(g.padrao) || 0;
       r.pessoas = Array.isArray(g.pessoas) ? g.pessoas.map(function (p) { return Object.assign({}, p); }) : null;
       r.mexido = true;
+      r.novidades = g.novidades || ""; r.grupoAvisado = !!g.grupoAvisado; r.msgGrupo = g.msgGrupo || ""; r.msgInd = g.msgInd || "";
     });
+    aviso2 = { prazo: (ras && ras.prazo) || baseAno + "-12-15", renovaEm: (ras && ras.renovaEm) || novoAno + "-01-10" };
     $("r-titulo").textContent = "🔄 Renovação anual " + novoAno;
     $("r-msg").textContent = dados.anos[novoAno] ? novoAno + " já existe." : "";
     $("r-salvo").textContent = ras && ras.em ? "📝 Rascunho salvo em " + dataHora(ras.em) + ". Pode continuar de onde parou." : "📝 Tudo o que você preencher aqui fica salvo sozinho. Pode fazer aos poucos.";
@@ -1002,9 +1020,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var servs = {};
     Object.keys(renova).forEach(function (id) {
       var r = renova[id];
-      servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas };
+      servs[id] = { incluir: r.incluir, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: r.pessoas, novidades: r.novidades || "", grupoAvisado: !!r.grupoAvisado, msgGrupo: r.msgGrupo || "", msgInd: r.msgInd || "" };
     });
-    return { base: baseAno, em: Date.now(), servs: servs };
+    return { base: baseAno, em: Date.now(), servs: servs, prazo: aviso2.prazo, renovaEm: aviso2.renovaEm };
   }
   /* Cópia no próprio aparelho, na hora (se a internet falhar ou o celular fechar a página, nada se perde) */
   var CHAVE_LOCAL = "ass-rascunho";
@@ -1038,8 +1056,16 @@ dialog h3{margin:0 0 12px;font-size:20px}
     guardar();
   }
   function recebeEstimado(r) { return r.s.cobranca === "mensal" ? r.padrao * 12 * r.n : r.padrao * r.n; }
+  var passoAtual = 1;
+  function barraPassos() {
+    return '<div class="vis passos">' + [[1, "1 · Valores"], [2, "2 · 📣 Avisar os grupos"], [3, "3 · ✅ Quem continua"]].map(function (x) {
+      return '<button type="button" class="btn peq' + (x[0] === passoAtual ? " prim" : "") + '" data-passo="' + x[0] + '">' + x[1] + "</button>";
+    }).join("") + "</div>";
+  }
+  function irPasso(n) { if (n === 1) passo1(); else if (n === 2) passoAvisar(); else passo2(); $("d-renova").scrollTop = 0; }
   function passo1() {
-    $("r-explica").innerHTML = "<b>Passo 1 de 2.</b> Para cada assinatura: o custo de " + novoAno + " (já veio com a pesquisa de preços), quantas pessoas vão dividir e quanto cada uma paga. Desmarque o que não vai renovar.";
+    passoAtual = 1;
+    $("r-explica").innerHTML = barraPassos() + "<b>Passo 1 de 3.</b> Para cada assinatura: o custo de " + novoAno + " (já veio com a pesquisa de preços), quantas pessoas vão dividir e quanto cada uma paga. Desmarque o que não vai renovar.";
     var ids = Object.keys(renova);
     $("r-linhas").innerHTML = ids.length ? ids.map(function (id) {
       var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
@@ -1057,7 +1083,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         "</div>";
     }).join("") : '<p class="vazio">Nenhuma assinatura ativa para renovar.</p>';
     $("r-linhas").querySelectorAll(".rv").forEach(atualizaRv);
-    $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: quem continua →";
+    $("r-voltar").hidden = true; $("r-criar").textContent = "Próximo: avisar os grupos →";
     $("r-copiar-l").hidden = true;
   }
   function atualizaRv(div) {
@@ -1095,7 +1121,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (q && r) { r.n = Math.max(0, Math.min(50, r.n + Number(q.dataset.rq))); div.querySelector('[data-r="n"]').value = r.n; atualizaRv(div); guardar(); return; }
     var rs = e.target.closest("[data-reset]");
     if (rs && r) {
-      var p2 = !$("r-voltar").hidden;
+      var p2 = passoAtual === 3;
       if (!confirm("Voltar " + r.s.nome + " ao padrão?" + (p2 ? " Quem continua, descontos e contatos novos desta assinatura voltam como em " + baseAno + "." : " Custo, pessoas e valor voltam aos valores sugeridos."))) return;
       resetServ(div.dataset.sid);
       if (p2) { renova[div.dataset.sid].pessoas = pessoasPadrao(renova[div.dataset.sid]); desenhaP2(div); } else passo1();
@@ -1113,9 +1139,209 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
   });
 
-  /* Passo 2: quem continua */
+  /* ---------- Passo 2: avisar os grupos (mensagem do grupo, individual, título/descrição/foto do grupo) ---------- */
+  var aviso2 = { prazo: "", renovaEm: "" }, seqAviso = null;
+  var MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  function diaMes(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? Number(p[2]) + " de " + MESES_EXT[Number(p[1]) - 1] : ""; }
+  function un(r) { return r.s.cobranca === "mensal" ? " por mês" : " por ano"; }
+  function garantePessoas(r) { if (!r.pessoas) { r.pessoas = pessoasPadrao(r); return true; } return false; }
+  function primeiroNome(n) { return String(n || "").split(/[\s(]/)[0]; }
+  function linkZapA(tel, txt) {
+    var cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent), n = String(tel || "").replace(/\D/g, "");
+    if (n && n.length <= 11) n = "55" + n;
+    return cel ? (n ? "https://wa.me/" + n + "?text=" : "https://api.whatsapp.com/send?text=") + encodeURIComponent(txt)
+      : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(txt);
+  }
+  function linhaValor(r) {
+    var t = "• Valor de cada um em " + novoAno + ": *" + reais(r.padrao) + un(r) + "*";
+    if (r.antigo && r.antigo !== r.padrao) t += " (em " + baseAno + " foi " + reais(r.antigo) + ")";
+    return t;
+  }
+  function textoGrupoAuto(r) {
+    var s = r.s, t = "Olá, pessoal do grupo *" + s.nome + "*! 👋\n\n";
+    t += "Chegou a hora da renovação de *" + novoAno + "*. A assinatura renova a partir de *" + diaMes(aviso2.renovaEm) + "*.\n\n";
+    t += "📌 *Novidades de " + novoAno + ":*\n";
+    if (r.custoAntes && r.custo && Math.abs(r.custo - r.custoAntes) >= 1) t += "• O plano " + (r.custo > r.custoAntes ? "subiu" : "baixou") + " de " + reais(r.custoAntes) + " para " + reais(r.custo) + " no ano.\n";
+    t += linhaValor(r) + "\n";
+    String(r.novidades || "").split("\n").forEach(function (l) { if (l.trim()) t += "• " + l.trim().replace(/^[•\-]\s*/, "") + "\n"; });
+    t += "\n✅ Preciso que cada um me responda *até " + diaMes(aviso2.prazo) + "* se vai continuar no grupo em " + novoAno + ".\n";
+    t += "Quem não confirmar até essa data, vamos procurar outra pessoa para ficar com a vaga.\n\nVou mandar mensagem para cada um também. Obrigado! 🙏";
+    return t;
+  }
+  function textoIndAuto(r) {
+    var t = "Olá, [nome]! Tudo bem? 😊\n\n";
+    t += "A assinatura do *" + r.s.nome + "* renova a partir de *" + diaMes(aviso2.renovaEm) + "*.\n";
+    t += "Seu valor em " + novoAno + ": *[valor]*.\n\n";
+    t += "Você vai continuar no grupo em " + novoAno + "? Preciso da sua resposta *até " + diaMes(aviso2.prazo) + "*, porque quem não confirmar a gente precisa colocar outra pessoa no lugar.\n\n";
+    t += "É só responder aqui: *SIM* para continuar ou *NÃO* para sair. Obrigado! 🙏";
+    return t;
+  }
+  function msgGrupo(r) { return r.msgGrupo || textoGrupoAuto(r); }
+  function msgPessoa(r, p) {
+    var antes = p.valorAntes && p.valorAntes !== p.valor && !p.novo ? " (em " + baseAno + ": " + reais(p.valorAntes) + ")" : "";
+    return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, reais(p.valor) + (p.cobranca === "mensal" ? " por mês" : " por ano") + antes);
+  }
+  function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
+  function descricaoGrupo(r) {
+    var s = r.s, t = (s.icone ? s.icone + " " : "") + "Grupo da assinatura " + s.nome + " " + novoAno + (s.plano ? " (" + s.plano + ")" : "") + ".\n\n";
+    t += "📅 Renova a partir de " + diaMes(aviso2.renovaEm) + " de " + novoAno + ".\n";
+    t += "💰 Valor: " + reais(r.padrao) + un(r) + " por pessoa" + (s.cobranca === "mensal" ? ", pago todo mês" : ", pago uma vez no ano") + ".\n";
+    if (dados.pix && dados.pix.chave) t += "🔑 Pix: " + dados.pix.chave + (dados.pix.nome ? " (" + dados.pix.nome + ")" : "") + "\n";
+    t += "\n📌 Regras:\n• Cada um usa só o próprio perfil/acesso.\n• Não troque senha nem dados da conta.\n• Quem não pagar até a data combinada perde a vaga.\n• Dúvidas: fale comigo no privado.";
+    return t;
+  }
+  /* Foto sugerida do grupo: desenhada aqui mesmo (ícone + nome + ano), sem usar logotipo de ninguém */
+  var CORES_FOTO = ["#0F1F47", "#7a1f2b", "#1e5b3a", "#4b2a7a", "#8a4b00", "#0b5c7a", "#5a1f5f", "#2d3a4a"];
+  function fotoGrupo(r) {
+    var c = document.createElement("canvas"); c.width = c.height = 640;
+    var g = c.getContext("2d"), h = 0; for (var i = 0; i < r.s.id.length; i++) h = (h * 31 + r.s.id.charCodeAt(i)) >>> 0;
+    var cor = CORES_FOTO[h % CORES_FOTO.length], gr = g.createLinearGradient(0, 0, 640, 640);
+    gr.addColorStop(0, cor); gr.addColorStop(1, "#00ADEF"); g.fillStyle = gr; g.fillRect(0, 0, 640, 640);
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "220px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.fillText(r.s.icone || "📺", 320, 250);
+    g.fillStyle = "#fff"; var nome = r.s.nome, tam = 64; g.font = "bold " + tam + "px system-ui,sans-serif";
+    while (g.measureText(nome).width > 580 && tam > 28) { tam -= 4; g.font = "bold " + tam + "px system-ui,sans-serif"; }
+    g.fillText(nome, 320, 450); g.font = "bold 72px system-ui,sans-serif"; g.fillText(novoAno, 320, 540);
+    return c;
+  }
+  function cartaoAviso(id) {
+    var r = renova[id], s = r.s, ps = r.pessoas, av = ps.filter(function (p) { return p.avisado; }).length;
+    return '<div class="rv av" data-sid="' + id + '">' +
+      '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + av + " de " + ps.length + " avisados" + (r.grupoAvisado ? " · grupo ✓" : "") + "</small></div>" +
+      '<label class="cx">Novidades de ' + novoAno + ' (opcional, uma por linha; entra na mensagem do grupo)<textarea data-nov rows="2" placeholder="Ex.: agora com 4K; vamos trocar de plano">' + esc(r.novidades || "") + "</textarea></label>" +
+      '<details class="sug" open><summary>💬 Mensagem para o grupo</summary>' +
+        '<textarea class="m-grupo" data-mg rows="9">' + esc(msgGrupo(r)) + "</textarea>" +
+        '<div class="mini"><a class="btn peq prim" data-zapgrupo target="whats-ass" rel="noopener" href="#">📣 Mandar no grupo</a> <button type="button" class="btn peq" data-cp="grupo">📋 Copiar</button>' +
+        (r.msgGrupo ? ' <button type="button" class="btn peq" data-auto="msgGrupo">↺ Texto automático</button>' : "") +
+        ' <label class="chip' + (r.grupoAvisado ? " sim" : "") + '" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-ga' + (r.grupoAvisado ? " checked" : "") + '> ' + (r.grupoAvisado ? "✓ Mandei no grupo" : "Mandei no grupo?") + "</label></div></details>" +
+      '<details class="sug"><summary>💬 Mensagem individual (modelo: [nome] e [valor] trocam sozinhos)</summary>' +
+        '<textarea data-mi rows="8">' + esc(r.msgInd || textoIndAuto(r)) + "</textarea>" +
+        (r.msgInd ? '<div class="mini"><button type="button" class="btn peq" data-auto="msgInd">↺ Texto automático</button></div>' : "") + "</details>" +
+      '<ul class="avl">' + ps.map(function (p, i) {
+        var tel = p.tel || telDe(p.nome);
+        return '<li' + (p.avisado ? ' class="ok"' : "") + '><span><b>' + (p.novo ? "🆕 " : "") + esc(p.nome) + "</b> <small>" + (tel ? "📱 " + esc(tel) : "sem WhatsApp") + " · " + reais(p.valor) + (p.cobranca === "mensal" ? "/mês" : "/ano") + "</small></span>" +
+          '<span class="bts"><a class="btn peq' + (p.avisado ? "" : " prim") + '" data-zap="' + i + '" target="whats-ass" rel="noopener" href="#">📲 ' + (p.avisado ? "Enviar de novo" : "Enviar") + "</a>" +
+          '<button type="button" class="chip' + (p.avisado ? " sim" : "") + '" data-avis="' + i + '">' + (p.avisado ? "✓ Avisado" : "Avisado?") + "</button></span></li>";
+      }).join("") + "</ul>" +
+      '<div class="mini"><button type="button" class="btn" data-seq>▶️ Enviar em sequência (' + (ps.length - av) + " faltam)</button></div>" +
+      '<div class="seq" hidden></div>' +
+      '<details class="sug"><summary>🔄 Renovar o grupo do WhatsApp (título, descrição e foto)</summary>' +
+        '<div class="gw"><canvas class="foto" width="640" height="640"></canvas><div>' +
+        '<label class="cx">Novo título do grupo<input class="g-tit" value="' + esc(tituloGrupo(r)) + '" readonly></label>' +
+        '<div class="mini"><button type="button" class="btn peq" data-cp="titulo">📋 Copiar título</button></div>' +
+        '<label class="cx">Descrição do grupo<textarea class="g-desc" rows="9" readonly>' + esc(descricaoGrupo(r)) + "</textarea></label>" +
+        '<div class="mini"><button type="button" class="btn peq" data-cp="desc">📋 Copiar descrição</button> <button type="button" class="btn peq" data-foto>📷 Baixar foto</button></div>' +
+        "</div></div></details>" +
+      "</div>";
+  }
+  function passoAvisar() {
+    passoAtual = 2;
+    $("r-explica").innerHTML = barraPassos() + "<b>Passo 2 de 3.</b> Antes de marcar quem continua, avise cada grupo: mensagem no grupo, mensagem para cada pessoa e, se quiser, renove o título, a descrição e a foto do grupo. Tudo fica salvo.";
+    var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir; }), novoP = false;
+    ids.forEach(function (id) { if (garantePessoas(renova[id])) novoP = true; });
+    if (novoP) guardar();
+    $("r-linhas").innerHTML = '<div class="rv"><div class="g" style="grid-template-columns:1fr 1fr">' +
+      '<label>Responder até<input type="date" id="av-prazo" value="' + aviso2.prazo + '"></label>' +
+      '<label>Renova a partir de<input type="date" id="av-renova" value="' + aviso2.renovaEm + '"></label></div></div>' +
+      (ids.length ? ids.map(cartaoAviso).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>');
+    $("r-linhas").querySelectorAll(".av").forEach(function (d) { desenhaFoto(d); });
+    $("r-voltar").hidden = false; $("r-criar").textContent = "Próximo: quem continua →";
+    $("r-copiar-l").hidden = true;
+  }
+  function desenhaFoto(div) {
+    var cv = div.querySelector("canvas.foto"); if (!cv) return;
+    cv.getContext("2d").drawImage(fotoGrupo(renova[div.dataset.sid]), 0, 0);
+  }
+  function refazAviso(div, manterSeq) {
+    var sq = manterSeq && div.querySelector(".seq") && !div.querySelector(".seq").hidden;
+    var abertos = Array.prototype.map.call(div.querySelectorAll("details"), function (d) { return d.open; });
+    var novo = document.createElement("div"); novo.innerHTML = cartaoAviso(div.dataset.sid); novo = novo.firstChild;
+    div.replaceWith(novo);
+    novo.querySelectorAll("details").forEach(function (d, i) { if (abertos[i] != null) d.open = abertos[i]; });
+    desenhaFoto(novo);
+    if (sq) mostraSeq(novo);
+    return novo;
+  }
+  function proximoSeq(r) { return r.pessoas.findIndex(function (p) { return !p.avisado; }); }
+  function mostraSeq(div) {
+    var r = renova[div.dataset.sid], box = div.querySelector(".seq"), i = proximoSeq(r);
+    box.hidden = false;
+    if (i < 0) { box.innerHTML = "<b>✓ Todos de " + esc(r.s.nome) + " foram avisados.</b>"; return; }
+    var p = r.pessoas[i], tel = p.tel || telDe(p.nome);
+    box.innerHTML = '<small>Próximo</small><b>' + esc(p.nome) + "</b> <small>" + (tel ? esc(tel) : "sem WhatsApp: escolha a conversa") + "</small>" +
+      '<div class="mini"><a class="btn prim" data-zap="' + i + '" data-seqenv="1" target="whats-ass" rel="noopener" href="#">📲 Abrir mensagem de ' + esc(primeiroNome(p.nome)) + '</a> <button type="button" class="btn peq" data-pular="' + i + '">Pular</button> <button type="button" class="btn peq" data-seqfim>Parar</button></div>';
+  }
+  $("r-linhas").addEventListener("click", function (e) {
+    var div = e.target.closest(".av"); if (!div) return;
+    var r = renova[div.dataset.sid], t;
+    var z = e.target.closest("[data-zap]");
+    if (z) {
+      var p = r.pessoas[Number(z.dataset.zap)];
+      z.href = linkZapA(p.tel || telDe(p.nome), msgPessoa(r, p));
+      if (!p.avisado) { p.avisado = true; guardar(); }
+      var seq = !!z.dataset.seqenv;
+      setTimeout(function () { var nd = refazAviso(div, seq); if (seq) mostraSeq(nd); }, 300);
+      return;
+    }
+    if (e.target.closest("[data-zapgrupo]")) {
+      e.target.closest("[data-zapgrupo]").href = linkZapA("", div.querySelector("[data-mg]").value);
+      if (!r.grupoAvisado) { r.grupoAvisado = true; guardar(); setTimeout(function () { refazAviso(div); }, 300); }
+      return;
+    }
+    if ((t = e.target.closest("[data-avis]"))) { var pa = r.pessoas[Number(t.dataset.avis)]; pa.avisado = !pa.avisado; guardar(); refazAviso(div, true); return; }
+    if (e.target.closest("[data-seq]")) { mostraSeq(div); return; }
+    if ((t = e.target.closest("[data-pular]"))) {
+      /* pula: põe no fim da fila só nesta tela */
+      var box = div.querySelector(".seq"), ii = Number(t.dataset.pular), resto = r.pessoas.map(function (p, k) { return k; }).filter(function (k) { return !r.pessoas[k].avisado && k > ii; });
+      if (!resto.length) { box.innerHTML = "<b>Fim da fila.</b> Os que pulou continuam sem ✓."; return; }
+      var p2 = r.pessoas[resto[0]], tel2 = p2.tel || telDe(p2.nome);
+      box.innerHTML = '<small>Próximo</small><b>' + esc(p2.nome) + "</b> <small>" + (tel2 ? esc(tel2) : "sem WhatsApp") + '</small><div class="mini"><a class="btn prim" data-zap="' + resto[0] + '" data-seqenv="1" target="whats-ass" rel="noopener" href="#">📲 Abrir mensagem de ' + esc(primeiroNome(p2.nome)) + '</a> <button type="button" class="btn peq" data-pular="' + resto[0] + '">Pular</button> <button type="button" class="btn peq" data-seqfim>Parar</button></div>';
+      return;
+    }
+    if (e.target.closest("[data-seqfim]")) { div.querySelector(".seq").hidden = true; return; }
+    if ((t = e.target.closest("[data-auto]"))) { r[t.dataset.auto] = ""; guardar(); refazAviso(div); return; }
+    if ((t = e.target.closest("[data-cp]"))) {
+      var k = t.dataset.cp;
+      copiar(k === "grupo" ? div.querySelector("[data-mg]").value : k === "titulo" ? tituloGrupo(r) : descricaoGrupo(r), k === "titulo" ? "📋 Título copiado" : k === "desc" ? "📋 Descrição copiada" : "📋 Mensagem copiada");
+      return;
+    }
+    if (e.target.closest("[data-foto]")) {
+      var cv = fotoGrupo(r), nome = "grupo-" + r.s.id + "-" + novoAno + ".png";
+      cv.toBlob(async function (b) {
+        var f = new File([b], nome, { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [f] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) { try { await navigator.share({ files: [f] }); return; } catch (er) {} }
+        var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome; a.click();
+      });
+      return;
+    }
+  });
+  $("r-linhas").addEventListener("input", function (e) {
+    if (e.target.id === "av-prazo" || e.target.id === "av-renova") {
+      if (e.target.value) aviso2[e.target.id === "av-prazo" ? "prazo" : "renovaEm"] = e.target.value;
+      guardar();
+      $("r-linhas").querySelectorAll(".av").forEach(function (d) {
+        var r = renova[d.dataset.sid];
+        if (!r.msgGrupo) d.querySelector("[data-mg]").value = textoGrupoAuto(r);
+        if (!r.msgInd) d.querySelector("[data-mi]").value = textoIndAuto(r);
+        d.querySelector(".g-desc").value = descricaoGrupo(r);
+      });
+      return;
+    }
+    var div = e.target.closest(".av"); if (!div) return;
+    var r = renova[div.dataset.sid];
+    if (e.target.dataset.nov != null) { r.novidades = e.target.value; if (!r.msgGrupo) div.querySelector("[data-mg]").value = textoGrupoAuto(r); guardar(); return; }
+    if (e.target.dataset.mg != null) { r.msgGrupo = e.target.value === textoGrupoAuto(r) ? "" : e.target.value; guardar(); return; }
+    if (e.target.dataset.mi != null) { r.msgInd = e.target.value === textoIndAuto(r) ? "" : e.target.value; guardar(); return; }
+  });
+  $("r-linhas").addEventListener("change", function (e) {
+    if (e.target.dataset.ga == null) return;
+    var div = e.target.closest(".av"); renova[div.dataset.sid].grupoAvisado = e.target.checked; guardar(); refazAviso(div);
+  });
+
+  /* Passo 3: quem continua */
   function passo2() {
-    $("r-explica").innerHTML = "<b>Passo 2 de 2.</b> Quem continua em " + novoAno + "? Desmarque quem sai, coloque contatos novos (nome e telefone) e mude o valor de quem vai ter desconto.";
+    passoAtual = 3;
+    $("r-explica").innerHTML = barraPassos() + "<b>Passo 3 de 3.</b> Quem continua em " + novoAno + "? Desmarque quem sai, coloque contatos novos (nome e telefone) e mude o valor de quem vai ter desconto.";
     var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir; }), novoP = false;
     $("r-linhas").innerHTML = ids.length ? ids.map(function (id) { return '<div class="rv" data-sid="' + id + '"></div>'; }).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>';
     ids.forEach(function (id) {
@@ -1315,7 +1541,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     div.querySelector(".conta").innerHTML = textoConta(r.custo, ficam.length, recebe) +
       (ficam.length < r.n ? "<br>🟢 " + (r.n - ficam.length) + " vaga(s) livre(s)" : ficam.length > r.n ? '<br><b class="ruim">⚠️ ' + ficam.length + " pessoas para um grupo de " + r.n + "</b>" : "");
   }
-  $("r-voltar").onclick = passo1;
+  $("r-voltar").onclick = function () { irPasso(passoAtual - 1); };
+  $("r-explica").addEventListener("click", function (e) { var b = e.target.closest("[data-passo]"); if (b) irPasso(Number(b.dataset.passo)); });
   $("r-descartar").onclick = async function () {
     if (!confirm("Apagar TUDO o que foi preenchido para " + novoAno + " e começar do padrão?")) return;
     clearTimeout(tRas); tRas = null;
@@ -1351,7 +1578,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     e.preventDefault();
     if (dados.anos[novoAno]) { $("r-msg").textContent = novoAno + " já existe."; return; }
     if (e.submitter && e.submitter.id !== "r-criar") return;
-    if ($("r-voltar").hidden) { passo2(); $("d-renova").scrollTop = 0; return; }
+    if (passoAtual < 3) { irPasso(passoAtual + 1); return; }
     if (!confirm("Terminou tudo e quer CRIAR " + novoAno + " agora?\n\nSe ainda vai preencher mais, aperte Cancelar e use 💾 Continuar depois.")) return;
     var novo = {};
     clearTimeout(tRas);
