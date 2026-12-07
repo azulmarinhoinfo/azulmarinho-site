@@ -1642,7 +1642,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function textoGrupoAuto(r) {
     var s = r.s, t = "Olá, pessoal do grupo *" + s.nome + "*! 👋\n\n";
     t += "Chegou a renovação de *" + novoAno + "*.\n\n";
-    t += "💵 Valor de " + novoAno + ": *" + reais(r.padrao) + un(r) + "* (cada um)\n";
+    t += "💵 Valor de " + novoAno + ": *" + reais(r.padrao) + un(r) + "* " + (porLicenca(s) ? "por e-mail (o total é o valor × quantos e-mails cada um tem)" : "(cada um)") + "\n";
     t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n";
     String(r.novidades || "").split("\n").forEach(function (l) { if (l.trim()) t += "• " + l.trim().replace(/^[•\-]\s*/, "") + "\n"; });
     if (porEmail(s)) t += "📧 Quem trocou de e-mail, me mande o novo.\n";
@@ -2078,6 +2078,13 @@ dialog h3{margin:0 0 12px;font-size:20px}
   /* Valor na mensagem; no Office com vários e-mails mostra quanto dá cada um e o TOTAL (pedido do Farley) */
   function valorMsg(r, p) {
     var un2 = p.cobranca === "mensal" ? " por mês" : " por ano", q = porLicenca(r.s) ? p.qtd || 1 : 1;
+    /* Por e-mail (Office): sempre diz quantos e-mails, o valor de cada um, o total e o desconto (pedido do Farley) */
+    if (porLicenca(r.s)) {
+      var u = r2(p.valor / q), t = textoQtd(q) + " × " + reais(u) + " cada = " + reais(p.valor) + un2;
+      if (!(p.desconto > 0)) return t.replace(" = " + reais(p.valor) + un2, " = *total " + reais(p.valor) + un2 + "*");
+      var f = reais(Math.max(0, p.valor - p.desconto)) + un2;
+      return t + " − desconto de " + reais(p.desconto) + " = *total " + f + "*" + (p.cobranca === "mensal" && p.descMeses ? " nos " + (p.descMeses > 1 ? p.descMeses + " primeiros meses" : "primeiro mês") + ", depois " + reais(p.valor) + un2 : "");
+    }
     var base = q > 1 ? textoQtd(q) + " (" + reais(r2(p.valor / q)) + " cada) = *total " + reais(p.valor) + un2 + "*" : reais(p.valor) + un2;
     if (!(p.desconto > 0)) return base;
     var com = reais(Math.max(0, p.valor - p.desconto)) + un2;
