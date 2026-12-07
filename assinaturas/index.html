@@ -159,6 +159,23 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .rv .conta{margin:8px 0 0}
 .rv .sug{margin:8px 0 0}
 @media (max-width:560px){.rv .g{grid-template-columns:1fr 1fr}}
+.vis{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
+.vis .btn.prim{pointer-events:none}
+.pp{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.pp .pt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-weight:700;font-size:17px}
+.pp .pt small{font-weight:500;color:var(--muted);font-size:13px}
+.pp .pt .tot{margin-left:auto;font-size:14px}
+.pp input.ent{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.pp .ln{display:grid;grid-template-columns:minmax(120px,1fr) 112px 160px 142px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pp .ln:first-of-type{border-top:0}
+.pp .ln.sai .sn,.pp .ln.sai .pv{opacity:.45}
+.pp .ln .sn{font-weight:600}
+.pp .ln .chip{justify-content:center;width:100%;box-sizing:border-box;padding:4px 6px;font-size:13px}
+.pp .ln input.ent{width:72px!important}
+.pp .ln .sn small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+.pp .mais{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px;color:var(--muted)}
+.pp select{font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+@media (max-width:560px){.pp .ln{grid-template-columns:1fr auto}.pp .pt .tot{margin-left:0;width:100%}}
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
 .kpis b{display:block;font-size:24px;line-height:1.15}
@@ -404,7 +421,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 <script src="/assinaturas/precos.js"></script>
 <script>
 (function () {
-  var dados = null, rev = 0, ano = "", aba = "servicos";
+  var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [];   /* contatosG: cadastro único (convidados + assinaturas), só nome e telefone */
   var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   var $ = function (id) { return document.getElementById(id); };
   var abas = ["servicos", "pessoas", "falta", "acessos", "caixa"];
@@ -454,6 +471,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (!r.ok) throw new Error(d.erro || "Não deu para abrir.");
       $("carregando").hidden = true;
       rev = d.rev || 0;
+      if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
     } catch (e) { $("carregando").textContent = "⚠️ " + e.message + " Atualize a página."; }
@@ -474,6 +492,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         aviso(d.erro || "Não deu para salvar. Tente de novo.", true); return false;
       }
       rev = d.rev; dados = d.dados; aviso("");
+      if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (ok) toast(ok);
       desenhar();
       return true;
@@ -524,7 +543,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("n-caixa").textContent = "desde " + caixaDesde();
     $("n-pess").textContent = pessoas().length + " pessoas";
     $("n-falta").textContent = nFalta ? nFalta + " pendências" : "tudo em dia ✓";
-    $("lista-nomes").innerHTML = pessoas().map(function (p) { return '<option value="' + esc(p.nome) + '">'; }).join("");
+    var vistos = {};
+    $("lista-nomes").innerHTML = pessoas().map(function (p) { vistos[chaveNome(p.nome)] = 1; return '<option value="' + esc(p.nome) + '">'; }).join("") +
+      contatosG.filter(function (c) { return !vistos[chaveNome(c.nome)]; }).map(function (c) { return '<option value="' + esc(c.nome) + '">' + (c.tel ? esc("📱 " + c.tel) : "") + "</option>"; }).join("");
 
     document.querySelector(".resumo").hidden = aba === "caixa";
     var h = "";
@@ -607,7 +628,13 @@ dialog h3{margin:0 0 12px;font-size:20px}
     });
     return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
   }
-  function telDe(nome) { var p = dados.pessoas[nome] || dados.pessoas[Object.keys(dados.pessoas).find(function (k) { return chaveNome(k) === chaveNome(nome); })]; return p ? p.tel : ""; }
+  function telDe(nome) {
+    var p = dados.pessoas[nome] || dados.pessoas[Object.keys(dados.pessoas).find(function (k) { return chaveNome(k) === chaveNome(nome); })];
+    if (p && p.tel) return p.tel;
+    /* cadastro único de contatos (também tem os convidados dos eventos) */
+    var c = contatosG.find(function (x) { return x.tel && chaveNome(x.nome) === chaveNome(nome); });
+    return c ? c.tel : "";
+  }
 
   function verPessoas() {
     var ps = pessoas();
@@ -1039,10 +1066,152 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (!r.pessoas) { r.pessoas = pessoasPadrao(r); novoP = true; }
     });
     if (novoP) guardar();
-    $("r-linhas").querySelectorAll(".rv").forEach(desenhaP2);
     $("r-voltar").hidden = false; $("r-criar").textContent = "✓ Criar " + novoAno;
     $("r-copiar-l").hidden = true;
+    if (!ids.length) return;
+    if (visP2() === "pessoa") desenhaPorPessoa();
+    else {
+      $("r-linhas").insertAdjacentHTML("afterbegin", botoesVis());
+      $("r-linhas").querySelectorAll(".rv").forEach(desenhaP2);
+    }
   }
+  /* Passo 2 tem duas visões: 👤 por pessoa (padrão) e 📺 por assinatura. Lembra a última escolhida. */
+  function visP2() { try { return localStorage.getItem("ass-vis-p2") || "pessoa"; } catch (e) { return "pessoa"; } }
+  function botoesVis() {
+    var v = visP2();
+    return '<div class="vis"><button type="button" class="btn peq' + (v === "pessoa" ? " prim" : "") + '" data-vis="pessoa">👤 Por pessoa</button>' +
+      '<button type="button" class="btn peq' + (v !== "pessoa" ? " prim" : "") + '" data-vis="servico">📺 Por assinatura</button></div>';
+  }
+  /* Junta as pessoas de todas as assinaturas marcadas: cada nome aparece uma vez, com tudo o que pega */
+  function gruposPessoas() {
+    var mapa = {}, lista = [];
+    Object.keys(renova).forEach(function (sid) {
+      var r = renova[sid]; if (!r.incluir || !r.pessoas) return;
+      r.pessoas.forEach(function (p, i) {
+        var k = chaveNome(p.nome); if (!k) return;
+        if (!mapa[k]) { mapa[k] = { k: k, nome: p.nome, tel: "", itens: [] }; lista.push(mapa[k]); }
+        if (!mapa[k].tel && p.tel) mapa[k].tel = p.tel;
+        mapa[k].itens.push({ sid: sid, i: i, p: p, r: r });
+      });
+    });
+    lista.sort(function (a, b) { return a.k.localeCompare(b.k); });
+    return lista;
+  }
+  function anoDe(p) { return p.cobranca === "mensal" ? p.valor * 12 : p.valor; }
+  function totalPessoa(g) { var t = 0; g.itens.forEach(function (x) { if (x.p.fica) t += anoDe(x.p); }); return t; }
+  function linhaPP(x) {
+    var p = x.p, r = x.r, s = r.s, mensal = p.cobranca === "mensal";
+    var desc = p.fica && p.valor < r.padrao && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual");
+    return '<div class="ln' + (p.fica ? "" : " sai") + '" data-sid="' + x.sid + '" data-i="' + x.i + '">' +
+      '<div class="sn">' + esc((s.icone || "") + " " + s.nome) + "<small>" +
+        (p.novo ? "🆕 novo em " + novoAno : p.diferente ? "pagava " + reais(p.valorAntes) + (mensal ? "/mês" : "/ano") : "padrão " + reais(r.padrao) + (mensal ? "/mês" : "/ano")) +
+        (desc ? ' · <span class="tag t-ok">desconto ' + reais(r.padrao - p.valor) + "</span>" : "") + "</small></div>" +
+      '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : "❌ Sai") + "</button>" +
+      '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (mensal ? "/mês" : "/ano") + "</label>" +
+      (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" : "<span></span>") +
+      "</div>";
+  }
+  function cartaoPP(g) {
+    var ficam = g.itens.filter(function (x) { return x.p.fica; }).length;
+    var ja = {}; g.itens.forEach(function (x) { ja[x.sid] = 1; });
+    var outras = Object.keys(renova).filter(function (sid) { return renova[sid].incluir && !ja[sid]; });
+    return '<div class="pp" data-k="' + esc(g.k) + '">' +
+      '<div class="pt">' + esc(g.nome) + ' <small>' + g.itens.length + " assinatura" + (g.itens.length > 1 ? "s" : "") + " · continua em " + ficam + "</small>" +
+      '<label style="font-size:13px;font-weight:500;color:var(--muted)">📱 <input class="ent" data-ptel="1" inputmode="tel" value="' + esc(g.tel || "") + '" placeholder="WhatsApp" style="width:140px"></label>' +
+      '<span class="tot">Total: ' + reais(totalPessoa(g)) + " no ano</span></div>" +
+      g.itens.map(linhaPP).join("") +
+      (outras.length ? '<div class="mais">➕ Pôr ' + esc(g.nome.split(/[\s(]/)[0]) + ' também em <select data-pmais="1"><option value="">escolha…</option>' +
+        outras.map(function (sid) { var s = renova[sid].s; return '<option value="' + sid + '">' + esc((s.icone || "") + " " + s.nome) + "</option>"; }).join("") + "</select></div>" : "") +
+      "</div>";
+  }
+  function resumoServicos() {
+    return '<details class="sug" style="margin:0 0 10px"><summary>📊 Quantos ficam em cada assinatura</summary><div class="conta" style="margin:6px 0 0">' + Object.keys(renova).filter(function (sid) { return renova[sid].incluir && renova[sid].pessoas; }).map(function (sid) {
+      var r = renova[sid], f = r.pessoas.filter(function (p) { return p.fica; }), rec = 0;
+      f.forEach(function (p) { rec += anoDe(p); });
+      return esc((r.s.icone || "") + " " + r.s.nome) + ": <b>" + f.length + " de " + r.n + "</b>" + (f.length > r.n ? ' <b class="ruim">⚠️ passou</b>' : f.length < r.n ? " (" + (r.n - f.length) + " vaga" + (r.n - f.length > 1 ? "s" : "") + ")" : "") + " · recebe " + reais(rec) + " de " + reais(r.custo);
+    }).join("<br>") + "</div></details>";
+  }
+  function desenhaPorPessoa() {
+    var gs = gruposPessoas(), op = Object.keys(renova).filter(function (sid) { return renova[sid].incluir; });
+    $("r-linhas").innerHTML = botoesVis() +
+      '<p class="dica" style="margin:0 0 8px">Cada pessoa aparece uma vez, com todas as assinaturas dela. Aperte <b>✓ Continua / ❌ Sai</b> em cada uma e mude o valor de quem vai ter desconto.</p>' +
+      '<div id="pp-resumo">' + resumoServicos() + "</div>" +
+      gs.map(cartaoPP).join("") +
+      '<div class="rv"><div class="t">➕ Contato novo</div><div class="g" style="grid-template-columns:2fr 1.5fr 1.5fr 1fr auto;align-items:end">' +
+      '<label>Nome<input class="pn-nome" maxlength="60" list="lista-nomes" autocomplete="off"></label>' +
+      '<label>Telefone (WhatsApp)<input class="pn-tel" inputmode="tel" placeholder="31 9 9999-9999"></label>' +
+      '<label>Assinatura<select class="pn-serv" style="font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">' +
+        op.map(function (sid) { var s = renova[sid].s; return '<option value="' + sid + '">' + esc((s.icone || "") + " " + s.nome) + "</option>"; }).join("") + "</select></label>" +
+      '<label>Valor<input class="pn-valor" inputmode="decimal" placeholder="padrão"></label>' +
+      '<button type="button" class="btn" data-pnovo="1">➕ Pôr</button></div></div>';
+  }
+  function novaPessoa(r, nome, tel, valor) {
+    return { nome: nome, tel: tel || "", valor: valor || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: "", fica: true, novo: true, confirmado: false };
+  }
+  /* Redesenha só o cartão da pessoa e o resumo (mantém a rolagem da tela) */
+  function refazCartao(k) {
+    var g = gruposPessoas().find(function (x) { return x.k === k; }), el = $("r-linhas").querySelector('.pp[data-k="' + CSS.escape(k) + '"]');
+    if (el && g) el.outerHTML = cartaoPP(g); else if (el) el.remove();
+    novoResumo();
+  }
+  function novoResumo() { var d = $("pp-resumo").querySelector("details"), ab = d && d.open; $("pp-resumo").innerHTML = resumoServicos(); if (ab) $("pp-resumo").querySelector("details").open = true; }
+  $("r-linhas").addEventListener("click", function (e) {
+    var v = e.target.closest("[data-vis]");
+    if (v) { try { localStorage.setItem("ass-vis-p2", v.dataset.vis); } catch (er) {} passo2(); return; }
+    var card = e.target.closest(".pp"), ln = e.target.closest(".ln");
+    if (card && ln && e.target.closest("[data-pf]")) {
+      var r = renova[ln.dataset.sid], i = Number(ln.dataset.i), p = r.pessoas[i];
+      if (p.novo && p.fica && !confirm("Tirar " + p.nome + " de " + r.s.nome + "? (foi colocado agora, sai da lista)")) return;
+      if (p.novo && p.fica) r.pessoas.splice(i, 1); else p.fica = !p.fica;
+      refazCartao(card.dataset.k); guardar(); return;
+    }
+    if (e.target.closest("[data-pnovo]")) {
+      var box = e.target.closest(".rv"), nome = box.querySelector(".pn-nome").value.trim();
+      if (!nome) { box.querySelector(".pn-nome").focus(); toast("Escreva o nome do novo contato"); return; }
+      var rr = renova[box.querySelector(".pn-serv").value]; if (!rr) return;
+      var tel = box.querySelector(".pn-tel").value.replace(/\D/g, "");
+      var g = gruposPessoas().find(function (x) { return x.k === chaveNome(nome); });
+      if (g && g.itens.some(function (x) { return x.r === rr; })) { toast(nome + " já está em " + rr.s.nome); return; }
+      rr.pessoas.push(novaPessoa(rr, g ? g.nome : nome, tel || (g && g.tel) || telDe(nome), numero(box.querySelector(".pn-valor").value)));
+      guardar(); desenhaPorPessoa(); toast("➕ " + nome + " em " + rr.s.nome);
+      var novoEl = $("r-linhas").querySelector('.pp[data-k="' + CSS.escape(chaveNome(nome)) + '"]'); if (novoEl) novoEl.scrollIntoView({ block: "center" });
+    }
+  });
+  $("r-linhas").addEventListener("change", function (e) {
+    var card = e.target.closest(".pp"); if (!card) return;
+    var ln = e.target.closest(".ln");
+    if (ln && e.target.dataset.pcf != null) { renova[ln.dataset.sid].pessoas[Number(ln.dataset.i)].confirmado = e.target.checked; refazCartao(card.dataset.k); guardar(); return; }
+    if (e.target.dataset.pmais != null && e.target.value) {
+      var r = renova[e.target.value], g = gruposPessoas().find(function (x) { return x.k === card.dataset.k; }); if (!r || !g) return;
+      r.pessoas.push(novaPessoa(r, g.nome, g.tel || telDe(g.nome), 0));
+      refazCartao(card.dataset.k); guardar(); toast("➕ " + g.nome + " em " + r.s.nome);
+    }
+  });
+  $("r-linhas").addEventListener("input", function (e) {
+    var card = e.target.closest(".pp"); if (!card) return;
+    var ln = e.target.closest(".ln");
+    if (ln && e.target.dataset.ppv != null) {
+      renova[ln.dataset.sid].pessoas[Number(ln.dataset.i)].valor = numero(e.target.value);
+      var g = gruposPessoas().find(function (x) { return x.k === card.dataset.k; });
+      if (g) card.querySelector(".tot").textContent = "Total: " + reais(totalPessoa(g)) + " no ano";
+      novoResumo(); guardar(); return;
+    }
+    if (e.target.dataset.ptel != null) {
+      var tel = e.target.value.replace(/\D/g, "");
+      gruposPessoas().forEach(function (g) { if (g.k === card.dataset.k) g.itens.forEach(function (x) { x.p.tel = tel; }); });
+      guardar();
+    }
+  });
+  /* Escolheu um nome que já está nos contatos: o telefone vem junto */
+  $("r-linhas").addEventListener("change", function (e) {
+    var cl = e.target.classList; if (!cl.contains("pn-nome") && !cl.contains("n-nome")) return;
+    var box = e.target.closest(".rv"), tel = box && box.querySelector(cl.contains("pn-nome") ? ".pn-tel" : ".n-tel");
+    if (tel && !tel.value) tel.value = telDe(e.target.value.trim());
+  });
+  /* Ao sair do campo de valor, redesenha o cartão para mostrar a etiqueta de desconto */
+  $("r-linhas").addEventListener("focusout", function (e) {
+    if (e.target.dataset && e.target.dataset.ppv != null) { var card = e.target.closest(".pp"); if (card) setTimeout(function () { if (!card.contains(document.activeElement)) refazCartao(card.dataset.k); }, 0); }
+  });
   function pessoasPadrao(r) {
     var c = dados.anos[baseAno][r.s.id];
     return c.membros.map(function (m) {
@@ -1068,7 +1237,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
           "</div></li>";
       }).join("") + "</ul>" +
       '<div class="g" style="grid-template-columns:2fr 1.5fr 1fr auto;align-items:end">' +
-      '<label>Novo contato: nome<input class="n-nome" maxlength="60"></label>' +
+      '<label>Novo contato: nome<input class="n-nome" maxlength="60" list="lista-nomes" autocomplete="off"></label>' +
       '<label>Telefone (WhatsApp)<input class="n-tel" inputmode="tel" placeholder="31 9 9999-9999"></label>' +
       '<label>Valor<input class="n-valor" inputmode="decimal" value="' + numTexto(r.padrao) + '"></label>' +
       '<button type="button" class="btn" data-add="1">➕ Pôr</button></div>' +
