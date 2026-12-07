@@ -121,6 +121,12 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .acesso .mini{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 .acesso ul.lk{list-style:none;padding:0;margin:10px 0 0}
 .acesso ul.lk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.pend-q{background:var(--card);border:2px solid var(--acc,#00ADEF);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+.pend-q summary{cursor:pointer;font-size:16px}
+.pend-q ul{list-style:none;margin:8px 0 0;padding:0}
+.pend-q li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}
+.pend-q li.ok span{color:var(--muted)}
+.pend-q .bts{display:flex;gap:6px;flex-wrap:wrap}
 .tarefas-s{background:var(--card);border:2px solid #d77;border-radius:14px;padding:12px 16px;margin-bottom:12px}
 .tarefas-s h3{margin:0 0 6px}
 .tarefa-s{padding:8px 0;border-top:1px solid var(--line)}
@@ -677,7 +683,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function verServicos() {
     var servs = servicosDoAno(), grupos = {};
     servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
-    var h = bannerRascunho() + bannerDesfazer() + bannerSenhas();
+    var h = painelPendencias() + bannerRascunho() + bannerDesfazer();
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
     });
@@ -850,6 +856,62 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var agora = membrosAgoraC(sid);
     return g.membros.filter(function (k) { return !agora[k]; }).map(nomeDaChave);
   }
+  /* ---------- 📋 Pendências: lista que se marca sozinha conforme os dados ---------- */
+  function membrosVigentes(sid) {
+    var y = new Date().getFullYear(), l = [], vistos = {};
+    [String(y), String(y + 1)].forEach(function (a) { var c = dados.anos[a] && dados.anos[a][sid]; (c ? c.membros : []).forEach(function (m) { var k = chaveNome(m.nome); if (!vistos[k]) { vistos[k] = 1; l.push(m); } }); });
+    return l;
+  }
+  function pendencias() {
+    if (!acessos) return null;
+    var ativos = dados.servicos.filter(function (s) { return s.ativo !== false; }), itens = [];
+    var semSenha = ativos.filter(function (s) { return !porEmail(s) && !((acessos.segredos[s.id] || {}).senha); });
+    itens.push({ ok: !semSenha.length, t: semSenha.length ? "Colocar a senha em 🔑 Acessos: " + semSenha.map(function (s) { return s.nome; }).join(", ") : "Senhas gravadas em 🔑 Acessos", ir: "acessos" });
+    var pess = {}; ativos.forEach(function (s) { membrosVigentes(s.id).forEach(function (m) { pess[chaveNome(m.nome)] = m.nome; }); });
+    var semLink = Object.keys(pess).filter(function (k) { return !acessos.temLink[k]; });
+    itens.push({ ok: !semLink.length, t: semLink.length ? "Criar e mandar o 🔗 link de " + semLink.length + " pessoa" + (semLink.length > 1 ? "s" : "") + " (" + semLink.slice(0, 6).map(function (k) { return pess[k]; }).join(", ") + (semLink.length > 6 ? "…" : "") + ")" : "Todos com o link pessoal", ir: "acessos" });
+    var ras = (dados.rascunhos || {}), ka = Object.keys(ras).filter(function (a) { return !dados.anos[a]; }).sort().pop();
+    var semEmail = [];
+    ativos.filter(porEmail).forEach(function (s) {
+      membrosVigentes(s.id).forEach(function (m) { if (!emailOk(m.email)) semEmail.push(m.nome + " (" + s.nome + ")"); });
+      var g = ka && ras[ka].servs && ras[ka].servs[s.id];
+      (g && g.pessoas || []).forEach(function (p) { if (p.fica && !emailOk(p.email) && semEmail.indexOf(p.nome + " (" + s.nome + ")") < 0) semEmail.push(p.nome + " (" + s.nome + ")"); });
+    });
+    itens.push({ ok: !semEmail.length, t: semEmail.length ? "Pegar o e-mail de " + semEmail.length + ": " + semEmail.slice(0, 5).join(", ") + (semEmail.length > 5 ? "…" : "") : "E-mails do YouTube/iCloud/Office completos", ir: "renova" });
+    var t = tarefasSenha();
+    if (t.length) itens.push({ ok: false, t: "Trocar a senha: " + t.map(function (x) { return x.s.nome; }).join(", "), ir: "acessos" });
+    var anoCal = String(new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()), cal = (dados.trocaSenhas || {})[anoCal];
+    itens.push({ ok: !!cal, t: cal ? "Renovação de 10/jan no calendário" : "Pôr no calendário: renovação de 10/jan (trocar as senhas dos grupos que fecharam)", cal: anoCal });
+    if (ka) {
+      var tot = 0, conf = 0, prazo = ras[ka].prazo || (Number(ka) - 1) + "-12-15";
+      Object.keys(ras[ka].servs || {}).forEach(function (sid) { var g = ras[ka].servs[sid]; if (g.incluir === false) return; (g.pessoas || []).forEach(function (p) { if (p.fica) { tot++; if (p.confirmado) conf++; } }); });
+      itens.push({ ok: tot > 0 && conf === tot, t: tot ? (conf === tot ? "Todos confirmaram a renovação " + ka : "Confirmar clientes na renovação " + ka + ": " + conf + " de " + tot + " confirmaram (prazo " + diaMes(prazo) + ")") : "Começar a renovação " + ka, ir: "renova" });
+    }
+    return itens;
+  }
+  function painelPendencias() {
+    var l = pendencias(); if (!l) return "";
+    var falta = l.filter(function (x) { return !x.ok; }).length;
+    return '<details class="pend-q"' + (falta ? " open" : "") + '><summary>📋 <b>Pendências</b> ' + (falta ? "(" + falta + ")" : "✓ tudo em dia") + "</summary><ul>" + l.map(function (x) {
+      return '<li class="' + (x.ok ? "ok" : "") + '"><span>' + (x.ok ? "✅ " : "⬜ ") + esc(x.t) + "</span>" +
+        (!x.ok && x.ir === "acessos" ? '<button type="button" class="btn peq" data-aba="acessos">Abrir</button>' : "") +
+        (!x.ok && x.ir === "renova" ? '<button type="button" class="btn peq" data-renovar>Abrir</button>' : "") +
+        (x.cal && !x.ok ? '<span class="bts"><button type="button" class="btn peq" data-icsano="' + x.cal + '">📅 iPhone/Apple</button><a class="btn peq" target="_blank" rel="noopener" href="' + agendaAno(x.cal) + '">📅 Google</a><button type="button" class="btn peq prim" data-calok="' + x.cal + '">✓ Já pus</button></span>' : "") +
+        "</li>";
+    }).join("") + "</ul></details>";
+  }
+  var DESC_ANO = "Renovação anual das assinaturas. Trocar a senha dos grupos que já fecharam (todos pagaram) e de onde alguém saiu; gravar as senhas novas na aba Acessos; avisar nos grupos.";
+  function agendaAno(a) {
+    return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent("📺 Renovação das assinaturas (trocar senhas)") + "&dates=" + a + "0110/" + a + "0111&details=" + encodeURIComponent(DESC_ANO + " " + location.origin + "/assinaturas/") + "&recur=" + encodeURIComponent("RRULE:FREQ=YEARLY");
+  }
+  function icsAno(a) {
+    var t = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azul Marinho//Assinaturas//PT", "BEGIN:VEVENT", "UID:renovacao-assinaturas-" + Date.now() + "@azulmarinhoinfo.com.br",
+      "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z", "DTSTART;VALUE=DATE:" + a + "0110", "DTEND;VALUE=DATE:" + a + "0111", "RRULE:FREQ=YEARLY",
+      "SUMMARY:📺 Renovação das assinaturas (trocar senhas)", "DESCRIPTION:" + escICS(DESC_ANO), "URL:" + location.origin + "/assinaturas/",
+      "BEGIN:VALARM", "TRIGGER:PT9H", "ACTION:DISPLAY", "DESCRIPTION:Renovação das assinaturas", "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    var el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([t], { type: "text/calendar" })); el.download = "renovacao-assinaturas.ics"; el.click();
+    toast("📅 No iPhone: toque em “Adicionar ao Calendário”. Repete todo ano.");
+  }
   function bannerSenhas() {
     if (!acessos) return "";
     var l = dados.servicos.filter(function (s) { return s.ativo !== false && sairam(s.id).length; });
@@ -993,6 +1055,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.gravasenha) { gravarSenhas(d.gravasenha); return; }
     if (d.ics) { baixarICS(tarefasSenha().filter(function (x) { return x.s.id === d.ics; })); return; }
     if ("icsall" in d) { baixarICS(tarefasSenha()); return; }
+    if (d.icsano) { icsAno(d.icsano); return; }
+    if (d.calok) { dados.trocaSenhas = dados.trocaSenhas || {}; dados.trocaSenhas[d.calok] = Date.now(); salvar("✓ Anotado: está no calendário"); return; }
     if (d.link) { abrirLink(d.link); return; }
     if (d.jatroquei) { carregarAcessos({ jaTroquei: d.jatroquei }); toast("✓ Lembrete apagado"); return; }
     if ("olho" in d) { var inp = b.parentNode.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; return; }
@@ -1792,7 +1856,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-depois").onclick = async function () {
     if (tRas || !(dados.rascunhos || {})[novoAno]) { $("r-salvo").textContent = "✏️ Salvando…"; await gravarRascunho(); }
     $("d-renova").close();
-    toast("💾 Guardado. Para continuar: botão “Continuar " + novoAno + "”");
+    toast("💾 Guardado. Para continuar: botão “📝 Continuar a renovação " + novoAno + "”");
   };
   /* Enter no teclado do celular NÃO cria o ano (só o botão, e com confirmação) */
   $("r-linhas").addEventListener("keydown", function (e) {
