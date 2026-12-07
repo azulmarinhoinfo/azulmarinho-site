@@ -1571,9 +1571,13 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var div = e.target.closest(".rv"); renova[div.dataset.sid].incluir = e.target.checked; atualizaRv(div); guardar();
   });
   $("r-linhas").addEventListener("change", function (e) {
+    if (e.target.dataset.pv == null) return;
+    var div = e.target.closest(".rv"); if (div && renova[div.dataset.sid] && porLicenca(renova[div.dataset.sid].s)) desenhaP2(div);
+  });
+  $("r-linhas").addEventListener("change", function (e) {
     if (e.target.dataset.pq == null) return;
     var div = e.target.closest(".rv"), r = renova[div.dataset.sid], p = r.pessoas[Number(e.target.dataset.pq)];
-    var q0 = p.qtd || 1, auto = Math.abs(p.valor - r.padrao * q0) < 0.01; p.qtd = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); if (auto) p.valor = r2(r.padrao * p.qtd); desenhaP2(div); guardar();
+    p.qtd = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); syncEmail(r); desenhaP2(div); guardar();
   });
   $("r-linhas").addEventListener("change", function (e) {
     if (e.target.dataset.pc == null) return;
@@ -1612,6 +1616,15 @@ dialog h3{margin:0 0 12px;font-size:20px}
   var MESES_EXT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   function diaMes(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? Number(p[2]) + " de " + MESES_EXT[Number(p[1]) - 1] : ""; }
   function un(r) { return r.s.cobranca === "mensal" ? " por mês" : " por ano"; }
+  /* Assinatura por e-mail (Office): valor de cada pessoa = valor por e-mail × e-mails. O único abatimento é o 🏷️ Desconto.
+     p.unit só existe quando o Farley digita um valor por e-mail diferente do padrão; senão segue o padrão do passo 1. */
+  function unitDe(r, p) { return p.unit > 0 ? p.unit : r.padrao; }
+  function syncEmail(r) { if (!porLicenca(r.s) || !r.pessoas) return; r.pessoas.forEach(function (p) { p.valor = r2(unitDe(r, p) * (p.qtd || 1)); p.diferente = false; }); }
+  function syncTodos() { Object.keys(renova).forEach(function (id) { syncEmail(renova[id]); }); }
+  function contaEmail(r, p) {
+    var q = p.qtd || 1, u = unitDe(r, p), t = r2(u * q), un = p.cobranca === "mensal" ? "/mês" : "/ano";
+    return '<span class="tag t-cinza">' + reais(u) + " × " + q + " e-mail" + (q > 1 ? "s" : "") + " = " + reais(t) + (p.desconto > 0 ? " − 🏷️ " + reais(p.desconto) + " = <b>" + reais(Math.max(0, t - p.desconto)) + "</b>" : "") + un + "</span>";
+  }
   function garantePessoas(r) { if (!r.pessoas) { r.pessoas = pessoasPadrao(r); return true; } return false; }
   function primeiroNome(n) { return String(n || "").split(/[\s(]/)[0]; }
   function linkZapA(tel, txt) {
@@ -1759,7 +1772,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var el = $("r-linhas").querySelector('.av[data-sid="' + b.dataset.editar2 + '"]'); if (el) el.scrollIntoView({ block: "center" });
   });
   function passoAvisar() {
-    passoAtual = 2;
+    passoAtual = 2; syncTodos();
     $("r-explica").innerHTML = barraPassos() + "<b>Passo 2 de 3.</b> Antes de marcar quem continua, avise cada grupo: mensagem no grupo, mensagem para cada pessoa e, se quiser, renove o título, a descrição e a foto do grupo. Tudo fica salvo.";
     var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir; }), novoP = false;
     ids.forEach(function (id) { if (garantePessoas(renova[id])) novoP = true; });
@@ -1959,7 +1972,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 
   /* Passo 3: quem continua */
   function passo2() {
-    passoAtual = 3;
+    passoAtual = 3; syncTodos();
     $("r-explica").innerHTML = barraPassos() + "<b>Passo 3 de 3.</b> Quem continua em " + novoAno + "? Desmarque quem sai, coloque contatos novos (nome e telefone) e mude o valor de quem vai ter desconto.";
     var ids = Object.keys(renova).filter(function (id) { return renova[id].incluir; }), novoP = false;
     $("r-linhas").innerHTML = ids.length ? ids.map(function (id) { return '<div class="rv" data-sid="' + id + '"></div>'; }).join("") : '<p class="vazio">Nenhuma assinatura marcada.</p>';
@@ -2049,17 +2062,15 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function totalPessoa(g) { var t = 0; g.itens.forEach(function (x) { if (x.p.fica) t += anoDe(x.p); }); return t; }
   function linhaPP(x) {
     var p = x.p, r = x.r, s = r.s, mensal = p.cobranca === "mensal";
-    var pq = r.padrao * (porLicenca(s) ? p.qtd || 1 : 1);
-    var desc = p.fica && p.valor < pq && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual");
+    var lic = porLicenca(s);
     return '<div class="ln' + (p.fica ? "" : " sai") + '" data-sid="' + x.sid + '" data-i="' + x.i + '">' +
       '<div class="sn">' + esc((s.icone || "") + " " + s.nome) + "<small>" +
-        (p.novo ? "🆕 novo em " + novoAno : p.diferente ? "pagava " + reais(p.valorAntes) + (mensal ? "/mês" : "/ano") : "padrão " + reais(r.padrao) + (mensal ? "/mês" : "/ano") + (porLicenca(s) ? " por e-mail" : "")) +
-        (desc ? ' · <span class="tag t-ok">desconto ' + reais(pq - p.valor) + "</span>" : "") + "</small></div>" +
+        (p.novo ? "🆕 novo em " + novoAno : p.diferente && !lic ? "pagava " + reais(p.valorAntes) + (mensal ? "/mês" : "/ano") : "padrão " + reais(r.padrao) + (mensal ? "/mês" : "/ano") + (lic ? " por e-mail" : "")) + "</small></div>" +
       '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : p.desistiu ? "❌ Desistiu" : "❌ Sai") + "</button>" +
-      '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (mensal ? "/mês" : "/ano") + "</label>" +
+      '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(lic ? unitDe(r, p) : p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (lic ? "por e-mail" : mensal ? "/mês" : "/ano") + "</label>" +
       (p.fica ? '<span class="resp"><label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : ' <button type="button" class="chip" data-pdes="1" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') + "</span>" : p.desistiu ? '<span class="tag t-cinza">vaga livre</span>' : "<span></span>") +
       campoDesc(p) +
-      (porLicenca(s) && p.fica ? '<label class="pem">📧 Quantos e-mails <input class="ent" data-ppq="1" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px!important"></label>' : "") +
+      (lic && p.fica ? '<label class="pem">📧 Quantos e-mails <input class="ent" data-ppq="1" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px!important"> ' + contaEmail(r, p) + "</label>" : "") +
       (porEmail(s) && p.fica ? '<label class="pem">📧 E-mail para o convite <input class="ent" data-pem="1" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail da pessoa">' + (p.email && !emailOk(p.email) ? ' <b class="ruim">e-mail incompleto</b>' : !p.email ? ' <b class="ruim">falta o e-mail</b>' : "") + "</label>" : "") +
       "</div>";
   }
@@ -2247,7 +2258,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-linhas").addEventListener("change", function (e) {
     var card = e.target.closest(".pp"); if (!card) return;
     var ln = e.target.closest(".ln");
-    if (ln && e.target.dataset.ppq != null) { var rq = renova[ln.dataset.sid], pq = rq.pessoas[Number(ln.dataset.i)]; var q1 = pq.qtd || 1, au = Math.abs(pq.valor - rq.padrao * q1) < 0.01; pq.qtd = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); if (au) pq.valor = r2(rq.padrao * pq.qtd); refazCartao(card.dataset.k); guardar(); return; }
+    if (ln && e.target.dataset.ppq != null) { var rq = renova[ln.dataset.sid], pq = rq.pessoas[Number(ln.dataset.i)]; pq.qtd = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); syncEmail(rq); refazCartao(card.dataset.k); guardar(); return; }
     if (ln && e.target.dataset.pcf != null) { renova[ln.dataset.sid].pessoas[Number(ln.dataset.i)].confirmado = e.target.checked; refazCartao(card.dataset.k); guardar(); return; }
     if (e.target.dataset.pmais != null && e.target.value) {
       var r = renova[e.target.value], g = gruposPessoas().find(function (x) { return x.k === card.dataset.k; }); if (!r || !g) return;
@@ -2259,7 +2270,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var card = e.target.closest(".pp"); if (!card) return;
     var ln = e.target.closest(".ln");
     if (ln && e.target.dataset.ppv != null) {
-      renova[ln.dataset.sid].pessoas[Number(ln.dataset.i)].valor = numero(e.target.value);
+      var rv0 = renova[ln.dataset.sid], pv0 = rv0.pessoas[Number(ln.dataset.i)];
+      if (porLicenca(rv0.s)) { var u0 = numero(e.target.value); pv0.unit = u0 && Math.abs(u0 - rv0.padrao) > 0.004 ? u0 : 0; syncEmail(rv0); } else pv0.valor = numero(e.target.value);
       var g = gruposPessoas().find(function (x) { return x.k === card.dataset.k; });
       if (g) card.querySelector(".tot").textContent = "Total: " + reais(totalPessoa(g)) + " no ano";
       novoResumo(); guardar(); return;
@@ -2313,15 +2325,14 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<ul class="membros" style="border:0;margin-top:6px">' + r.pessoas.map(function (p, i) {
         if (!p.fica || p.confirmado) return "";   /* resolvido some daqui (fica em ✓ Confirmaram / ❌ Saíram, no painel do alto) */
         return '<li class="membro" data-i="' + i + '" style="padding:8px 0' + (p.fica ? "" : ";opacity:.5") + '"><div class="nome">' + (p.novo ? "🆕 " : "") + esc(p.nome) +
-          "<small>" + (p.fica ? "" : (p.desistiu ? "❌ desistiu · vaga livre em " : "❌ sai em ") + novoAno + " · ") + (p.diferente && !p.novo ? "pagava " + reais(p.valorAntes) + (p.cobranca === "mensal" ? "/mês" : "/ano") + " (diferente do padrão)" : "") + "</small></div>" +
+          "<small>" + (p.fica ? "" : (p.desistiu ? "❌ desistiu · vaga livre em " : "❌ sai em ") + novoAno + " · ") + (p.diferente && !p.novo && !porLicenca(s) ? "pagava " + reais(p.valorAntes) + (p.cobranca === "mensal" ? "/mês" : "/ano") + " (diferente do padrão)" : "") + "</small></div>" +
           '<div class="valor"><button type="button" class="btn peq' + (p.fica ? "" : " prim") + '" data-tira="' + i + '">' + (p.novo ? "🗑️ Tirar" : p.fica ? "❌ Sai" : "↩️ Continua") + "</button></div>" +
           '<div class="acoes-m" style="gap:8px">' +
           (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pc="' + i + '"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : '<button type="button" class="chip" data-des="' + i + '" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') : "") +
-          '<label style="font-size:13px;color:var(--muted)">Valor ' + (p.cobranca === "mensal" ? "por mês" : "no ano") + ' <input data-pv="' + i + '" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:90px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"' + (p.fica ? "" : " disabled") + "></label>" +
-          (p.valor < r.padrao * (porLicenca(s) ? p.qtd || 1 : 1) && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual") ? '<span class="tag t-ok">desconto ' + reais(r.padrao * (porLicenca(s) ? p.qtd || 1 : 1) - p.valor) + "</span>" : "") +
+          '<label style="font-size:13px;color:var(--muted)">' + (porLicenca(s) ? "Valor por e-mail" : "Valor " + (p.cobranca === "mensal" ? "por mês" : "no ano")) + ' <input data-pv="' + i + '" inputmode="decimal" value="' + numTexto(porLicenca(s) ? unitDe(r, p) : p.valor) + '" style="width:90px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"' + (p.fica ? "" : " disabled") + "></label>" +
           '<label style="font-size:13px;color:var(--muted)">📱 <input data-pt="' + i + '" inputmode="tel" value="' + esc(p.tel || "") + '" placeholder="WhatsApp" style="width:140px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
           campoDesc(p) +
-          (porLicenca(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">Quantos e-mails <input data-pq="' + i + '" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' : "") +
+          (porLicenca(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">Quantos e-mails <input data-pq="' + i + '" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"> ' + contaEmail(r, p) + "</label>" : "") +
           (porEmail(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">📧 <input data-pe="' + i + '" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail para o convite" style="width:220px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' : "") +
           "</div></li>";
       }).join("") + "</ul>" +
@@ -2339,7 +2350,11 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-linhas").addEventListener("input", function (e) {
     var div = e.target.closest(".rv"); if (!div) return;
     var r = renova[div.dataset.sid];
-    if (e.target.dataset.pv != null) { r.pessoas[Number(e.target.dataset.pv)].valor = numero(e.target.value); refazConta(div); guardar(); }
+    if (e.target.dataset.pv != null) {
+      var pv = r.pessoas[Number(e.target.dataset.pv)];
+      if (porLicenca(r.s)) { var u = numero(e.target.value); pv.unit = u && Math.abs(u - r.padrao) > 0.004 ? u : 0; syncEmail(r); } else pv.valor = numero(e.target.value);
+      refazConta(div); guardar();
+    }
     if (e.target.dataset.pt != null) { r.pessoas[Number(e.target.dataset.pt)].tel = e.target.value.replace(/\D/g, ""); guardar(); }
     if (e.target.dataset.pe != null) { r.pessoas[Number(e.target.dataset.pe)].email = e.target.value.trim().toLowerCase(); guardar(); }
   });
@@ -2391,6 +2406,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!confirm("Terminou tudo e quer CRIAR " + novoAno + " agora?\n\nSe ainda vai preencher mais, aperte Cancelar e use 💾 Continuar depois.")) return;
     var novo = {};
     clearTimeout(tRas);
+    Object.keys(renova).forEach(function (id) { garantePessoas(renova[id]); }); syncTodos();
     Object.keys(renova).forEach(function (id) {
       var r = renova[id]; if (!r.incluir) return;
       if (!r.pessoas) r.pessoas = pessoasPadrao(r);
