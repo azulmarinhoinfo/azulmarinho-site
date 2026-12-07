@@ -1800,7 +1800,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!ids.length) return;
     if (visP2() === "pessoa") desenhaPorPessoa();
     else {
-      $("r-linhas").insertAdjacentHTML("afterbegin", botoesVis() + campoBuscaR());
+      $("r-linhas").insertAdjacentHTML("afterbegin", botoesVis() + campoBuscaR() + '<div id="r-vagas"></div>');
       $("r-linhas").querySelectorAll(".rv").forEach(desenhaP2);
       aplicaBuscaR();
     }
@@ -1903,6 +1903,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<div class="mini"><a class="btn prim" data-pzap="' + esc(g.k) + '" data-seqenv="1" target="whats-ass" rel="noopener" href="#">📲 Abrir mensagem de ' + esc(primeiroNome(g.nome)) + '</a> <button type="button" class="btn peq" data-ppular="' + esc(g.k) + '">Pular</button> <button type="button" class="btn peq" data-pseqfim>Parar</button></div>';
   }
   function cartaoPP(g) {
+    if (!ficamDe(g).length) return "";   /* saiu de tudo: some da tela (fica em ❌ Saíram) */
     var ficam = g.itens.filter(function (x) { return x.p.fica; }).length;
     var ja = {}; g.itens.forEach(function (x) { ja[x.sid] = 1; });
     var outras = Object.keys(renova).filter(function (sid) { return renova[sid].incluir && !ja[sid]; });
@@ -1913,7 +1914,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       (ficamDe(g).length ? '<span style="flex-basis:100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a class="btn peq' + (avisadoTodas(g) ? "" : " prim") + '" data-pzap="' + esc(g.k) + '" target="whats-ass" rel="noopener" href="#">📲 ' +
         (ficamDe(g).some(function (x) { return !x.p.confirmado; }) ? "Perguntar se continua" : "Mandar resumo") + " (" + ficamDe(g).length + ")</a>" + (avisadoTodas(g) ? ' <span class="tag t-ok">✓ mensagem enviada</span>' : "") + "</span>" : "") +
       "</div>" +
-      g.itens.map(linhaPP).join("") +
+      ficamDe(g).map(linhaPP).join("") +
       (outras.length ? '<div class="mais">➕ Pôr ' + esc(g.nome.split(/[\s(]/)[0]) + ' também em <select data-pmais="1"><option value="">escolha…</option>' +
         outras.map(function (sid) { var s = renova[sid].s; return '<option value="' + sid + '">' + esc((s.icone || "") + " " + s.nome) + "</option>"; }).join("") + "</select></div>" : "") +
       "</div>";
@@ -1925,10 +1926,41 @@ dialog h3{margin:0 0 12px;font-size:20px}
       return esc((r.s.icone || "") + " " + r.s.nome) + ": <b>" + f.length + " de " + r.n + "</b>" + (f.length > r.n ? ' <b class="ruim">⚠️ passou</b>' : f.length < r.n ? " (" + (r.n - f.length) + " vaga" + (r.n - f.length > 1 ? "s" : "") + ")" : "") + " · recebe " + reais(rec) + " de " + reais(r.custo);
     }).join("<br>") + "</div></details>";
   }
+  /* 🟢 Vagas disponíveis: só aparece a assinatura que ficou com MENOS pessoas do que as vagas deste ano
+     (quem tem gente a mais não aparece). Embaixo, ❌ Saíram: quem não continua, com ↩️ para desfazer. */
+  function painelVagas() {
+    var vagas = [], sairam = [];
+    Object.keys(renova).forEach(function (sid) {
+      var r = renova[sid]; if (!r.incluir || !r.pessoas) return;
+      var f = r.pessoas.filter(function (p) { return p.fica; }).length;
+      if (r.n && f < r.n) vagas.push({ r: r, livre: r.n - f, f: f });
+      r.pessoas.forEach(function (p, i) { if (!p.fica) sairam.push({ sid: sid, i: i, p: p, r: r }); });
+    });
+    var h = '<div class="conta" style="background:#e3f4e6"><b>🟢 Vagas disponíveis em ' + esc(novoAno) + "</b><br>" +
+      (vagas.length ? vagas.map(function (v) { return esc((v.r.s.icone || "") + " " + v.r.s.nome) + ": <b>" + v.livre + " vaga" + (v.livre > 1 ? "s" : "") + "</b> <small>(" + v.f + " de " + v.r.n + ")</small>"; }).join("<br>")
+        : '<span class="dica">Nenhuma vaga sobrando por enquanto.</span>') + "</div>";
+    if (sairam.length) h += '<details class="sug" style="margin:0 0 10px"><summary>❌ Saíram (' + sairam.length + ")</summary>" +
+      sairam.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + (x.p.desistiu ? " · desistiu" : "") + '</small> <button type="button" class="btn peq" data-volta="' + x.sid + "|" + x.i + '">↩️ Continua</button></div>'; }).join("") + "</details>";
+    return h;
+  }
+  function refazVagas() {
+    var el = $("r-vagas"); if (!el) return;
+    var d = el.querySelector("details"), ab = d && d.open;
+    el.innerHTML = painelVagas();
+    if (ab && el.querySelector("details")) el.querySelector("details").open = true;
+  }
+  $("r-linhas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-volta]"); if (!b) return;
+    var a = b.dataset.volta.split("|"), r = renova[a[0]], p = r && r.pessoas[Number(a[1])]; if (!p) return;
+    p.fica = true; p.desistiu = false;
+    var y = $("d-renova").scrollTop; passo2(); $("d-renova").scrollTop = y;
+    guardar(); toast("↩️ " + p.nome + " volta para " + r.s.nome);
+  });
   function desenhaPorPessoa() {
     var gs = gruposPessoas(), op = Object.keys(renova).filter(function (sid) { return renova[sid].incluir; });
     $("r-linhas").innerHTML = botoesVis() + campoBuscaR() +
       '<p class="dica" style="margin:0 0 8px">Cada pessoa aparece uma vez, com todas as assinaturas dela. Aperte <b>✓ Continua / ❌ Sai</b> em cada uma e mude o valor de quem vai ter desconto.</p>' +
+      '<div id="r-vagas">' + painelVagas() + "</div>" +
       '<div id="pp-resumo">' + resumoServicos() + "</div>" +
       '<div class="mini" style="margin:0 0 8px"><button type="button" class="btn" data-pseq="1">📲 Enviar em sequência</button> <small class="dica">uma mensagem por pessoa, com todas as assinaturas dela (só quem ainda não respondeu)</small></div>' +
       '<div id="pp-seq" class="seq" hidden></div>' +
@@ -1951,7 +1983,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (el && g) el.outerHTML = cartaoPP(g); else if (el) el.remove();
     novoResumo(); if (buscaR) aplicaBuscaR();
   }
-  function novoResumo() { var d = $("pp-resumo").querySelector("details"), ab = d && d.open; $("pp-resumo").innerHTML = resumoServicos(); if (ab) $("pp-resumo").querySelector("details").open = true; }
+  function novoResumo() { refazVagas(); var d = $("pp-resumo").querySelector("details"), ab = d && d.open; $("pp-resumo").innerHTML = resumoServicos(); if (ab) $("pp-resumo").querySelector("details").open = true; }
   $("r-linhas").addEventListener("click", function (e) {
     var v = e.target.closest("[data-vis]");
     if (v) { try { localStorage.setItem("ass-vis-p2", v.dataset.vis); } catch (er) {} passo2(); return; }
@@ -2049,6 +2081,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var un = s.cobranca === "mensal" ? "/mês" : "/ano";
     div.innerHTML = '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + ficam.length + " de " + r.n + " pessoas · " + conf + " confirmaram · padrão " + reais(r.padrao) + un + "</small></div>" +
       '<ul class="membros" style="border:0;margin-top:6px">' + r.pessoas.map(function (p, i) {
+        if (!p.fica) return "";   /* quem não continua some daqui (fica em ❌ Saíram, no painel de vagas) */
         return '<li class="membro" data-i="' + i + '" style="padding:8px 0' + (p.fica ? "" : ";opacity:.5") + '"><div class="nome">' + (p.novo ? "🆕 " : "") + esc(p.nome) +
           "<small>" + (p.fica ? "" : (p.desistiu ? "❌ desistiu · vaga livre em " : "❌ sai em ") + novoAno + " · ") + (p.diferente && !p.novo ? "pagava " + reais(p.valorAntes) + (p.cobranca === "mensal" ? "/mês" : "/ano") + " (diferente do padrão)" : "") + "</small></div>" +
           '<div class="valor"><button type="button" class="btn peq' + (p.fica ? "" : " prim") + '" data-tira="' + i + '">' + (p.novo ? "🗑️ Tirar" : p.fica ? "❌ Sai" : "↩️ Continua") + "</button></div>" +
@@ -2069,6 +2102,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<div class="mini"><button type="button" class="btn peq" data-reset="1">↺ Voltar ao padrão</button></div>' +
       '<div class="conta">' + textoConta(r.custo, ficam.length, recebe) +
       (ficam.length < r.n ? "<br>🟢 " + (r.n - ficam.length) + " vaga(s) livre(s)" : ficam.length > r.n ? '<br><b class="ruim">⚠️ ' + ficam.length + " pessoas para um grupo de " + r.n + "</b>" : "") + "</div>";
+    refazVagas();
     if (buscaR) aplicaBuscaR();
   }
   $("r-linhas").addEventListener("input", function (e) {
