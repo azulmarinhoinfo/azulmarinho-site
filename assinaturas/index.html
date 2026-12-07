@@ -1414,30 +1414,29 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (r.antigo && r.antigo !== r.padrao) t += " (em " + baseAno + " foi " + reais(r.antigo) + ")";
     return t;
   }
+  /* Mensagens de renovação: só o valor de cada um no ano novo e a data máxima de pagamento (pedido do Farley) */
   function textoGrupoAuto(r) {
     var s = r.s, t = "Olá, pessoal do grupo *" + s.nome + "*! 👋\n\n";
-    t += "Chegou a hora da renovação de *" + novoAno + "*. A assinatura renova a partir de *" + diaMes(aviso2.renovaEm) + "*.\n\n";
-    t += "📌 *Novidades de " + novoAno + ":*\n";
-    if (r.custoAntes && r.custo && Math.abs(r.custo - r.custoAntes) >= 1) t += "• O plano " + (r.custo > r.custoAntes ? "subiu" : "baixou") + " de " + reais(r.custoAntes) + " para " + reais(r.custo) + " no ano.\n";
-    t += linhaValor(r) + "\n";
+    t += "Chegou a renovação de *" + novoAno + "*.\n\n";
+    t += "💵 Valor de " + novoAno + ": *" + reais(r.padrao) + un(r) + "* (cada um)\n";
+    t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n";
     String(r.novidades || "").split("\n").forEach(function (l) { if (l.trim()) t += "• " + l.trim().replace(/^[•\-]\s*/, "") + "\n"; });
-    if (porEmail(s)) t += "• O acesso continua por convite no e-mail de cada um. Quem trocou de e-mail, me mande o novo.\n";
-    t += "\n✅ Preciso que cada um me responda *até " + diaMes(aviso2.prazo) + "* se vai continuar no grupo em " + novoAno + ".\n";
-    t += "Quem não confirmar até essa data, vamos procurar outra pessoa para ficar com a vaga.\n\nVou mandar mensagem para cada um também. Obrigado! 🙏";
+    if (porEmail(s)) t += "📧 Quem trocou de e-mail, me mande o novo.\n";
+    t += "\n✅ Me respondam *até " + diaMes(aviso2.prazo) + "* se vão continuar. Quem não confirmar, vamos procurar outra pessoa para a vaga.\n\nObrigado! 🙏";
     return t;
   }
   function textoIndAuto(r) {
     var t = "Olá, [nome]! Tudo bem? 😊\n\n";
-    t += "A assinatura do *" + r.s.nome + "* renova a partir de *" + diaMes(aviso2.renovaEm) + "*.\n";
-    t += "Seu valor em " + novoAno + ": *[valor]*.\n\n";
+    t += "Chegou a renovação do *" + r.s.nome + "* para " + novoAno + ".\n\n";
+    t += "💵 Seu valor em " + novoAno + ": *[valor]*\n";
+    t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n\n";
     if (porEmail(r.s)) t += "[email]\n\n";
-    t += "Você vai continuar " + (semGrupo(r.s) ? "na assinatura" : "no grupo") + " em " + novoAno + "? Preciso da sua resposta *até " + diaMes(aviso2.prazo) + "*, porque quem não confirmar a gente precisa colocar outra pessoa no lugar.\n\n";
-    t += "É só responder aqui: *SIM* para continuar ou *NÃO* para sair. Obrigado! 🙏";
+    t += "Você vai continuar " + (semGrupo(r.s) ? "na assinatura" : "no grupo") + "? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para continuar ou *NÃO* para sair. Obrigado! 🙏";
     return t;
   }
   function msgGrupo(r) { return r.msgGrupo || textoGrupoAuto(r); }
   function msgPessoa(r, p) {
-    var antes = p.valorAntes && p.valorAntes !== p.valor && !p.novo ? " (em " + baseAno + ": " + reais(p.valorAntes) + ")" : "";
+    var antes = "";
     var em = p.email ? "📧 O convite vai para o seu e-mail: *" + p.email + "*. Se quiser usar outro, me mande aqui."
       : "📧 Me mande o *e-mail* que você usa no " + r.s.nome + " para eu te mandar o convite.";
     return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, reais(p.valor) + (p.cobranca === "mensal" ? " por mês" : " por ano") + antes).replace(/\[email\]/g, em);
@@ -1493,7 +1492,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var r = renova[id], s = r.s, ps = r.pessoas, av = ps.filter(function (p) { return p.avisado; }).length;
     return '<div class="rv av" data-sid="' + id + '">' +
       '<div class="t">' + esc((s.icone || "") + " " + s.nome) + " <small>" + av + " de " + ps.length + " avisados" + (r.grupoAvisado ? " · grupo ✓" : "") + "</small></div>" +
-      '<label class="cx">Novidades de ' + novoAno + ' (opcional, uma por linha; entra na mensagem do grupo)<textarea data-nov rows="2" placeholder="Ex.: agora com 4K; vamos trocar de plano">' + esc(r.novidades || "") + "</textarea></label>" +
+      '<label class="cx">Recado extra (opcional, uma linha cada; entra na mensagem do grupo)<textarea data-nov rows="2" placeholder="Ex.: o plano agora é 4K">' + esc(r.novidades || "") + "</textarea></label>" +
       (semGrupo(s) ? '<p class="dica" style="margin:6px 0 0">Sem grupo de WhatsApp: só mensagem individual.</p><div hidden>' : "") +
       '<details class="sug" open><summary>💬 Mensagem para o grupo</summary>' +
         '<textarea class="m-grupo" data-mg rows="9">' + esc(msgGrupo(r)) + "</textarea>" +
