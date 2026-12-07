@@ -198,7 +198,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .av textarea,.av input.g-tit{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .av .cx{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:8px}
 .av .mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
-.av a.btn{text-decoration:none}
+.av a.btn,.pp-av a.btn{text-decoration:none}
 .avl{list-style:none;margin:8px 0 0;padding:0}
 .avl li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line)}
 .avl li.ok b{color:var(--muted)}
@@ -211,9 +211,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .av canvas.foto{width:180px;height:180px;border-radius:14px}
 @media (max-width:560px){.av .gw{grid-template-columns:1fr}.av canvas.foto{width:160px;height:160px}}
 .vis .btn.prim{pointer-events:none}
-.pp{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
-.pp .pt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-weight:700;font-size:17px}
-.pp .pt small{font-weight:500;color:var(--muted);font-size:13px}
+.pp,.pp-av{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.pp .pt,.pp-av .pt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-weight:700;font-size:17px}
+.pp .pt small,.pp-av .pt small{font-weight:500;color:var(--muted);font-size:13px}
 .pp .pt .tot{margin-left:auto;font-size:14px}
 .pp input.ent{font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .pp .ln{display:grid;grid-template-columns:minmax(120px,1fr) 112px 160px 142px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
@@ -1613,12 +1613,22 @@ dialog h3{margin:0 0 12px;font-size:20px}
     t += "Você vai continuar " + (semGrupo(r.s) ? "na assinatura" : "no grupo") + "? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para continuar ou *NÃO* para sair. Obrigado! 🙏";
     return t;
   }
+  /* Quem é 🆕 novo na assinatura não estava antes: a mensagem pergunta se quer ENTRAR, não se vai continuar (pedido do Farley) */
+  function textoIndNovo(r) {
+    var t = "Olá, [nome]! Tudo bem? 😊\n\n";
+    t += "Tenho uma vaga para você " + (semGrupo(r.s) ? "na assinatura do" : "no grupo do") + " *" + r.s.nome + "* em " + novoAno + ".\n\n";
+    t += "💵 Seu valor em " + novoAno + ": *[valor]*\n";
+    t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n\n";
+    if (porEmail(r.s)) t += "[email]\n\n";
+    t += "Você quer entrar? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para entrar ou *NÃO* se não quiser. Obrigado! 🙏";
+    return t;
+  }
   function msgGrupo(r) { return r.msgGrupo || textoGrupoAuto(r); }
   function msgPessoa(r, p) {
     var antes = "";
     var em = p.email ? "📧 O convite vai para o seu e-mail: *" + p.email + "*. Se quiser usar outro, me mande aqui."
       : "📧 Me mande o *e-mail* que você usa no " + r.s.nome + " para eu te mandar o convite.";
-    return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, valorMsg(r, p).replace(/\*/g, "") + antes).replace(/\[email\]/g, em);
+    return (p.novo ? textoIndNovo(r) : r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, valorMsg(r, p).replace(/\*/g, "") + antes).replace(/\[email\]/g, em);
   }
   function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
   /* Descrição do grupo no modelo que o Farley já usa (acesso, pagamento, Pix), mais regras.
@@ -1688,7 +1698,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         (r.msgInd ? '<div class="mini"><button type="button" class="btn peq" data-auto="msgInd">↺ Texto automático</button></div>' : "") + "</details>" +
       '<ul class="avl">' + ps.map(function (p, i) {
         var tel = p.tel || telDe(p.nome);
-        return '<li' + (p.avisado ? ' class="ok"' : "") + '><span><b>' + (p.novo ? "🆕 " : "") + esc(p.nome) + "</b> <small>" + (tel ? "📱 " + esc(tel) : "sem WhatsApp") + " · " + reais(p.valor) + (p.cobranca === "mensal" ? "/mês" : "/ano") +
+        return '<li data-i="' + i + '"' + (p.avisado ? ' class="ok"' : "") + '><span><b>' + (p.novo ? "🆕 " : "") + esc(p.nome) + "</b> <small>" + (tel ? "📱 " + esc(tel) : "sem WhatsApp") + " · " + reais(p.valor) + (p.cobranca === "mensal" ? "/mês" : "/ano") +
           (porEmail(s) ? (p.email ? " · 📧 " + esc(p.email) : ' · <b class="ruim">sem e-mail</b>') : "") + "</small></span>" +
           '<span class="bts"><a class="btn peq' + (p.avisado ? "" : " prim") + '" data-zap="' + i + '" target="whats-ass" rel="noopener" href="#">📲 ' + (p.avisado ? "Enviar de novo" : "Enviar") + "</a>" +
           '<button type="button" class="chip' + (p.avisado ? " sim" : "") + '" data-avis="' + i + '">' + (p.avisado ? "✓ Avisado" : "Avisado?") + "</button></span></li>";
@@ -1725,8 +1735,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("r-linhas").innerHTML = '<div class="rv"><div class="g" style="grid-template-columns:1fr 1fr">' +
       '<label>Responder até<input type="date" id="av-prazo" value="' + aviso2.prazo + '"></label>' +
       '<label>Renova a partir de<input type="date" id="av-renova" value="' + aviso2.renovaEm + '"></label></div></div>' +
+      (ids.length ? campoBuscaAv() + '<div id="av-pessoa"></div>' : "") +
       (ids.length ? listaAvisos(ids) : '<p class="vazio">Nenhuma assinatura marcada.</p>');
     $("r-linhas").querySelectorAll(".av").forEach(function (d) { desenhaFoto(d); });
+    if (buscaAv) aplicaBuscaAv();
     $("r-voltar").hidden = false; $("r-criar").textContent = "Próximo: quem continua →";
     $("r-copiar-l").hidden = true;
   }
@@ -1742,8 +1754,76 @@ dialog h3{margin:0 0 12px;font-size:20px}
     novo.querySelectorAll("details").forEach(function (d, i) { if (abertos[i] != null) d.open = abertos[i]; });
     desenhaFoto(novo);
     if (sq) mostraSeq(novo);
+    if (buscaAv) { filtraCartaoAv(novo); refazPainelAv(); }
     return novo;
   }
+  /* 🔎 Avisar uma pessoa: digita o nome, aparecem as assinaturas dela.
+     Dá para mandar UMA mensagem com todas (a mesma do ✅ Quem continua) ou só a de uma assinatura.
+     Os cartões de baixo ficam só com as assinaturas dela (para mandar no grupo, se quiser).
+     A 🔒 anotação da pessoa nunca entra na mensagem. */
+  var buscaAv = "";
+  function campoBuscaAv() {
+    return '<input id="busca-av" type="search" autocomplete="off" placeholder="🔎 Avisar uma pessoa: digite o nome ou telefone" value="' + esc(buscaAv) + '" style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:0 0 8px">';
+  }
+  function bateAv(q, p) { return bateBusca(q, p.nome, p.tel || telDe(p.nome), p.email); }
+  function achadosAv() {
+    var q = semAcento(buscaAv).trim(); if (!q) return [];
+    return gruposPessoas().filter(function (g) { return g.itens.some(function (x) { return bateAv(q, x.p); }); });
+  }
+  function cartaoPessoaAv(g) {
+    var fi = ficamDe(g), tel = g.tel || telDe(g.nome);
+    return '<div class="pp-av" data-avk="' + esc(g.k) + '">' +
+      '<div class="pt">' + esc(g.nome) + " <small>" + (tel ? "📱 " + esc(tel) : "sem WhatsApp: escolha a conversa") + " · " + fi.length + " assinatura" + (fi.length > 1 ? "s" : "") + "</small></div>" +
+      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">' +
+      (fi.length > 1 ? '<a class="btn peq' + (avisadoTodas(g) ? "" : " prim") + '" data-avtodas="' + esc(g.k) + '" target="whats-ass" rel="noopener" href="#">📲 Avisar de todas (' + fi.length + ")</a>" : "") +
+      fi.map(function (x) {
+        return '<a class="btn peq' + (x.p.avisado ? "" : fi.length > 1 ? "" : " prim") + '" data-avuma="' + x.sid + "|" + x.i + '" target="whats-ass" rel="noopener" href="#">📲 ' + (fi.length > 1 ? "Só " : "Avisar de ") + esc((x.r.s.icone || "") + " " + x.r.s.nome) + (x.p.avisado ? " ✓" : "") + "</a>";
+      }).join("") + "</div></div>";
+  }
+  function refazPainelAv() {
+    var el = $("av-pessoa"); if (!el) return;
+    if (!semAcento(buscaAv).trim()) { el.innerHTML = ""; return; }
+    var gs = achadosAv().filter(function (g) { return ficamDe(g).length; });
+    el.innerHTML = gs.length ? gs.slice(0, 8).map(cartaoPessoaAv).join("") + (gs.length > 8 ? '<p class="dica">Mais ' + (gs.length - 8) + " pessoas: digite mais letras do nome.</p>" : "")
+      : '<p class="vazio">Ninguém com esse nome nas assinaturas marcadas.</p>';
+  }
+  function filtraCartaoAv(div) {
+    var q = semAcento(buscaAv).trim(), r = renova[div.dataset.sid], algum = false;
+    if (div.classList.contains("feito")) { div.hidden = !!q && !r.pessoas.some(function (p) { return bateAv(q, p); }); return; }   /* recolhido: aparece se a pessoa está nele */
+    div.querySelectorAll(".avl li[data-i]").forEach(function (li) {
+      var ok = !q || bateAv(q, r.pessoas[Number(li.dataset.i)]);
+      li.hidden = !ok; if (ok) algum = true;
+    });
+    div.hidden = !!q && !algum;
+  }
+  function aplicaBuscaAv() {
+    refazPainelAv();
+    $("r-linhas").querySelectorAll(".av").forEach(filtraCartaoAv);
+  }
+  $("r-linhas").addEventListener("input", function (e) { if (e.target.id === "busca-av") { buscaAv = e.target.value; aplicaBuscaAv(); } });
+  $("r-linhas").addEventListener("click", function (e) {
+    var a = e.target.closest("[data-avtodas],[data-avuma]"); if (!a) return;
+    var itens, txt, tel;
+    if (a.dataset.avtodas != null) {
+      var g = gruposPessoas().find(function (x) { return x.k === a.dataset.avtodas; }); if (!g) return;
+      itens = ficamDe(g); txt = msgTodas(g); tel = g.tel || telDe(g.nome);
+    } else {
+      var k = a.dataset.avuma.split("|"), r = renova[k[0]], p = r && r.pessoas[Number(k[1])]; if (!p) return;
+      itens = [{ sid: k[0], p: p }]; txt = msgPessoa(r, p); tel = p.tel || telDe(p.nome);
+    }
+    a.href = linkZapA(tel, txt);
+    var mudou = itens.some(function (x) { return !x.p.avisado; });
+    itens.forEach(function (x) { x.p.avisado = true; });
+    if (mudou) guardar();
+    setTimeout(function () {
+      var feitos = {};
+      itens.forEach(function (x) {
+        if (feitos[x.sid]) return; feitos[x.sid] = 1;
+        var d = $("r-linhas").querySelector('.av[data-sid="' + CSS.escape(x.sid) + '"]'); if (d) refazAviso(d);
+      });
+      refazPainelAv();
+    }, 300);
+  });
   function proximoSeq(r) { return r.pessoas.findIndex(function (p) { return !p.avisado; }); }
   function mostraSeq(div) {
     var r = renova[div.dataset.sid], box = div.querySelector(".seq"), i = proximoSeq(r);
@@ -1912,17 +1992,22 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function msgTodas(g) {
     var fi = ficamDe(g); if (!fi.length) return "";
     var pend = fi.filter(function (x) { return !x.p.confirmado; }).length, varias = fi.length > 1;
+    /* 🆕 quem acabou de entrar numa assinatura não "continua": é convidado a entrar */
+    var ant = fi.filter(function (x) { return !x.p.novo; }), nov = fi.filter(function (x) { return x.p.novo; });
+    function item(x) { return "• " + (x.r.s.icone ? x.r.s.icone + " " : "") + "*" + x.r.s.nome + "*: " + valorMsg(x.r, x.p) + "\n"; }
     var t = "Olá, " + primeiroNome(g.nome) + "! Tudo bem? 😊\n\n";
-    t += pend ? "Chegou a renovação " + (varias ? "das suas assinaturas" : "da sua assinatura") + " para *" + novoAno + "*. Hoje você tem:\n\n"
-      : "Obrigado por confirmar! ✅ " + (varias ? "Suas assinaturas" : "Sua assinatura") + " em *" + novoAno + "*:\n\n";
-    fi.forEach(function (x) {
-      var p = x.p, r = x.r;
-      t += "• " + (r.s.icone ? r.s.icone + " " : "") + "*" + r.s.nome + "*: " + valorMsg(r, p) + "\n";
-    });
+    if (pend) {
+      if (ant.length) t += "Chegou a renovação " + (ant.length > 1 ? "das suas assinaturas" : "da sua assinatura") + " para *" + novoAno + "*. Hoje você tem:\n\n" + ant.map(item).join("");
+      if (nov.length) t += (ant.length ? "\nE tenho vaga para você " + (nov.length > 1 ? "nestas" : "nesta") + ":\n\n" : "Tenho vaga para você " + (nov.length > 1 ? "nestas assinaturas" : "nesta assinatura") + " em *" + novoAno + "*:\n\n") + nov.map(item).join("");
+    } else t += "Obrigado por confirmar! ✅ " + (varias ? "Suas assinaturas" : "Sua assinatura") + " em *" + novoAno + "*:\n\n" + fi.map(item).join("");
     if (varias) { var tot = 0; fi.forEach(function (x) { tot += anoDe(x.p); }); t += "\n💵 Total em " + novoAno + ": *" + reais(tot) + "*\n"; } else t += "\n";
     t += "📅 Pagamento até: *" + diaMes(aviso2.renovaEm) + "*\n";
-    t += pend ? "\n" + (varias ? "Você quer continuar com essas assinaturas? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para continuar em todas, ou me diga de qual quer sair."
-        : "Você vai continuar? Me responda *até " + diaMes(aviso2.prazo) + "*: *SIM* para continuar ou *NÃO* para sair.") + " Obrigado! 🙏"
+    var ate = "Me responda *até " + diaMes(aviso2.prazo) + "*: ";
+    t += pend ? "\n" + (!nov.length ? (varias ? "Você quer continuar com essas assinaturas? " + ate + "*SIM* para continuar em todas, ou me diga de qual quer sair."
+          : "Você vai continuar? " + ate + "*SIM* para continuar ou *NÃO* para sair.")
+        : !ant.length ? (varias ? "Você quer entrar nessas assinaturas? " + ate + "*SIM* para entrar em todas, ou me diga em qual não quer."
+          : "Você quer entrar? " + ate + "*SIM* para entrar ou *NÃO* se não quiser.")
+        : "Você quer continuar " + (ant.length > 1 ? "nas atuais" : "na atual") + " e entrar " + (nov.length > 1 ? "nas novas" : "na nova") + "? " + ate + "*SIM* para tudo, ou me diga o que não quer.") + " Obrigado! 🙏"
       : "\nObrigado! 🙏";
     return t;
   }
@@ -1982,7 +2067,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     confs.sort(function (a, b) { return (a.p.pago ? 1 : 0) - (b.p.pago ? 1 : 0); });
     var npg = confs.filter(function (x) { return !x.p.pago; }).length;
     if (confs.length) h += '<details class="sug" style="margin:0 0 6px"><summary>✓ Confirmaram (' + confs.length + ")" + (npg ? " · 💰 " + npg + " falta" + (npg > 1 ? "m" : "") + " pagar" : " · 💰 todos pagaram") + "</summary>" +
-      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="chip' + (x.p.pago ? " sim" : "") + '" data-pago="' + x.sid + "|" + x.i + '">' + (x.p.pago ? "💰 ✓ Pagou" : "💰 Pagou?") + '</button> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
+      confs.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + " · " + reais(x.p.valor) + (x.p.cobranca === "mensal" ? "/mês" : "/ano") + '</small> <button type="button" class="chip' + (x.p.pago ? " sim" : "") + '" data-rpago="' + x.sid + "|" + x.i + '">' + (x.p.pago ? "💰 ✓ Pagou" : "💰 Pagou?") + '</button> <button type="button" class="btn peq" data-editc="' + x.sid + "|" + x.i + '">✏️ Editar</button></div>'; }).join("") + "</details>";
     if (sairam.length) h += '<details class="sug" style="margin:0 0 10px"><summary>❌ Saíram (' + sairam.length + ")</summary>" +
       sairam.map(function (x) { return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0">' + esc(x.p.nome) + " <small>" + esc((x.r.s.icone || "") + " " + x.r.s.nome) + (x.p.desistiu ? " · desistiu" : "") + '</small> <button type="button" class="btn peq" data-volta="' + x.sid + "|" + x.i + '">↩️ Continua</button></div>'; }).join("") + "</details>";
     return h;
@@ -1994,8 +2079,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (ab && el.querySelector("details")) el.querySelector("details").open = true;
   }
   $("r-linhas").addEventListener("click", function (e) {
-    var g = e.target.closest("[data-pago]"); if (!g) return;
-    var k = g.dataset.pago.split("|"), r = renova[k[0]], p = r && r.pessoas[Number(k[1])]; if (!p) return;
+    var g = e.target.closest("[data-rpago]"); if (!g) return;
+    var k = g.dataset.rpago.split("|"), r = renova[k[0]], p = r && r.pessoas[Number(k[1])]; if (!p) return;
     p.pago = !p.pago; guardar(); refazVagas();
     var rs = $("pp-resumo"); if (rs) novoResumo();
     toast(p.pago ? "💰 " + p.nome + " pagou " + r.s.nome : "Desmarcado");
