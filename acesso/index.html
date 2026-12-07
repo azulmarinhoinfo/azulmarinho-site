@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Seus acessos — Azul Marinho</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#0F1F47;--muted:#5b6782;--line:#dde4f0;--acc:#00ADEF;--ok:#e3f6ea;--ok-ink:#1e6b33;--bad:#fdeaea;--bad-ink:#9b1c1c}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1326;--card:#111c35;--ink:#e8eefc;--muted:#9fb0d0;--line:#24345a;--ok:#123524;--ok-ink:#8fe3ae;--bad:#3a1515;--bad-ink:#ffb4b4}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+header{background:#0F1F47;color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:21px}
+header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{max-width:620px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:19px}
+.lin{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.lin:first-of-type{border-top:0}
+.lin .r{font-size:12.5px;color:var(--muted);width:100%}
+.lin code{font-size:16px;font-family:ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;flex:1;min-width:0}
+.btn{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.prim{background:#0F1F47;color:#fff;border-color:#0F1F47}
+.sub{font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 0;text-transform:uppercase;letter-spacing:.03em}
+.pend{background:var(--bad);color:var(--bad-ink);border-radius:12px;padding:10px 12px}
+.aviso{font-size:13.5px;color:var(--muted);line-height:1.45}
+.msg{text-align:center;padding:30px 10px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header><h1>🔐 Seus acessos</h1><p id="ola">Azul Marinho · assinaturas</p></header>
+<main id="m"><p class="msg">Carregando…</p></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(function () {
+  "use strict";
+  var m = document.getElementById("m");
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(t) { var e = document.getElementById("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2000); }
+  var c = (location.hash || "").replace(/^#/, "").trim().toLowerCase();
+  if (!/^[a-z0-9]{16}$/.test(c)) { m.innerHTML = '<p class="msg">Link incompleto. Abra o link que o Farley mandou no seu WhatsApp.</p>'; return; }
+  var valores = [];
+  function campo(rot, val, segredo) {
+    if (!val) return "";
+    var i = valores.push(val) - 1;
+    return '<div class="lin"><span class="r">' + rot + "</span><code" + (segredo ? ' data-oculto="' + i + '">••••••••' : ">" + esc(val)) + "</code>" +
+      (segredo ? '<button class="btn" type="button" data-ver="' + i + '">👁️ Ver</button>' : "") +
+      '<button class="btn prim" type="button" data-copiar="' + i + '">📋 Copiar</button></div>';
+  }
+  fetch("/api/meu-acesso?c=" + encodeURIComponent(c), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ok) { m.innerHTML = '<p class="msg">' + esc(d.erro || "Não deu para abrir.") + "</p>"; return; }
+    document.getElementById("ola").textContent = "Olá, " + d.nome + "! Estas são as suas assinaturas.";
+    m.innerHTML = d.itens.map(function (x) {
+      if (x.pendente) return '<div class="card"><h2>' + esc(x.icone + " " + x.nome) + '</h2><div class="pend">🔒 Pagamento pendente. Fale com o Farley para liberar.</div></div>';
+      return '<div class="card"><h2>' + esc(x.icone + " " + x.nome) + "</h2>" +
+        campo("Login", x.login) + campo("Senha", x.senha, true) +
+        (x.site ? '<div class="lin"><a class="btn" href="' + esc(x.site) + '" target="_blank" rel="noopener noreferrer">↗️ Abrir o site</a></div>' : "") +
+        (x.emailSenha || x.emailSite ? '<p class="sub">📩 E-mail dos códigos de acesso</p>' + campo("E-mail", x.emailConta) + campo("Senha do e-mail", x.emailSenha, true) +
+          (x.emailSite ? '<div class="lin"><a class="btn" href="' + esc(x.emailSite) + '" target="_blank" rel="noopener noreferrer">↗️ Abrir o e-mail</a></div>' : "") : "") +
+        (!x.senha ? '<p class="aviso">A senha ainda não foi colocada aqui. Peça ao Farley.</p>' : "") + "</div>";
+    }).join("") +
+      '<p class="aviso">⚠️ Este link é só seu: não passe para ninguém. Use só o seu perfil e não troque a senha nem os dados da conta. Quando a senha mudar, é só abrir este link de novo.</p>';
+  }).catch(function () { m.innerHTML = '<p class="msg">Sem internet? Tente de novo.</p>'; });
+  m.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.ver != null) { var cd = m.querySelector('[data-oculto="' + b.dataset.ver + '"]'); var vis = cd.textContent !== "••••••••"; cd.textContent = vis ? "••••••••" : valores[b.dataset.ver]; b.textContent = vis ? "👁️ Ver" : "🙈 Esconder"; return; }
+    if (b.dataset.copiar != null) {
+      var t = valores[b.dataset.copiar];
+      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("📋 Copiado"); }).catch(function () { window.prompt("Copie:", t); });
+    }
+  });
+})();
+</script>
+</body>
+</html>

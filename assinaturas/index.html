@@ -114,6 +114,15 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .pend{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
 .pend .q{min-width:0}
 .pend .q small{display:block;color:var(--muted);font-size:13px}
+.acesso .sg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.acesso .sg label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.acesso .sg input{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0;box-sizing:border-box}
+.acesso .sen{display:flex;gap:4px}
+.acesso .mini{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.acesso ul.lk{list-style:none;padding:0;margin:10px 0 0}
+.acesso ul.lk li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.aviso.ruim-a{background:var(--bad);color:var(--bad-ink);border-color:#d77}
+@media (max-width:560px){.acesso .sg{grid-template-columns:1fr}}
 .acesso{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:10px}
 .acesso h3{margin:0 0 4px;font-size:17px}
 .acesso .lg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
@@ -161,7 +170,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 @media (max-width:560px){.rv .g{grid-template-columns:1fr 1fr}}
 .vis{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .vis.passos{margin:0 0 8px}
-.av textarea,.av input.g-tit,.av input.g-senha{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.av textarea,.av input.g-tit{font:inherit;font-size:14.5px;width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .av .cx{display:flex;flex-direction:column;gap:3px;font-size:12.5px;font-weight:600;color:var(--muted);margin-top:8px}
 .av .mini{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .av a.btn{text-decoration:none}
@@ -490,6 +499,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
+      carregarAcessos();
     } catch (e) { $("carregando").textContent = "⚠️ " + e.message + " Atualize a página."; }
   }
   function usar(d) {
@@ -656,7 +666,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function verServicos() {
     var servs = servicosDoAno(), grupos = {};
     servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
-    var h = bannerRascunho() + bannerDesfazer();
+    var h = bannerRascunho() + bannerDesfazer() + bannerSenhas();
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
     });
@@ -705,7 +715,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
         (falta > 0 ? '<span class="tag t-bad">falta ' + reais(falta) + "</span>" : '<span class="tag t-ok">em dia ✓</span>') + "</span></div>" +
         "<ul>" + lis + "</ul>" +
         '<div class="mini"><span class="dica" style="margin:0 8px 0 0">Total no ano ' + reais(tot) + " · pagou " + reais(rec) + "</span>" +
-        '<button class="btn peq" type="button" data-cobrar="' + esc(p.nome) + '">📲 ' + (falta > 0 ? "Cobrar" : "Mandar mensagem") + "</button></div></div>";
+        '<button class="btn peq" type="button" data-cobrar="' + esc(p.nome) + '">📲 ' + (falta > 0 ? "Cobrar" : "Mandar mensagem") + "</button>" +
+        ' <button class="btn peq" type="button" data-link="' + esc(p.nome) + '">🔗 Link de acesso</button></div></div>';
     }).join("");
   }
 
@@ -790,16 +801,92 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return h;
   }
 
+  /* ---------- 🔑 Acessos: senhas (só no site, área trancada) + link pessoal de cada membro + lembrete de trocar a senha ---------- */
+  var acessos = null, acessosCarregando = false;
+  async function carregarAcessos(extra) {
+    if (acessosCarregando) return; acessosCarregando = true;
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ acao: "acessos" }, extra || {})) });
+      var d = await r.json(); if (r.ok) acessos = d;
+    } catch (e) {}
+    acessosCarregando = false; desenhar();
+  }
+  /* Quem saiu (estava quando a senha foi trocada e não está mais) */
+  function nomeDaChave(k) {
+    var achou = "";
+    Object.keys(dados.anos).forEach(function (a) { Object.keys(dados.anos[a]).forEach(function (sid) { (dados.anos[a][sid].membros || []).forEach(function (m) { if (!achou && chaveNome(m.nome) === k) achou = m.nome; }); }); });
+    return achou || k.replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); });
+  }
+  function membrosAgoraC(sid) {
+    var y = new Date().getFullYear(), l = {};
+    [String(y), String(y + 1)].forEach(function (a) { var c = dados.anos[a] && dados.anos[a][sid]; (c ? c.membros : []).forEach(function (m) { l[chaveNome(m.nome)] = 1; }); });
+    return l;
+  }
+  function sairam(sid) {
+    var g = acessos && acessos.segredos[sid]; if (!g || !Array.isArray(g.membros)) return [];
+    var agora = membrosAgoraC(sid);
+    return g.membros.filter(function (k) { return !agora[k]; }).map(nomeDaChave);
+  }
+  function bannerSenhas() {
+    if (!acessos) return "";
+    var l = dados.servicos.filter(function (s) { return s.ativo !== false && sairam(s.id).length; });
+    if (!l.length) return "";
+    return '<div class="aviso ruim-a">🔐 <b>Trocar a senha:</b> ' + l.map(function (s) { return esc((s.icone || "") + " " + s.nome) + " (saiu: " + esc(sairam(s.id).join(", ")) + ")"; }).join(" · ") +
+      ' <button type="button" class="btn peq" data-aba="acessos">Ver na aba 🔑 Acessos</button></div>';
+  }
+  function campoSenha(cls, val, ph) {
+    return '<span class="sen"><input type="password" class="' + cls + '" value="' + esc(val || "") + '" placeholder="' + ph + '" autocomplete="off"><button type="button" class="btn peq" data-olho title="Mostrar">👁️</button></span>';
+  }
   function verAcessos() {
+    if (!acessos) { carregarAcessos(); return '<p class="dica">Carregando…</p>'; }
     var servs = dados.servicos.filter(function (s) { return s.ativo !== false; });
-    return '<p class="aviso">🔒 Por segurança, as <b>senhas não ficam no site</b>. Guarde-as no gerenciador de senhas (ou no OneNote). Aqui fica o login de cada conta e quem tem acesso.</p>' +
+    return '<p class="aviso">🔐 As senhas ficam <b>só aqui</b>, na sua área trancada. Cada pessoa vê login e senha <b>no link pessoal dela</b>, só das assinaturas em que está e se estiver em dia. Trocou a senha aqui, todo mundo já vê a nova no link.</p>' + bannerSenhas() +
       servs.map(function (s) {
-        var c = doAno()[s.id], ms = c ? c.membros : [];
-        return '<div class="acesso"><h3>' + esc((s.icone || "📺") + " " + s.nome) + "</h3>" +
+        var c = doAno()[s.id], ms = c ? c.membros : [], g = acessos.segredos[s.id] || {}, sai = sairam(s.id);
+        return '<div class="acesso" data-sid="' + s.id + '"><h3>' + esc((s.icone || "📺") + " " + s.nome) + "</h3>" +
+          (sai.length ? '<div class="aviso ruim-a">🔐 <b>Troque a senha</b>: saiu ' + esc(sai.join(", ")) + '. Depois grave a senha nova aqui (ou aperte <button type="button" class="btn peq" data-jatroquei="' + s.id + '">✓ Já troquei</button>).</div>' : "") +
           (s.login ? '<div class="lg">Login: <code>' + esc(s.login) + '</code><button type="button" class="btn peq" data-copiar="' + esc(s.login) + '">📋 Copiar</button></div>' : '<div class="dica">Sem login anotado. Clique em ✏️ Editar na aba Assinaturas.</div>') +
           (s.site ? '<div class="lg"><a href="' + esc(s.site) + '" target="_blank" rel="noopener">↗️ Abrir o site</a></div>' : "") +
-          (ms.length ? "<ul>" + ms.map(function (m) { return "<li>" + esc(m.nome) + (m.email ? " <small>— " + esc(m.email) + "</small>" : "") + "</li>"; }).join("") + "</ul>" : '<p class="dica">Ninguém com acesso em ' + ano + ".</p>") + "</div>";
+          '<div class="sg"><label>Senha da assinatura' + campoSenha("a-senha", g.senha, "senha") + "</label>" +
+          '<label>E-mail da conta (para os códigos)<input class="a-email" value="' + esc(g.emailConta || s.login || "") + '" autocomplete="off"></label>' +
+          '<label>Senha do e-mail' + campoSenha("a-esenha", g.emailSenha, "senha do e-mail") + "</label>" +
+          '<label>Onde abrir o e-mail<input class="a-esite" value="' + esc(g.emailSite || "https://outlook.live.com") + '" placeholder="https://"></label></div>' +
+          '<div class="mini"><button type="button" class="btn peq prim" data-gravasenha="' + s.id + '">💾 Gravar senhas</button>' + (g.em ? ' <small class="dica" style="margin:0">gravadas em ' + dataHora(g.em) + "</small>" : "") + "</div>" +
+          (ms.length ? '<ul class="lk">' + ms.map(function (m) {
+            var tem = acessos.temLink[chaveNome(m.nome)];
+            return "<li><span>" + esc(m.nome) + (m.email ? " <small>— " + esc(m.email) + "</small>" : "") + '</span><button type="button" class="btn peq" data-link="' + esc(m.nome) + '">🔗 ' + (tem ? "Link" : "Criar link") + "</button></li>";
+          }).join("") + "</ul>" : '<p class="dica">Ninguém com acesso em ' + ano + ".</p>") + "</div>";
       }).join("");
+  }
+  async function gravarSenhas(sid) {
+    var d = $("conteudo").querySelector('.acesso[data-sid="' + sid + '"]');
+    var seg = { senha: d.querySelector(".a-senha").value, emailConta: d.querySelector(".a-email").value, emailSenha: d.querySelector(".a-esenha").value, emailSite: d.querySelector(".a-esite").value };
+    var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "senhas", sid: sid, segredo: seg }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) { toast("⚠️ " + (j.erro || "Não gravou")); return; }
+    acessos = j; toast("🔐 Senhas gravadas. Os links já mostram as novas."); desenhar();
+  }
+  /* Link pessoal: cria (ou mostra) e monta a mensagem para mandar no privado */
+  async function abrirLink(nome, trocar) {
+    var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "link", nome: nome, trocar: !!trocar }) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) { toast("⚠️ " + (j.erro || "Não deu")); return; }
+    if (acessos) acessos.temLink[chaveNome(nome)] = 1;
+    var url = location.origin + "/acesso/#" + j.codigo, tel = telDe(nome);
+    var t = "Olá, " + nome.split(/[\s(]/)[0] + "! 🔐\n\nEste é o seu *link pessoal* para ver o login, a senha e o e-mail dos códigos das suas assinaturas:\n" + url +
+      "\n\nQuando a senha mudar, é só abrir o link de novo: ele mostra sempre a senha atual.\n⚠️ O link é só seu: não passe para ninguém.";
+    $("c-titulo").textContent = "🔗 Link de acesso de " + nome;
+    $("cob-texto").value = t;
+    $("c-dica").innerHTML = (tel ? "Vai abrir a conversa com " + esc(tel) + "." : "Sem WhatsApp anotado: o WhatsApp abre para você escolher a pessoa.") +
+      ' <button type="button" class="btn peq" id="c-trocar">🔄 Trocar link</button> <small>(o link antigo para de funcionar)</small>';
+    $("c-trocar").onclick = function () { if (confirm("Trocar o link de " + nome + "? O link antigo para de funcionar.")) abrirLink(nome, true); };
+    $("c-whats").onclick = function () {
+      var txt = encodeURIComponent($("cob-texto").value), cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var n = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
+      this.href = cel ? "https://wa.me/" + n + "?text=" + txt : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + txt;
+    };
+    if (!$("d-cob").open) $("d-cob").showModal();
+    if (trocar) toast("🔄 Link novo criado");
   }
 
   /* ---------- cliques ---------- */
@@ -810,6 +897,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); return; }
     if ("renovar" in d) { abrirRenova(); return; }
+    if (d.gravasenha) { gravarSenhas(d.gravasenha); return; }
+    if (d.link) { abrirLink(d.link); return; }
+    if (d.jatroquei) { carregarAcessos({ jaTroquei: d.jatroquei }); toast("✓ Lembrete apagado"); return; }
+    if ("olho" in d) { var inp = b.parentNode.querySelector("input"); inp.type = inp.type === "password" ? "text" : "password"; return; }
     if (d.desfazer) { desfazerAno(d.desfazer); return; }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
     if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : x.m.valor; x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
@@ -1183,8 +1274,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   }
   function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
   /* Descrição do grupo no modelo que o Farley já usa (acesso, pagamento, Pix), mais regras.
-     A senha NÃO fica salva em lugar nenhum: é digitada na hora só para montar o texto. */
-  var senhaDesc = {};
+     A senha NÃO vai na descrição: cada um vê no link pessoal (aba 🔑 Acessos). */
   function fechamento(s) {
     var id = s.id;
     if (/^premiere|^sky|esporte|futebol/.test(id)) return "⚽🔥 Bons jogos e boa torcida a todos!";
@@ -1197,7 +1287,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var pix = dados.pix || {}, tit = String(pix.nome || ""), inst = "";
     if (tit.indexOf(" - ") > 0) { inst = tit.split(" - ").slice(1).join(" - ").trim(); tit = tit.split(" - ")[0].trim(); }
     var t = ic + " " + s.nome.toUpperCase() + " — PLANO " + (mensal ? "MENSAL" : "ANUAL") + " " + novoAno + " " + ic + "\n\n";
-    t += "🔐 Acesso da conta\n📧 Login: " + (s.login || "(e-mail da conta)") + "\n🔑 Senha: " + (senhaDesc[s.id] || "(senha nova de " + novoAno + ")") + "\n";
+    t += "🔐 Acesso da conta\n📧 Login: " + (s.login || "(e-mail da conta)") + "\n🔑 Senha e e-mail dos códigos: no seu *link pessoal* (mandei no seu privado). A senha sempre atualizada fica lá.\n";
     if (s.site) t += "\n🌐 Site oficial\n🔗 " + s.site + "\n";
     t += "\n" + L + "\n\n💰 PAGAMENTO " + novoAno + "\n";
     t += mensal ? "📅 Vencimento: todo dia " + (s.vencimento || Number(String(aviso2.renovaEm).slice(8))) + "\n" : "📅 Vencimento anual: " + diaMes(aviso2.renovaEm) + "\n";
@@ -1247,7 +1337,6 @@ dialog h3{margin:0 0 12px;font-size:20px}
         '<div class="gw"><canvas class="foto" width="640" height="640"></canvas><div>' +
         '<label class="cx">Novo título do grupo<input class="g-tit" value="' + esc(tituloGrupo(r)) + '" readonly></label>' +
         '<div class="mini"><button type="button" class="btn peq" data-cp="titulo">📋 Copiar título</button></div>' +
-                '<label class="cx">Senha nova de ' + novoAno + ' (só para montar o texto: não fica salva)<input class="g-senha" autocomplete="off" value="' + esc(senhaDesc[id] || "") + '"></label>' +
         '<label class="cx">Descrição do grupo<textarea class="g-desc" rows="12" readonly>'  + esc(descricaoGrupo(r)) + "</textarea></label>" +
         '<div class="mini"><button type="button" class="btn peq" data-cp="desc">📋 Copiar descrição</button> <button type="button" class="btn peq" data-foto>📷 Baixar foto</button></div>' +
         "</div></div></details>" +
@@ -1348,7 +1437,6 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
     var div = e.target.closest(".av"); if (!div) return;
     var r = renova[div.dataset.sid];
-    if (e.target.classList.contains("g-senha")) { senhaDesc[r.s.id] = e.target.value.trim(); div.querySelector(".g-desc").value = descricaoGrupo(r); return; }
     if (e.target.dataset.nov != null) { r.novidades = e.target.value; if (!r.msgGrupo) div.querySelector("[data-mg]").value = textoGrupoAuto(r); guardar(); return; }
     if (e.target.dataset.mg != null) { r.msgGrupo = e.target.value === textoGrupoAuto(r) ? "" : e.target.value; guardar(); return; }
     if (e.target.dataset.mi != null) { r.msgInd = e.target.value === textoIndAuto(r) ? "" : e.target.value; guardar(); return; }

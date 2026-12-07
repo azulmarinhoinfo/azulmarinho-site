@@ -13,7 +13,20 @@
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, gravarDados, limparDados } from "../../lib/assinaturas.js";
+import { lerAcessos, gravarAcessos, limparSegredo, novoCodigo, codigoDe, chaveNome } from "../../lib/assinaturas-acessos.js";
 import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina } from "../../lib/contatos.js";
+
+/* Quem está em cada assinatura agora (ano atual + próximo): para o lembrete de trocar a senha */
+function membrosAgora(d) {
+    var r = {}, y = new Date().getFullYear();
+    if (!d) return r;
+    (d.servicos || []).forEach(function (s) {
+        var l = {};
+        [String(y), String(y + 1)].forEach(function (a) { var c = d.anos && d.anos[a] && d.anos[a][s.id]; (c ? c.membros || [] : []).forEach(function (m) { l[chaveNome(m.nome)] = 1; }); });
+        r[s.id] = Object.keys(l).sort();
+    });
+    return r;
+}
 
 export async function onRequest(context) {
     var env = context.env, request = context.request;
@@ -35,6 +48,38 @@ export async function onRequest(context) {
     var corpo = {};
     try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var acao = String(corpo.acao || "");
+    /* Senhas e links pessoais (ficam numa chave separada; ver lib/assinaturas-acessos.js) */
+    if (acao === "acessos" || acao === "senhas" || acao === "link") {
+        var ac = await lerAcessos(env);
+        if (acao === "senhas") {
+            var sid = String(corpo.sid || "");
+            if (!dados || !(dados.servicos || []).some(function (x) { return x.id === sid; })) return json({ erro: "Assinatura não encontrada." }, 400);
+            ac.segredos[sid] = limparSegredo(corpo.segredo);
+        }
+        if (acao === "link") {
+            var k = chaveNome(corpo.nome);
+            if (!k) return json({ erro: "Falta o nome." }, 400);
+            var cod = codigoDe(ac, corpo.nome);
+            if (!cod || corpo.trocar === true) {
+                if (cod) delete ac.links[cod];
+                cod = novoCodigo(); ac.links[cod] = k;
+                await gravarAcessos(env, ac);
+            }
+            return json({ ok: true, codigo: cod });
+        }
+        /* Lembrete de trocar a senha: guarda quem estava na assinatura quando a senha foi gravada (ou a 1ª vez que abriu) */
+        var mudouAc = false, agora = membrosAgora(dados);
+        Object.keys(agora).forEach(function (sid) {
+            var g = ac.segredos[sid] = ac.segredos[sid] || {};
+            if (acao === "senhas" && sid === String(corpo.sid) || corpo.jaTroquei === sid || !Array.isArray(g.membros)) { g.membros = agora[sid]; mudouAc = true; return; }
+            /* Quem ENTROU passa a contar (colocar não pede troca de senha); quem SAIU fica na lista até trocar a senha */
+            agora[sid].forEach(function (k) { if (g.membros.indexOf(k) < 0) { g.membros.push(k); mudouAc = true; } });
+        });
+        if (mudouAc) await gravarAcessos(env, ac);
+        var temLink = {};
+        Object.keys(ac.links).forEach(function (c) { temLink[ac.links[c]] = 1; });
+        return json({ ok: true, segredos: ac.segredos, temLink: temLink });
+    }
     if (acao !== "salvar" && acao !== "importar") return json({ erro: "Ação desconhecida." }, 400);
 
     if (acao === "importar" && dados && corpo.substituir !== true) {
