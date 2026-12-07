@@ -622,7 +622,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!conf) bt += '<button type="button" class="chip" data-desist="' + s.id + "|" + m.id + '" title="Respondeu que não vai continuar">❌ Desistiu</button>';
     if (atras || !conf) bt += '<button type="button" class="ed" data-cobrar="' + esc(m.nome) + '" title="Cobrar no WhatsApp" aria-label="Cobrar ' + esc(m.nome) + ' no WhatsApp">📲</button>';
     bt += '<button type="button" class="ed" data-membro="' + s.id + "|" + m.id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
-    var sub = [m.obs, m.email].filter(Boolean).map(esc).join(" · ");
+    var sub = [m.emails > 1 && !/e-?mails?/i.test(m.obs || "") ? "📧 " + textoQtd(m.emails) : "", m.obs, m.email].filter(Boolean).map(esc).join(" · ");
     return '<li class="membro"><div class="nome">' + esc(m.nome) + (sub ? "<small>" + sub + "</small>" : "") + '</div><div class="valor">' + valor + '</div><div class="acoes-m">' + bt + "</div></li>";
   }
 
@@ -669,10 +669,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var servs = {};
     dados.servicos.filter(function (s) { return dados.anos[B][s.id] && s.ativo !== false; }).forEach(function (s) {
       var r = padraoServ(s), c = dados.anos[B][s.id], y = A[s.id], usados = {};
-      if (y) { r.custo = y.custo || r.custo; r.n = s.vagas || r.n; var vc = valorComum(y.membros, s.cobranca === "mensal" ? "mensal" : "anual"); if (vc) r.padrao = vc; }
+      if (y) { r.custo = y.custo || r.custo; r.n = s.vagas || r.n; var vc = valorComum(y.membros, s.cobranca === "mensal" ? "mensal" : "anual"); if (vc && !porLicenca(s)) r.padrao = vc; }
       var pessoas = c.membros.map(function (m) {
         var am = y && y.membros.find(function (x, i) { if (!usados[i] && chaveNome(x.nome) === chaveNome(m.nome)) { usados[i] = 1; return true; } return false; });
-        return { nome: m.nome, tel: telDe(m.nome), valor: am ? am.valor : r.padrao, valorAntes: m.valor, diferente: m.valor !== r.antigo, cobranca: am ? am.cobranca : m.cobranca, email: m.email || "", fica: !!am, confirmado: !!(am && am.confirmado) };
+        return { qtd: porLicenca(s) ? (am && am.emails) || qtdDe(m, c, s) : undefined, nome: m.nome, tel: telDe(m.nome), valor: am ? am.valor : r.padrao, valorAntes: m.valor, diferente: m.valor !== r.antigo, cobranca: am ? am.cobranca : m.cobranca, email: m.email || "", fica: !!am, confirmado: !!(am && am.confirmado) };
       });
       if (y) y.membros.forEach(function (x, i) { if (!usados[i]) pessoas.push({ nome: x.nome, tel: telDe(x.nome), valor: x.valor, cobranca: x.cobranca, email: x.email || "", fica: true, novo: true, confirmado: !!x.confirmado }); });
       servs[s.id] = { incluir: !!y, custo: r.custo, n: r.n, padrao: r.padrao, pessoas: pessoas };
@@ -711,6 +711,15 @@ dialog h3{margin:0 0 12px;font-size:20px}
   }
   /* YouTube, iCloud, Office: cada pessoa entra por convite no próprio e-mail (sem senha). Office não tem grupo de WhatsApp. */
   function porEmail(s) { return typeof s.porEmail === "boolean" ? s.porEmail : /^(youtube|apple|office)/.test(s.id || ""); }
+  /* Office 365: cobra por e-mail (licença). Cada pessoa tem "quantos e-mails"; quem tem a conta toda paga todos os e-mails. */
+  function porLicenca(s) { return semGrupo(s) && porEmail(s); }
+  function qtdDe(m, c, s) {
+    if (m.emails > 0) return m.emails;
+    var x = /(\d+)\s*e-?mails?/i.exec(m.obs || ""); if (x) return Math.max(1, Number(x[1]));
+    if (c && c.membros.length === 1) return Math.max(1, s.vagas || 1);   /* conta toda de uma pessoa */
+    return 1;
+  }
+  function textoQtd(q) { return q + (q === 1 ? " e-mail" : " e-mails"); }
   function semGrupo(s) { return typeof s.semGrupo === "boolean" ? s.semGrupo : /^office/.test(s.id || ""); }
   function emailOk(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || "").trim()); }
   /* E-mail da pessoa: o que já está em alguma assinatura dela, senão o do cadastro de contatos */
@@ -1249,6 +1258,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var r = renova[id], g = ras.servs[id]; if (!r || !g) return;
       r.incluir = g.incluir !== false; r.custo = Number(g.custo) || 0; r.n = Number(g.n) || 0; r.padrao = Number(g.padrao) || 0;
       r.pessoas = Array.isArray(g.pessoas) ? g.pessoas.map(function (p) { return Object.assign({}, p); }) : null;
+      if (porLicenca(r.s) && r.pessoas && !r.pessoas.some(function (p) { return p.qtd > 0; })) {
+        /* rascunho de antes da cobrança por e-mail: refaz valor por e-mail e quantos e-mails cada um tem */
+        var cb = dados.anos[baseAno] && dados.anos[baseAno][id], nv = padraoServ(r.s);
+        r.padrao = nv.padrao; r.antigo = nv.antigo;
+        r.pessoas.forEach(function (p) { var mb = cb && cb.membros.find(function (m) { return m.nome === p.nome; }); p.qtd = mb ? qtdDe(mb, cb, r.s) : 1; p.valor = r2(r.padrao * p.qtd); });
+      }
       r.mexido = true;
       r.novidades = g.novidades || ""; r.grupoAvisado = !!g.grupoAvisado; r.msgGrupo = g.msgGrupo || ""; r.msgInd = g.msgInd || "";
     });
@@ -1266,7 +1281,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var c = dados.anos[baseAno][s.id], p = precoDe(s), mensal = s.cobranca === "mensal";
     var custo = p && p.custo ? p.custo : c.custo;
     var n = Math.max(c.membros.length, s.vagas || 0) || c.membros.length;
-    var antigo = valorComum(c.membros, mensal ? "mensal" : "anual");
+    var antigo = porLicenca(s) ? valorComum(c.membros.map(function (m) { return { valor: Math.round(m.valor / qtdDe(m, c, s) * 100) / 100, cobranca: m.cobranca }; }), mensal ? "mensal" : "anual") : valorComum(c.membros, mensal ? "mensal" : "anual");
     /* padrão: o mesmo de antes, ou custo ÷ pessoas (arredondado para cima de 5 em 5) se o custo subiu */
     var padrao = mensal ? antigo : Math.max(antigo, n ? ceil5(custo / n) : 0);
     return { s: s, incluir: true, custo: custo, custoAntes: c.custo, n: n, padrao: padrao, antigo: antigo, pessoas: null };
@@ -1335,12 +1350,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("r-linhas").innerHTML = ids.length ? ids.map(function (id) {
       var r = renova[id], s = r.s, mensal = s.cobranca === "mensal";
       return '<div class="rv' + (r.incluir ? "" : " off") + '" data-sid="' + id + '"><label class="t"><input type="checkbox" data-r="incluir"' + (r.incluir ? " checked" : "") + "> " + esc((s.icone || "") + " " + s.nome) +
-        " <small>" + (mensal ? "mensal" : "anual") + " · em " + baseAno + ": custo " + reais(r.custoAntes) + ", " + (r.antigo ? reais(r.antigo) + (mensal ? "/mês" : "/ano") + " cada" : "") + "</small></label>" +
+        " <small>" + (mensal ? "mensal" : "anual") + " · em " + baseAno + ": custo " + reais(r.custoAntes) + ", " + (r.antigo ? reais(r.antigo) + (mensal ? "/mês" : "/ano") + (porLicenca(s) ? " por e-mail" : " cada") : "") + "</small></label>" +
         '<div class="g">' +
         '<label>Custo por mês<input data-r="custoMes" inputmode="decimal" value="' + numTexto(r2(r.custo / 12)) + '"></label>' +
         '<label>Custo no ano<input data-r="custo" inputmode="decimal" value="' + numTexto(r.custo) + '"></label>' +
-        '<label>Pessoas no grupo<span class="qtd"><button type="button" class="btn" data-rq="-1" aria-label="Diminuir">−</button><input data-r="n" inputmode="numeric" value="' + r.n + '"><button type="button" class="btn" data-rq="1" aria-label="Aumentar">+</button></span></label>' +
-        '<label>' + (mensal ? "Cada um paga por mês" : "Cada um paga no ano") + '<input data-r="padrao" inputmode="decimal" value="' + numTexto(r.padrao) + '"><small class="r-eq"></small></label>' +
+        '<label>' + (porLicenca(s) ? "E-mails na conta" : "Pessoas no grupo") + '<span class="qtd"><button type="button" class="btn" data-rq="-1" aria-label="Diminuir">−</button><input data-r="n" inputmode="numeric" value="' + r.n + '"><button type="button" class="btn" data-rq="1" aria-label="Aumentar">+</button></span></label>' +
+        '<label>' + (porLicenca(s) ? "Valor de cada e-mail no ano" : mensal ? "Cada um paga por mês" : "Cada um paga no ano") + '<input data-r="padrao" inputmode="decimal" value="' + numTexto(r.padrao) + '"><small class="r-eq"></small></label>' +
         "</div>" +
         '<div class="conta"></div>' +
         (precoDe(s) ? '<details class="sug"><summary>💡 Ver a pesquisa de preços</summary>' + caixaSug(s, true) + "</details>" : "") +
@@ -1375,6 +1390,11 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var div = e.target.closest(".rv"); renova[div.dataset.sid].incluir = e.target.checked; atualizaRv(div); guardar();
   });
   $("r-linhas").addEventListener("change", function (e) {
+    if (e.target.dataset.pq == null) return;
+    var div = e.target.closest(".rv"), r = renova[div.dataset.sid], p = r.pessoas[Number(e.target.dataset.pq)];
+    p.qtd = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); p.valor = r2(r.padrao * p.qtd); desenhaP2(div); guardar();
+  });
+  $("r-linhas").addEventListener("change", function (e) {
     if (e.target.dataset.pc == null) return;
     var div = e.target.closest(".rv"), r = renova[div.dataset.sid];
     r.pessoas[Number(e.target.dataset.pc)].confirmado = e.target.checked; desenhaP2(div); guardar();
@@ -1401,7 +1421,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var add = e.target.closest("[data-add]");
     if (add && r) {
       var nome = div.querySelector(".n-nome").value.trim(); if (!nome) { div.querySelector(".n-nome").focus(); toast("Escreva o nome do novo contato"); return; }
-      r.pessoas.push({ nome: nome, tel: div.querySelector(".n-tel").value.replace(/\D/g, ""), valor: numero(div.querySelector(".n-valor").value) || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: "", fica: true, novo: true, confirmado: false });
+      r.pessoas.push({ qtd: porLicenca(r.s) ? 1 : undefined, nome: nome, tel: div.querySelector(".n-tel").value.replace(/\D/g, ""), valor: numero(div.querySelector(".n-valor").value) || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: "", fica: true, novo: true, confirmado: false });
       desenhaP2(div); div.querySelector(".n-nome").focus(); guardar(); return;
     }
   });
@@ -1449,7 +1469,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var antes = "";
     var em = p.email ? "📧 O convite vai para o seu e-mail: *" + p.email + "*. Se quiser usar outro, me mande aqui."
       : "📧 Me mande o *e-mail* que você usa no " + r.s.nome + " para eu te mandar o convite.";
-    return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, reais(p.valor) + (p.cobranca === "mensal" ? " por mês" : " por ano") + antes).replace(/\[email\]/g, em);
+    return (r.msgInd || textoIndAuto(r)).replace(/\[nome\]/g, primeiroNome(p.nome)).replace(/\[valor\]/g, reais(p.valor) + (p.cobranca === "mensal" ? " por mês" : " por ano") + (porLicenca(r.s) && (p.qtd || 1) > 1 ? " (" + textoQtd(p.qtd) + " × " + reais(r.padrao) + ")" : "") + antes).replace(/\[email\]/g, em);
   }
   function tituloGrupo(r) { return (r.s.icone ? r.s.icone + " " : "") + r.s.nome + " " + novoAno; }
   /* Descrição do grupo no modelo que o Farley já usa (acesso, pagamento, Pix), mais regras.
@@ -1682,14 +1702,16 @@ dialog h3{margin:0 0 12px;font-size:20px}
   function totalPessoa(g) { var t = 0; g.itens.forEach(function (x) { if (x.p.fica) t += anoDe(x.p); }); return t; }
   function linhaPP(x) {
     var p = x.p, r = x.r, s = r.s, mensal = p.cobranca === "mensal";
-    var desc = p.fica && p.valor < r.padrao && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual");
+    var pq = r.padrao * (porLicenca(s) ? p.qtd || 1 : 1);
+    var desc = p.fica && p.valor < pq && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual");
     return '<div class="ln' + (p.fica ? "" : " sai") + '" data-sid="' + x.sid + '" data-i="' + x.i + '">' +
       '<div class="sn">' + esc((s.icone || "") + " " + s.nome) + "<small>" +
-        (p.novo ? "🆕 novo em " + novoAno : p.diferente ? "pagava " + reais(p.valorAntes) + (mensal ? "/mês" : "/ano") : "padrão " + reais(r.padrao) + (mensal ? "/mês" : "/ano")) +
-        (desc ? ' · <span class="tag t-ok">desconto ' + reais(r.padrao - p.valor) + "</span>" : "") + "</small></div>" +
+        (p.novo ? "🆕 novo em " + novoAno : p.diferente ? "pagava " + reais(p.valorAntes) + (mensal ? "/mês" : "/ano") : "padrão " + reais(r.padrao) + (mensal ? "/mês" : "/ano") + (porLicenca(s) ? " por e-mail" : "")) +
+        (desc ? ' · <span class="tag t-ok">desconto ' + reais(pq - p.valor) + "</span>" : "") + "</small></div>" +
       '<button type="button" class="chip ' + (p.fica ? "sim" : "nao") + '" data-pf="1" title="Aperte para trocar">' + (p.fica ? "✓ Continua" : p.desistiu ? "❌ Desistiu" : "❌ Sai") + "</button>" +
       '<label class="pv" style="font-size:13px;color:var(--muted);white-space:nowrap">R$ <input class="ent" data-ppv="1" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:80px"' + (p.fica ? "" : " disabled") + "> " + (mensal ? "/mês" : "/ano") + "</label>" +
       (p.fica ? '<span class="resp"><label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pcf="1"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : ' <button type="button" class="chip" data-pdes="1" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') + "</span>" : p.desistiu ? '<span class="tag t-cinza">vaga livre</span>' : "<span></span>") +
+      (porLicenca(s) && p.fica ? '<label class="pem">📧 Quantos e-mails <input class="ent" data-ppq="1" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px!important"> × ' + reais(r.padrao) + " = <b>" + reais(r.padrao * (p.qtd || 1)) + "</b></label>" : "") +
       (porEmail(s) && p.fica ? '<label class="pem">📧 E-mail para o convite <input class="ent" data-pem="1" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail da pessoa">' + (p.email && !emailOk(p.email) ? ' <b class="ruim">e-mail incompleto</b>' : !p.email ? ' <b class="ruim">falta o e-mail</b>' : "") + "</label>" : "") +
       "</div>";
   }
@@ -1728,7 +1750,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       '<button type="button" class="btn" data-pnovo="1">➕ Pôr</button></div></div>';
   }
   function novaPessoa(r, nome, tel, valor) {
-    return { nome: nome, tel: tel || "", valor: valor || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: porEmail(r.s) ? emailDe(nome) : "", fica: true, novo: true, confirmado: false };
+    return { qtd: porLicenca(r.s) ? 1 : undefined, nome: nome, tel: tel || "", valor: valor || r.padrao, cobranca: r.s.cobranca === "mensal" ? "mensal" : "anual", email: porEmail(r.s) ? emailDe(nome) : "", fica: true, novo: true, confirmado: false };
   }
   /* Redesenha só o cartão da pessoa e o resumo (mantém a rolagem da tela) */
   function refazCartao(k) {
@@ -1766,6 +1788,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("r-linhas").addEventListener("change", function (e) {
     var card = e.target.closest(".pp"); if (!card) return;
     var ln = e.target.closest(".ln");
+    if (ln && e.target.dataset.ppq != null) { var rq = renova[ln.dataset.sid], pq = rq.pessoas[Number(ln.dataset.i)]; pq.qtd = Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)); pq.valor = r2(rq.padrao * pq.qtd); refazCartao(card.dataset.k); guardar(); return; }
     if (ln && e.target.dataset.pcf != null) { renova[ln.dataset.sid].pessoas[Number(ln.dataset.i)].confirmado = e.target.checked; refazCartao(card.dataset.k); guardar(); return; }
     if (e.target.dataset.pmais != null && e.target.value) {
       var r = renova[e.target.value], g = gruposPessoas().find(function (x) { return x.k === card.dataset.k; }); if (!r || !g) return;
@@ -1807,9 +1830,11 @@ dialog h3{margin:0 0 12px;font-size:20px}
   }
   function pessoasPadrao(r) {
     var c = dados.anos[baseAno][r.s.id];
+    var lic = porLicenca(r.s);
     return c.membros.map(function (m) {
-      var mesmo = m.cobranca === (r.s.cobranca === "mensal" ? "mensal" : "anual") && m.valor === r.antigo;
-      return { nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r.padrao : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, email: m.email || (porEmail(r.s) ? emailDe(m.nome, r.s.id) : ""), fica: true, confirmado: false };
+      var q = lic ? qtdDe(m, c, r.s) : 1;
+      var mesmo = m.cobranca === (r.s.cobranca === "mensal" ? "mensal" : "anual") && Math.abs(m.valor - r.antigo * q) < 0.01;
+      return { qtd: lic ? q : undefined, nome: m.nome, tel: telDe(m.nome), valor: mesmo ? r2(r.padrao * q) : m.valor, diferente: !mesmo, valorAntes: m.valor, cobranca: m.cobranca, email: m.email || (porEmail(r.s) ? emailDe(m.nome, r.s.id) : ""), fica: true, confirmado: false };
     });
   }
   function desenhaP2(div) {
@@ -1825,8 +1850,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
           '<div class="acoes-m" style="gap:8px">' +
           (p.fica ? '<label class="chip' + (p.confirmado ? " sim" : "") + '" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-pc="' + i + '"' + (p.confirmado ? " checked" : "") + ' style="width:18px;height:18px;accent-color:#1e6b33"> ' + (p.confirmado ? "✓ Confirmou" : "Confirmou?") + "</label>" + (p.confirmado ? "" : '<button type="button" class="chip" data-des="' + i + '" title="A pessoa respondeu que não vai continuar">❌ Desistiu</button>') : "") +
           '<label style="font-size:13px;color:var(--muted)">Valor ' + (p.cobranca === "mensal" ? "por mês" : "no ano") + ' <input data-pv="' + i + '" inputmode="decimal" value="' + numTexto(p.valor) + '" style="width:90px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"' + (p.fica ? "" : " disabled") + "></label>" +
-          (p.valor < r.padrao && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual") ? '<span class="tag t-ok">desconto ' + reais(r.padrao - p.valor) + "</span>" : "") +
+          (p.valor < r.padrao * (porLicenca(s) ? p.qtd || 1 : 1) && p.cobranca === (s.cobranca === "mensal" ? "mensal" : "anual") ? '<span class="tag t-ok">desconto ' + reais(r.padrao * (porLicenca(s) ? p.qtd || 1 : 1) - p.valor) + "</span>" : "") +
           '<label style="font-size:13px;color:var(--muted)">📱 <input data-pt="' + i + '" inputmode="tel" value="' + esc(p.tel || "") + '" placeholder="WhatsApp" style="width:140px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' +
+          (porLicenca(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">Quantos e-mails <input data-pq="' + i + '" inputmode="numeric" value="' + (p.qtd || 1) + '" style="width:56px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"> × ' + reais(r.padrao) + "</label>" : "") +
           (porEmail(s) && p.fica ? '<label style="font-size:13px;color:var(--muted)">📧 <input data-pe="' + i + '" type="email" inputmode="email" value="' + esc(p.email || "") + '" placeholder="e-mail para o convite" style="width:220px;font:inherit;font-size:15px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></label>' : "") +
           "</div></li>";
       }).join("") + "</ul>" +
@@ -1900,6 +1926,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       r.s.vagas = r.n; r.s.custoMensal = r2(r.custo / 12);
       novo[id] = { custo: r.custo, membros: r.pessoas.filter(function (p) { return p.fica && p.nome; }).map(function (p) {
         var n = { id: novoId("m"), nome: p.nome, cobranca: p.cobranca, valor: p.valor, confirmado: !!p.confirmado, email: p.email || "", obs: p.novo ? "Novo em " + novoAno : "" };
+        if (porLicenca(r.s) && p.qtd > 0) n.emails = p.qtd;
         if (p.cobranca === "mensal") { n.meses = [false, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; } else n.recebido = 0;
         if (p.tel) dados.pessoas[p.nome] = { tel: p.tel };
         return n;
