@@ -1792,6 +1792,16 @@ dialog h3{margin:0 0 12px;font-size:20px}
     cv.getContext("2d").drawImage(fotoGrupo(renova[div.dataset.sid]), 0, 0);
   }
   function refazAviso(div, manterSeq) {
+    /* Mudou de "falta" para "✓ já avisado" (ou o contrário): redesenha a lista toda, para a assinatura
+       descer para ✓ Já avisados e o "⏳ Faltam avisar N" contar certo (antes ficava parado no lugar). */
+    var sid = div.dataset.sid, r0 = renova[sid];
+    /* O cartão pode já ter sido trocado por outro clique (vários avisos seguidos): pega o que está na tela */
+    if (!div.isConnected) { div = $("r-linhas").querySelector('.av[data-sid="' + CSS.escape(sid) + '"]'); if (!div) return null; }
+    if (div.classList.contains("feito") !== (avisoFeito(r0) && !abertoAv[sid])) {
+      var y = $("d-renova").scrollTop; passoAvisar(); $("d-renova").scrollTop = y;
+      if (avisoFeito(r0)) toast("✓ " + r0.s.nome + ": todos avisados");
+      return $("r-linhas").querySelector('.av[data-sid="' + CSS.escape(sid) + '"]') || div;
+    }
     var sq = manterSeq && div.querySelector(".seq") && !div.querySelector(".seq").hidden;
     var abertos = Array.prototype.map.call(div.querySelectorAll("details"), function (d) { return d.open; });
     var novo = document.createElement("div"); novo.innerHTML = cartaoAviso(div.dataset.sid); novo = novo.firstChild;
@@ -1912,7 +1922,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       z.href = linkZapA(p.tel || telDe(p.nome), msgPessoa(r, p));
       if (!p.avisado) { p.avisado = true; guardar(); }
       var seq = !!z.dataset.seqenv;
-      setTimeout(function () { var nd = refazAviso(div, seq); if (seq) mostraSeq(nd); }, 300);
+      setTimeout(function () { var nd = refazAviso(div, seq); if (seq && nd) mostraSeq(nd); }, 300);
       return;
     }
     if (e.target.closest("[data-zapgrupo]")) {
