@@ -115,6 +115,10 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .pessoa .cad-f label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:3px}
 .pessoa .cad-f input{font:inherit;font-size:16px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .pessoa .cad-f .mini{grid-column:1/-1}
+.pessoa .cad-f .cad-nota{grid-column:1/-1}
+.pessoa .cad-f textarea{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:60px;resize:vertical}
+.nota-p{margin:8px 0 0;padding:8px 12px;border-radius:10px;background:var(--warn);color:var(--warn-ink);font-size:14px;white-space:pre-wrap}
+.nota-p small{opacity:.8}
 .pessoa li{margin:2px 0}
 .pend{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}
 .pend .q{min-width:0}
@@ -367,7 +371,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
       <label class="campo">WhatsApp<small>Só números, com DDD</small><input id="m-tel" inputmode="tel" placeholder="31 9 9999-9999"></label>
       <label class="campo">E-mail de acesso<small>Ex.: o e-mail no Office</small><input id="m-email" type="email" autocomplete="off"></label>
     </div>
-    <label class="campo">Observação<textarea id="m-obs" maxlength="300"></textarea></label>
+    <label class="campo">Observação desta assinatura<textarea id="m-obs" maxlength="300"></textarea></label>
+    <label class="campo">🔒 Anotação sobre a pessoa<small>Só você vê. Nunca vai na mensagem. Ex.: atrasa o pagamento direto, cobro juros, não cobro juros.</small><textarea id="m-nota" maxlength="1000"></textarea></label>
     <p class="msg" id="m-msg"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="m-apagar">🗑️ Tirar da assinatura</button>
@@ -740,7 +745,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d;
   }
   /* ✏️ Editar cadastro (aba 👥 Pessoas): nome, WhatsApp e e-mail; grava nas assinaturas e no cadastro único de contatos */
-  async function salvarCadastro(antes, nome, tel, email, juntar) {
+  async function salvarCadastro(antes, nome, tel, email, juntar, nota) {
     nome = nome.replace(/\s+/g, " ").trim(); tel = tel.replace(/\D/g, ""); email = email.trim().toLowerCase();
     if (!nome) { toast("Escreva o nome"); return; }
     if (tel && (tel.length < 10 || tel.length > 13)) { toast("WhatsApp incompleto: use DDD + número"); return; }
@@ -752,8 +757,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
       (dados.anos[a][sid].membros || []).forEach(function (m) { if (chaveNome(m.nome) === ka) { achou = true; m.nome = nome; if (email && sv && porEmail(sv) && a >= ano) m.email = email; } });
     }); });
     Object.keys(dados.rascunhos || {}).forEach(function (a) { var sv = dados.rascunhos[a].servs || {}; Object.keys(sv).forEach(function (sid) { (sv[sid].pessoas || []).forEach(function (p) { if (chaveNome(p.nome) === ka) { achou = true; p.nome = nome; p.tel = tel; var s2 = servico(sid); if (email && s2 && porEmail(s2)) p.email = email; } }); }); });
-    Object.keys(dados.pessoas).forEach(function (k) { if (chaveNome(k) === ka) { achou = true; delete dados.pessoas[k]; } });
-    if (tel && achou) dados.pessoas[nome] = { tel: tel };
+    /* Anotação: a que foi escrita; trocando/juntando pessoas, junta as anotações dos dois */
+    var notaAntes = notaDe(antes), notaOutro = ka !== kn ? notaDe(nome) : "";
+    if (nota === undefined) nota = [notaAntes, notaOutro].filter(Boolean).join("\n");
+    nota = String(nota || "").trim().slice(0, 1000);
+    Object.keys(dados.pessoas).forEach(function (k) { var ck = chaveNome(k); if (ck === ka) { achou = true; delete dados.pessoas[k]; } else if (ka !== kn && ck === kn) delete dados.pessoas[k]; });
+    if ((tel && achou) || nota) porPessoa(nome, achou ? tel : "", nota);
     contatosG = contatosG.filter(function (c) { return chaveNome(c.nome) !== ka && chaveNome(c.nome) !== kn; }).concat([{ nome: nome, tel: tel, email: email }]);
     try { localStorage.removeItem(CHAVE_LOCAL); } catch (e) {}
     await salvar("✓ Cadastro de " + nome + " salvo", { contato: { antes: antes, nome: nome, tel: tel, email: email } });
@@ -766,12 +775,29 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return c ? c.tel : "";
   }
 
+  /* 🔒 Anotação de cada pessoa (dados.pessoas[nome].nota): só o Farley vê aqui na página.
+     Nunca entra em mensagem, no link pessoal nem no cadastro único de contatos. */
+  function chavePessoa(nome) { return dados.pessoas[nome] ? nome : Object.keys(dados.pessoas).find(function (k) { return chaveNome(k) === chaveNome(nome); }); }
+  function notaDe(nome) { var k = chavePessoa(nome), p = k && dados.pessoas[k]; return p && p.nota || ""; }
+  /* Grava telefone e/ou anotação da pessoa (o que vier undefined fica como estava) */
+  function porPessoa(nome, tel, nota) {
+    var k = chavePessoa(nome), at = (k && dados.pessoas[k]) || {};
+    if (k) delete dados.pessoas[k];
+    var n = {}, t = tel === undefined ? at.tel : tel, o = nota === undefined ? at.nota : nota;
+    if (t) n.tel = t; if (o) n.nota = o;
+    if (n.tel || n.nota) dados.pessoas[nome] = n;
+  }
+  function notaHtml(nome) {
+    var o = notaDe(nome);
+    return o ? '<div class="nota-p">🔒 ' + esc(o) + ' <small>(só você vê)</small></div>' : "";
+  }
   function cadHtml(nome, tel, em) {
     return '<div class="cad">' + (tel ? '📱 <a href="' + esc(linkZapA(tel, "")) + '" target="whats-ass" rel="noopener">' + esc(fmtTel(tel)) + "</a>" : '<b class="ruim">📱 sem WhatsApp</b>') +
-        (em ? " · 📧 " + esc(em) : "") + ' <button type="button" class="btn peq" data-cad="1">✏️ ' + (tel ? "Editar cadastro" : "Pôr WhatsApp") + "</button></div>" +
+        (em ? " · 📧 " + esc(em) : "") + ' <button type="button" class="btn peq" data-cad="1">✏️ ' + (tel ? "Editar cadastro" : "Pôr WhatsApp") + "</button></div>" + notaHtml(nome) +
       '<form class="cad-f" hidden><label>Nome<input name="nome" maxlength="60" value="' + esc(nome) + '"></label>' +
         '<label>WhatsApp<input name="tel" inputmode="tel" placeholder="31 9 9999-9999" value="' + esc(tel ? fmtTel(tel) : "") + '"></label>' +
         '<label>E-mail<input name="email" type="email" inputmode="email" placeholder="opcional" value="' + esc(em || "") + '"></label>' +
+        '<label class="cad-nota">🔒 Anotação (só você vê, nunca vai na mensagem)<textarea name="nota" maxlength="1000" placeholder="Ex.: atrasa o pagamento direto · cobro juros · não cobro juros">' + esc(notaDe(nome)) + "</textarea></label>" +
         '<div class="mini"><button type="submit" class="btn prim">✓ Salvar cadastro</button> <button type="button" class="btn peq" data-cadfim="1">Cancelar</button></div></form>';
   }
   /* Busca da aba 👥 Pessoas: filtra quem está nas assinaturas e sugere contatos dos eventos (só ao digitar) */
@@ -794,7 +820,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   }
   function filtrarPessoas(v) {
     var q = semAcento(v).trim();
-    document.querySelectorAll(".pessoa.assin").forEach(function (el) { el.hidden = !!q && !bateBusca(q, el.dataset.pnome, el.dataset.tel, el.dataset.email); });
+    document.querySelectorAll(".pessoa.assin").forEach(function (el) { el.hidden = !!q && !bateBusca(q, el.dataset.pnome, el.dataset.tel, (el.dataset.email || "") + " " + (el.dataset.nota || "")); });
     var sg = $("sug-ct"); if (sg) sg.innerHTML = q.length >= 2 ? sugestoesContatos(q) : "";
   }
   /* 🔄 Trocar pessoa: escolhe um contato que já existe e junta os dois (assinaturas e link ficam) */
@@ -820,7 +846,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         return "<li>" + esc((x.s.icone || "") + " " + x.s.nome) + " — " + reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano") + " " + st + "</li>";
       }).join("");
       var tel = telDe(p.nome), em = emailDe(p.nome);
-      return '<div class="pessoa assin" data-pnome="' + esc(p.nome) + '" data-tel="' + esc(tel) + '" data-email="' + esc(em) + '"><div class="topo-p"><h3>' + esc(p.nome) + "</h3><span>" +
+      return '<div class="pessoa assin" data-pnome="' + esc(p.nome) + '" data-tel="' + esc(tel) + '" data-email="' + esc(em) + '" data-nota="' + esc(notaDe(p.nome)) + '"><div class="topo-p"><h3>' + esc(p.nome) + "</h3><span>" +
         (falta > 0 ? '<span class="tag t-bad">falta ' + reais(falta) + "</span>" : '<span class="tag t-ok">em dia ✓</span>') + "</span></div>" +
         cadHtml(p.nome, tel, em) +
         '<div class="troca" hidden><b>🔄 Trocar ' + esc(p.nome) + ' por quem?</b> <small class="dica">As assinaturas, valores e o link pessoal passam para o contato escolhido, e os dois cadastros viram um só.</small>' +
@@ -845,7 +871,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     });
     function linha(x, tipo) {
       var q = esc(x.m.nome) + "<small>" + esc((x.s.icone || "") + " " + x.s.nome) + " · " +
-        (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>";
+        (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(x.m.valor) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>" + notaHtml(x.m.nome);
       var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="chip" data-pago="' + x.s.id + "|" + x.m.id + '">💰 Marcar pago</button>'
         : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button> <button type="button" class="chip" data-desist="' + x.s.id + "|" + x.m.id + '">❌ Desistiu</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
       return '<div class="pend"><div class="q">' + q + '</div><div class="mini" style="margin:0">' + b + ' <button type="button" class="btn peq" data-cobrar="' + esc(x.m.nome) + '">📲 Cobrar</button></div></div>';
@@ -1138,7 +1164,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   document.addEventListener("submit", function (e) {
     var f = e.target.closest(".cad-f"); if (!f) return;
     e.preventDefault();
-    salvarCadastro(f.closest(".pessoa").dataset.pnome, f.elements.nome.value, f.elements.tel.value, f.elements.email.value);
+    salvarCadastro(f.closest(".pessoa").dataset.pnome, f.elements.nome.value, f.elements.tel.value, f.elements.email.value, false, f.elements.nota.value);
   });
   document.addEventListener("input", function (e) {
     if (e.target.id === "busca-p") { filtrarPessoas(e.target.value); return; }
@@ -1217,11 +1243,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
     $("m-tel").value = m ? telDe(m.nome) : "";
     $("m-email").value = m ? m.email || "" : "";
     $("m-obs").value = m ? m.obs || "" : "";
+    $("m-nota").value = m ? notaDe(m.nome) : "";
     $("m-apagar").hidden = !m; $("m-msg").textContent = "";
     trocaCob();
     $("d-membro").showModal();
   }
-  $("m-nome").onchange = function () { if (!$("m-tel").value) $("m-tel").value = telDe(this.value); if (!$("m-email").value) $("m-email").value = emailDe(this.value); };
+  $("m-nome").onchange = function () { if (!$("m-tel").value) $("m-tel").value = telDe(this.value); if (!$("m-email").value) $("m-email").value = emailDe(this.value); if (!$("m-nota").value) $("m-nota").value = notaDe(this.value); };
   $("f-membro").onsubmit = async function (e) {
     e.preventDefault();
     var nome = $("m-nome").value.trim(); if (!nome) { $("m-msg").textContent = "Escreva o nome."; return; }
@@ -1231,7 +1258,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (m.cobranca === "mensal") { m.meses = m.meses || [false, false, false, false, false, false, false, false, false, false, false, false]; m.recebido = 0; }
     else { var antes = m.recebido || 0; m.recebido = Math.min(numero($("m-rec").value), m.valor || numero($("m-rec").value)); delete m.meses; if (m.recebido !== antes) m.pagoEm = m.recebido ? Date.now() : 0; }
     var tel = $("m-tel").value.replace(/\D/g, "");
-    if (tel) dados.pessoas[nome] = { tel: tel }; else delete dados.pessoas[nome];
+    porPessoa(nome, tel, $("m-nota").value.trim().slice(0, 1000));
     if (novo) doAno()[edM.s.id].membros.push(m);
     $("d-membro").close();
     await salvar(novo ? "✓ " + nome + " entrou em " + edM.s.nome : "✓ Salvo");
@@ -2107,7 +2134,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         var n = { id: novoId("m"), nome: p.nome, cobranca: p.cobranca, valor: p.valor, confirmado: !!p.confirmado, email: p.email || "", obs: p.novo ? "Novo em " + novoAno : "" };
         if (porLicenca(r.s) && p.qtd > 0) n.emails = p.qtd;
         if (p.cobranca === "mensal") { n.meses = [false, false, false, false, false, false, false, false, false, false, false, false]; n.recebido = 0; } else n.recebido = 0;
-        if (p.tel) dados.pessoas[p.nome] = { tel: p.tel };
+        if (p.tel) porPessoa(p.nome, p.tel);
         return n;
       }) };
     });
@@ -2149,7 +2176,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var tel = telDe(p.nome);
     $("c-titulo").textContent = "📲 Cobrar " + p.nome;
     $("cob-texto").value = t;
-    $("c-dica").textContent = tel ? "Vai abrir a conversa com " + tel + "." : "Sem WhatsApp anotado: o WhatsApp abre para você escolher a pessoa. (Para anotar, clique em ✏️ na pessoa.)";
+    /* a anotação aparece só aqui na tela, como lembrete: não entra no texto da mensagem */
+    $("c-dica").innerHTML = notaHtml(p.nome) + esc(tel ? "Vai abrir a conversa com " + tel + "." : "Sem WhatsApp anotado: o WhatsApp abre para você escolher a pessoa. (Para anotar, clique em ✏️ na pessoa.)");
     $("c-whats").onclick = function () {
       var txt = encodeURIComponent($("cob-texto").value), cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       var n = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
