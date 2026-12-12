@@ -469,11 +469,11 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   <form id="f-est" method="dialog">
     <h3 id="fest-tit">➕ Nova peça / produto</h3>
     <label class="campo">Nome <input id="fest-nome" maxlength="100" required placeholder="ex.: SSD 480 GB Kingston" autocomplete="off"></label>
-    <div class="duas">
-      <label class="campo">Categoria <input id="fest-cat" maxlength="40" list="dl-cats" placeholder="ex.: Armazenamento"></label>
-      <label class="campo">Onde fica guardado <small>Opcional.</small><input id="fest-local" maxlength="60" placeholder="ex.: Gaveta 2"></label>
-    </div>
-    <datalist id="dl-cats"><option value="Armazenamento"><option value="Memória"><option value="Fonte"><option value="Cabos"><option value="Rede"><option value="Periféricos"><option value="Câmeras"><option value="Ferramentas / insumos"></datalist>
+    <label class="campo">Categoria <small>Toque numa categoria ou escreva uma nova (ela passa a aparecer nos botões).</small>
+      <input id="fest-cat" maxlength="40" placeholder="ex.: Armazenamento ou uma categoria nova" autocomplete="off">
+      <span class="chips" id="fest-cats"></span>
+    </label>
+    <label class="campo">Onde fica guardado <small>Opcional.</small><input id="fest-local" maxlength="60" placeholder="ex.: Gaveta 2"></label>
     <div class="duas">
       <label class="campo">Quantidade <input id="fest-qtd" type="number" inputmode="numeric" value="0"></label>
       <label class="campo" data-so-admin>Avisar quando tiver <small>Mínimo.</small><input id="fest-min" type="number" inputmode="numeric" min="0" value="1"></label>
@@ -1178,16 +1178,33 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 
 
   /* ================= 📦 ESTOQUE ================= */
+  var CATS_EST = ["Armazenamento", "Memória", "Fonte", "Cabos", "Rede", "Periféricos", "Câmeras", "Ferramentas / insumos"];
+  function categorias() {
+    var vistos = {}, r = [];
+    CATS_EST.concat(D.estoque.map(function (e) { return e.cat; })).forEach(function (c) { c = String(c || "").trim(); var k = semAcento(c); if (c && !vistos[k]) { vistos[k] = 1; r.push(c); } });
+    return r;
+  }
+  function chipsCat() {
+    var v = semAcento($("fest-cat").value.trim());
+    $("fest-cats").innerHTML = categorias().map(function (c) { return '<button type="button" aria-pressed="' + (semAcento(c) === v) + '">' + esc(c) + "</button>"; }).join("") +
+      (v && !categorias().some(function (c) { return semAcento(c) === v; }) ? '<span class="tag t-ok">➕ Categoria nova: ' + esc($("fest-cat").value.trim()) + "</span>" : "");
+  }
+  $("fest-cats").onclick = function (e) { var b = e.target.closest("button"); if (b) { $("fest-cat").value = b.textContent; chipsCat(); } };
+  $("fest-cat").oninput = chipsCat;
   var filtroEst = "todos", movItem = null, movTipo = "entrada", editEst = null;
   function baixo(e) { return (e.min || 0) > 0 && (e.qtd || 0) <= e.min; }
   function desenharEstoque() {
     var nb = D.estoque.filter(baixo).length;
-    $("filtros-est").innerHTML = [["todos", "Todos (" + D.estoque.length + ")"], ["baixo", "⚠️ Acabando (" + nb + ")"]].map(function (f) {
-      return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (filtroEst === f[0]) + '">' + f[1] + "</button>";
+    var cats = categorias().filter(function (c) { return D.estoque.some(function (e) { return semAcento(e.cat) === semAcento(c); }); });
+    $("filtros-est").innerHTML = [["todos", "Todos (" + D.estoque.length + ")"], ["baixo", "⚠️ Acabando (" + nb + ")"]].concat(cats.map(function (c) {
+      return ["cat:" + c, esc(c) + " (" + D.estoque.filter(function (e) { return semAcento(e.cat) === semAcento(c); }).length + ")"];
+    })).map(function (f) {
+      return '<button type="button" data-f="' + esc(f[0]) + '" aria-pressed="' + (filtroEst === f[0]) + '">' + f[1] + "</button>";
     }).join("");
     var q = semAcento($("busca-est").value.trim());
     var l = D.estoque.filter(function (e) {
       if (filtroEst === "baixo" && !baixo(e)) return false;
+      if (filtroEst.indexOf("cat:") === 0 && semAcento(e.cat) !== semAcento(filtroEst.slice(4))) return false;
       return !q || semAcento([e.nome, e.cat, e.local, e.obs].join(" ")).indexOf(q) >= 0;
     }).sort(function (a, b) { return (baixo(b) ? 1 : 0) - (baixo(a) ? 1 : 0) || semAcento(a.nome).localeCompare(semAcento(b.nome)); });
     if (!D.estoque.length) { $("lista-est").innerHTML = '<div class="vazio">Nenhuma peça cadastrada ainda. Clique em <b>➕ Nova peça / produto</b>.</div>'; return; }
@@ -1216,6 +1233,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     editEst = e ? e.id : null;
     $("fest-tit").textContent = e ? "✏️ Editar peça / produto" : "➕ Nova peça / produto";
     $("fest-nome").value = e ? e.nome : ""; $("fest-cat").value = e ? e.cat || "" : ""; $("fest-local").value = e ? e.local || "" : "";
+    chipsCat();
     $("fest-qtd").value = e ? e.qtd || 0 : 0; $("fest-min").value = e ? e.min || 0 : 1;
     $("fest-custo").value = e ? moeda(e.custo) : ""; $("fest-preco").value = e ? moeda(e.preco) : ""; $("fest-obs").value = e ? e.obs || "" : "";
     $("fest-apagar").hidden = !(e && admin()); $("fest-apagar").removeAttribute("data-certeza"); $("fest-apagar").textContent = "🗑 Apagar";
