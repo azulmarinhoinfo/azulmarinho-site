@@ -98,13 +98,18 @@ async function tarefasEntre(env, de, ate) {
     return lista;
 }
 
+/* Tarefa atribuída a um operador(a) (campo "resp", ou quem criou): o aviso diz de quem é. "nayane" -> "👤 Nayane" */
+function quemFaz(t) {
+    var r = typeof t.resp === "string" ? t.resp : t.por || "";
+    return r ? " 👤 " + r.charAt(0).toUpperCase() + r.slice(1) : "";
+}
 function aviso(g) {
     var um = g.itens.length === 1, t0 = g.itens[0];
     return {
-        title: "⏰ " + g.ini + " — " + (um ? t0.t : g.itens.length + " tarefas agora"),
+        title: "⏰ " + g.ini + " — " + (um ? t0.t + quemFaz(t0) : g.itens.length + " tarefas agora"),
         message: (g.ev.titulo || g.ev.id) + "\n" + diaSemana(g.dia) + " " + diaCurto(g.dia) + " · " + quando(g.dia, g.ev.data) + "\n" +
             (um ? (t0.fim ? "Das " + t0.ini + " às " + t0.fim : "Começa às " + t0.ini)
-                : g.itens.map(function (t) { return "• " + t.t + (t.fim ? " (até " + t.fim + ")" : ""); }).join("\n")),
+                : g.itens.map(function (t) { return "• " + t.t + quemFaz(t) + (t.fim ? " (até " + t.fim + ")" : ""); }).join("\n")),
         tags: ["bell"],
         priority: 4,
         click: PAINEL + "?aba=tarefas#" + encodeURIComponent(g.ev.id)
