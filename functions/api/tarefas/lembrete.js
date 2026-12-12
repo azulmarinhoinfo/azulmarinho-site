@@ -104,6 +104,7 @@ async function tarefasEntre(env, de, ate) {
 /* Tarefa atribuída a um operador(a) (campo "resp", ou quem criou): o aviso diz de quem é. "nayane" -> "👤 Nayane" */
 function quemFaz(t) {
     var r = typeof t.resp === "string" ? t.resp : t.por || "";
+    if (r === "ambos") return " 👥 Os dois";
     return r ? " 👤 " + r.charAt(0).toUpperCase() + r.slice(1) : "";
 }
 function aviso(g) {
@@ -121,7 +122,7 @@ function aviso(g) {
 
 /* O ntfy.sh limita por IP, e o IP de saída do Cloudflare é dividido com muita
    gente: às vezes volta 429. Cada nova tentativa costuma sair por outro IP. */
-async function enviar(env, msg) {
+export async function enviar(env, msg) {
     var res;
     for (var i = 0; i < 3; i++) {
         if (i) await new Promise(function (ok) { setTimeout(ok, 1500 * i); });

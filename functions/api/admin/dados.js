@@ -18,8 +18,8 @@
      tarefasPadrao  cronograma padrão guardado pelo organizador: [ grupo, nome, dias da festa, início, fim, (a quem está atribuída) ];
      tarefasPadraoSabado  o mesmo, para festas no sábado (sem ele, o painel monta um a partir do padrão do domingo);
                  sem ele, o painel usa o padrão que vem no admin/index.html
-     fornecedores  fornecedores de cada evento: { "id-do-evento": [ { tipo, nome, whats, obs, valor, pago } ] }
-     agendaFornecedores  agenda fixa de fornecedores, que não some quando um evento é excluído: [ { tipo, nome, whats } ]
+     fornecedores  fornecedores de cada evento: { "id-do-evento": [ { tipo, nome, whats, end (endereço), obs, valor, pago, pg (forma de pagamento) } ] }
+     agendaFornecedores  agenda fixa de fornecedores, que não some quando um evento é excluído: [ { tipo, nome, whats, end } ]
      ajustes     ajustes do organizador que valem para os próximos eventos:
                  { obs: { "nome-da-tarefa": "observação" }, sucos: [ sabores de suco ], fatores: { item: multiplicador das contas de Compras } }
      contatos    cadastro único de contatos { nome, tel } dos convidados e das assinaturas (lib/contatos.js);
@@ -36,6 +36,7 @@
 
 import { conferirAcesso, lerUsuarios, nomeAdmin, json } from "../../../lib/acesso.js";
 import { mesclarOperador } from "../../../lib/operador.js";
+import { enviar as enviarAviso } from "../tarefas/lembrete.js";
 import { atualizarContatos, dosConvidados, tudoQueExiste, paraPagina, lerContatos } from "../../../lib/contatos.js";
 
 var ID_OK = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -212,6 +213,28 @@ export async function onRequestPut(context) {
         await p.kv.put("versao", vo);
         await atualizarContatos(p.kv, dosConvidados(m.convidados), function () { return tudoQueExiste(p.kv); });
         return json({ ok: true, versao: vo, recarregar: true });
+    }
+
+    /* 🔔 Evento novo (12/dez): aviso no celular pelo mesmo ntfy das tarefas. Conta só eventos com título:
+       o evento novo nasce sem título (não avisa ainda) e avisa quando ganha um; mudar o título troca o id,
+       mas o número de eventos com título não cresce, então não avisa de novo. */
+    if (mudou.eventos && Array.isArray(mudou.eventos) && Array.isArray(antes.eventos)) {
+        var comTitulo = function (e) { return e && String(e.titulo || "").trim(); };
+        var antesIds = {}, qtdAntes = antes.eventos.filter(comTitulo).length;
+        antes.eventos.forEach(function (e) { if (comTitulo(e)) antesIds[e.id] = true; });
+        var agora = mudou.eventos.filter(comTitulo), novos = agora.filter(function (e) { return !antesIds[e.id]; });
+        var cresceu = agora.length - qtdAntes;
+        if (cresceu > 0 && novos.length) {
+            novos.slice(0, cresceu).forEach(function (e) {
+                var p2 = String(e.data || "").split("-");
+                var aviso = Promise.resolve().then(function () {
+                    return enviarAviso(context.env, { title: "🎉 Evento novo criado: " + e.titulo,
+                        message: (p2.length === 3 ? p2[2] + "/" + p2[1] + "/" + p2[0] : "") + (e.hora ? " · " + e.hora : "") + (e.local ? " · " + e.local : "") + "\nToque para abrir o painel.",
+                        tags: ["tada"], priority: 4, click: "https://azulmarinhoinfo.com.br/admin/#" + encodeURIComponent(e.id) });
+                }).catch(function () {});
+                if (context.waitUntil) context.waitUntil(aviso);
+            });
+        }
     }
 
     var versao = Date.now().toString(36);
