@@ -1583,6 +1583,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
         aplicarFatores();
         incluirSelecionarConvidados();
         incluirNotificacaoNoPadrao();
+        var fotosMudou = renomearTarefaFotos();
         atualizarPadraoAudios();
         separarTarefasDoGrupo();
         estado.versao = d.versao || "";
@@ -1621,7 +1622,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
         carregarAvisoCel();
         if (pedido === "acessos" && !ehOperador()) abrirAcessos();
         if (novas) { if (!ehOperador()) marcarSujo(); mostrarBarra(novas + (novas === 1 ? " convidado respondeu" : " convidados responderam") + " pelo link do convite (já marcado na lista).", false); }
-        if (cxMudou) marcarSujo();
+        if (cxMudou || (fotosMudou && !ehOperador())) marcarSujo();
         if (primeiraVez) {
             marcarSujo();
             mostrarBarra("Primeira vez: carreguei os " + estado.eventos.length + " eventos do site e já guardei no painel.", false);
@@ -2726,7 +2727,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
         ["Encomendas", "Pagar topo do bolo", -3, "19:10", "19:20"],
         ["Encomendas", "Buscar topo do bolo", -3, "19:20", "19:30"],
         ["Planejamento", "Quem olha as crianças na piscina", -3, "19:30", "20:00"],
-        ["Planejamento", "Combinar fotos e envio para o álbum", -3, "20:00", "20:30"],
+        ["Planejamento", "Definir quem tira as fotos e onde enviar", -3, "20:00", "20:30"],
         ["Casa", "Ligar congelador", -2, "07:00", "07:15"],
         ["Casa", "Separar os litros e encher de água", -2, "07:15", "07:30"],
         ["Limpeza", "Limpar laboratório", -2, "18:30", "20:00"],
@@ -3073,6 +3074,25 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
         });
     }
 
+    /* 12/dez: "Combinar fotos e envio para o álbum" passou a se chamar "Definir quem tira as fotos e onde enviar"
+       (nos dois padrões e nos eventos que ainda não aconteceram; o botão dos álbuns continua, pela palavra "foto"). */
+    function renomearTarefaFotos() {
+        var velho = /^combinar fotos e envio para o album$/, novo = "Definir quem tira as fotos e onde enviar", d = new Date(), mudou = false,
+            hoje = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (Array.isArray(pd)) pd.forEach(function (x) { if (Array.isArray(x) && velho.test(chaveNome(x[1]))) { x[1] = novo; mudou = true; } });
+        });
+        (estado.eventos || []).forEach(function (ev) {
+            if (!ev.data || ev.data < hoje) return;
+            var c = estado.tarefas[ev.id];
+            if (!c || !Array.isArray(c.itens)) return;
+            c.itens.forEach(function (t) {
+                if (t.p && velho.test(chaveNome(t.p))) { t.p = novo; mudou = true; }
+                if (velho.test(chaveNome(t.t))) { t.t = novo; mudou = true; }
+            });
+        });
+        return mudou;
+    }
     /* Uma tarefa do evento no padrão: cada tarefa lembra de qual tarefa do padrão nasceu (t.p, o nome dela no padrão),
        mesmo que o nome, o dia ou o horário tenham mudado neste evento. */
     function indicePadrao(ev, t) {
