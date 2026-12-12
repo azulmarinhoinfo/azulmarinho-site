@@ -1,7 +1,7 @@
 /* =========================================================
    AZUL MARINHO — topo, menu, rodapé e WhatsApp, iguais em todas as páginas.
    Cada página só coloca <div id="topo"></div> e <div id="rodape"></div>
-   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|manutencao|assinaturas">.
+   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|manutencao|assinaturas|atendimentos">.
 
    A página da Informática é divulgada para clientes, então ela é "fechada":
    sem links para o Início nem para Eventos, só para a Sports.
@@ -107,6 +107,10 @@ window.ICONES = {
                 var li = document.createElement("li");
                 li.innerHTML = '<a href="/manutencao/" class="menu-manut" title="Manutenção da casa" aria-label="Manutenção da casa"' + ativo("manutencao") + '>🔧<span> Manutenção</span></a>';
                 be.parentNode.parentNode.insertBefore(li, be.parentNode);
+                /* ...e os Atendimentos da Informática (chamados, clientes, agenda) */
+                var lt = document.createElement("li");
+                lt.innerHTML = '<a href="/atendimentos/" class="menu-manut" title="Atendimentos da Informática" aria-label="Atendimentos da Informática"' + ativo("atendimentos") + '>💻<span> Atendimentos</span></a>';
+                be.parentNode.parentNode.insertBefore(lt, li);
                 /* Só o administrador vê Minhas assinaturas */
                 if (d.papel !== "operador") {
                     var la = document.createElement("li");
