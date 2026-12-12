@@ -2,7 +2,7 @@
    /api/atendimentos — sistema de atendimentos da Informática (página /atendimentos/)
    Precisa do login do site (🔑 Entrar). Admin (Farley) faz tudo; operador(a) só adiciona.
 
-     GET   { clientes, chamados, agenda, eventos, contatos, papel, eu, ics }
+     GET   { clientes, chamados, agenda, eventos, contatos, papel, eu, ics }  (ics: código do link do calendário, admin e operador)
      POST  { acao, ... }
        Clientes:   "novoCliente" {cliente}   "editarCliente" {cliente}   "apagarCliente" {id} (só admin, sem chamados)
        Chamados:   "novoChamado" {chamado, cliente?}  (cliente = cadastro novo na mesma hora)
@@ -10,7 +10,7 @@
                    "etapa" {id, status}       (todos; só o admin reabre um entregue/cancelado)
                    "nota" {id, t}             (todos: anotação com quem e quando)
                    "apagarChamado" {id}       (só admin)
-       Agenda:     "novoAgenda" {item}   "editarAgenda" {item} (admin: todos; operador: só os dele)
+       Agenda:     "novoAgenda" {item}   "editarAgenda" {item} (admin e operador: todos — a Nayane ajuda a organizar a agenda)
                    "feitoAgenda" {id, feito} (todos)   "apagarAgenda" {id} (só admin)
        Calendário: "icsNovo"  troca o código do link do calendário (só admin)
    Nome, telefone e e-mail dos clientes também vão para o cadastro único "contatos" (lib/contatos.js).
@@ -51,12 +51,12 @@ export async function onRequest(context) {
 
     async function resposta(extra) {
         var cts = (await lerContatos(env.DADOS)) || [];
-        if (ehAdmin && !config.ics) { config.ics = novoCodigo(); await gravar(env, CH_CONFIG, config); }
+        if (!config.ics) { config.ics = novoCodigo(); await gravar(env, CH_CONFIG, config); }
         return json(Object.assign({
             ok: true, clientes: clientes, chamados: chamados, agenda: agenda,
             eventos: await tarefasDosEventos(env, hojeBrasilia()),
             contatos: paraPagina(cts), papel: papel, eu: eu,
-            ics: ehAdmin ? config.ics : ""
+            ics: config.ics || ""
         }, extra || {}));
     }
     if (request.method === "GET") return resposta();
@@ -185,7 +185,7 @@ export async function onRequest(context) {
         } else if (acao === "feitoAgenda") {
             a.feito = !!corpo.feito; a.feitoEm = a.feito ? agora : 0; a.quem = a.feito ? autor : "";
         } else {
-            if (!meu(a)) return json(SO_DELE, 403);
+            /* A agenda é de todos: o operador(a) também ajuda a organizar os horários do Farley */
             var ea = limparAgenda(corpo.item);
             if (!ea.dia || !ea.ini) return json({ erro: "Escolha o dia e a hora do atendimento." }, 400);
             if (!ea.titulo && !ea.clienteId) return json({ erro: "Escreva o que vai ser feito ou escolha o cliente." }, 400);

@@ -398,7 +398,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 <dialog id="dlg-ics">
   <div class="in">
     <h3>📆 Agenda no Google Agenda ou no iPhone</h3>
-    <p class="dica">Coloque uma vez e os atendimentos aparecem sozinhos no calendário do celular (atualiza a cada hora mais ou menos). Este link é só seu: não mande para ninguém.</p>
+    <p class="dica">Coloque uma vez e os atendimentos aparecem sozinhos no calendário do celular (atualiza a cada hora mais ou menos). Este link é só do Farley e da equipe: não mande para clientes.</p>
     <div class="acoes" style="justify-content:flex-start;margin-bottom:12px">
       <a class="btn prim" id="ics-google" target="_blank" rel="noopener">📅 Google Agenda</a>
       <a class="btn prim" id="ics-apple">🍎 iPhone / Mac</a>
@@ -504,7 +504,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     $("aba-n-clientes").textContent = D.clientes.length + (D.clientes.length === 1 ? " cliente" : " clientes");
     var prox = D.agenda.filter(function (a) { return a.dia >= h && !a.feito; }).length;
     $("aba-n-agenda").textContent = prox + (prox === 1 ? " marcado" : " marcados");
-    $("b-ics").hidden = !admin();
+    $("b-ics").hidden = !D.ics; $("ics-trocar").hidden = !admin();
     $("dl-contatos").innerHTML = D.contatos.map(function (c) { return '<option value="' + esc(c.nome) + '">' + esc(c.tel || "") + "</option>"; }).join("");
     trocarAba(aba);
     desenharChamados(); desenharClientes(); desenharAgenda();
@@ -877,7 +877,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
       (c && c.tel ? '<a class="btn zap peq" target="_blank" rel="noopener" href="' + esc(linkZap(c.tel, "Olá, " + primeiroNome(c.nome) + "! Aqui é da " + LOJA + ". Confirmando o atendimento de " + semana(a.dia) + ", " + diaCurto(a.dia) + ", às " + a.ini + (end ? ", em " + end : "") + ". Pode ser?")) + '">📲 Confirmar</a>' : "") +
       (ch ? '<span class="tag t-urg">⚠️ Mesmo horário de outra coisa</span>' : "") + "</div>" +
       '<p class="quem">' + historico(a) + (a.feito && a.quem ? " · ✅ Feito por " + esc(a.quem) + " em " + dataBR(a.feitoEm) : "") + "</p></div>" +
-      (meu(a) ? '<button class="ed" type="button" data-ed-ag="' + esc(a.id) + '" aria-label="Editar" title="Editar">✏️</button>' : '<span class="ed" title="Só quem marcou (ou o Farley) muda" style="opacity:.55;font-size:15px">🔒</span>') + "</div>";
+      ('<button class="ed" type="button" data-ed-ag="' + esc(a.id) + '" aria-label="Editar" title="Editar">✏️</button>') + "</div>";
   }
   function linhaEv(t) {
     return '<div class="ag evento"><div class="hora">' + esc(t.ini || "—") + (t.fim ? "<small>até " + esc(t.fim) + "</small>" : "") + '</div><div class="txt"><b>🎉 ' + esc(t.t) + '</b><div class="sub">' + esc(t.ev) + ' · <a href="/admin/?aba=tarefas">abrir nas Tarefas</a></div></div></div>';
