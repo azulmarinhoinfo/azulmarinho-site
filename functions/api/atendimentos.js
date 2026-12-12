@@ -13,6 +13,12 @@
        Agenda:     "novoAgenda" {item}   "editarAgenda" {item} (admin e operador: todos — a Nayane ajuda a organizar a agenda)
                    "feitoAgenda" {id, feito} (todos)   "apagarAgenda" {id} (só admin)
        Calendário: "icsNovo"  troca o código do link do calendário (só admin)
+       Estoque:    "novoEstoque" {item}  "editarEstoque"/"apagarEstoque" (só admin)
+                   "movEstoque" {id, tipo:"entrada"|"saida", qtd, obs, custo?, noCaixa?} (todos; custo/caixa só admin)
+                   Peças do estoque nos chamados (itens com estId) saem e voltam sozinhas.
+       Caixa:      "receber" {id(chamado), valor, forma, data} (todos: 💵 Recebi do cliente)
+                   "novoLanc"/"editarLanc"/"apagarLanc" {lanc}, "saldoInicial" {valor} (só admin)
+       O operador recebe o estoque sem custo e não recebe o caixa (só quanto cada chamado já recebeu).
    Nome, telefone e e-mail dos clientes também vão para o cadastro único "contatos" (lib/contatos.js).
    Toda resposta devolve o estado inteiro, igual ao GET.
    ========================================================= */
@@ -20,7 +26,8 @@
 import { conferirAcesso, json } from "../../lib/acesso.js";
 import {
     CH_CLIENTES, CH_CHAMADOS, CH_CONTADOR, CH_AGENDA, CH_CONFIG, ID_OK, ETAPAS,
-    novoId, ler, gravar, limparCliente, limparChamado, limparAgenda, tarefasDosEventos, hojeBrasilia
+    novoId, ler, gravar, limparCliente, limparChamado, limparAgenda, tarefasDosEventos, hojeBrasilia,
+    CH_ESTOQUE, CH_MOVS, CH_CAIXA, limparEstoque, limparLanc, baixarEstoque, totalChamado
 } from "../../lib/atendimentos.js";
 import { atualizarContatos, tudoQueExiste, paraPagina, lerContatos } from "../../lib/contatos.js";
 
@@ -48,12 +55,25 @@ export async function onRequest(context) {
     var chamados = await ler(env, CH_CHAMADOS, []);
     var agenda = await ler(env, CH_AGENDA, []);
     var config = await ler(env, CH_CONFIG, {});
+    var estoque = await ler(env, CH_ESTOQUE, []);
+    var movs = await ler(env, CH_MOVS, []);
+    var caixa = await ler(env, CH_CAIXA, { saldoInicial: 0, lancs: [] });
+    if (!Array.isArray(caixa.lancs)) caixa.lancs = [];
 
     async function resposta(extra) {
         var cts = (await lerContatos(env.DADOS)) || [];
         if (!config.ics) { config.ics = novoCodigo(); await gravar(env, CH_CONFIG, config); }
+        /* Quanto cada chamado já recebeu (todos veem); o caixa e o custo das peças, só o admin */
+        var pagos = {};
+        caixa.lancs.forEach(function (l) { if (l.tipo === "entrada" && l.chamadoId) pagos[l.chamadoId] = Math.round(((pagos[l.chamadoId] || 0) + l.valor) * 100) / 100; });
+        var recebidos = {};
+        caixa.lancs.forEach(function (l) { if (l.tipo === "entrada" && l.chamadoId) (recebidos[l.chamadoId] = recebidos[l.chamadoId] || []).push({ id: l.id, valor: l.valor, data: l.data, forma: l.forma, autor: l.autor }); });
+        var est = ehAdmin ? estoque : estoque.map(function (e) { var o = Object.assign({}, e); delete o.custo; return o; });
+        var chs = ehAdmin ? chamados : chamados.map(function (c) { return Object.assign({}, c, { itens: (c.itens || []).map(function (i) { var o = Object.assign({}, i); delete o.custo; return o; }) }); });
         return json(Object.assign({
-            ok: true, clientes: clientes, chamados: chamados, agenda: agenda,
+            ok: true, clientes: clientes, chamados: chs, agenda: agenda,
+            estoque: est, movs: movs.slice(-400), pagos: pagos, recebidos: recebidos,
+            caixa: ehAdmin ? caixa : null,
             eventos: await tarefasDosEventos(env, hojeBrasilia()),
             contatos: paraPagina(cts), papel: papel, eu: eu,
             ics: config.ics || ""
@@ -77,6 +97,18 @@ export async function onRequest(context) {
         return ID_OK.test(id) ? lista.findIndex(function (x) { return x.id === id; }) : -1;
     }
     var SUMIU = { erro: "Isso não existe mais. Atualize a página." };
+    /* Peça do estoque: guarda o custo do dia (para o lucro) e confere se ainda existe */
+    function custos(c) {
+        (c.itens || []).forEach(function (i) {
+            if (!i.estId) return;
+            var e = estoque.find(function (x) { return x.id === i.estId; });
+            if (!e) { delete i.estId; return; }
+            if (i.custo == null) i.custo = e.custo || 0;
+        });
+    }
+    async function baixa(antes, depois, ch) {
+        if (baixarEstoque(estoque, movs, antes, depois, autor, ch)) { await gravar(env, CH_ESTOQUE, estoque); await gravar(env, CH_MOVS, movs); }
+    }
 
     /* ---------------- Clientes ---------------- */
     if (acao === "novoCliente") {
@@ -125,8 +157,10 @@ export async function onRequest(context) {
         await env.DADOS.put(CH_CONTADOR, String(n));
         carimboNovo(ch); ch.num = n; ch.status = "aberto";
         ch.etapas = [{ s: "aberto", em: agora, quem: autor }]; ch.notas = [];
+        custos(ch);
         chamados.push(ch);
         await gravar(env, CH_CHAMADOS, chamados);
+        await baixa(null, ch, ch);
         return resposta({ novoId: ch.id, novoNum: n });
     }
     if (["editarChamado", "etapa", "nota", "apagarChamado"].indexOf(acao) >= 0) {
@@ -138,6 +172,7 @@ export async function onRequest(context) {
             chamados.splice(pk, 1);
             agenda.forEach(function (a) { if (a.chamadoId === c.id) a.chamadoId = ""; });
             await gravar(env, CH_AGENDA, agenda);
+            await baixa(c, null, c);          /* as peças voltam para o estoque */
         } else if (acao === "etapa") {
             var s = String(corpo.status || "");
             if (ETAPAS.indexOf(s) < 0) return json({ erro: "Etapa inválida." }, 400);
@@ -158,7 +193,14 @@ export async function onRequest(context) {
             if (!ed.clienteId || !clientes.some(function (x) { return x.id === ed.clienteId; })) return json({ erro: "Escolha o cliente do chamado." }, 400);
             /* Operador(a) não mexe em valores (peças, mão de obra e desconto ficam como estavam) */
             if (!ehAdmin) { delete ed.itens; delete ed.maoObra; delete ed.desconto; }
+            var antesItens = { itens: (c.itens || []).slice() };
+            if (ed.itens) ed.itens.forEach(function (i) {   /* mantém o custo já guardado da mesma peça */
+                var v = i.estId && (c.itens || []).find(function (x) { return x.estId === i.estId && x.custo != null; });
+                if (v) i.custo = v.custo;
+            });
             Object.assign(c, ed); carimboEdit(c);
+            custos(c);
+            if (ed.itens) await baixa(antesItens, c, c);
         }
         await gravar(env, CH_CHAMADOS, chamados);
         return resposta();
@@ -192,6 +234,92 @@ export async function onRequest(context) {
             Object.assign(a, ea); carimboEdit(a);
         }
         await gravar(env, CH_AGENDA, agenda);
+        return resposta();
+    }
+
+    /* ---------------- 📦 Estoque ---------------- */
+    if (acao === "novoEstoque") {
+        var ne = limparEstoque(corpo.item);
+        if (!ne.nome) return json({ erro: "Escreva o nome da peça ou produto." }, 400);
+        if (estoque.length >= MAX) return json({ erro: "Limite do estoque atingido." }, 400);
+        if (!ehAdmin) { ne.custo = 0; ne.preco = 0; ne.min = 0; }
+        carimboNovo(ne); estoque.push(ne);
+        if (ne.qtd) movs.push({ id: novoId(), itemId: ne.id, nome: ne.nome, tipo: "entrada", qtd: ne.qtd, em: agora, quem: autor, chamadoId: "", obs: "Cadastro" });
+        await gravar(env, CH_ESTOQUE, estoque); await gravar(env, CH_MOVS, movs);
+        return resposta({ novoId: ne.id });
+    }
+    if (acao === "editarEstoque" || acao === "apagarEstoque") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var pe = achar(estoque, acao === "apagarEstoque" ? corpo.id : corpo.item && corpo.item.id);
+        if (pe < 0) return json(SUMIU, 404);
+        if (acao === "apagarEstoque") estoque.splice(pe, 1);
+        else {
+            var ee = limparEstoque(corpo.item);
+            if (!ee.nome) return json({ erro: "Escreva o nome da peça ou produto." }, 400);
+            var qAntes = estoque[pe].qtd || 0;
+            Object.assign(estoque[pe], ee); carimboEdit(estoque[pe]);
+            if (ee.qtd !== qAntes) movs.push({ id: novoId(), itemId: estoque[pe].id, nome: ee.nome, tipo: "ajuste", qtd: ee.qtd - qAntes, em: agora, quem: autor, chamadoId: "", obs: "Ajuste: era " + qAntes + ", ficou " + ee.qtd });
+        }
+        await gravar(env, CH_ESTOQUE, estoque); await gravar(env, CH_MOVS, movs);
+        return resposta();
+    }
+    if (acao === "movEstoque") {
+        var pm = achar(estoque, corpo.id);
+        if (pm < 0) return json(SUMIU, 404);
+        var tipo = corpo.tipo === "saida" ? "saida" : "entrada", q = parseInt(corpo.qtd, 10);
+        if (!(q > 0 && q < 100000)) return json({ erro: "Escreva a quantidade." }, 400);
+        var it = estoque[pm];
+        it.qtd = (it.qtd || 0) + (tipo === "entrada" ? q : -q);
+        var obs = String(corpo.obs || "").trim().slice(0, 200);
+        movs.push({ id: novoId(), itemId: it.id, nome: it.nome, tipo: tipo, qtd: q, em: agora, quem: autor, chamadoId: "", obs: obs });
+        if (movs.length > 3000) movs.splice(0, movs.length - 3000);
+        /* Compra de estoque: o admin pode atualizar o custo e lançar a despesa no caixa */
+        var cu = parseFloat(String(corpo.custo || "").replace(",", "."));
+        if (ehAdmin && tipo === "entrada" && cu > 0) {
+            it.custo = Math.round(cu * 100) / 100;
+            if (corpo.noCaixa) {
+                var lc = limparLanc({ tipo: "saida", valor: it.custo * q, cat: "Peças / estoque", desc: q + "x " + it.nome + (obs ? " — " + obs : ""), data: hojeBrasilia() });
+                carimboNovo(lc); caixa.lancs.push(lc); await gravar(env, CH_CAIXA, caixa);
+            }
+        }
+        await gravar(env, CH_ESTOQUE, estoque); await gravar(env, CH_MOVS, movs);
+        return resposta();
+    }
+
+    /* ---------------- 💰 Caixa ---------------- */
+    if (acao === "receber") {             /* 💵 Recebi do cliente (admin e operador) */
+        var pr = achar(chamados, corpo.id);
+        if (pr < 0) return json(SUMIU, 404);
+        var rc = limparLanc({ tipo: "entrada", valor: corpo.valor, forma: corpo.forma, data: corpo.data, cat: "Serviços", chamadoId: chamados[pr].id });
+        if (!rc.valor) return json({ erro: "Escreva o valor recebido." }, 400);
+        var cl = clientes.find(function (x) { return x.id === chamados[pr].clienteId; });
+        rc.desc = "Chamado Nº " + String(chamados[pr].num).padStart(4, "0") + (cl ? " — " + cl.nome : "");
+        carimboNovo(rc); caixa.lancs.push(rc);
+        (chamados[pr].notas = chamados[pr].notas || []).push({ t: "💵 Recebido " + rc.valor.toFixed(2).replace(".", ",") + (rc.forma ? " (" + rc.forma + ")" : ""), em: agora, quem: autor, por: eu });
+        await gravar(env, CH_CAIXA, caixa); await gravar(env, CH_CHAMADOS, chamados);
+        return resposta();
+    }
+    if (["novoLanc", "editarLanc", "apagarLanc", "saldoInicial"].indexOf(acao) >= 0) {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        if (acao === "saldoInicial") {
+            caixa.saldoInicial = parseFloat(String(corpo.valor || "0").replace(/\./g, "").replace(",", ".")) || 0;
+        } else if (acao === "novoLanc") {
+            var nl = limparLanc(corpo.lanc);
+            if (!nl.valor) return json({ erro: "Escreva o valor." }, 400);
+            if (!nl.desc && !nl.cat) return json({ erro: "Escreva a descrição." }, 400);
+            carimboNovo(nl); caixa.lancs.push(nl);
+        } else {
+            var pl = achar(caixa.lancs, acao === "apagarLanc" ? corpo.id : corpo.lanc && corpo.lanc.id);
+            if (pl < 0) return json(SUMIU, 404);
+            if (acao === "apagarLanc") caixa.lancs.splice(pl, 1);
+            else {
+                var el = limparLanc(corpo.lanc);
+                if (!el.valor) return json({ erro: "Escreva o valor." }, 400);
+                el.chamadoId = caixa.lancs[pl].chamadoId;
+                Object.assign(caixa.lancs[pl], el); carimboEdit(caixa.lancs[pl]);
+            }
+        }
+        await gravar(env, CH_CAIXA, caixa);
         return resposta();
     }
 
