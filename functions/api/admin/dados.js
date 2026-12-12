@@ -11,8 +11,11 @@
      resposta:<evento>:<código>  resposta do convidado pelo link (functions/eventos/confirmar.js),
                  só nos metadados: { r: "sim"|"nao", em, por: código de quem respondeu, se foi alguém da família }
      tarefas     cronograma de cada evento: { "id-do-evento": { base: data do evento quando
-                 o cronograma foi montado, itens: [ { id, t, g, dia, ini, fim, feito } ] } }
-     tarefasPadrao  cronograma padrão guardado pelo organizador (dias antes do evento e horários);
+                 o cronograma foi montado, itens: [ { id, t, g, dia, ini, fim, feito,
+                 resp: a quem está atribuída ("" = administrador; sem resp vale quem criou), nota: anotação deste evento,
+                 ed: operador(a) que mudou a tarefa } ],
+                 caixa: { itens: [ { id, cat, d, v, pago, forn, e, por } ], meta } (💰 Caixa do evento) } }
+     tarefasPadrao  cronograma padrão guardado pelo organizador: [ grupo, nome, dias da festa, início, fim, (a quem está atribuída) ];
      tarefasPadraoSabado  o mesmo, para festas no sábado (sem ele, o painel monta um a partir do padrão do domingo);
                  sem ele, o painel usa o padrão que vem no admin/index.html
      fornecedores  fornecedores de cada evento: { "id-do-evento": [ { tipo, nome, whats, obs, valor, pago } ] }
