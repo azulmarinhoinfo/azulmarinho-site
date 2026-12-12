@@ -13,6 +13,7 @@ para o ar sozinha em cerca de 1 minuto.
 | `/eventos/` | Próximo evento no topo e, abaixo, os que já aconteceram | `eventos/index.html` |
 | `/eventos/evento.html?id=...` | Página de cada evento, com o tema (cores) do mês | `eventos/evento.html` |
 | `/manutencao/` | Manutenção da casa (particular, só com o login do painel): lista de serviços por lugar, marcar feito, mandar para o eletricista pelo WhatsApp. Dados no KV `manutencao:lista` (`functions/api/manutencao.js`, `lib/manutencao.js`) | `manutencao/index.html` |
+| `/atendimentos/` | Atendimentos da Informática (particular, login do 🔑 Entrar; admin e operador): 🎫 chamados numerados com etapas, orçamento, anotações, WhatsApp pronto por etapa e comprovante; 👥 clientes (nome/telefone também vão para o cadastro único `contatos`); 📅 agenda com aviso no celular (ntfy) e link de calendário. KV `atend:*` (`functions/api/atendimentos.js`, `lib/atendimentos.js`, `functions/api/atendimentos-agenda.ics.js`). Operador só adiciona, muda etapa e anota; edita só o que criou (na agenda, edita todos e vê o link do calendário); não apaga e não mexe em valores | `atendimentos/index.html` |
 | Azul Marinho Sports | Loja, em outro site | https://sports.azulmarinhoinfo.com.br |
 
 ## Arquivos que você edita

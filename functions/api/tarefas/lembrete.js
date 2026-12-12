@@ -14,6 +14,9 @@
      POST ?config=1  com o login do painel: grava { avisos: true|false }
      POST ?teste=1   com o login do painel: manda um aviso de teste agora
 
+   Também avisa os atendimentos da agenda da Informática (/atendimentos/, KV atend:agenda;
+   cada um avisa uma vez só: KV atend:aviso:<id>).
+
    As tarefas da Piscina (que o painel copia da /piscina/) ficam de fora,
    porque a piscina já tem o aviso dela (functions/api/piscina/lembrete.js).
    ========================================================= */
@@ -208,5 +211,43 @@ export async function onRequest(context) {
             feitos.push(resumo);
         } else falhas.push(resumo);
     }
+    /* Atendimentos da Informática (/atendimentos/, aba 📅 Agenda): mesmo aviso, mesmo app */
+    var at = await atendimentosEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000);
+    for (var a = 0; a < at.length; a++) {
+        var it = at[a], marcaA = it.dia + " " + it.ini;
+        if ((await env.DADOS.get("atend:aviso:" + it.id)) === marcaA) { ja++; continue; }
+        var mA = avisoAtendimento(it);
+        if (it.em - Date.now() > 15000) mA.delay = String(Math.floor(it.em / 1000));
+        var rA = await enviar(env, mA);
+        var resA = { atendimento: it.id, quando: marcaA, status: rA.status || rA.erro };
+        if (rA.ok) { await env.DADOS.put("atend:aviso:" + it.id, marcaA, { expirationTtl: 30 * 86400 }); feitos.push(resA); }
+        else falhas.push(resA);
+    }
     return json({ ok: !falhas.length, agendados: feitos, falharam: falhas, jaAvisados: ja });
+}
+
+async function atendimentosEntre(env, de, ate) {
+    var agenda = await lerJSON(env.DADOS, "atend:agenda", []) || [];
+    var clientes = await lerJSON(env.DADOS, "atend:clientes", []) || [];
+    var cli = {};
+    clientes.forEach(function (c) { cli[c.id] = c; });
+    var r = [];
+    agenda.forEach(function (x) {
+        if (!x || x.feito || !/^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") || !/^\d{1,2}:\d{2}$/.test(x.ini || "")) return;
+        var m = momento(x.dia, x.ini);
+        if (m < de || m > ate) return;
+        r.push(Object.assign({}, x, { em: m, cliente: cli[x.clienteId] || null }));
+    });
+    return r;
+}
+function avisoAtendimento(x) {
+    var c = x.cliente, end = x.end || (c ? [c.end, c.bairro, c.cidade].filter(Boolean).join(", ") : "");
+    return {
+        title: "💻 " + x.ini + " — " + (x.titulo || "Atendimento") + (c ? " · " + c.nome : ""),
+        message: diaSemana(x.dia) + " " + diaCurto(x.dia) + (x.fim ? " · das " + x.ini + " às " + x.fim : "") +
+            (end ? "\n📍 " + end : "") + (c && c.tel ? "\n📞 " + c.tel : "") + (x.obs ? "\n" + x.obs : ""),
+        tags: ["computer"],
+        priority: 4,
+        click: "https://azulmarinhoinfo.com.br/atendimentos/#agenda"
+    };
 }
