@@ -1597,8 +1597,11 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
                     '<p>Não consegui falar com o servidor do painel (' + (d._status || "sem resposta") + '). Abra pelo endereço do site no Cloudflare.</p>');
             }
         })
-        .catch(function () {
-            avisoConfig("Sem conexão", "<p>Não consegui carregar os dados do painel. Verifique a internet e recarregue a página.</p>");
+        .catch(function (e) { if (window.console) console.error("Erro ao abrir o painel:", e);
+            var ehRede = e && e.name === "TypeError" && /fetch|network|load failed/i.test(e.message || "");
+            avisoConfig(ehRede ? "Sem conexão" : "O painel deu um erro ao abrir",
+                ehRede ? "<p>Não consegui carregar os dados do painel. Verifique a internet e recarregue a página.</p>"
+                    : "<p>Os dados chegaram, mas o painel travou ao montar a tela. Tire um print desta mensagem e mande para o Claude:</p><pre style=\"white-space:pre-wrap;font-size:12px\">" + esc(String(e && e.stack || e).slice(0, 600)) + "</pre>");
         });
     }
     carregar();
@@ -1622,26 +1625,32 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
         return novas;
     }
 
+    /* Um ajuste automático que falhe nunca pode deixar o painel fora do ar: anota e segue */
+    var ERROS_INICIO = [];
+    function seguro(nome, fn, padrao) {
+        try { return fn(); } catch (e) { ERROS_INICIO.push(nome + ": " + (e && e.message || e)); if (window.console) console.error("Ajuste automático falhou (" + nome + "):", e); return padrao; }
+    }
     function iniciar(d) {
         var primeiraVez = !Array.isArray(d.eventos);
-        baseSalva = montarDados(fonteServidor(d));      // como está no servidor (para juntar com outro aparelho)
+        baseSalva = seguro("base", function () { return montarDados(fonteServidor(d)); }, null);      // como está no servidor (para juntar com outro aparelho)
         estado.eventos = primeiraVez ? copia(DO_ARQUIVO) : d.eventos;
         estado.convidados = d.convidados || {};
         estado.tarefas = d.tarefas || {};
-        separarRefriCarne();
+        seguro("refri e carne", separarRefriCarne);
         estado.fornecedores = d.fornecedores && typeof d.fornecedores === "object" ? d.fornecedores : {};
-        iniciarAgenda(d.agendaFornecedores);
+        seguro("agenda", function () { iniciarAgenda(d.agendaFornecedores); });
+        if (!Array.isArray(estado.agenda)) estado.agenda = [];
         estado.tarefasPadrao = Array.isArray(d.tarefasPadrao) ? d.tarefasPadrao : null;
         estado.tarefasPadraoSabado = Array.isArray(d.tarefasPadraoSabado) ? d.tarefasPadraoSabado : null;
         estado.ajustes = ehObjeto(d.ajustes) ? d.ajustes : {};
         if (Array.isArray(d.contatosGerais)) estado.contatosGerais = d.contatosGerais;   // cadastro único (convidados + assinaturas): só nome e telefone
-        aplicarFatores();
-        incluirSelecionarConvidados();
-        incluirNotificacaoNoPadrao();
-        incluirComprasNoPadrao();
-        var fotosMudou = renomearTarefaFotos();
-        atualizarPadraoAudios();
-        separarTarefasDoGrupo();
+        seguro("fatores", aplicarFatores);
+        seguro("selecionar convidados", incluirSelecionarConvidados);
+        seguro("notificação", incluirNotificacaoNoPadrao);
+        seguro("tarefas de compras", incluirComprasNoPadrao);
+        var fotosMudou = seguro("tarefa das fotos", renomearTarefaFotos, false);
+        seguro("padrão dos áudios", atualizarPadraoAudios);
+        seguro("tarefas do grupo", separarTarefasDoGrupo);
         estado.versao = d.versao || "";
         var cxMudou = false;
         PAPEL = d.papel === "operador" ? "operador" : "admin";
@@ -1649,9 +1658,9 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
         PESSOAS = d.pessoas || {};
         NOME_ADMIN = d.nomeAdmin || "Farley";
         document.body.classList.toggle("operador", ehOperador());
-        var novas = ehOperador() ? 0 : aplicarRespostas(d.respostas || {});
-        cxMudou = sincronizarCaixaTodos();       // itens que a operadora lançou dentro de um fornecedor: o valor dele acompanha
-        var semContrato = soContratados();      // -1 = já feito antes; 0 ou mais = feito agora (salva para não repetir)
+        var novas = ehOperador() ? 0 : seguro("respostas", function () { return aplicarRespostas(d.respostas || {}); }, 0);
+        cxMudou = seguro("caixa", sincronizarCaixaTodos, false);       // itens que a operadora lançou dentro de um fornecedor: o valor dele acompanha
+        var semContrato = seguro("fornecedores contratados", soContratados, -1);      // -1 = já feito antes; 0 ou mais = feito agora (salva para não repetir)
         if (semContrato >= 0) cxMudou = true;
         window.EVENTOS = estado.eventos;
 
@@ -1675,7 +1684,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 
         desenhar();
         /* Abriu direto no evento (link com #): descrição com a frase antiga passa a seguir Compras */
-        corrigirDescricaoAoAbrir(atual && evento(atual));
+        seguro("descrição", function () { corrigirDescricaoAoAbrir(atual && evento(atual)); });
         carregarPiscina();
         carregarAvisoCel();
         if (pedido === "acessos" && !ehOperador()) abrirAcessos();
@@ -1820,7 +1829,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
        Não lança nada duas vezes: o valor de cada fornecedor, os sucos, a lista do jantar e as carnes vêm sozinhos de onde já são lançados.
        Fornecedor detalhado em itens: o valor dele (aba Fornecedores) passa a ser a soma dos itens, e ele fica pago quando todos estiverem. */
     var filtroCaixa = "todos", cxCatAberta = {};
-    function caixaLer(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.caixa) ? c.caixa : { itens: [] }; }
+    function caixaLer(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.caixa) && Array.isArray(c.caixa.itens) ? c.caixa : { itens: [], meta: c && ehObjeto(c.caixa) ? c.caixa.meta : undefined }; }
     function caixaDe(ev) { var c = cronograma(ev); if (!ehObjeto(c.caixa)) c.caixa = { itens: [] }; if (!Array.isArray(c.caixa.itens)) c.caixa.itens = []; return c.caixa; }
     function caixaLimpo(cx) {
         var itens = (Array.isArray(cx.itens) ? cx.itens : []).filter(function (x) { return x && x.id; }).map(function (x) {
