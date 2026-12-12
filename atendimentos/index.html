@@ -40,7 +40,7 @@ header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),tra
 header.hero .wrap{padding-block:0}
 header.hero h1{margin:0 0 6px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
 header.hero p{margin:0;opacity:.92;max-width:680px}
-.abas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:-26px 0 0;position:relative}
+.abas{display:grid;grid-template-columns:repeat(var(--n,3),1fr);gap:8px;margin:-26px 0 0;position:relative}
 .abas button{font:inherit;font-weight:700;font-size:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:12px 8px;border-radius:14px;cursor:pointer;box-shadow:0 4px 14px rgba(15,40,80,.08)}
 .abas button[aria-selected="true"]{border-color:var(--ciano);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(0,173,239,.18)}
 .abas small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
@@ -149,6 +149,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1}
 @media (max-width:560px){
+  .abas{grid-template-columns:repeat(3,1fr)}
   .abas button{font-size:14px;padding:10px 4px}
   .resumo b{font-size:22px}.resumo span{font-size:13px}
   .duas,.tres{grid-template-columns:1fr}
@@ -195,6 +196,29 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 /* Quem entrou tem 🔧 e 📺 a mais no menu: aperta um pouco para caber (logado = site.js) */
 @media (min-width:901px){html.logado .topo .menu{gap:16px}}
 @media (max-width:1320px) and (min-width:901px){html.logado .topo .menu{gap:10px}html.logado .logo-grupo{font-size:24px}html.logado .menu .selo-marca{padding:6px 10px 5px}html.logado .ls-palavra{font-size:13px}html.logado .ls-sub{font-size:7.5px}html.logado .menu .menu-entrar{padding:6px 12px}}
+/* Etapa 2: estoque e caixa */
+.est .qtd{font-family:Montserrat,sans-serif;font-weight:800;font-size:24px;min-width:64px;text-align:center;line-height:1.1;color:var(--brand)}
+.est .qtd small{display:block;font-family:Inter,sans-serif;font-size:12px;font-weight:500;color:var(--muted)}
+.est.baixo .qtd{color:var(--bad-ink)}
+.est.baixo{border-left:5px solid var(--bad-ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
+.kpis div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.kpis b{display:block;font-size:20px;line-height:1.2;white-space:nowrap}
+.kpis span{color:var(--muted);font-size:13px}
+.kpis .pos b{color:var(--ok-ink)} .kpis .neg b{color:var(--bad-ink)}
+.mes{display:flex;align-items:center;gap:8px;margin:16px 0 6px}
+.mes b{font-size:18px;min-width:170px;text-align:center}
+.grafico{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:10px 0}
+.grafico svg{width:100%;height:auto;max-height:230px;display:block}
+.lanc{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin-bottom:6px;cursor:pointer;width:100%;text-align:left;font:inherit;color:inherit}
+.lanc:hover{border-color:var(--ciano)}
+.lanc .v{font-weight:800;white-space:nowrap;margin-left:auto}
+.lanc .v.e{color:var(--ok-ink)} .lanc .v.s{color:var(--bad-ink)}
+.lanc .d{min-width:44px;color:var(--muted);font-size:13px;font-weight:600}
+.lanc .t{min-width:0;overflow-wrap:anywhere}
+.lanc .t small{display:block;color:var(--muted);font-size:12.5px}
+.pago{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+@media (max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpis b{font-size:18px}.mes b{min-width:0;flex:1;font-size:16px}}
 </style>
 </head>
 <body data-pagina="atendimentos" data-sem-whats>
@@ -202,7 +226,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 <header class="hero">
   <div class="wrap">
     <h1>💻 Atendimentos da Informática</h1>
-    <p>Chamados numerados, cadastro de clientes e a agenda de atendimentos da Azul Marinho Informática.</p>
+    <p>Chamados numerados, clientes, agenda, estoque e caixa da Azul Marinho Informática.</p>
   </div>
 </header>
 
@@ -211,6 +235,8 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     <button type="button" role="tab" data-aba="chamados" aria-selected="true">🎫 Chamados<small id="aba-n-chamados">–</small></button>
     <button type="button" role="tab" data-aba="clientes" aria-selected="false">👥 Clientes<small id="aba-n-clientes">–</small></button>
     <button type="button" role="tab" data-aba="agenda" aria-selected="false">📅 Agenda<small id="aba-n-agenda">–</small></button>
+    <button type="button" role="tab" data-aba="estoque" aria-selected="false">📦 Estoque<small id="aba-n-estoque">–</small></button>
+    <button type="button" role="tab" data-aba="caixa" aria-selected="false" hidden>💰 Caixa<small id="aba-n-caixa">–</small></button>
   </div>
 
   <div class="resumo" aria-live="polite">
@@ -252,6 +278,32 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
       <summary style="cursor:pointer;font-weight:700">🕓 Atendimentos que já passaram (<span id="n-passados">0</span>)</summary>
       <div id="lista-ag-passados" style="margin-top:8px"></div>
     </details>
+  </section>
+  <!-- ===== Estoque ===== -->
+  <section id="sec-estoque" hidden>
+    <div class="barra">
+      <button class="btn prim" id="b-novo-est" type="button">➕ Nova peça / produto</button>
+      <input class="busca" id="busca-est" type="search" placeholder="🔎 Buscar peça, categoria ou lugar" autocomplete="off">
+    </div>
+    <div class="filtros" id="filtros-est" role="group" aria-label="Filtrar o estoque"></div>
+    <div id="lista-est"></div>
+  </section>
+
+  <!-- ===== Caixa (só admin) ===== -->
+  <section id="sec-caixa" hidden>
+    <div class="barra">
+      <button class="btn prim" id="b-entrada" type="button">➕ Entrada</button>
+      <button class="btn" id="b-saida" type="button">➖ Saída / despesa</button>
+      <button class="btn" id="b-saldo" type="button">⚙️ Saldo inicial</button>
+    </div>
+    <div class="mes"><button class="btn peq" id="mes-ant" type="button" aria-label="Mês anterior">◀</button><b id="mes-nome"></b><button class="btn peq" id="mes-prox" type="button" aria-label="Próximo mês">▶</button></div>
+    <div class="kpis" id="kpis1"></div>
+    <div class="kpis" id="kpis2"></div>
+    <div class="grafico" id="grafico"></div>
+    <h3 class="dia-tit"><span>💵 A receber</span><small id="n-receber"></small></h3>
+    <div id="lista-receber"></div>
+    <h3 class="dia-tit"><span>📒 Lançamentos do mês</span><small id="n-lancs"></small></h3>
+    <div id="lista-lancs"></div>
   </section>
 </main>
 
@@ -309,7 +361,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     </div>
     <div id="fch-valores">
       <h4>💰 Orçamento</h4>
-      <div class="campo" style="margin-bottom:4px">Peças e serviços <small>Descrição, quantidade e valor de cada um.</small></div>
+      <div class="campo" style="margin-bottom:4px">Peças e serviços <small>Descrição, quantidade e valor de cada um. Comece a digitar o nome de uma peça do 📦 Estoque para ela sair do estoque sozinha.</small></div>
       <div id="fch-itens"></div>
       <p style="margin:2px 0 10px"><button class="btn peq" type="button" id="fch-mais-item">➕ Peça ou serviço</button></p>
       <div class="duas">
@@ -412,13 +464,110 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   </div>
 </dialog>
 
+<!-- Nova / editar peça do estoque -->
+<dialog id="dlg-est">
+  <form id="f-est" method="dialog">
+    <h3 id="fest-tit">➕ Nova peça / produto</h3>
+    <label class="campo">Nome <input id="fest-nome" maxlength="100" required placeholder="ex.: SSD 480 GB Kingston" autocomplete="off"></label>
+    <div class="duas">
+      <label class="campo">Categoria <input id="fest-cat" maxlength="40" list="dl-cats" placeholder="ex.: Armazenamento"></label>
+      <label class="campo">Onde fica guardado <small>Opcional.</small><input id="fest-local" maxlength="60" placeholder="ex.: Gaveta 2"></label>
+    </div>
+    <datalist id="dl-cats"><option value="Armazenamento"><option value="Memória"><option value="Fonte"><option value="Cabos"><option value="Rede"><option value="Periféricos"><option value="Câmeras"><option value="Ferramentas / insumos"></datalist>
+    <div class="duas">
+      <label class="campo">Quantidade <input id="fest-qtd" type="number" inputmode="numeric" value="0"></label>
+      <label class="campo" data-so-admin>Avisar quando tiver <small>Mínimo.</small><input id="fest-min" type="number" inputmode="numeric" min="0" value="1"></label>
+    </div>
+    <div class="duas" data-so-admin>
+      <label class="campo">Custo (R$) <small>Quanto você paga.</small><input id="fest-custo" inputmode="decimal" placeholder="0,00"></label>
+      <label class="campo">Preço de venda (R$) <input id="fest-preco" inputmode="decimal" placeholder="0,00"></label>
+    </div>
+    <label class="campo">Observação <small>Opcional.</small><textarea id="fest-obs" maxlength="1000"></textarea></label>
+    <p class="msg" id="fest-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn perigo esq" type="button" id="fest-apagar" hidden>🗑 Apagar</button>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="fest-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Entrada / saída do estoque -->
+<dialog id="dlg-mov">
+  <form id="f-mov" method="dialog">
+    <h3 id="fmov-tit">Entrada</h3>
+    <p class="dica" id="fmov-tem"></p>
+    <label class="campo">Quantidade <input id="fmov-qtd" type="number" inputmode="numeric" min="1" value="1" required></label>
+    <label class="campo">Observação <small>Opcional. Ex.: fornecedor, para quem foi.</small><input id="fmov-obs" maxlength="200"></label>
+    <div id="fmov-compra">
+      <label class="campo">Custo de cada (R$) <small>Opcional. Atualiza o custo da peça.</small><input id="fmov-custo" inputmode="decimal" placeholder="0,00"></label>
+      <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:12px"><input type="checkbox" id="fmov-caixa" style="width:20px;height:20px"> Lançar a compra como saída no 💰 Caixa</label>
+    </div>
+    <h4>🕓 Últimas movimentações</h4>
+    <div id="fmov-hist" class="quem" style="margin:0 0 10px"></div>
+    <p class="msg" id="fmov-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="fmov-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 💵 Recebi do cliente -->
+<dialog id="dlg-rec">
+  <form id="f-rec" method="dialog">
+    <h3 id="frec-tit">💵 Recebi</h3>
+    <p class="dica" id="frec-info"></p>
+    <div class="duas">
+      <label class="campo">Valor recebido (R$) <input id="frec-valor" inputmode="decimal" required></label>
+      <label class="campo">Dia <input id="frec-data" type="date" required></label>
+    </div>
+    <div class="campo">Forma de pagamento</div>
+    <div class="chips" id="frec-formas" style="margin:-6px 0 14px"></div>
+    <p class="msg" id="frec-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="frec-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Lançamento do caixa -->
+<dialog id="dlg-lanc">
+  <form id="f-lanc" method="dialog">
+    <h3 id="flanc-tit">➕ Entrada</h3>
+    <div class="escolha duas-op" id="flanc-tipo">
+      <button type="button" data-v="entrada" aria-pressed="true">➕ Entrada</button>
+      <button type="button" data-v="saida" aria-pressed="false">➖ Saída / despesa</button>
+    </div>
+    <div class="duas">
+      <label class="campo">Valor (R$) <input id="flanc-valor" inputmode="decimal" required></label>
+      <label class="campo">Dia <input id="flanc-data" type="date" required></label>
+    </div>
+    <label class="campo">Categoria <input id="flanc-cat" maxlength="40" autocomplete="off"><span class="chips" id="flanc-cats"></span></label>
+    <label class="campo">Descrição <input id="flanc-desc" maxlength="160" placeholder="ex.: Gasolina da visita na Padaria"></label>
+    <div class="campo">Forma <small>Opcional.</small></div>
+    <div class="chips" id="flanc-formas" style="margin:-6px 0 14px"></div>
+    <p class="dica" id="flanc-ch" hidden></p>
+    <p class="quem" id="flanc-quem"></p>
+    <p class="msg" id="flanc-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn perigo esq" type="button" id="flanc-apagar" hidden>🗑 Apagar</button>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="flanc-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="dl-estoque"></datalist>
 <datalist id="dl-contatos"></datalist>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function () {
-  var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], papel: "admin", eu: "admin", ics: "" };
+  var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
+  var ABAS = ["chamados", "clientes", "agenda", "estoque", "caixa"];
   var aba = (location.hash || "").replace("#", "");
-  if (["chamados", "clientes", "agenda"].indexOf(aba) < 0) aba = "chamados";
+  if (ABAS.indexOf(aba) < 0) aba = "chamados";
   var filtroCh = "abertos", vendo = null, vendoCl = null, editCh = null, editCl = null, editAg = null, choqueOk = false;
   var $ = function (id) { return document.getElementById(id); };
   var ETAPAS = ["aberto", "analise", "aprovacao", "peca", "andamento", "pronto", "entregue", "cancelado"];
@@ -467,7 +616,8 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 
   /* ---------------- Servidor ---------------- */
   function aplicar(d) {
-    ["clientes", "chamados", "agenda", "eventos", "contatos"].forEach(function (k) { if (Array.isArray(d[k])) D[k] = d[k]; });
+    ["clientes", "chamados", "agenda", "eventos", "contatos", "estoque", "movs"].forEach(function (k) { if (Array.isArray(d[k])) D[k] = d[k]; });
+    D.pagos = d.pagos || {}; D.recebidos = d.recebidos || {}; D.caixa = d.caixa || null;
     if (d.papel) D.papel = d.papel;
     if (d.eu != null) D.eu = d.eu;
     D.ics = d.ics || "";
@@ -489,7 +639,9 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   function trocarAba(a) {
     aba = a;
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
-    ["chamados", "clientes", "agenda"].forEach(function (k) { $("sec-" + k).hidden = k !== a; });
+    if (a === "caixa" && !admin()) a = aba = "chamados";
+    document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
+    ABAS.forEach(function (k) { $("sec-" + k).hidden = k !== a; });
     if (history.replaceState) history.replaceState(null, "", "#" + a);
   }
   document.querySelectorAll(".abas button").forEach(function (b) { b.onclick = function () { trocarAba(b.getAttribute("data-aba")); desenhar(); }; });
@@ -507,7 +659,14 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     $("b-ics").hidden = !D.ics; $("ics-trocar").hidden = !admin();
     $("dl-contatos").innerHTML = D.contatos.map(function (c) { return '<option value="' + esc(c.nome) + '">' + esc(c.tel || "") + "</option>"; }).join("");
     trocarAba(aba);
-    desenharChamados(); desenharClientes(); desenharAgenda();
+    var abaCx = document.querySelector('[data-aba="caixa"]');
+    abaCx.hidden = !admin();
+    document.querySelector(".abas").style.setProperty("--n", admin() ? 5 : 4);
+    document.querySelectorAll("[data-so-admin]").forEach(function (e) { e.hidden = !admin(); });
+    $("dl-estoque").innerHTML = D.estoque.map(function (e) { return '<option value="' + esc(e.nome) + '">' + "Tem " + (e.qtd || 0) + (e.preco ? " · " + brl(e.preco) : "") + "</option>"; }).join("");
+    var baixos = D.estoque.filter(function (e) { return (e.qtd || 0) <= (e.min || 0) && (e.min || 0) > 0; }).length;
+    $("aba-n-estoque").textContent = baixos ? "⚠️ " + baixos + " acabando" : D.estoque.length + (D.estoque.length === 1 ? " item" : " itens");
+    desenharChamados(); desenharClientes(); desenharAgenda(); desenharEstoque(); if (admin()) desenharCaixa();
   }
 
   /* ---------------- Chamados: lista ---------------- */
@@ -588,9 +747,15 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
       (c.diag ? '<p><span class="rot">Diagnóstico</span><br><span style="white-space:pre-wrap">' + esc(c.diag) + "</span></p>" : "") +
       (c.servico ? '<p><span class="rot">Serviço feito</span><br><span style="white-space:pre-wrap">' + esc(c.servico) + "</span></p>" : "") + "</div>";
     if ((c.itens || []).length || c.maoObra || c.desconto) {
-      h += "<h4>💰 Orçamento</h4><table class='tabela'>" + (c.itens || []).map(function (i) { return "<tr><td>" + esc(i.desc) + (i.qtd > 1 ? " (" + i.qtd + "x " + brl(i.valor) + ")" : "") + "</td><td>" + brl(i.qtd * i.valor) + "</td></tr>"; }).join("") +
+      h += "<h4>💰 Orçamento</h4><table class='tabela'>" + (c.itens || []).map(function (i) { return "<tr><td>" + (i.estId ? "📦 " : "") + esc(i.desc) + (i.qtd > 1 ? " (" + i.qtd + "x " + brl(i.valor) + ")" : "") + "</td><td>" + brl(i.qtd * i.valor) + "</td></tr>"; }).join("") +
         (c.maoObra ? "<tr><td>Mão de obra</td><td>" + brl(c.maoObra) + "</td></tr>" : "") + (c.desconto ? "<tr><td>Desconto</td><td>−" + brl(c.desconto) + "</td></tr>" : "") +
         "<tr class='tot'><td>Total</td><td>" + brl(tot) + "</td></tr></table>";
+    }
+    var pago = D.pagos[c.id] || 0, falta = Math.max(0, Math.round((tot - pago) * 100) / 100);
+    if (tot || pago) {
+      h += "<h4>💵 Pagamento</h4><div class='info pago'><span>Recebido <b>" + brl(pago) + "</b>" + (tot ? " de " + brl(tot) : "") + (falta && c.status !== "cancelado" ? " · <b style='color:var(--bad-ink)'>Falta " + brl(falta) + "</b>" : tot ? " · <b style='color:var(--ok-ink)'>✅ Quitado</b>" : "") + "</span>" +
+        "<button class='btn prim peq' type='button' id='ver-receber'>💵 Recebi</button></div>" +
+        (D.recebidos[c.id] || []).map(function (r) { return "<p class='quem' style='margin:0 0 2px'>💵 " + brl(r.valor) + " em " + diaBR(r.data) + (r.forma ? " · " + esc(r.forma) : "") + " · " + esc(r.autor || "") + "</p>"; }).join("");
     }
     h += "<h4>Etapa</h4><div class='etapas'>" + ETAPAS.map(function (s) {
       return '<button type="button" data-etapa="' + s + '" aria-pressed="' + (c.status === s) + '"' + (podeEtapa ? "" : " disabled") + ">" + NOME[s] + "</button>";
@@ -635,6 +800,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     if (b.id === "ver-editar") { $("dlg-ver").close(); abrirFormCh(c); }
     if (b.id === "ver-agendar") { $("dlg-ver").close(); abrirFormAg(null, { clienteId: c.clienteId, chamadoId: c.id }); }
     if (b.id === "ver-imprimir") imprimir(c);
+    if (b.id === "ver-receber") abrirReceber(c);
     if (b.id === "ver-apagar") {
       if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar o Nº " + n4(c.num); return; }
       api({ acao: "apagarChamado", id: c.id }).then(function () { $("dlg-ver").close(); toast("Chamado apagado"); desenhar(); }).catch(function (er) { $("ver-msg").textContent = er.message; });
@@ -676,7 +842,15 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   function linhaItem(i) {
     var d = document.createElement("div"); d.className = "item-linha";
     d.innerHTML = '<input placeholder="ex.: SSD 480 GB" maxlength="120" data-k="desc"><input inputmode="numeric" placeholder="Qtd" data-k="qtd"><input inputmode="decimal" placeholder="R$ cada" data-k="valor"><button type="button" aria-label="Tirar">✖</button>';
-    d.querySelector('[data-k="desc"]').value = i ? i.desc : "";
+    var dsc = d.querySelector('[data-k="desc"]');
+    dsc.setAttribute("list", "dl-estoque");
+    dsc.value = i ? i.desc : "";
+    if (i && i.estId) dsc.setAttribute("data-est", i.estId);
+    dsc.addEventListener("change", function () {
+      var e = D.estoque.find(function (x) { return x.nome === dsc.value.trim(); });
+      if (e) { dsc.setAttribute("data-est", e.id); var v = d.querySelector('[data-k="valor"]'); if (!v.value && e.preco) v.value = moeda(e.preco); toast("📦 Do estoque: tem " + (e.qtd || 0) + ". Sai sozinho ao salvar."); somar(); }
+      else dsc.removeAttribute("data-est");
+    });
     d.querySelector('[data-k="qtd"]').value = i ? i.qtd : 1;
     d.querySelector('[data-k="valor"]').value = i ? moeda(i.valor) : "";
     d.querySelector("button").onclick = function () { d.remove(); somar(); };
@@ -684,7 +858,9 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   }
   function itensForm() {
     return Array.prototype.map.call($("fch-itens").children, function (d) {
-      return { desc: d.querySelector('[data-k="desc"]').value.trim(), qtd: Math.max(1, parseInt(d.querySelector('[data-k="qtd"]').value, 10) || 1), valor: num(d.querySelector('[data-k="valor"]').value) };
+      var dsc = d.querySelector('[data-k="desc"]'), o = { desc: dsc.value.trim(), qtd: Math.max(1, parseInt(d.querySelector('[data-k="qtd"]').value, 10) || 1), valor: num(d.querySelector('[data-k="valor"]').value) };
+      if (dsc.getAttribute("data-est")) o.estId = dsc.getAttribute("data-est");
+      return o;
     }).filter(function (i) { return i.desc; });
   }
   function somar() { $("fch-total").textContent = brl(total({ itens: itensForm(), maoObra: num($("fch-mao").value), desconto: num($("fch-desc").value) })); }
@@ -999,6 +1175,211 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   document.querySelectorAll("dialog").forEach(function (d) {
     d.addEventListener("click", function (e) { if (e.target.closest("[data-fechar]") && d.id !== "dlg-ver" && d.id !== "dlg-vercl") d.close(); });
   });
+
+
+  /* ================= 📦 ESTOQUE ================= */
+  var filtroEst = "todos", movItem = null, movTipo = "entrada", editEst = null;
+  function baixo(e) { return (e.min || 0) > 0 && (e.qtd || 0) <= e.min; }
+  function desenharEstoque() {
+    var nb = D.estoque.filter(baixo).length;
+    $("filtros-est").innerHTML = [["todos", "Todos (" + D.estoque.length + ")"], ["baixo", "⚠️ Acabando (" + nb + ")"]].map(function (f) {
+      return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (filtroEst === f[0]) + '">' + f[1] + "</button>";
+    }).join("");
+    var q = semAcento($("busca-est").value.trim());
+    var l = D.estoque.filter(function (e) {
+      if (filtroEst === "baixo" && !baixo(e)) return false;
+      return !q || semAcento([e.nome, e.cat, e.local, e.obs].join(" ")).indexOf(q) >= 0;
+    }).sort(function (a, b) { return (baixo(b) ? 1 : 0) - (baixo(a) ? 1 : 0) || semAcento(a.nome).localeCompare(semAcento(b.nome)); });
+    if (!D.estoque.length) { $("lista-est").innerHTML = '<div class="vazio">Nenhuma peça cadastrada ainda. Clique em <b>➕ Nova peça / produto</b>.</div>'; return; }
+    if (!l.length) { $("lista-est").innerHTML = '<div class="vazio">Nada com esse filtro.</div>'; return; }
+    $("lista-est").innerHTML = l.map(function (e) {
+      var det = (e.cat ? '<span class="tag t-cinza">' + esc(e.cat) + "</span>" : "") +
+        (e.preco ? '<span class="tag t-ok">Venda ' + brl(e.preco) + "</span>" : "") +
+        (admin() && e.custo ? '<span class="tag t-warn">Custo ' + brl(e.custo) + "</span>" : "") +
+        (e.local ? '<span class="tag t-cinza">📍 ' + esc(e.local) + "</span>" : "") +
+        (baixo(e) ? '<span class="tag t-urg">⚠️ Acabando (mínimo ' + e.min + ")</span>" : "");
+      return '<div class="ag est' + (baixo(e) ? " baixo" : "") + '"><div class="qtd">' + (e.qtd || 0) + "<small>em estoque</small></div>" +
+        '<div class="txt"><b>' + esc(e.nome) + "</b>" + (det ? '<div class="mini">' + det + "</div>" : "") +
+        (e.obs ? '<div class="sub" style="white-space:pre-wrap">' + esc(e.obs) + "</div>" : "") +
+        '<div class="mini"><button class="btn peq" type="button" data-mov="entrada" data-id="' + esc(e.id) + '">➕ Entrada</button>' +
+        '<button class="btn peq" type="button" data-mov="saida" data-id="' + esc(e.id) + '">➖ Saída</button></div></div>' +
+        (admin() ? '<button class="ed" type="button" data-ed-est="' + esc(e.id) + '" aria-label="Editar" title="Editar">✏️</button>' : "") + "</div>";
+    }).join("");
+  }
+  $("filtros-est").onclick = function (e) { var b = e.target.closest("button[data-f]"); if (b) { filtroEst = b.getAttribute("data-f"); desenharEstoque(); } };
+  $("busca-est").oninput = desenharEstoque;
+  $("lista-est").onclick = function (ev) {
+    var b = ev.target.closest("[data-mov]"); if (b) { abrirMov(b.getAttribute("data-id"), b.getAttribute("data-mov")); return; }
+    var e = ev.target.closest("[data-ed-est]"); if (e) abrirEst(D.estoque.find(function (x) { return x.id === e.getAttribute("data-ed-est"); }));
+  };
+  function abrirEst(e) {
+    editEst = e ? e.id : null;
+    $("fest-tit").textContent = e ? "✏️ Editar peça / produto" : "➕ Nova peça / produto";
+    $("fest-nome").value = e ? e.nome : ""; $("fest-cat").value = e ? e.cat || "" : ""; $("fest-local").value = e ? e.local || "" : "";
+    $("fest-qtd").value = e ? e.qtd || 0 : 0; $("fest-min").value = e ? e.min || 0 : 1;
+    $("fest-custo").value = e ? moeda(e.custo) : ""; $("fest-preco").value = e ? moeda(e.preco) : ""; $("fest-obs").value = e ? e.obs || "" : "";
+    $("fest-apagar").hidden = !(e && admin()); $("fest-apagar").removeAttribute("data-certeza"); $("fest-apagar").textContent = "🗑 Apagar";
+    $("fest-msg").textContent = "";
+    $("dlg-est").showModal();
+  }
+  $("b-novo-est").onclick = function () { abrirEst(null); };
+  $("f-est").onsubmit = function (ev) {
+    ev.preventDefault();
+    var it = { nome: $("fest-nome").value, cat: $("fest-cat").value, local: $("fest-local").value, qtd: $("fest-qtd").value, min: $("fest-min").value, custo: num($("fest-custo").value), preco: num($("fest-preco").value), obs: $("fest-obs").value };
+    if (editEst) it.id = editEst;
+    $("fest-salvar").disabled = true;
+    api({ acao: editEst ? "editarEstoque" : "novoEstoque", item: it }).then(function () { $("dlg-est").close(); toast("Estoque salvo ✅"); desenhar(); })
+      .catch(function (e) { $("fest-msg").textContent = e.message; }).then(function () { $("fest-salvar").disabled = false; });
+  };
+  $("fest-apagar").onclick = function () {
+    var b = this;
+    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+    api({ acao: "apagarEstoque", id: editEst }).then(function () { $("dlg-est").close(); toast("Item apagado"); desenhar(); }).catch(function (e) { $("fest-msg").textContent = e.message; });
+  };
+  function abrirMov(id, tipo) {
+    var e = D.estoque.find(function (x) { return x.id === id; }); if (!e) return;
+    movItem = id; movTipo = tipo;
+    $("fmov-tit").textContent = (tipo === "entrada" ? "➕ Entrada: " : "➖ Saída: ") + e.nome;
+    $("fmov-tem").textContent = "Tem agora: " + (e.qtd || 0) + (tipo === "entrada" ? ". Use para peça que chegou ou comprou." : ". Use para peça que saiu sem chamado (venda no balcão, perda...). Peça usada em chamado sai sozinha.");
+    $("fmov-qtd").value = 1; $("fmov-obs").value = ""; $("fmov-custo").value = ""; $("fmov-caixa").checked = false;
+    $("fmov-compra").hidden = !(admin() && tipo === "entrada");
+    var h = D.movs.filter(function (m) { return m.itemId === id; }).slice(-8).reverse();
+    $("fmov-hist").innerHTML = h.length ? h.map(function (m) { return (m.tipo === "entrada" ? "➕ " : m.tipo === "saida" ? "➖ " : "✏️ ") + Math.abs(m.qtd) + " · " + dataBR(m.em) + " · " + esc(m.quem || "") + (m.obs ? " · " + esc(m.obs) : ""); }).join("<br>") : "Nenhuma ainda.";
+    $("fmov-msg").textContent = "";
+    $("dlg-mov").showModal();
+  }
+  $("f-mov").onsubmit = function (ev) {
+    ev.preventDefault();
+    $("fmov-salvar").disabled = true;
+    api({ acao: "movEstoque", id: movItem, tipo: movTipo, qtd: $("fmov-qtd").value, obs: $("fmov-obs").value, custo: num($("fmov-custo").value) || "", noCaixa: $("fmov-caixa").checked })
+      .then(function () { $("dlg-mov").close(); toast(movTipo === "entrada" ? "Entrada registrada ✅" : "Saída registrada ✅"); desenhar(); })
+      .catch(function (e) { $("fmov-msg").textContent = e.message; }).then(function () { $("fmov-salvar").disabled = false; });
+  };
+
+  /* ================= 💵 RECEBI (chamado) ================= */
+  var recCh = null;
+  var FORMAS = ["Pix", "Dinheiro", "Cartão de débito", "Cartão de crédito", "Boleto", "Transferência"];
+  $("frec-formas").innerHTML = FORMAS.map(function (f) { return '<button type="button" aria-pressed="false">' + f + "</button>"; }).join("");
+  $("flanc-formas").innerHTML = $("frec-formas").innerHTML;
+  function chipUnico(box) { box.onclick = function (e) { var b = e.target.closest("button"); if (!b) return; var on = b.getAttribute("aria-pressed") !== "true"; box.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); }); b.setAttribute("aria-pressed", on ? "true" : "false"); }; }
+  chipUnico($("frec-formas")); chipUnico($("flanc-formas"));
+  function chipValor(box) { var b = box.querySelector('[aria-pressed="true"]'); return b ? b.textContent : ""; }
+  function chipMarcar(box, v) { box.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x.textContent === v ? "true" : "false"); }); }
+  function abrirReceber(c) {
+    recCh = c.id;
+    var tot = total(c), falta = Math.max(0, Math.round((tot - (D.pagos[c.id] || 0)) * 100) / 100);
+    $("frec-tit").textContent = "💵 Recebi — Nº " + n4(c.num);
+    $("frec-info").textContent = (cliente(c.clienteId) || {}).nome + " · Total " + brl(tot) + " · Já recebido " + brl(D.pagos[c.id] || 0);
+    $("frec-valor").value = moeda(falta); $("frec-data").value = hoje(); chipMarcar($("frec-formas"), "Pix");
+    $("frec-msg").textContent = "";
+    $("dlg-rec").showModal();
+  }
+  $("f-rec").onsubmit = function (ev) {
+    ev.preventDefault();
+    $("frec-salvar").disabled = true;
+    api({ acao: "receber", id: recCh, valor: num($("frec-valor").value), data: $("frec-data").value, forma: chipValor($("frec-formas")) })
+      .then(function () { $("dlg-rec").close(); toast("Recebimento guardado ✅"); desenhar(); if ($("dlg-ver").open) verChamado(recCh); })
+      .catch(function (e) { $("frec-msg").textContent = e.message; }).then(function () { $("frec-salvar").disabled = false; });
+  };
+
+  /* ================= 💰 CAIXA (só admin) ================= */
+  var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  var mesCx = hoje().slice(0, 7), editLanc = null;
+  var CATS = { entrada: ["Serviços", "Venda de peças", "Contrato mensal", "Outras entradas"], saida: ["Peças / estoque", "Combustível", "Ferramentas", "Internet / telefone", "Impostos / MEI", "Alimentação", "Outras despesas"] };
+  function mesMais(m, n) { var p = m.split("-"), d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
+  function nomeMes(m) { var p = m.split("-"); return MESES[+p[1] - 1] + " " + p[0]; }
+  function quandoEntregue(c) { var e = (c.etapas || []).filter(function (x) { return x.s === "entregue"; }).pop(); return e ? e.em : 0; }
+  function mesDe(ms) { var d = new Date(ms); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
+  function somaMes(m, tipo) { return D.caixa.lancs.filter(function (l) { return l.tipo === tipo && l.data.slice(0, 7) === m; }).reduce(function (a, l) { return a + l.valor; }, 0); }
+  function kpi(rot, v, cls) { return '<div class="' + (cls || "") + '"><b>' + v + "</b><span>" + rot + "</span></div>"; }
+  function desenharCaixa() {
+    var cx = D.caixa || { saldoInicial: 0, lancs: [] }; D.caixa = cx;
+    var m = mesCx, ent = somaMes(m, "entrada"), sai = somaMes(m, "saida"), res = ent - sai;
+    var saldo = (cx.saldoInicial || 0) + cx.lancs.reduce(function (a, l) { return a + (l.tipo === "entrada" ? l.valor : -l.valor); }, 0);
+    $("mes-nome").textContent = nomeMes(m);
+    $("kpis1").innerHTML = kpi("entradas no mês", brl(ent), "pos") + kpi("saídas no mês", brl(sai), "neg") + kpi("resultado do mês", brl(res), res >= 0 ? "pos" : "neg") + kpi("saldo em caixa hoje", brl(saldo), saldo >= 0 ? "" : "neg");
+    var entregues = D.chamados.filter(function (c) { return c.status === "entregue" && mesDe(quandoEntregue(c)) === m; });
+    var fat = entregues.reduce(function (a, c) { return a + total(c); }, 0);
+    var lucroPecas = entregues.reduce(function (a, c) { return a + (c.itens || []).reduce(function (b, i) { return b + (i.estId ? (i.valor - (i.custo || 0)) * i.qtd : 0); }, 0); }, 0);
+    var abertosMes = D.chamados.filter(function (c) { return mesDe(c.criadoEm) === m; }).length;
+    var receber = D.chamados.filter(function (c) { return c.status !== "cancelado" && total(c) - (D.pagos[c.id] || 0) > 0.009 && (c.status === "pronto" || c.status === "entregue" || (D.pagos[c.id] || 0) > 0); });
+    var totReceber = receber.reduce(function (a, c) { return a + total(c) - (D.pagos[c.id] || 0); }, 0);
+    $("kpis2").innerHTML = kpi("chamados abertos no mês", abertosMes) + kpi("entregues no mês", entregues.length) + kpi("ticket médio", entregues.length ? brl(fat / entregues.length) : "—") + kpi("lucro nas peças do estoque", brl(lucroPecas), lucroPecas >= 0 ? "pos" : "neg");
+    $("aba-n-caixa").textContent = "saldo " + brl(saldo);
+    /* Gráfico dos últimos 6 meses */
+    var ms = []; for (var i = 5; i >= 0; i--) ms.push(mesMais(m, -i));
+    var dados = ms.map(function (x) { return { m: x, e: somaMes(x, "entrada"), s: somaMes(x, "saida") }; });
+    var max = Math.max.apply(null, dados.map(function (d) { return Math.max(d.e, d.s); }).concat([1]));
+    var W = 600, H = 170, bw = 30, g = W / 6, svg = '<svg viewBox="0 0 ' + W + " " + (H + 34) + '" role="img" aria-label="Entradas e saídas dos últimos 6 meses">';
+    dados.forEach(function (d, k) {
+      var x = k * g + g / 2, he = d.e / max * H, hs = d.s / max * H;
+      svg += '<rect x="' + (x - bw - 2) + '" y="' + (H - he + 4) + '" width="' + bw + '" height="' + Math.max(he, 0.5) + '" rx="4" fill="#1497d0"><title>Entradas ' + brl(d.e) + "</title></rect>" +
+        '<rect x="' + (x + 2) + '" y="' + (H - hs + 4) + '" width="' + bw + '" height="' + Math.max(hs, 0.5) + '" rx="4" fill="#cc7a12"><title>Saídas ' + brl(d.s) + "</title></rect>" +
+        '<text x="' + x + '" y="' + (H + 24) + '" text-anchor="middle" font-size="14" fill="currentColor" font-weight="' + (d.m === m ? 800 : 500) + '">' + MESES[+d.m.slice(5) - 1].slice(0, 3) + "</text>";
+    });
+    svg += "</svg>";
+    $("grafico").innerHTML = '<div class="quem" style="margin:0 0 4px"><span style="color:#1497d0">■</span> Entradas &nbsp; <span style="color:#cc7a12">■</span> Saídas · últimos 6 meses</div>' + svg;
+    /* A receber */
+    $("n-receber").textContent = receber.length ? brl(totReceber) : "";
+    $("lista-receber").innerHTML = receber.length ? receber.sort(function (a, b) { return a.num - b.num; }).map(function (c) {
+      var cl = cliente(c.clienteId) || {}, falta = total(c) - (D.pagos[c.id] || 0);
+      var cob = "Olá, " + primeiroNome(cl.nome) + "! Aqui é da " + LOJA + ". Passando para lembrar do valor de *" + brl(falta) + "* do chamado *Nº " + n4(c.num) + "* (" + equipTxt(c) + "). Pode ser por Pix. Obrigado! 🙏";
+      return '<div class="ag"><div class="txt"><b>Nº ' + n4(c.num) + " · " + esc(cl.nome || "") + '</b><div class="sub">' + esc(equipTxt(c)) + " · " + NOME[c.status] + " · Falta <b style='color:var(--bad-ink)'>" + brl(falta) + "</b> de " + brl(total(c)) + "</div>" +
+        '<div class="mini"><button class="btn prim peq" type="button" data-rec="' + esc(c.id) + '">💵 Recebi</button>' + (cl.tel ? '<a class="btn zap peq" target="_blank" rel="noopener" href="' + esc(linkZap(cl.tel, cob)) + '">📲 Lembrar o cliente</a>' : "") +
+        '<button class="btn peq" type="button" data-verch="' + esc(c.id) + '">🎫 Abrir</button></div></div></div>';
+    }).join("") : '<div class="vazio">Nada a receber. 🎉</div>';
+    /* Lançamentos do mês */
+    var ls = cx.lancs.filter(function (l) { return l.data.slice(0, 7) === m; }).sort(function (a, b) { return b.data.localeCompare(a.data) || b.criadoEm - a.criadoEm; });
+    $("n-lancs").textContent = ls.length + (ls.length === 1 ? " lançamento" : " lançamentos");
+    $("lista-lancs").innerHTML = ls.length ? ls.map(function (l) {
+      return '<button type="button" class="lanc" data-lanc="' + esc(l.id) + '"><span class="d">' + diaCurto(l.data) + '</span><span class="t">' + esc(l.desc || l.cat) + "<small>" + esc([l.cat, l.forma].filter(Boolean).join(" · ")) + '</small></span><span class="v ' + (l.tipo === "entrada" ? "e" : "s") + '">' + (l.tipo === "entrada" ? "+ " : "− ") + brl(l.valor) + "</span></button>";
+    }).join("") : '<div class="vazio">Nenhum lançamento neste mês. Use <b>➕ Entrada</b> ou <b>➖ Saída / despesa</b>. Os recebimentos dos chamados (💵 Recebi) entram sozinhos.</div>';
+  }
+  $("mes-ant").onclick = function () { mesCx = mesMais(mesCx, -1); desenharCaixa(); };
+  $("mes-prox").onclick = function () { mesCx = mesMais(mesCx, 1); desenharCaixa(); };
+  $("lista-receber").onclick = function (e) {
+    var b = e.target.closest("[data-rec]"); if (b) { abrirReceber(chamado(b.getAttribute("data-rec"))); return; }
+    var v = e.target.closest("[data-verch]"); if (v) verChamado(v.getAttribute("data-verch"));
+  };
+  $("lista-lancs").onclick = function (e) { var b = e.target.closest("[data-lanc]"); if (b) abrirLanc(D.caixa.lancs.find(function (l) { return l.id === b.getAttribute("data-lanc"); })); };
+  function catsLanc(tipo) { $("flanc-cats").innerHTML = CATS[tipo].map(function (c) { return '<button type="button">' + c + "</button>"; }).join(""); }
+  $("flanc-cats").onclick = function (e) { var b = e.target.closest("button"); if (b) $("flanc-cat").value = b.textContent; };
+  $("flanc-tipo").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; escolher($("flanc-tipo"), b.getAttribute("data-v")); catsLanc(b.getAttribute("data-v")); };
+  function abrirLanc(l, tipo) {
+    editLanc = l ? l.id : null; tipo = l ? l.tipo : tipo || "entrada";
+    $("flanc-tit").textContent = l ? "✏️ Editar lançamento" : tipo === "entrada" ? "➕ Entrada" : "➖ Saída / despesa";
+    escolher($("flanc-tipo"), tipo); catsLanc(tipo);
+    $("flanc-valor").value = l ? moeda(l.valor) : ""; $("flanc-data").value = l ? l.data : hoje();
+    $("flanc-cat").value = l ? l.cat || "" : CATS[tipo][0]; $("flanc-desc").value = l ? l.desc || "" : "";
+    chipMarcar($("flanc-formas"), l ? l.forma : "");
+    var ch = l && l.chamadoId && chamado(l.chamadoId);
+    $("flanc-ch").hidden = !ch; if (ch) $("flanc-ch").textContent = "🎫 Ligado ao chamado Nº " + n4(ch.num) + " (veio do 💵 Recebi).";
+    $("flanc-quem").innerHTML = l ? historico(l) : "";
+    $("flanc-apagar").hidden = !l; $("flanc-apagar").removeAttribute("data-certeza"); $("flanc-apagar").textContent = "🗑 Apagar";
+    $("flanc-msg").textContent = "";
+    $("dlg-lanc").showModal();
+  }
+  $("b-entrada").onclick = function () { abrirLanc(null, "entrada"); };
+  $("b-saida").onclick = function () { abrirLanc(null, "saida"); };
+  $("f-lanc").onsubmit = function (ev) {
+    ev.preventDefault();
+    var l = { tipo: escolhido($("flanc-tipo")), valor: num($("flanc-valor").value), data: $("flanc-data").value, cat: $("flanc-cat").value, desc: $("flanc-desc").value, forma: chipValor($("flanc-formas")) };
+    if (editLanc) l.id = editLanc;
+    $("flanc-salvar").disabled = true;
+    api({ acao: editLanc ? "editarLanc" : "novoLanc", lanc: l }).then(function () { $("dlg-lanc").close(); toast("Lançamento salvo ✅"); mesCx = l.data.slice(0, 7); desenhar(); })
+      .catch(function (e) { $("flanc-msg").textContent = e.message; }).then(function () { $("flanc-salvar").disabled = false; });
+  };
+  $("flanc-apagar").onclick = function () {
+    var b = this;
+    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+    api({ acao: "apagarLanc", id: editLanc }).then(function () { $("dlg-lanc").close(); toast("Lançamento apagado"); desenhar(); }).catch(function (e) { $("flanc-msg").textContent = e.message; });
+  };
+  $("b-saldo").onclick = function () {
+    var atual = moeda((D.caixa || {}).saldoInicial || 0) || "0,00";
+    var v = window.prompt("Quanto tinha no caixa da Informática antes do primeiro lançamento? (R$)", atual);
+    if (v == null) return;
+    api({ acao: "saldoInicial", valor: v }).then(function () { toast("Saldo inicial salvo ✅"); desenhar(); }).catch(function (e) { aviso(e.message, true); });
+  };
 
   carregar();
 })();
