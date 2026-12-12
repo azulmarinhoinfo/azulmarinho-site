@@ -14,6 +14,7 @@
    dele: as da válvula e os recortes do equipamento (fotos/r-*.jpg).
 
    A Manutenção da casa (/manutencao/) também só abre com o login do painel.
+   Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    Minhas assinaturas (/assinaturas/) só abre para o ADMINISTRADOR (Farley).
    ========================================================= */
 
@@ -35,6 +36,10 @@ export async function onRequest(context) {
     if (caminho === "/manutencao" || caminho.indexOf("/manutencao/") === 0) {
         var acessoM = await conferirAcesso(context.request, context.env);
         if (acessoM.erro) return paginaSenha(acessoM.codigo === "sem-login", { titulo: "Manutenção da casa", icone: "🔧", aberto: "" });
+    }
+    if (caminho === "/atendimentos" || caminho.indexOf("/atendimentos/") === 0) {
+        var acessoT = await conferirAcesso(context.request, context.env);
+        if (acessoT.erro) return paginaSenha(acessoT.codigo === "sem-login", { titulo: "Atendimentos da Informática", icone: "💻", aberto: "" });
     }
     if (caminho === "/assinaturas" || caminho.indexOf("/assinaturas/") === 0) {
         var acessoA = await conferirAcesso(context.request, context.env);
