@@ -155,3 +155,41 @@ window.ICONES = {
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("/sw.js").catch(function () {}); });
 }
+
+/* App no celular (13/dez): volta para a última tela e posição em que a pessoa parou.
+   Guarda o endereço (com a aba e o evento) e a rolagem a cada mudança; quando o celular fecha o app por falta de uso
+   e ele abre de novo pelo começo ("/"), vai direto para onde estava. Só no app instalado, uma vez por abertura. */
+(function () {
+    var K = "am:ultimaTela", SESS = "am:abriu";
+    function app() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+    function ler() { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { return null; } }
+    function url() { return location.pathname + location.search + location.hash; }
+    var salva = ler();
+    try {
+        if (app() && !sessionStorage.getItem(SESS)) {
+            sessionStorage.setItem(SESS, "1");
+            if (location.pathname === "/" && !location.search && salva && salva.u && salva.u !== "/" && Date.now() - (salva.t || 0) < 30 * 864e5) {
+                location.replace(salva.u);
+                return;
+            }
+        }
+        sessionStorage.setItem(SESS, "1");
+    } catch (e) {}
+    var y0 = salva && salva.u === url() ? +salva.y || 0 : 0, voltou = !y0;
+    function guardar() {
+        if (!voltou) return;      // ainda não voltou para a posição de antes: não apaga a posição guardada
+        try { localStorage.setItem(K, JSON.stringify({ u: url(), y: Math.round(window.scrollY), t: Date.now() })); } catch (e) {}
+    }
+    /* Volta para a posição de antes (páginas que montam a tela depois, como o painel, chamam de novo quando terminam) */
+    window.amVoltarPosicao = function () {
+        if (voltou) return;
+        if (document.documentElement.scrollHeight >= y0 + window.innerHeight * 0.5) { window.scrollTo(0, y0); voltou = true; }
+    };
+    window.amLembrarTela = guardar;
+    window.addEventListener("load", function () { setTimeout(window.amVoltarPosicao, 50); setTimeout(function () { window.amVoltarPosicao(); voltou = true; }, 4000); });
+    var tm = null;
+    window.addEventListener("scroll", function () { clearTimeout(tm); tm = setTimeout(guardar, 400); }, { passive: true });
+    window.addEventListener("hashchange", guardar);
+    window.addEventListener("pagehide", guardar);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") guardar(); });
+})();
