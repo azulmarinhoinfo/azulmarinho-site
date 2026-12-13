@@ -378,6 +378,28 @@ body.seq-aberto{ overflow:hidden; }
 .sab-total.falta{ color:#B45309; }
 .gelo-caixa{ margin:8px 0 0; font-size:14px; }
 .gelo-caixa input{ padding:4px 6px; border:1px solid var(--borda); border-radius:8px; }
+.inv-conta{ display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; margin:8px 0; }
+.inv-conta > div{ background:#F0F9FF; border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; }
+.inv-conta b{ font:800 20px "Montserrat",sans-serif; color:var(--marinho); }
+.inv-conta b small{ font-size:12px; font-weight:600; color:var(--texto-claro); }
+.inv-conta span{ font-size:12.5px; color:var(--texto-claro); line-height:1.25; }
+.inv-buscar{ width:100%; max-width:360px; padding:5px 7px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:14px; }
+.lista-desc{ list-style:none; padding:0; margin:6px 0; }
+.lista-desc li{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:7px 0; border-top:1px dashed var(--borda); }
+.lista-desc li .dn{ flex:1 1 170px; font-size:15px; }
+.lista-desc li .dn input{ width:100%; padding:5px 7px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
+.lista-desc li .dq{ display:flex; flex-wrap:wrap; align-items:center; gap:4px; font-size:14px; }
+.lista-desc li .dq input{ width:64px; text-align:center; padding:5px 4px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
+.lista-desc li .b-padrao{ margin:0; }
+.lista-desc li.fora{ opacity:.65; }
+.lista-desc li.fora > span{ flex:1 1 170px; text-decoration:line-through; }
+.lista-desc li.fora > span small{ text-decoration:none; display:inline-block; }
+.cinza{ color:var(--texto-claro); }
+.gelo-cfg{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:8px; margin:10px 0; }
+.gelo-cfg label{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13.5px; background:#F8FAFC; border-radius:10px; padding:7px 9px; }
+.gelo-cfg input{ width:64px; padding:4px 6px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
+.mk-onde-sel{ max-width:100%; padding:5px 7px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:14px; background:var(--branco); }
+.mk-end{ font-size:12.5px; color:var(--texto-claro); }
 .sem-borda{ border:0 !important; background:transparent !important; }
 .marcas-compras{ display:flex; gap:8px; flex-wrap:wrap; }
 .marcas-compras label{ display:inline-flex; align-items:center; gap:6px; border:1.5px solid var(--borda); border-radius:999px; padding:5px 12px; font-size:14px; cursor:pointer; background:var(--branco); color:var(--texto-claro); }
@@ -817,6 +839,10 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 .parte-quanto .cp, .parte-quanto .cp-linha, .parte-quanto .lj-preco, .parte-quanto .sab-valor, .parte-quanto .lj-valor{ display:none !important; }
 .lista-mercado{ list-style:none; padding:0; margin:10px 0; display:grid; gap:8px; }
 .lista-mercado .mk{ border:1.5px solid var(--borda); border-radius:12px; padding:10px 12px; display:grid; gap:8px; }
+.lista-mercado .mk{ position:relative; }
+.lista-mercado .mk .mk-check{ padding-right:34px; }
+.lista-mercado .mk-tirar{ position:absolute; top:6px; right:6px; }
+.mk-tirados li{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
 .lista-mercado .mk.ok{ background:#F7FEF9; border-color:#86EFAC; }
 .mk-check{ display:flex; gap:10px; align-items:flex-start; cursor:pointer; }
 .mk-check input{ width:22px; height:22px; margin-top:2px; flex:none; accent-color:#16A34A; }
@@ -2361,7 +2387,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         doces: { adulto: 6, grande: 5, pequena: 3 },            // docinhos por pessoa (encomenda de 25 em 25)
         lembrancinhaReserva: 0.1,                                // 10% a mais de lembrancinha
         bolo: 100,                                               // gramas por pessoa (1 fatia); bebê não come
-        cadeiraIdade: 3,                                         // menores que isso ficam no colo
+        cadeiraIdade: 0,                                         // 13/dez: toda criança tem cadeira (não fica no colo; algumas usam cadeirinha)
         cadeirasPorMesa: 4,
         coposDesc: 4, coposDescAlm: 5,
         guardanapos: 5, guardanaposAlm: 8,
@@ -2404,7 +2430,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         Object.keys(R.bebida).forEach(function (b) { R.bebida[b].refri = escala(R.bebida[b].refri, fa("refri")); R.bebida[b].suco = escala(R.bebida[b].suco, fa("suco")); });
         R.salgados = escala(R.salgados, fa("salgados")); R.salgadosAlm = escala(R.salgadosAlm, fa("salgados"));
         R.doces = escala(R.doces, fa("doces")); R.bolo *= fa("bolo"); R.carne = escala(R.carne, fa("carne"));
-        R.carvaoPorKgCarne *= fa("carvao"); R.almoco = escala(R.almoco, fa("almoco")); R.geloCaixa = geloCaixa() * fa("gelo");
+        R.carvaoPorKgCarne *= fa("carvao"); R.almoco = escala(R.almoco, fa("almoco")); R.geloCaixa = geloCaixa();     // 13/dez: o gelo é limitado ao que cabe na caixa (sem fator)
         R.guardanapos *= fa("guardanapos"); R.guardanaposAlm *= fa("guardanapos");
         R.coposDesc *= fa("copos"); R.coposDescAlm *= fa("copos");
         R.pessoasPorPapelToalha = fa("papelToalha") > 0 ? R.pessoasPorPapelToalha / fa("papelToalha") : 1e9;
@@ -2562,7 +2588,19 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
 
     /* Gelo só para a caixa térmica (pedido de 05/dez): kg fixos, que dá para mudar no card do gelo */
-    function geloCaixa() { var a = estado.ajustes || {}; return a.geloCaixa != null && isFinite(+a.geloCaixa) && +a.geloCaixa >= 0 ? +a.geloCaixa : 10; }
+    /* 13/dez: gelo só para UMA caixa térmica, sem passar do que cabe. Um saco de 5 kg ocupa mais que 5 litros (cubos com ar no meio)
+       e a caixa também leva as bebidas: cabem (litros da caixa − litros das bebidas) ÷ litros de um saco. Começa com 2 sacos.
+       ajustes.gelo = { sacos, caixaL, bebidasL, sacoL } (vale para os próximos eventos). */
+    var GELO_PADRAO = { sacos: 2, caixaL: 20, bebidasL: 4, sacoL: 8, kgSaco: 5 };
+    function geloCfg() {
+        var a = estado.ajustes || {}, g = ehObjeto(a.gelo) ? a.gelo : {}, r = {};
+        Object.keys(GELO_PADRAO).forEach(function (k) { var v = +g[k]; r[k] = g[k] != null && g[k] !== "" && isFinite(v) && v >= 0 ? v : GELO_PADRAO[k]; });
+        if (g.sacos == null && a.geloCaixa != null && isFinite(+a.geloCaixa)) r.sacos = Math.round(+a.geloCaixa / r.kgSaco);   // antes era em kg
+        r.max = r.sacoL > 0 ? Math.max(0, Math.floor((r.caixaL - r.bebidasL) / r.sacoL + 1e-9)) : 0;
+        r.sacos = Math.max(0, Math.min(Math.round(r.sacos), r.max));
+        return r;
+    }
+    function geloCaixa() { var g = geloCfg(); return g.sacos * g.kgSaco; }
     function calcularCompras(g, tem) {
         var R = REGRAS, B = regrasBebida(tem);
         function soma(regra) { return (regra.adulto || 0) * g.adulto + (regra.grande || 0) * g.grande + (regra.pequena || 0) * g.pequena; }
@@ -2593,7 +2631,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             lembrancinhas: tem.lembrancinhas ? Math.ceil((comem + g.bebe) * (1 + R.lembrancinhaReserva)) : 0,
             lembrancinhasCriancas: tem.lembrancinhas ? Math.ceil(criancas * (1 + R.lembrancinhaReserva)) : 0, criancas: criancas,
             cadeiras: cadeiras, mesas: Math.ceil(cadeiras / R.cadeirasPorMesa),
-            geloKg: (tem.refri || tem.suco) && comem ? Math.round(R.geloCaixa * 10) / 10 : 0, geloSacos: (tem.refri || tem.suco) && comem ? Math.ceil(R.geloCaixa / 5 - 1e-9) : 0,
+            geloKg: (tem.refri || tem.suco) && comem ? Math.round(R.geloCaixa * 10) / 10 : 0, geloSacos: (tem.refri || tem.suco) && comem ? geloCfg().sacos : 0,
             papelToalha: comem ? Math.max(2, Math.ceil(comem / R.pessoasPorPapelToalha)) : 0,
             desc: fatorDesc({
                 copos: bebem * (tem.almoco ? R.coposDescAlm : R.coposDesc),
@@ -2721,8 +2759,23 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     var TIPOS_JANTAR = [["gp", "g por pessoa"], ["up", "unid. por pessoa"], ["kt", "kg no total"], ["ut", "unid. no total"]];
     function novoIdLista() { return "i" + Date.now().toString(36) + Math.floor(Math.random() * 1000); }
     function numBR(v) { var n = +String(v == null ? "" : v).replace(",", "."); return isFinite(n) ? n : 0; }
-    function listaEv(ev, campo) { var c = cronograma(ev); if (!Array.isArray(c[campo])) c[campo] = []; return c[campo]; }
-    function listaEvLer(ev, campo) { var c = estado.tarefas[ev.id]; return c && Array.isArray(c[campo]) ? c[campo] : []; }
+    /* 13/dez: evento que ainda não tem lista de comidas/carnes começa com a do padrão (ajustes.jantarPadrao / carnesPadrao) */
+    function listaPadrao(campo) {
+        var a = estado.ajustes || {}, l = campo === "jantar" ? a.jantarPadrao : campo === "carnes" ? a.carnesPadrao : null;
+        return Array.isArray(l) ? l.map(function (x, i) { return Object.assign({ id: "p" + campo.charAt(0) + i }, x); }) : [];
+    }
+    function listaEv(ev, campo) { var c = cronograma(ev); if (!Array.isArray(c[campo])) c[campo] = listaPadrao(campo); return c[campo]; }
+    function listaEvLer(ev, campo) { var c = estado.tarefas[ev.id]; return c && Array.isArray(c[campo]) ? c[campo] : (!ev.data || ev.data >= hojeISO() ? listaPadrao(campo) : []); }
+    function semId(l, campos) { return JSON.stringify((l || []).map(function (x) { var o = {}; campos.forEach(function (k) { if (String(x[k] || "").trim()) o[k] = String(x[k]).trim(); }); return o; })); }
+    var CAMPOS_PADRAO_LISTA = { jantar: ["nome", "tipo", "q", "preco"], carnes: ["nome", "preco"] };
+    function listaIgualPadrao(ev, campo) {
+        var a = estado.ajustes || {}, p = campo === "jantar" ? a.jantarPadrao : a.carnesPadrao;
+        return semId(listaEvLer(ev, campo), CAMPOS_PADRAO_LISTA[campo]) === semId(Array.isArray(p) ? p : [], CAMPOS_PADRAO_LISTA[campo]);
+    }
+    function botaoPadraoLista(ev, campo) {
+        if (listaIgualPadrao(ev, campo)) return '<small class="cinza">✓ Igual ao padrão dos próximos eventos</small>';
+        return '<button class="b-padrao" data-acao="lista-padrao" data-campo="' + campo + '" title="Os próximos eventos começam com esta lista">⭐ Atualizar padrão</button>';
+    }
     function compradoEv(ev) { var c = cronograma(ev); if (!ehObjeto(c.comprado)) c.comprado = {}; return c.comprado; }
     function compradoLer(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.comprado) ? c.comprado : {}; }
 
@@ -2804,6 +2857,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 return !qs.some(function (q) { return chaveNome(q.it.nome) === chaveNome(s[0]); });
             }).map(function (s) { return '<button type="button" class="chip-add" data-acao="jt-sug" data-nome="' + esc(s[0]) + '">+ ' + esc(s[0]) + '</button>'; }).join("") +
             '<button class="b pequeno" data-acao="jt-novo">+ Outra comida</button></div>' +
+            '<p>' + botaoPadraoLista(ev, "jantar") + '</p>' +
             '<p class="sab-total">💰 Comidas do ' + nr + ': <b>' + reais(tot) + '</b>' + (cn.valor ? ' + carnes da sua família ' + reais(cn.valor) + ' = <b>' + reais(tot + cn.valor) + '</b> no total do ' + nr : '') + '</p>';
     }
 
@@ -2833,6 +2887,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 return !cn.itens.some(function (i) { return chaveNome(i.x.nome) === chaveNome(s); });
             }).map(function (s) { return '<button type="button" class="chip-add" data-acao="cn-sug" data-nome="' + esc(s) + '">+ ' + esc(s) + '</button>'; }).join("") +
             '<button class="b pequeno" data-acao="cn-novo">+ Outra carne</button></div>' +
+            '<p>' + botaoPadraoLista(ev, "carnes") + '</p>' +
             (cn.valor ? '<p class="sab-total">💰 Carnes da sua família: <b>' + reais(cn.valor) + '</b></p>' : '') +
             '<details class="sab-medias"><summary>⚙️ Quem vai com você e quanto a mais para partilhar</summary><table><thead><tr><th>Nome</th><th>Adulto/Criança</th><th>Idade</th><th></th></tr></thead><tbody>' +
                 familia().map(function (f, i) {
@@ -2846,31 +2901,171 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<p class="conta">Vale para os próximos eventos. Se a pessoa estiver na lista de convidados do evento, a idade usada é a de lá.</p></details>';
     }
 
+    /* ---------------- 🪑 Mesas, cadeiras e lugares (13/dez) ----------------
+       Inventário do que vocês têm: mesas (lugares à mesa; "já vem com cadeiras" conta assento), cadeiras, cadeirinhas infantis
+       (para as crianças até 5 anos), sofá e bancos (lugares). ajustes.inventario = o último usado (o próximo evento começa com ele);
+       tarefas[ev].inventario = o deste evento. Toda criança tem cadeira (não fica no colo). */
+    var TIPOS_INV = [["mesa", "🍽️ Mesa"], ["cadeira", "🪑 Cadeiras"], ["cadeirinha", "🧒 Cadeirinhas infantis"], ["sofa", "🛋️ Sofá"], ["banco", "🪵 Banco"]];
+    function inventarioPadrao() {
+        var a = estado.ajustes || {};
+        if (Array.isArray(a.inventario)) return a.inventario;
+        /* Primeira vez: nasce das mesas e cadeiras que já estavam cadastradas + as duas mesinhas */
+        var l = [];
+        (Array.isArray(a.mesas) ? a.mesas : []).forEach(function (m) { l.push({ id: m.id || novoIdLista(), tipo: "mesa", nome: m.nome || "Mesa", lug: m.lug || "4", qtd: m.qtd != null ? m.qtd : "1" }); });
+        if (numBR(a.cadeiras) > 0) l.push({ id: "inv-cad", tipo: "cadeira", nome: a.cadeirasEstilo || "Cadeiras", qtd: String(numBR(a.cadeiras)) });
+        l.push({ id: "inv-madeira", tipo: "mesa", nome: "Mesinha de madeira", lug: "4", qtd: "1", buscar: "com a tia" });
+        l.push({ id: "inv-plastico", tipo: "mesa", nome: "Mesinha de plástico", lug: "4", qtd: "1" });
+        return l;
+    }
+    function inventarioDoEvento(ev) { var c = estado.tarefas[ev.id]; return c && Array.isArray(c.inventario) ? c.inventario : inventarioPadrao(); }
+    function inventarioEv(ev) { var c = cronograma(ev); if (!Array.isArray(c.inventario)) c.inventario = copia(inventarioDoEvento(ev)); return c.inventario; }
+    function contaLugares(ev, c, g, tem) {
+        var inv = inventarioDoEvento(ev), r = { pessoas: c.cadeiras, cadeiras: 0, cadeirinhas: 0, sofa: 0, mesaCad: 0, mesaLug: 0, mesas: 0, buscar: [] };
+        inv.forEach(function (x) {
+            var q = numBR(x.qtd), lug = numBR(x.lug) || (x.tipo === "mesa" ? 4 : 1);
+            if (x.tipo === "mesa") { r.mesas += q; r.mesaLug += q * lug; if (x.comCad) r.mesaCad += q * lug; }
+            else if (x.tipo === "cadeira") r.cadeiras += q;
+            else if (x.tipo === "cadeirinha") r.cadeirinhas += q;
+            else r.sofa += q * lug;
+            if (String(x.buscar || "").trim() && q > 0) r.buscar.push(x);
+        });
+        var pequenos = g.pequena + g.bebe;
+        r.cadeirinhasUsadas = Math.min(r.cadeirinhas, pequenos);
+        r.assentos = r.cadeiras + r.sofa + r.mesaCad + r.cadeirinhasUsadas;
+        r.faltaAssento = Math.max(0, r.pessoas - r.assentos);
+        /* Mesa só faz falta com almoço/jantar (todo mundo come sentado à mesa, menos bebê) */
+        r.refeicao = !!(tem && tem.almoco);
+        r.precisaMesa = r.refeicao ? Math.max(0, g.adulto + g.grande + g.pequena) : 0;
+        r.faltaMesaLug = Math.max(0, r.precisaMesa - r.mesaLug);
+        r.tem = inv.length > 0;
+        return r;
+    }
     function mesasHTML(ev, c, R, g) {
-        var ms = mesasDoEvento(ev), lug = 0;
-        ms.forEach(function (m) { lug += numBR(m.lug) * numBR(m.qtd); });
-        var dif = lug - c.cadeiras;
-        var al = precisaAlugar(ev, c);
-        return '<div class="subtit-card">O que vocês têm em casa</div>' +
-            '<p class="gelo-caixa">🪑 Cadeiras: <input type="number" min="0" step="1" data-cadeiras-temos value="' + (al.temC || "") + '" placeholder="quantas" style="width:80px"> <input type="text" data-cadeiras-estilo value="' + esc((estado.ajustes || {}).cadeirasEstilo || "") + '" placeholder="Estilo (ex.: plástico branca)" style="width:200px"> <small>(vale para os próximos eventos)</small></p>' +
-            (al.temC || ms.length ? '<p class="sab-total ' + (al.cadeiras || al.mesas ? 'falta' : 'ok') + '">' + (al.cadeiras || al.mesas
-                ? '⚠️ Precisa alugar <b>' + [al.cadeiras ? plural(al.cadeiras, "cadeira", "cadeiras") : "", al.mesas ? plural(al.mesas, "mesa", "mesas") + ' de ' + R.cadeirasPorMesa : ""].filter(Boolean).join(" e ") + '</b>. O valor do aluguel você lança na <b>② 🛒 Lista de mercado</b> (e o fornecedor em Aluguel de mesas e cadeiras).'
-                : '✅ O que vocês têm dá para todo mundo. Não precisa alugar.') + '</p>' : '') +
-            '<div class="subtit-card">As mesas que vocês têm</div>' +
-            (ms.length ? '<ul class="lista-jantar">' + ms.map(function (m) {
-                var id = esc(m.id);
-                return '<li><div class="lj-campos">' +
-                    '<input type="text" class="lj-nome" data-ms="' + id + '" data-campo="nome" value="' + esc(m.nome || "") + '" placeholder="Estilo (ex.: plástico quadrada)" aria-label="Estilo da mesa">' +
-                    '<span class="lj-un">para</span><input type="number" min="1" class="lj-q" data-ms="' + id + '" data-campo="lug" value="' + esc(m.lug || "") + '" aria-label="Lugares"><span class="lj-un">pessoas ×</span>' +
-                    '<input type="number" min="0" class="lj-q" data-ms="' + id + '" data-campo="qtd" value="' + esc(m.qtd != null ? m.qtd : "") + '" aria-label="Quantas"><span class="lj-un">mesa(s)</span>' +
-                    '<button type="button" class="b pequeno sem-borda" data-acao="ms-tirar" data-id="' + id + '" title="Tirar">✕</button></div>' +
-                    '<div class="lj-res"><b>' + plural(numBR(m.lug) * numBR(m.qtd), "lugar", "lugares") + '</b></div></li>';
-            }).join("") + '</ul>' +
-            '<p class="sab-total ' + (dif >= 0 ? 'ok' : 'falta') + '">' + (dif >= 0 ? '✅ Suas mesas dão <b>' + plural(lug, "lugar", "lugares") + '</b>: dá para as ' + c.cadeiras + ' cadeiras' + (dif ? ' (sobram ' + dif + ')' : '') + '.'
-                : '⚠️ Suas mesas dão <b>' + plural(lug, "lugar", "lugares") + '</b>: faltam <b>' + plural(-dif, "cadeira", "cadeiras") + '</b>.') + '</p>'
-            : '<p class="conta">Cadastre os conjuntos que você tem (ex.: mesa para 8, mesa para 3) e o painel diz se dá para todo mundo.</p>') +
-            '<p><button class="b pequeno" data-acao="ms-novo">+ Mesa</button></p>' +
-            '<p class="conta">Uma cadeira por pessoa. Crianças com menos de ' + R.cadeiraIdade + ' anos ficam no colo' + (g.colo ? ' (' + g.colo + ' nesta conta)' : '') + '. As mesas que você puser aqui já vêm prontas no próximo evento.</p>';
+        var tem = itensCompras(ev), L = contaLugares(ev, c, g, tem), inv = inventarioDoEvento(ev), al = precisaAlugar(ev, c);
+        var ok = !L.faltaAssento && !L.faltaMesaLug;
+        var resumo = '<b>🪑 ' + plural(L.assentos, "assento", "assentos") + '</b> para ' + plural(L.pessoas, "pessoa", "pessoas") + ' ' + (L.faltaAssento ? '<span class="falta">⚠️ faltam ' + L.faltaAssento + '</span>' : '<span class="ok">✅</span>') +
+            ' · <b>🍽️ ' + plural(L.mesaLug, "lugar", "lugares") + ' à mesa</b> (' + plural(L.mesas, "mesa", "mesas") + ')' + (L.faltaMesaLug ? ' <span class="falta">⚠️ faltam ' + L.faltaMesaLug + '</span>' : '') +
+            (L.buscar.length ? ' · 🚗 buscar: ' + L.buscar.map(function (x) { return esc(x.nome) + ' (' + esc(x.buscar) + ')'; }).join(", ") : '');
+        var linhas = inv.map(function (x) {
+            var id = esc(x.id), mesa = x.tipo === "mesa", lugares = mesa || x.tipo === "sofa" || x.tipo === "banco";
+            return '<li class="inv-' + x.tipo + '"><div class="lj-campos">' +
+                '<select data-inv="' + id + '" data-campo="tipo" aria-label="O que é">' + TIPOS_INV.map(function (t) { return '<option value="' + t[0] + '"' + (x.tipo === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join("") + '</select>' +
+                '<input type="text" class="lj-nome" data-inv="' + id + '" data-campo="nome" value="' + esc(x.nome || "") + '" placeholder="Estilo (ex.: plástico branca)" aria-label="Estilo">' +
+                '<input type="number" min="0" class="lj-q" data-inv="' + id + '" data-campo="qtd" value="' + esc(x.qtd != null ? x.qtd : "") + '" aria-label="Quantas"><span class="lj-un">' + (mesa ? 'mesa(s)' : x.tipo === "sofa" ? 'sofá(s)' : x.tipo === "banco" ? 'banco(s)' : 'un.') + '</span>' +
+                (lugares ? '<span class="lj-un">de</span><input type="number" min="1" class="lj-q" data-inv="' + id + '" data-campo="lug" value="' + esc(x.lug || "") + '" aria-label="Lugares"><span class="lj-un">lugares</span>' : '') +
+                (mesa ? '<label class="marca"><input type="checkbox" data-inv="' + id + '" data-campo="comCad"' + (x.comCad ? ' checked' : '') + '> já vem com cadeiras</label>' : '') +
+                '<button type="button" class="b pequeno sem-borda" data-acao="inv-tirar" data-id="' + id + '" title="Tirar">✕</button></div>' +
+                '<div class="lj-res"><input type="text" class="inv-buscar" data-inv="' + id + '" data-campo="buscar" value="' + esc(x.buscar || "") + '" placeholder="🚗 Buscar com... (se for emprestado)" aria-label="Buscar com"></div></li>';
+        }).join("");
+        var corpo = '<div class="inv-conta"><div><b>' + L.pessoas + '</b><span>pessoas (todas com cadeira)</span></div>' +
+                '<div><b>' + L.cadeiras + '</b><span>cadeiras</span></div><div><b>' + L.cadeirinhasUsadas + (L.cadeirinhas > L.cadeirinhasUsadas ? '<small> de ' + L.cadeirinhas + '</small>' : '') + '</b><span>cadeirinhas (crianças até 5)</span></div>' +
+                '<div><b>' + L.sofa + '</b><span>lugares no sofá/bancos</span></div><div><b>' + L.mesaCad + '</b><span>cadeiras que vêm com mesa</span></div>' +
+                '<div><b>' + L.mesaLug + '</b><span>lugares à mesa</span></div></div>' +
+            '<p class="sab-total ' + (ok ? 'ok' : 'falta') + '">' + (al.cadeiras || al.mesas ? '⚠️ Precisa alugar <b>' + [al.cadeiras ? plural(al.cadeiras, "cadeira", "cadeiras") : "", al.mesas ? plural(al.mesas, "mesa", "mesas") + ' de ' + R.cadeirasPorMesa : ""].filter(Boolean).join(" e ") + '</b>. O valor do aluguel vai na <b>② 🛒 Lista de mercado</b>.' : '✅ O que vocês têm dá para todo mundo.') + '</p>' +
+            '<div class="subtit-card">O que vocês têm (mesas sem cadeira, cadeiras sem mesa, sofá...)</div>' +
+            (inv.length ? '<ul class="lista-jantar inv">' + linhas + '</ul>' : '<p class="conta">Nada cadastrado ainda.</p>') +
+            '<p class="sabores">' + TIPOS_INV.map(function (t) { return '<button class="b pequeno" data-acao="inv-novo" data-tipo="' + t[0] + '">＋ ' + t[1] + '</button>'; }).join("") + '</p>' +
+            '<p class="conta">Toda criança conta uma cadeira (não fica no colo). As cadeirinhas infantis servem para as crianças até 5 anos. Mesa só faz falta com almoço ou jantar. O que você mudar aqui já vem pronto no próximo evento.</p>';
+        return detalhar("mesas|" + ev.id, resumo, corpo, false);
+    }
+    function precisaAlugar(ev, c) {
+        var tem = itensCompras(ev), g = gruposCompras(pessoasCompras(ev)), L = contaLugares(ev, c, g, tem);
+        if (!L.tem) return { cadeiras: 0, mesas: 0, temC: 0, lug: 0 };
+        return { cadeiras: L.faltaAssento, mesas: L.faltaMesaLug ? Math.ceil(L.faltaMesaLug / (REGRAS.cadeirasPorMesa || 4)) : 0, temC: L.cadeiras, lug: L.mesaLug };
+    }
+
+    /* ---------------- 🍽️ Descartáveis editáveis (13/dez) ----------------
+       A conta continua sozinha, mas dá para mudar a quantidade, cancelar (✕) ou pôr item novo. Neste evento: tarefas[ev].desc =
+       { q: { chave: "quantidade" }, fora: { chave: true }, extras: [ { id, nome, q, un } ] }. Padrão dos próximos: ajustes.descPadrao =
+       { fora, extras } e a quantidade vira o fator da conta (ajustes.fatores, o mesmo das Sobras). "⭐ Atualizar padrão" só aparece
+       quando o item está diferente do padrão. */
+    function descPadrao() { var a = estado.ajustes || {}, d = ehObjeto(a.descPadrao) ? a.descPadrao : {}; return { fora: ehObjeto(d.fora) ? d.fora : {}, extras: Array.isArray(d.extras) ? d.extras : [] }; }
+    function descLer(ev) {
+        var c = estado.tarefas[ev.id];
+        if (c && ehObjeto(c.desc)) return { q: ehObjeto(c.desc.q) ? c.desc.q : {}, fora: ehObjeto(c.desc.fora) ? c.desc.fora : {}, extras: Array.isArray(c.desc.extras) ? c.desc.extras : [] };
+        var p = descPadrao();
+        return { q: {}, fora: copia(p.fora), extras: p.extras.map(function (x, i) { return { id: "dp" + i, nome: x.nome, q: x.q, un: x.un }; }) };
+    }
+    function descEv(ev) { var c = cronograma(ev); if (!ehObjeto(c.desc)) c.desc = descLer(ev); ["q", "fora"].forEach(function (k) { if (!ehObjeto(c.desc[k])) c.desc[k] = {}; }); if (!Array.isArray(c.desc.extras)) c.desc.extras = []; return c.desc; }
+    function descBase(c, tem) {
+        var alm = tem.almoco, l = [["d-copos", "copos", "🥤 Copos descartáveis", c.desc.copos, "unidades", 50]];
+        if (c.pratinhosPorPessoa) l.push(["d-pratinhos", "pratinhos", "🍰 Pratinhos", c.desc.pratinhos, "unidades", 10]);
+        if (tem.bolo) l.push(["d-garfinhos", "garfinhos", "🍴 Garfinhos (bolo)", c.desc.garfinhos, "unidades", 50]);
+        if (alm) { l.push(["d-pratos", "pratos", "🍽️ Pratos", c.desc.pratos, "unidades", 10]); l.push(["d-garfos", "garfos", "🍴 Garfos", c.desc.garfos, "unidades", 50]); l.push(["d-facas", "facas", "🔪 Facas", c.desc.facas, "unidades", 50]); }
+        l.push(["guardanapos", "guardanapos", "🧻 Guardanapos", c.desc.guardanapos, "unidades", 50]);
+        l.push(["papel", "papelToalha", "🧻 Papel-toalha", c.papelToalha, "rolos", 0]);
+        return l;
+    }
+    function descItens(ev, c, tem) {
+        var d = descLer(ev), p = descPadrao(), r = [];
+        descBase(c, tem).forEach(function (b) {
+            var temQ = d.q[b[0]] != null && String(d.q[b[0]]).trim() !== "", q = temQ ? numBR(d.q[b[0]]) : b[3];
+            r.push({ k: b[0], fk: b[1], nome: b[2], calc: b[3], q: q, un: b[4], pac: b[5], fora: !!d.fora[b[0]], mudouQ: temQ && Math.abs(q - b[3]) > 1e-9,
+                difPad: (temQ && Math.abs(q - b[3]) > 1e-9) || !!d.fora[b[0]] !== !!p.fora[b[0]] });
+        });
+        d.extras.forEach(function (x) {
+            var pp = p.extras.filter(function (y) { return chaveNome(y.nome) === chaveNome(x.nome); })[0];
+            r.push({ k: "dx-" + x.id, id: x.id, nome: "🧺 " + (x.nome || "Item"), nomeCru: x.nome || "", calc: numBR(x.q), q: numBR(x.q), un: x.un || "unidades", extra: true, fora: false,
+                difPad: !pp || String(pp.q || "") !== String(x.q || "") || (pp.un || "unidades") !== (x.un || "unidades") });
+        });
+        /* Itens do padrão que foram tirados deste evento */
+        p.extras.forEach(function (y) {
+            if (d.extras.some(function (x) { return chaveNome(x.nome) === chaveNome(y.nome); })) return;
+            r.push({ k: "dxp-" + chaveNome(y.nome), nome: "🧺 " + y.nome, nomeCru: y.nome, calc: numBR(y.q), q: numBR(y.q), un: y.un || "unidades", extra: true, fora: true, tirado: true, difPad: true });
+        });
+        return r;
+    }
+    function descHTML(ev, c, tem) {
+        var its = descItens(ev, c, tem), ativos = its.filter(function (x) { return !x.fora; });
+        var resumo = '<b>🍽️ Descartáveis</b> <small>' + ativos.map(function (x) { return x.nome.replace(/^\S+\s/, "") + ' ' + fmt(x.q); }).join(" · ") + '</small>';
+        var corpo = '<ul class="lista-desc">' + its.map(function (x) {
+            var pad = x.difPad ? '<button class="b-padrao" data-acao="desc-padrao" data-k="' + esc(x.k) + '" title="Levar como está aqui para o padrão dos próximos eventos">⭐ Atualizar padrão</button>' : '';
+            if (x.fora) return '<li class="fora"><span>' + esc(x.nome) + ' <small>' + (x.tirado ? 'tirado deste evento' : 'cancelado neste evento') + '</small></span>' +
+                '<button class="b pequeno" data-acao="desc-volta" data-k="' + esc(x.k) + '">↩️ Voltar</button>' + pad + '</li>';
+            return '<li><span class="dn">' + (x.extra ? '<input type="text" data-desc-nome="' + esc(x.id) + '" value="' + esc(x.nomeCru) + '" placeholder="Item (ex.: Canudos)" aria-label="Item">' : esc(x.nome)) + '</span>' +
+                '<span class="dq"><button class="b pequeno sem-borda" data-acao="desc-mais" data-k="' + esc(x.k) + '" data-d="-1" aria-label="Menos">−</button>' +
+                '<input type="text" inputmode="decimal" data-desc-q="' + esc(x.k) + '" value="' + fmt(x.q).replace(/\./g, "") + '" aria-label="Quantidade">' +
+                '<button class="b pequeno sem-borda" data-acao="desc-mais" data-k="' + esc(x.k) + '" data-d="1" aria-label="Mais">＋</button> ' + esc(x.un) +
+                (x.pac && x.q ? ' <small>(' + pacotes(x.q, x.pac) + ')</small>' : '') + (x.mudouQ ? ' <small class="cinza">conta: ' + fmt(x.calc) + '</small>' : '') + '</span>' +
+                pad + '<button class="b pequeno sem-borda" data-acao="desc-fora" data-k="' + esc(x.k) + '" title="Cancelar este item neste evento">✕</button></li>';
+        }).join("") + '</ul><p><button class="b pequeno" data-acao="desc-novo">＋ Item novo</button></p>' +
+            '<p class="conta">Mude a quantidade no − / ＋ ou escrevendo. ✕ cancela o item neste evento. <b>⭐ Atualizar padrão</b> aparece só no que está diferente do padrão e leva para os próximos eventos.</p>';
+        return detalhar("desc|" + ev.id, resumo, corpo, false);
+    }
+    /* Leva um item dos descartáveis para o padrão */
+    function descParaPadrao(ev, k) {
+        var a = estado.ajustes = estado.ajustes || {}, p = a.descPadrao = ehObjeto(a.descPadrao) ? a.descPadrao : {};
+        p.fora = ehObjeto(p.fora) ? p.fora : {}; p.extras = Array.isArray(p.extras) ? p.extras : [];
+        var c = calcularCompras(gruposCompras(pessoasCompras(ev)), itensCompras(ev)), x = descItens(ev, c, itensCompras(ev)).filter(function (y) { return y.k === k; })[0];
+        if (!x) return;
+        if (x.tirado) p.extras = p.extras.filter(function (y) { return chaveNome(y.nome) !== chaveNome(x.nomeCru); });
+        else if (x.extra) { p.extras = p.extras.filter(function (y) { return chaveNome(y.nome) !== chaveNome(x.nomeCru); }); p.extras.push({ nome: x.nomeCru, q: String(x.q), un: x.un }); }
+        else {
+            if (x.fora) p.fora[k] = true; else delete p.fora[k];
+            if (x.mudouQ && x.calc > 0) {
+                var f = a.fatores = ehObjeto(a.fatores) ? a.fatores : {}, nf = Math.round(fatorAtual(x.fk) * x.q / x.calc * 100) / 100;
+                if (Math.abs(nf - 1) < 0.001) delete f[x.fk]; else f[x.fk] = nf;
+                aplicarFatores();
+                delete descEv(ev).q[k];      // agora a conta já dá esse número
+            }
+        }
+        if (!p.extras.length) delete p.extras;
+        if (!Object.keys(p.fora).length) delete p.fora;
+        if (!Object.keys(p).length) delete a.descPadrao;
+        marcarSujo();
+    }
+
+    /* 🧊 Gelo: cartão com o que cabe na caixa */
+    function geloHTML(ev, c) {
+        var g = geloCfg();
+        var resumo = '<b>🧊 ' + plural(c.geloSacos, "saco", "sacos") + ' de gelo</b> (' + fmt(c.geloKg) + ' kg) <small>· cabem até ' + g.max + ' na caixa de ' + fmt(g.caixaL) + ' L com as bebidas</small>';
+        var corpo = '<p class="gelo-caixa">Sacos de gelo (5 kg): <button class="b pequeno sem-borda" data-acao="gelo-mais" data-d="-1">−</button> <b>' + g.sacos + '</b> <button class="b pequeno sem-borda" data-acao="gelo-mais" data-d="1"' + (g.sacos >= g.max ? ' disabled title="Não cabe mais na caixa"' : '') + '>＋</button>' +
+                (g.sacos >= g.max ? ' <small>⚠️ a caixa está no limite</small>' : '') + '</p>' +
+            '<div class="gelo-cfg"><label>Caixa térmica <input type="number" min="1" step="1" data-gelo="caixaL" value="' + g.caixaL + '"> litros</label>' +
+                '<label>Espaço das bebidas na caixa <input type="number" min="0" step="1" data-gelo="bebidasL" value="' + g.bebidasL + '"> litros</label>' +
+                '<label>Um saco de 5 kg ocupa <input type="number" min="1" step="0.5" data-gelo="sacoL" value="' + g.sacoL + '"> litros</label></div>' +
+            '<p class="conta">O gelo é só para UMA caixa térmica: não dá para pôr mais do que cabe. Um saco de 5 kg ocupa mais que 5 litros (os cubos deixam ar no meio) e a caixa também leva as bebidas. Conta: (' + fmt(g.caixaL) + ' − ' + fmt(g.bebidasL) + ') ÷ ' + fmt(g.sacoL) + ' = até ' + plural(g.max, "saco", "sacos") + '. Vale para os próximos eventos.</p>';
+        return detalhar("gelo|" + ev.id, resumo, corpo, false);
     }
 
     /* ---------------- 🛒 Lista de mercado (12/dez) ----------------
@@ -2878,31 +3073,27 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
        Na hora da compra: ✓ comprei, quanto comprou, valor pago, onde e forma de pagamento. Vai sozinho para o 💰 Caixa.
        Guardado em tarefas[ev].comprado[k] = { ok, q, v, onde, pg } (o mesmo "✓ já comprei" de antes).
        Sucos guardam o valor no sabor (sucos[id]); comidas do jantar e carnes, o preço por kg na própria lista. */
-    function precisaAlugar(ev, c) {
-        var temC = numBR((estado.ajustes || {}).cadeiras), ms = mesasDoEvento(ev), lug = 0;
-        ms.forEach(function (m) { lug += numBR(m.lug) * numBR(m.qtd); });
-        var cad = temC > 0 ? Math.max(0, c.cadeiras - temC) : 0, faltaLug = ms.length ? Math.max(0, c.cadeiras - lug) : 0;
-        return { cadeiras: cad, mesas: faltaLug ? Math.ceil(faltaLug / (REGRAS.cadeirasPorMesa || 4)) : 0, temC: temC, lug: lug };
-    }
     function itensMercado(ev, g, tem, c) {
-        var l = [], alm = tem.almoco;
+        var l = [], alm = tem.almoco, cf0 = (estado.tarefas[ev.id] || {}).conferir || {};
         function add(k, nome, qtd, un, cat, fonte, extra) { if (qtd || fonte !== "cp") l.push(Object.assign({ k: k, nome: nome, qtd: qtd, un: un, cat: cat, fonte: fonte || "cp" }, extra || {})); }
         if (tem.refri) add("refri", "🥤 Refrigerante 2 L", c.refriGarrafas, "garrafas", "Refrigerante");
         if (tem.suco) contaSabores(ev, c).forEach(function (q) {
             add("suco-" + q.s.id, q.s.emoji + " " + q.s.nome + " (para o suco)", q.kg || q.un || q.litros, q.kg ? "kg" : q.un ? "unidades" : "litros", "Sucos", "sb", { sid: q.s.id });
         });
-        if (tem.churrasco && !alm) { add("carne", "🥩 Carne", c.carneKg, "kg", "Açougue (carne)"); add("carvao", "🔥 Carvão", c.carvaoKg, "kg", "Carvão e gelo"); }
+        if (tem.churrasco && !alm) add("carne", "🥩 Carne", c.carneKg, "kg", "Açougue (carne)");
+        if (tem.churrasco && (!cf0.carvao || cf0.carvao === "comprar")) add("carvao", "🔥 Carvão", c.carvaoKg, "kg", "Carvão e gelo");      // com almoço também (13/dez); se já tem, não entra
         if (alm) {
             contaJantar(ev, g).forEach(function (q) { add("jt-" + q.it.id, "🍛 " + (q.it.nome || "Comida"), q.tot, q.un === "kg" ? "kg" : "unidades", "Comida e buffet", "jt", { it: q.it, valor: q.valor }); });
             if (tem.churrasco) contaCarnes(ev).itens.forEach(function (i) { add("cn-" + i.x.id, "🥩 " + (i.x.nome || "Carne") + " (sua família)", i.kg, "kg", "Açougue (carne)", "cn", { it: i.x, valor: i.valor }); });
         }
-        add("d-copos", "🥤 Copos descartáveis", c.desc.copos, "unidades", "Descartáveis", "cp", { pac: pacotes(c.desc.copos, 50) });
-        if (c.pratinhosPorPessoa) add("d-pratinhos", "🍰 Pratinhos", c.desc.pratinhos, "unidades", "Descartáveis", "cp", { pac: pacotes(c.desc.pratinhos, 10) });
-        if (tem.bolo) add("d-garfinhos", "🍴 Garfinhos (bolo)", c.desc.garfinhos, "unidades", "Descartáveis", "cp", { pac: pacotes(c.desc.garfinhos, 50) });
-        if (alm) { add("d-pratos", "🍽️ Pratos", c.desc.pratos, "unidades", "Descartáveis"); add("d-garfos", "🍴 Garfos", c.desc.garfos, "unidades", "Descartáveis"); add("d-facas", "🔪 Facas", c.desc.facas, "unidades", "Descartáveis"); }
-        add("guardanapos", "🧻 Guardanapos", c.desc.guardanapos, "unidades", "Descartáveis", "cp", { pac: pacotes(c.desc.guardanapos, 50) });
-        add("papel", "🧻 Papel-toalha", c.papelToalha, "rolos", "Descartáveis");
+        /* Descartáveis: com as quantidades e os cancelados/novos deste evento (13/dez) */
+        descItens(ev, c, tem).forEach(function (x) { if (!x.fora) add(x.k, x.nome, x.q, x.un, "Descartáveis", "cp", x.pac ? { pac: pacotes(x.q, x.pac) } : null); });
         add("gelo", "🧊 Gelo (sacos de 5 kg)", c.geloSacos, "sacos", "Carvão e gelo");
+        /* Gás: entra se na conferência de carvão e gás marcou que precisa comprar */
+        var cf = (estado.tarefas[ev.id] || {}).conferir || {};
+        if (tem.churrasco && cf.gas === "comprar") add("gas", "🔥 Gás (botijão)", 1, "botijão", "Gás");
+        /* Compras que não têm conta (ex.: roupinhas): tarefas[ev].extras = [ { id, nome, qtd, un, cat } ] */
+        listaEvLer(ev, "extras").forEach(function (x) { add("ex-" + x.id, "🧺 " + (x.nome || "Item"), numBR(x.qtd) || 1, x.un || "unid.", x.cat || "Outros", "cp", { extra: x }); });
         var al = precisaAlugar(ev, c);
         if (al.cadeiras || al.mesas) add("aluguel", "🪑 Aluguel: " + [al.cadeiras ? plural(al.cadeiras, "cadeira", "cadeiras") : "", al.mesas ? plural(al.mesas, "mesa", "mesas") : ""].filter(Boolean).join(" e "), 1, "aluguel", "Aluguel de mesas e cadeiras");
         return l;
@@ -2918,45 +3109,142 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (it.fonte === "jt" || it.fonte === "cn") return it.valor || 0;
         return valorReais((compradoLer(ev)[it.k] || {}).v);
     }
+    /* 🛒 Lista de mercado por estabelecimento (13/dez): cada item vai para onde comprar (o fornecedor definido, ou o que escolher);
+       a lista fica separada por lugar, com o endereço, a rota e uma forma de pagamento para a compra toda em cada lugar. */
+    var ondeOpcoesCache = null;
+    function lugaresDeCompra(ev) {
+        var nomes = [], vistos = {};
+        function add(n) { n = String(n || "").trim(); var k = chaveNome(n); if (n && !vistos[k]) { vistos[k] = true; nomes.push(n); } }
+        (estado.fornecedores[ev.id] || []).forEach(function (f) { add(f.nome); });
+        Object.keys(compradoLer(ev)).forEach(function (k) { add((compradoLer(ev)[k] || {}).onde); });
+        estado.agenda.slice().sort(function (x, y) { return (+y.cad || 0) - (+x.cad || 0); }).forEach(function (a) { add(a.nome); });
+        return nomes;
+    }
+    function enderecoDe(ev, nome) {
+        var a = agendaDe(nome); if (a && a.end) return a.end;
+        var f = (estado.fornecedores[ev.id] || []).filter(function (x) { return chaveNome(x.nome) === chaveNome(nome) && x.end; })[0];
+        return f ? f.end : "";
+    }
+    function ondeSelectHTML(ev, it, onde, lugares) {
+        var auto = fornDoTipo(ev, it.cat);
+        return '<select class="mk-onde-sel" data-mk-onde="' + esc(it.k) + '" aria-label="Onde comprar">' +
+            '<option value="">' + (auto ? '🏪 ' + esc(auto) + ' (fornecedor de ' + esc(nomeCat(it.cat)) + ')' : '📍 Escolha onde comprar') + '</option>' +
+            lugares.map(function (n) { return '<option value="' + esc(n) + '"' + (!onde.auto && chaveNome(onde.nome) === chaveNome(n) ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join("") +
+            '<option value="__novo">＋ Outro lugar...</option></select>';
+    }
     function mercadoHTML(ev) {
         var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem);
-        var its = itensMercado(ev, g, tem, c), cp = compradoLer(ev), tot = 0, feitos = 0;
-        its.forEach(function (it) { tot += valorMercado(ev, it); if ((cp[it.k] || {}).ok) feitos++; });
+        var todos = itensMercado(ev, g, tem, c), cp = compradoLer(ev), its = todos.filter(function (it) { return !fora(ev, it.k); }), tirados = todos.filter(function (it) { return fora(ev, it.k); });
+        var tot = 0, feitos = 0, lugares = lugaresDeCompra(ev);
+        its.forEach(function (it) { tot += ehDoacao((cp[it.k] || {}).pg) ? 0 : valorMercado(ev, it); if ((cp[it.k] || {}).ok) feitos++; });
         var avulsos = caixaLer(ev).itens.filter(function (x) { return x.cat === "Supermercado" && !x.forn && !x.e; });
         avulsos.forEach(function (x) { tot += valorReais(x.v); });
+        /* Separa por lugar */
+        var grupos = {}, ordem = [];
+        its.forEach(function (it) {
+            var onde = ondeDe(ev, it.k, it.cat), ch = onde.nome ? chaveNome(onde.nome) : "";
+            if (!grupos[ch]) { grupos[ch] = { nome: onde.nome, its: [], tot: 0, ok: 0 }; ordem.push(ch); }
+            grupos[ch].its.push({ it: it, onde: onde });
+            grupos[ch].tot += ehDoacao((cp[it.k] || {}).pg) ? 0 : valorMercado(ev, it); if ((cp[it.k] || {}).ok) grupos[ch].ok++;
+        });
+        ordem.sort(function (x, y) { return (x === "") - (y === "") || grupos[x].nome.localeCompare(grupos[y].nome); });
+        var comEnd = ordem.filter(function (ch) { return ch && grupos[ch].ok < grupos[ch].its.length && enderecoDe(ev, grupos[ch].nome); });
         var html = '<div class="totais totais-caixa">' +
                 '<div class="total"><b>' + feitos + ' de ' + its.length + '</b><span>✓ Itens comprados</span><small>' + (its.length - feitos ? 'faltam ' + (its.length - feitos) : 'tudo comprado 🎉') + '</small></div>' +
-                '<div class="total vai"><b>' + reais(tot) + '</b><span>💰 Gasto no mercado</span><small>vai sozinho para o 💰 Caixa</small></div>' +
+                '<div class="total pend"><b>' + ordem.filter(Boolean).length + '</b><span>🏪 Lugares para ir</span><small>' + (grupos[""] ? grupos[""].its.length + ' item(ns) sem lugar' : 'todos com lugar ✓') + '</small></div>' +
+                '<div class="total vai"><b>' + reais(tot) + '</b><span>💰 Gasto nas compras</span><small>vai sozinho para o 💰 Caixa</small></div>' +
             '</div>' +
             '<div class="barra-resp" aria-hidden="true"><i style="width:' + (its.length ? feitos * 100 / its.length : 0) + '%;background:#22C55E"></i></div>' +
-            '<p class="nota-compras">Leve no celular: marque <b>✓</b> quando pegar o item, escreva <b>quanto comprou</b> (se for diferente do que precisa), o <b>valor pago</b>, <b>onde</b> e a <b>forma de pagamento</b>. As quantidades vêm da parte ① e mudam sozinhas quando mais gente confirma.</p>' +
-            '<ul class="lista-mercado">' + its.map(function (it) {
-                var m = cp[it.k] || {}, ref = it.fonte === "sb" ? "sb:" + it.sid : "cp:" + it.k, v = valorMercado(ev, it);
-                var pg = it.fonte === "sb" ? (saboresEvento(ev)[it.sid] || {}).pg : m.pg;
-                var campoV = it.fonte === "sb" ? '<input type="text" inputmode="decimal" class="mk-v" data-sabor-valor="' + esc(it.sid) + '" value="' + esc((saboresEvento(ev)[it.sid] || {}).valor || "") + '" placeholder="R$ pago" aria-label="Valor pago">'
-                    : it.fonte === "jt" ? '<input type="text" inputmode="decimal" class="mk-v" data-jt="' + esc(it.it.id) + '" data-campo="preco" value="' + esc(it.it.preco || "") + '" placeholder="R$ por ' + (it.un === "kg" ? "kg" : "unid.") + '" aria-label="Preço">' + (v ? '<small> = ' + reais(v) + '</small>' : '')
-                    : it.fonte === "cn" ? '<input type="text" inputmode="decimal" class="mk-v" data-cn="' + esc(it.it.id) + '" data-campo="preco" value="' + esc(it.it.preco || "") + '" placeholder="R$ por kg" aria-label="Preço por kg">' + (v ? '<small> = ' + reais(v) + '</small>' : '')
-                    : '<input type="text" inputmode="decimal" class="mk-v" data-mk="v" data-k="' + esc(it.k) + '" value="' + esc(m.v || "") + '" placeholder="R$ pago" aria-label="Valor pago">';
-                return '<li class="mk' + (m.ok ? ' ok' : '') + '">' +
-                    '<label class="mk-check"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (m.ok ? ' checked' : '') + '> <span><b>' + esc(it.nome) + '</b>' +
-                        (it.un !== "aluguel" ? '<small>Precisa: <b>' + fmt(it.qtd) + ' ' + it.un + '</b>' + (it.pac ? ' (' + it.pac + ')' : '') + '</small>' : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' +
-                    '<div class="mk-campos">' +
-                        (it.un !== "aluguel" ? '<label class="mk-q">Já comprei <input type="text" inputmode="decimal" data-cp-q="' + esc(it.k) + '" data-cp-total="' + it.qtd + '" value="' + esc(m.q != null ? m.q : "") + '" placeholder="quanto"> ' + it.un + '</label>' : '') +
-                        campoV +
-                        '<input type="text" class="mk-onde" data-mk="onde" data-k="' + esc(it.k) + '" value="' + esc(m.onde || "") + '" placeholder="Onde comprou" aria-label="Onde comprou">' +
-                        pagHTML(ref, pg, v) +
-                    '</div></li>';
-            }).join("") + '</ul>' +
-            '<div class="subtitulo-resp">➕ Comprou algo que não está na lista?</div>' +
-            '<div class="cx-add"><input id="mk-d" placeholder="O que foi (ex.: velas, fita)" autocomplete="off"><input id="mk-v" type="text" inputmode="decimal" placeholder="R$"><label class="marca conf"><input type="checkbox" id="mk-pago" checked> Pago</label><button class="b cheio" data-acao="mk-add">Lançar</button></div>' +
-            (avulsos.length ? '<ul class="lista-mercado avulsos">' + avulsos.map(function (x) {
+            '<p class="nota-compras">Antes de sair, confira <b>onde comprar</b> cada coisa (vem do fornecedor que você definiu; dá para trocar). A lista fica separada por lugar. Na hora, marque <b>✓</b>, escreva o <b>valor</b> e, se comprou em outro lugar, troque o lugar. O pagamento é um só para a compra toda em cada lugar (dá para pôr uma forma diferente num item).</p>' +
+            (comEnd.length ? '<div class="acoes-info"><button class="b cheio" data-acao="mk-rota">🗺️ Rota das compras (' + plural(comEnd.length, "lugar", "lugares") + ')</button>' +
+                (comEnd.length < ordem.filter(Boolean).length ? '<small class="cinza">Lugares sem endereço ficam fora da rota (coloque o endereço no cadastro do fornecedor).</small>' : '') + '</div>' : '');
+        html += ordem.map(function (ch) {
+            var gr = grupos[ch], end = ch ? enderecoDe(ev, gr.nome) : "", fEv = ch ? (estado.fornecedores[ev.id] || []).filter(function (f) { return chaveNome(f.nome) === ch; })[0] : null;
+            var resumo = '<span class="cxf-nome">' + (ch ? '🏪 <b>' + esc(gr.nome) + '</b>' : '📌 <b>Ainda sem lugar</b>') + ' <small>' + plural(gr.its.length, "item", "itens") + ' · ' + gr.ok + ' ✓</small></span>' +
+                '<span class="cxf-tot">' + (gr.tot ? '<b>' + reais(gr.tot) + '</b>' : '') + (gr.ok === gr.its.length ? ' <small class="ok">tudo comprado ✓</small>' : '') + '</span>';
+            var corpo = (end ? '<p class="mk-end">📍 ' + esc(end) + ' <a class="b pequeno" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end) + '" target="_blank" rel="noopener">🗺️ Mapa</a></p>' : '') +
+                (!ch ? '<p class="conta">Escolha em cada item onde vai comprar (ou defina o fornecedor na aba Fornecedores): assim você sai de casa sabendo aonde ir.</p>' : '') +
+                '<ul class="lista-mercado">' + gr.its.map(function (o) {
+                    var it = o.it, m = cp[it.k] || {}, ref = it.fonte === "sb" ? "sb:" + it.sid : "cp:" + it.k, v = valorMercado(ev, it);
+                    var pg = it.fonte === "sb" ? (saboresEvento(ev)[it.sid] || {}).pg : m.pg;
+                    var campoV = it.fonte === "sb" ? '<input type="text" inputmode="decimal" class="mk-v" data-sabor-valor="' + esc(it.sid) + '" value="' + esc((saboresEvento(ev)[it.sid] || {}).valor || "") + '" placeholder="R$ pago" aria-label="Valor pago">'
+                        : it.fonte === "jt" ? '<input type="text" inputmode="decimal" class="mk-v" data-jt="' + esc(it.it.id) + '" data-campo="preco" value="' + esc(it.it.preco || "") + '" placeholder="R$ por ' + (it.un === "kg" ? "kg" : "unid.") + '" aria-label="Preço">' + (v ? '<small> = ' + reais(v) + '</small>' : '')
+                        : it.fonte === "cn" ? '<input type="text" inputmode="decimal" class="mk-v" data-cn="' + esc(it.it.id) + '" data-campo="preco" value="' + esc(it.it.preco || "") + '" placeholder="R$ por kg" aria-label="Preço por kg">' + (v ? '<small> = ' + reais(v) + '</small>' : '')
+                        : '<input type="text" inputmode="decimal" class="mk-v" data-mk="v" data-k="' + esc(it.k) + '" value="' + esc(m.v || "") + '" placeholder="R$ pago" aria-label="Valor pago">';
+                    return '<li class="mk' + (m.ok ? ' ok' : '') + '">' +
+                        '<label class="mk-check"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (m.ok ? ' checked' : '') + '> <span><b>' + esc(it.nome) + '</b>' +
+                            (it.un !== "aluguel" ? '<small>Precisa: <b>' + fmt(it.qtd) + ' ' + it.un + '</b>' + (it.pac ? ' (' + it.pac + ')' : '') + '</small>' : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' +
+                        '<button class="b pequeno sem-borda mk-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Tirar da lista">✕</button>' +
+                        '<div class="mk-campos">' +
+                            (it.un !== "aluguel" ? '<label class="mk-q">Já comprei <input type="text" inputmode="decimal" data-cp-q="' + esc(it.k) + '" data-cp-total="' + it.qtd + '" value="' + esc(m.q != null ? m.q : "") + '" placeholder="quanto"> ' + it.un + '</label>' : '') +
+                            campoV + ondeSelectHTML(ev, it, o.onde, lugares) +
+                            (pg && pg.f ? pagHTML(ref, pg, v) : '<button class="b pequeno sem-borda" data-acao="mk-pg-item" data-ref="' + esc(ref) + '" title="Pagar este item de outro jeito">💳 forma própria</button>') +
+                        '</div></li>';
+                }).join("") + '</ul>' +
+                (ch ? '<div class="cx-pag-forn">💳 Pagamento da compra toda em ' + esc(gr.nome) + ': ' + pagHTML(fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch, fEv ? fEv.pg : pgLoja(ev, gr.nome), gr.tot) + '</div>' : '');
+            return detalhar("mk|" + ev.id + "|" + ch, resumo, corpo, !ch || gr.ok < gr.its.length);
+        }).join("");
+        /* Item novo (ex.: roupinhas) com tipo e lugar */
+        html += '<div class="subtitulo-resp">➕ Pôr outra coisa na lista</div>' +
+            '<div class="cx-add mk-novo"><input id="mk-d" placeholder="O que (ex.: roupinha do Heitor)" autocomplete="off"><input id="mk-q" type="text" inputmode="decimal" placeholder="Quantos" style="max-width:90px">' +
+                '<select id="mk-cat" aria-label="Tipo de compra">' + TIPOS_FORNECEDOR.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (x[0] === mkUltimoTipo ? ' selected' : '') + '>' + x[1] + ' ' + esc(nomeCat(x[0])) + '</option>'; }).join("") + '<option value="__novo">＋ Novo tipo...</option></select>' +
+                '<select id="mk-onde" aria-label="Onde comprar"><option value="">📍 Onde comprar (opcional)</option>' + lugares.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join("") + '<option value="__novo">＋ Outro lugar...</option></select>' +
+                '<button class="b cheio" data-acao="mk-novo">Pôr na lista</button></div>' +
+            (tirados.length ? '<details class="forn-fora"><summary>🚫 Tirados da lista (' + tirados.length + ')</summary><ul class="linhas-forn fora">' + tirados.map(function (it) {
+                return '<li class="linha-forn fora"><span>' + esc(it.nome) + '</span><button class="b pequeno" data-acao="mk-volta" data-k="' + esc(it.k) + '">↩️ Voltar para a lista</button></li>'; }).join("") + '</ul></details>' : '') +
+            (avulsos.length ? '<div class="subtitulo-resp">Lançados antes como avulsos</div><ul class="lista-mercado avulsos">' + avulsos.map(function (x) {
                 return '<li class="mk' + (x.pago ? ' ok' : '') + '"><span class="mk-check"><span><b>' + esc(x.d || "Item") + '</b><small>item avulso · lançado no 💰 Caixa (Supermercado)</small></span></span>' +
                     '<div class="mk-campos"><input type="text" class="mk-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$">' +
                     '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' + pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) + '</div></li>';
             }).join("") + '</ul>' : '');
         return html;
     }
-
+    var mkUltimoTipo = "Outros";
+    /* 🗺️ Rota das compras: acha a posição de cada endereço (OpenStreetMap) e monta a ordem mais curta, saindo de onde você está,
+       visitando todos e voltando para casa (o local do evento, se tiver); abre no Google Maps. */
+    function geocodificar(end) {
+        var k = "geo:" + chaveNome(end);
+        try { var c = JSON.parse(localStorage.getItem(k) || "null"); if (c) return Promise.resolve(c); } catch (e) {}
+        return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + encodeURIComponent(end), { headers: { "Accept-Language": "pt-BR" } })
+            .then(function (r) { return r.json(); }).then(function (l) {
+                var p = l && l[0] ? { lat: +l[0].lat, lon: +l[0].lon } : null;
+                if (p) try { localStorage.setItem(k, JSON.stringify(p)); } catch (e) {}
+                return p;
+            }).catch(function () { return null; });
+    }
+    function distKm(a, b) { var R = 6371, dLa = (b.lat - a.lat) * Math.PI / 180, dLo = (b.lon - a.lon) * Math.PI / 180, x = Math.sin(dLa / 2) * Math.sin(dLa / 2) + Math.cos(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.sin(dLo / 2) * Math.sin(dLo / 2); return 2 * R * Math.asin(Math.sqrt(x)); }
+    function melhorOrdem(ini, pts, fim) {
+        /* Mais perto primeiro e depois troca pedaços (2-opt) enquanto ficar mais curto */
+        var rest = pts.slice(), r = [], at = ini;
+        while (rest.length) { rest.sort(function (a, b) { return distKm(at, a.p) - distKm(at, b.p); }); at = rest[0].p; r.push(rest.shift()); }
+        function tam(l) { var t = 0, a = ini; l.forEach(function (x) { t += distKm(a, x.p); a = x.p; }); return t + (fim ? distKm(a, fim) : 0); }
+        var melhorou = true, n = 0;
+        while (melhorou && n++ < 50) {
+            melhorou = false;
+            for (var i = 0; i < r.length - 1; i++) for (var j = i + 1; j < r.length; j++) {
+                var t = r.slice(0, i).concat(r.slice(i, j + 1).reverse(), r.slice(j + 1));
+                if (tam(t) + 1e-6 < tam(r)) { r = t; melhorou = true; }
+            }
+        }
+        return r;
+    }
+    function abrirRota(ev, nomes) {
+        var w = window.open("about:blank", "rota-compras");
+        mostrarBarra("🗺️ Montando a melhor ordem...", false);
+        var paradas = nomes.map(function (n) { return { nome: n, end: enderecoDe(ev, n) }; });
+        var casa = ev.lat && ev.lon ? { lat: +ev.lat, lon: +ev.lon } : null;
+        function seq(i, acc) { if (i >= paradas.length) return Promise.resolve(acc); return geocodificar(paradas[i].end).then(function (p) { paradas[i].p = p; acc.push(paradas[i]); return new Promise(function (ok) { setTimeout(ok, 1100); }); }).then(function () { return seq(i + 1, acc); }); }
+        var pos = new Promise(function (ok) { if (!navigator.geolocation) return ok(null); navigator.geolocation.getCurrentPosition(function (g) { ok({ lat: g.coords.latitude, lon: g.coords.longitude }); }, function () { ok(null); }, { timeout: 6000 }); });
+        Promise.all([pos, seq(0, [])]).then(function (r) {
+            var ini = r[0] || casa, com = paradas.filter(function (x) { return x.p; }), sem = paradas.filter(function (x) { return !x.p; });
+            var ordem = ini && com.length > 1 ? melhorOrdem(ini, com, casa) : com;
+            var l = ordem.concat(sem), dest = casa ? (ev.local || casa.lat + "," + casa.lon) : l[l.length - 1].end, meio = casa ? l : l.slice(0, -1);
+            var url = "https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + encodeURIComponent(casa ? casa.lat + "," + casa.lon : dest) +
+                (meio.length ? "&waypoints=" + meio.map(function (x) { return encodeURIComponent(x.end); }).join("%7C") : "");
+            mostrarBarra("🗺️ Ordem: " + l.map(function (x, i) { return (i + 1) + ") " + x.nome; }).join(" → ") + (casa ? " → 📍 local da festa" : "") + (sem.length ? " (sem localização exata: " + sem.map(function (x) { return x.nome; }).join(", ") + ")" : ""), false);
+            if (w) w.location.href = url; else location.href = url;
+        });
+    }
     var parteCompras = "quanto";      // ① quanto precisa | ② lista de mercado
     function comprasHTML(ev) {
         var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), R = REGRAS, B = c.B;
@@ -3039,42 +3327,23 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             (tem.lembrancinhas ? '<div class="item-compra"><h3>🎁 Lembrancinhas</h3><div class="qtd">' + fmt(c.lembrancinhas) + ' <small>uma por pessoa</small></div>' + qcp("lembrancinhas", c.lembrancinhas) +
                 '<ul>' + linha("Se for só para as crianças", fmt(c.lembrancinhasCriancas)) + '</ul>' +
                 '<p class="conta">Uma por convidado (bebês também), com ' + Math.round(R.lembrancinhaReserva * 100) + '% a mais de reserva. Se a lembrancinha for só para as crianças, use o número de baixo (' + plural(c.criancas, "criança", "crianças") + ' + reserva).</p></div>' : '') +
-            '<div class="item-compra"><h3>🪑 Cadeiras e mesas</h3><div class="qtd">' + c.cadeiras + ' <small>' + (c.cadeiras === 1 ? "cadeira" : "cadeiras") + '</small></div>' + qcp("cadeiras", c.cadeiras) +
-                mesasHTML(ev, c, R, g) + '</div>' +
-            '<div class="item-compra"><h3>🍽️ Copos, pratos e talheres</h3>' +
-                '<div class="dupla-compra">' +
-                    '<div><h4>Descartáveis</h4><ul>' +
-                        linha("Copos", fmt(c.desc.copos), "d-copos", c.desc.copos) +
-                        linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.desc.pratinhos, "d-pratinhos") +
-                        linhaSe(tem.bolo, "Garfinhos (bolo)", c.desc.garfinhos, "d-garfinhos") +
-                        linhaSe(alm, "Pratos (" + nr + ")", c.desc.pratos, "d-pratos") +
-                        linhaSe(alm, "Garfos (" + nr + ")", c.desc.garfos, "d-garfos") +
-                        linhaSe(alm, "Facas (" + nr + ")", c.desc.facas, "d-facas") +
-                    '</ul></div>' +
-                    '<div><h4>Reutilizáveis (louça)</h4><ul>' +
-                        linha("Copos", fmt(c.reut.copos), "r-copos", c.reut.copos) +
+            '<div class="item-compra item-largo"><h3>🪑 Mesas, cadeiras e lugares</h3>' + mesasHTML(ev, c, R, g) + '</div>' +
+            '<div class="item-compra item-largo"><h3>🍽️ Descartáveis</h3>' + descHTML(ev, c, tem) +
+                detalhar("louca|" + ev.id, '<b>🍽️ Se for usar louça (reutilizáveis)</b> <small>copos ' + fmt(c.reut.copos) + (c.pratinhosPorPessoa ? ' · pratinhos ' + fmt(c.reut.pratinhos) : '') + '</small>',
+                    '<ul>' + linha("Copos", fmt(c.reut.copos), "r-copos", c.reut.copos) +
                         linhaSe(c.pratinhosPorPessoa, "Pratinhos", c.reut.pratinhos, "r-pratinhos") +
                         linhaSe(tem.bolo, "Garfinhos/colherzinhas", c.reut.garfinhos, "r-garfinhos") +
                         linhaSe(alm, "Pratos (" + nr + ")", c.reut.pratos, "r-pratos") +
                         linhaSe(alm, "Garfos (" + nr + ")", c.reut.garfos, "r-garfos") +
-                        linhaSe(alm, "Facas (" + nr + ")", c.reut.facas, "r-facas") +
-                    '</ul></div>' +
-                '</div>' +
-                '<p class="conta">Descartáveis: ' + (alm ? R.coposDescAlm : R.coposDesc) + ' copos por quem bebe, 1 pratinho para o salgado e 1 para o bolo, 1 garfinho por quem come bolo' +
-                    (alm ? ', 1 prato e 1 garfo de ' + nr + ' por pessoa e 1 faca por adulto e criança de 6+' : '') + ' (talheres com 20% de reserva). ' +
-                    'Em pacotes: copos ' + pacotes(c.desc.copos, 50) + ', pratinhos ' + pacotes(c.desc.pratinhos, 10) + ', garfinhos ' + pacotes(c.desc.garfinhos, 50) +
-                    (alm ? ', pratos ' + pacotes(c.desc.pratos, 10) + ', garfos ' + pacotes(c.desc.garfos, 50) + ', facas ' + pacotes(c.desc.facas, 50) : '') + '. ' +
-                    'Louça: 1 de cada por pessoa + 10% de reserva (para o bolo, garfinho ou colherzinha); faca de ' + nr + ' só para adulto e criança de 6+.</p></div>' +
-            '<div class="item-compra"><h3>🧊 Gelo, guardanapos e papel-toalha</h3><div class="qtd">' + fmt(c.geloKg) + ' <small>kg de gelo (caixa térmica de 20 L)</small></div>' +
-                '<ul>' + linha("Sacos de gelo de 5 kg", fmt(c.geloSacos), "gelo", c.geloSacos) + linha("Guardanapos", fmt(c.desc.guardanapos) + " (" + pacotes(c.desc.guardanapos, 50) + ")", "guardanapos", c.desc.guardanapos) +
-                    linha("Rolos de papel-toalha", fmt(c.papelToalha), "papel", c.papelToalha) + '</ul>' +
-                '<p class="gelo-caixa">🧊 Gelo para a caixa térmica: <input type="number" min="0" step="1" data-gelo-caixa value="' + geloCaixa() + '" style="width:70px"> kg <small>(vale para os próximos eventos)</small></p>' +
-                '<p class="conta">Gelo: só para encher a caixa térmica (as outras bebidas ficam no congelador). Numa caixa de 20 litros, uns 10 kg (2 sacos) enchem junto com as bebidas; zera se não tiver refri nem suco. Guardanapos: ' + (alm ? R.guardanaposAlm : R.guardanapos) + ' por pessoa, com louça ou descartável. ' +
-                    'Papel-toalha: 1 rolo a cada ' + R.pessoasPorPapelToalha + ' pessoas (mínimo 2), para a cozinha, a churrasqueira e o que derramar. Bebês não entram na conta.</p></div>' +
+                        linhaSe(alm, "Facas (" + nr + ")", c.reut.facas, "r-facas") + '</ul>' +
+                    '<p class="conta">Descartáveis: ' + (alm ? R.coposDescAlm : R.coposDesc) + ' copos por quem bebe, 1 pratinho para o salgado e 1 para o bolo, 1 garfinho por quem come bolo' +
+                        (alm ? ', 1 prato e 1 garfo de ' + nr + ' por pessoa e 1 faca por adulto e criança de 6+' : '') + ' (talheres com 20% de reserva). ' +
+                        'Louça: 1 de cada por pessoa + 10% de reserva; faca de ' + nr + ' só para adulto e criança de 6+. Guardanapos: ' + (alm ? R.guardanaposAlm : R.guardanapos) + ' por pessoa. Papel-toalha: 1 rolo a cada ' + Math.round(R.pessoasPorPapelToalha) + ' pessoas (mínimo 2).</p>', false) + '</div>' +
+            '<div class="item-compra item-largo"><h3>🧊 Gelo</h3>' + geloHTML(ev, c) + '</div>' +
             '</div>';
 
-        html += mediasSobrasHTML();
-        html += '<div class="subtitulo-resp">Como a conta é feita</div><ul class="regras-compras">' +
+        html += detalhar("sobras-medias", '<b>📊 Sobras e médias</b> <small>reajustar as contas pelo que sobrou nos eventos</small>', mediasSobrasHTML(), false);
+        html += detalhar("como-conta", '<b>❓ Como a conta é feita</b>', '<ul class="regras-compras">' +
             '<li>Com <b>refri e suco</b> marcados, a bebida de cada pessoa é dividida entre os dois e você compra <b>os dois</b>. Com só um marcado, ele leva a bebida toda.</li>' +
             '<li>Só criança <b>acima de 5 anos</b> bebe refri; de 1 a 5 anos, só suco.</li>' +
             '<li>Criança com <b>menos de 1 ano</b> não come bolo (nem salgado, nem bebe refri/suco) e fica no colo.</li>' +
@@ -3083,7 +3352,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<li>As quantidades seguem as médias usadas em festa de aniversário de umas 4 horas, já com uma pequena sobra.</li>' +
             '<li>Ao confirmar mais gente, a conta muda sozinha. As caixinhas de <b>Vai ter na festa</b> ficam guardadas no evento, valendo em todos os aparelhos.</li>' +
             '<li>Preço, forma de pagamento e o que já comprou ficam na parte <b>② 🛒 Lista de mercado</b>, para preencher na hora da compra.</li>' +
-        '</ul></div>' +
+        '</ul>', false) + '</div>' +
         '<div class="acoes-info" style="margin-top:14px"><button class="b cheio" data-acao="compras-parte" data-v="mercado">② Ir para a 🛒 Lista de mercado →</button></div>';
         return html;
     }
@@ -3104,11 +3373,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }).join("") + (cn.valor ? "   💰 Carnes: " + reais(cn.valor) + "\n" : "");
     }
     function textoMesas(ev, c) {
-        var ms = mesasDoEvento(ev), lug = 0;
-        if (!ms.length) return "";
-        ms.forEach(function (m) { lug += numBR(m.lug) * numBR(m.qtd); });
-        return "🪑 Suas mesas: " + ms.map(function (m) { return numBR(m.qtd) + "× " + (m.nome || "mesa") + " de " + numBR(m.lug); }).join(", ") + " = " + lug + " lugares" +
-            (lug >= c.cadeiras ? " ✓\n" : " (" + (c.cadeiras - lug === 1 ? "falta 1 cadeira" : "faltam " + (c.cadeiras - lug) + " cadeiras") + ")\n");
+        var tem = itensCompras(ev), L = contaLugares(ev, c, gruposCompras(pessoasCompras(ev)), tem);
+        if (!L.tem) return "";
+        return "🪑 Lugares: " + L.assentos + " assentos para " + L.pessoas + " pessoas" + (L.faltaAssento ? " (faltam " + L.faltaAssento + ")" : " ✓") + " · " + L.mesaLug + " lugares à mesa" + (L.faltaMesaLug ? " (faltam " + L.faltaMesaLug + ")" : "") +
+            (L.buscar.length ? "\n🚗 Buscar: " + L.buscar.map(function (x) { return x.nome + " (" + x.buscar + ")"; }).join(", ") : "") + "\n";
     }
     function textoCompras(ev) {
         var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem), alm = tem.almoco, nr = tem.jantar ? "jantar" : "almoço", NR = tem.jantar ? "Jantar" : "Almoço";
@@ -3124,12 +3392,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             (tem.salgados ? "🥟 Salgados: " + fmt(c.salgados) + " (encomendar " + fmt(c.salgadosEncomenda) + ")\n" : "") +
             (tem.doces ? "🍬 Doces: " + fmt(c.doces) + " (encomendar " + fmt(c.docesEncomenda) + ")\n" : "") +
             (tem.lembrancinhas ? "🎁 Lembrancinhas: " + fmt(c.lembrancinhas) + " (só crianças: " + fmt(c.lembrancinhasCriancas) + ")\n" : "") +
-            "🪑 Cadeiras: " + c.cadeiras + " • Mesas: " + c.mesas + "\n" +
+
             (c.geloKg ? "🧊 Gelo: " + fmt(c.geloKg) + " kg (" + c.geloSacos + " sacos de 5 kg)\n" : "") +
             "🧻 Guardanapos: " + fmt(c.desc.guardanapos) + " • Papel-toalha: " + c.papelToalha + " rolos\n" +
             textoMesas(ev, c) + "\n" +
-            "Descartáveis: " + itens([[1, c.desc.copos, "copos"], [c.pratinhosPorPessoa, c.desc.pratinhos, "pratinhos"], [tem.bolo, c.desc.garfinhos, "garfinhos (bolo)"],
-                [alm, c.desc.pratos, "pratos (" + nr + ")"], [alm, c.desc.garfos, "garfos (" + nr + ")"], [alm, c.desc.facas, "facas (" + nr + ")"]]) + "\n" +
+            "Descartáveis: " + descItens(ev, c, tem).filter(function (x) { return !x.fora; }).map(function (x) { return fmt(x.q) + " " + x.nome.replace(/^\S+\s/, "").toLowerCase(); }).join(", ") + "\n" +
             "Ou louça: " + itens([[1, c.reut.copos, "copos"], [c.pratinhosPorPessoa, c.reut.pratinhos, "pratinhos"], [tem.bolo, c.reut.garfinhos, "garfinhos/colherzinhas"],
                 [alm, c.reut.pratos, "pratos (" + nr + ")"], [alm, c.reut.garfos, "garfos (" + nr + ")"], [alm, c.reut.facas, "facas (" + nr + ")"]]);
     }
@@ -7230,6 +7497,52 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             gravarSobra(ev, el.getAttribute("data-sobra"), el.getAttribute("data-campo"), el.value);
             return;
         }
+        /* Compras (13/dez): inventário de lugares, descartáveis, gelo e onde comprar */
+        if (el.hasAttribute("data-inv") || el.hasAttribute("data-desc-q") || el.hasAttribute("data-desc-nome") || el.hasAttribute("data-gelo") || el.hasAttribute("data-mk-onde") || el.id === "mk-cat" || el.id === "mk-onde") {
+            var ajC = estado.ajustes = estado.ajustes || {}, redes = true;
+            if (el.hasAttribute("data-inv")) {
+                var lInv = inventarioEv(ev), xInv = lInv.filter(function (y) { return y.id === el.getAttribute("data-inv"); })[0], cInv = el.getAttribute("data-campo");
+                if (xInv) { if (el.type === "checkbox") { if (el.checked) xInv[cInv] = true; else delete xInv[cInv]; } else { var vInv = el.value.trim(); if (vInv === "" && cInv !== "nome") delete xInv[cInv]; else xInv[cInv] = vInv; } }
+                ajC.inventario = copia(lInv);
+            } else if (el.hasAttribute("data-desc-q")) {
+                var kQ = el.getAttribute("data-desc-q"), dQ = descEv(ev);
+                if (/^dx-/.test(kQ)) { var xQ = dQ.extras.filter(function (y) { return "dx-" + y.id === kQ; })[0]; if (xQ) xQ.q = String(numBR(el.value)); }
+                else { var cQ = calcularCompras(gruposCompras(pessoasCompras(ev)), itensCompras(ev)), bQ = descItens(ev, cQ, itensCompras(ev)).filter(function (y) { return y.k === kQ; })[0];
+                    if (el.value.trim() === "" || (bQ && Math.abs(numBR(el.value) - bQ.calc) < 1e-9)) delete dQ.q[kQ]; else dQ.q[kQ] = String(numBR(el.value)); }
+            } else if (el.hasAttribute("data-desc-nome")) {
+                var xNm = descEv(ev).extras.filter(function (y) { return y.id === el.getAttribute("data-desc-nome"); })[0]; if (xNm && el.value.trim()) xNm.nome = el.value.trim();
+            } else if (el.hasAttribute("data-gelo")) {
+                var gCf = ajC.gelo = Object.assign({}, ehObjeto(ajC.gelo) ? ajC.gelo : {}), vG = +String(el.value).replace(",", ".");
+                if (isFinite(vG) && vG >= 0) gCf[el.getAttribute("data-gelo")] = vG;
+                gCf.sacos = geloCfg().sacos;      // se a caixa ficou menor, os sacos descem até caber
+                delete ajC.geloCaixa; aplicarFatores();
+            } else if (el.hasAttribute("data-mk-onde") || el.id === "mk-onde") {
+                if (el.value === "__novo") {
+                    var nO = (prompt("Onde vai comprar? (nome da loja, mercado ou site)") || "").trim();
+                    if (!nO) { el.value = ""; return; }
+                    if (el.id === "mk-onde") { var opO = document.createElement("option"); opO.value = nO; opO.textContent = nO; el.insertBefore(opO, el.lastChild); el.value = nO; return; }
+                    el.value = ""; el.setAttribute("data-novo", nO);
+                }
+                if (el.id === "mk-onde") return;
+                var cpO = compradoEv(ev), kO = el.getAttribute("data-mk-onde"), mO = cpO[kO] = cpO[kO] || {}, vO = el.getAttribute("data-novo") || el.value;
+                el.removeAttribute("data-novo");
+                if (vO) mO.onde = vO; else delete mO.onde;
+                if (!Object.keys(mO).length) delete cpO[kO];
+                if (vO) abertoDet["mk|" + ev.id + "|" + chaveNome(vO)] = true;
+                marcarSujo();
+                mostrarBarra(vO ? "Vai comprar em " + vO + " ✓" : "Volta para o fornecedor definido.", false);
+            } else if (el.id === "mk-cat") {
+                if (el.value !== "__novo") return;
+                var tNovo = criarTipoNovo();
+                if (!tNovo) { el.value = "Outros"; return; }
+                mkUltimoTipo = tNovo;
+                var gd = document.getElementById("mk-d").value, gq = document.getElementById("mk-q").value;
+                desenhar(); document.getElementById("mk-d").value = gd; document.getElementById("mk-q").value = gq; return;
+            }
+            marcarSujo();
+            if (redes) { var yC = window.scrollY; desenhar(); window.scrollTo(0, yC); }
+            return;
+        }
         /* Lista do jantar, carnes, mesas, família, gelo e "já comprei" (05/dez) */
         if (el.hasAttribute("data-cp") || el.hasAttribute("data-cp-q") || el.hasAttribute("data-jt") || el.hasAttribute("data-cn") || el.hasAttribute("data-ms") ||
             el.hasAttribute("data-fam") || el.hasAttribute("data-partilha") || el.hasAttribute("data-gelo-caixa") || el.hasAttribute("data-cadeiras-temos") || el.hasAttribute("data-cadeiras-estilo")) {
@@ -8340,6 +8653,100 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 break;
             }
 
+            /* ---- Compras (13/dez) ---- */
+            case "inv-novo": {
+                var tpI = alvo.getAttribute("data-tipo"), nmI = { mesa: "Mesa", cadeira: "Cadeiras", cadeirinha: "Cadeirinhas infantis", sofa: "Sofá", banco: "Banco" }[tpI] || "Item";
+                var nI = { id: novoIdLista(), tipo: tpI, nome: nmI, qtd: "1" }; if (tpI === "mesa") nI.lug = "4"; if (tpI === "sofa") nI.lug = "3"; if (tpI === "banco") nI.lug = "2";
+                inventarioEv(ev).unshift(nI);
+                (estado.ajustes = estado.ajustes || {}).inventario = copia(inventarioEv(ev));
+                abertoDet["mesas|" + ev.id] = true;
+                marcarSujo(); var yIn = window.scrollY; desenhar(); window.scrollTo(0, yIn);
+                break;
+            }
+            case "inv-tirar": {
+                var lIt = inventarioEv(ev), idIt = alvo.getAttribute("data-id");
+                for (var iIt = lIt.length - 1; iIt >= 0; iIt--) if (lIt[iIt].id === idIt) lIt.splice(iIt, 1);
+                (estado.ajustes = estado.ajustes || {}).inventario = copia(lIt);
+                marcarSujo(); var yIt = window.scrollY; desenhar(); window.scrollTo(0, yIt);
+                break;
+            }
+            case "desc-fora": case "desc-volta": case "desc-mais": case "desc-novo": case "desc-padrao": {
+                var acD = alvo.getAttribute("data-acao"), kD = alvo.getAttribute("data-k") || "", dD = descEv(ev);
+                if (acD === "desc-padrao") { descParaPadrao(ev, kD); mostrarBarra("⭐ Padrão dos descartáveis atualizado (vale para os próximos eventos).", false); }
+                else if (acD === "desc-novo") {
+                    var nmD = prompt("Item novo dos descartáveis (ex.: Canudos, Toalha de mesa):");
+                    if (!nmD || !nmD.trim()) break;
+                    var qD = prompt("Quantos?", "1");
+                    dD.extras.push({ id: novoIdLista(), nome: nmD.trim(), q: String(numBR(qD) || 1), un: "unidades" });
+                } else if (/^dx-/.test(kD)) {
+                    var xD = dD.extras.filter(function (y) { return "dx-" + y.id === kD; })[0];
+                    if (acD === "desc-fora" && xD) dD.extras = dD.extras.filter(function (y) { return y !== xD; });
+                    if (acD === "desc-mais" && xD) xD.q = String(Math.max(0, numBR(xD.q) + (+alvo.getAttribute("data-d"))));
+                } else if (/^dxp-/.test(kD)) {
+                    var pD = descPadrao().extras.filter(function (y) { return "dxp-" + chaveNome(y.nome) === kD; })[0];
+                    if (pD) dD.extras.push({ id: novoIdLista(), nome: pD.nome, q: pD.q, un: pD.un });
+                } else {
+                    if (acD === "desc-fora") dD.fora[kD] = true;
+                    if (acD === "desc-volta") delete dD.fora[kD];
+                    if (acD === "desc-mais") {
+                        var cD = calcularCompras(gruposCompras(pessoasCompras(ev)), itensCompras(ev)), itD2 = descItens(ev, cD, itensCompras(ev)).filter(function (y) { return y.k === kD; })[0];
+                        if (itD2) { var passo = itD2.pac && itD2.q >= itD2.pac ? itD2.pac : 1, nv = Math.max(0, itD2.q + passo * (+alvo.getAttribute("data-d"))); if (Math.abs(nv - itD2.calc) < 1e-9) delete dD.q[kD]; else dD.q[kD] = String(nv); }
+                    }
+                }
+                abertoDet["desc|" + ev.id] = true;
+                marcarSujo(); var yD = window.scrollY; desenhar(); window.scrollTo(0, yD);
+                break;
+            }
+            case "gelo-mais": {
+                var gC = geloCfg(), ajG = estado.ajustes = estado.ajustes || {};
+                ajG.gelo = Object.assign({}, ehObjeto(ajG.gelo) ? ajG.gelo : {}, { sacos: Math.max(0, Math.min(gC.max, gC.sacos + (+alvo.getAttribute("data-d")))) });
+                delete ajG.geloCaixa; aplicarFatores();
+                marcarSujo(); var yG = window.scrollY; desenhar(); window.scrollTo(0, yG);
+                break;
+            }
+            case "lista-padrao": {
+                var cmpP = alvo.getAttribute("data-campo"), ajP = estado.ajustes = estado.ajustes || {};
+                ajP[cmpP === "jantar" ? "jantarPadrao" : "carnesPadrao"] = listaEvLer(ev, cmpP).filter(function (x) { return String(x.nome || "").trim(); }).map(function (x) { var o = {}; CAMPOS_PADRAO_LISTA[cmpP].forEach(function (k) { if (String(x[k] || "").trim()) o[k] = String(x[k]).trim(); }); return o; });
+                marcarSujo(); var yP = window.scrollY; desenhar(); window.scrollTo(0, yP);
+                mostrarBarra("⭐ Os próximos eventos começam com esta lista de " + (cmpP === "jantar" ? "comidas" : "carnes") + ".", false);
+                break;
+            }
+            case "mk-fora": case "mk-volta": {
+                var cpF = compradoEv(ev), kF = alvo.getAttribute("data-k"), mF = cpF[kF] = cpF[kF] || {};
+                if (alvo.getAttribute("data-acao") === "mk-fora") {
+                    if (/^ex-/.test(kF)) { if (!confirm("Tirar da lista?")) break; var lEx = listaEv(ev, "extras"); for (var iE = lEx.length - 1; iE >= 0; iE--) if ("ex-" + lEx[iE].id === kF) lEx.splice(iE, 1); delete cpF[kF]; }
+                    else mF.fora = true;
+                } else { delete mF.fora; if (!Object.keys(mF).length) delete cpF[kF]; }
+                marcarSujo(); var yF = window.scrollY; desenhar(); window.scrollTo(0, yF);
+                break;
+            }
+            case "mk-pg-item": {
+                var refI = alvo.getAttribute("data-ref"), aI = pagAlvo(ev, refI);
+                if (aI) { aI.o.pg = { f: "pix", em: hojeISO() }; marcarSujo(); }
+                var yPg = window.scrollY; desenhar(); window.scrollTo(0, yPg);
+                break;
+            }
+            case "mk-novo": {
+                var mkD = document.getElementById("mk-d"), mkCat = document.getElementById("mk-cat").value, mkOnde = document.getElementById("mk-onde").value;
+                if (!mkD.value.trim()) { mkD.focus(); mostrarBarra("Escreva o que vai comprar.", true); break; }
+                if (mkCat === "__novo") { mkCat = criarTipoNovo(); if (!mkCat) break; }
+                if (mkOnde === "__novo") { mkOnde = (prompt("Onde vai comprar? (nome da loja ou do site)") || "").trim(); }
+                var xN = { id: novoIdLista(), nome: mkD.value.trim(), qtd: document.getElementById("mk-q").value.trim() || "1", un: "unid.", cat: mkCat };
+                listaEv(ev, "extras").push(xN);
+                if (mkOnde) { var cpN = compradoEv(ev); cpN["ex-" + xN.id] = { onde: mkOnde }; }
+                mkUltimoTipo = mkCat;
+                marcarSujo(); var yMn = window.scrollY; desenhar(); window.scrollTo(0, yMn);
+                mostrarBarra(xN.nome + " está na lista" + (mkOnde ? " (" + mkOnde + ")" : "") + " ✓", false);
+                break;
+            }
+            case "mk-rota": {
+                var lgR = itensMercado(ev, gruposCompras(pessoasCompras(ev)), itensCompras(ev), calcularCompras(gruposCompras(pessoasCompras(ev)), itensCompras(ev)))
+                    .filter(function (it) { return !fora(ev, it.k) && !cpFeito(ev, it.k); }).map(function (it) { return ondeDe(ev, it.k, it.cat).nome; })
+                    .filter(function (n, i, l) { return n && enderecoDe(ev, n) && l.map(chaveNome).indexOf(chaveNome(n)) === i; });
+                if (!lgR.length) { mostrarBarra("Nenhum lugar com endereço para a rota.", true); break; }
+                abrirRota(ev, lgR);
+                break;
+            }
             case "cx-vista": caixaVista = alvo.getAttribute("data-f") === "cat" ? "cat" : "forn"; redesenharCaixa(); break;
             case "cx-item-forn": {
                 var nfI = alvo.getAttribute("data-forn"), cI = alvo.getAttribute("data-cat") || "Outros";
@@ -8420,7 +8827,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item)$/;
     var CAMPOS_LIVRES = /^(cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento)$/;
     function permitido(el) {
         if (!ehOperador()) return true;
@@ -8438,7 +8845,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return minhaTarefa(t) && !t.pis;                              // a tarefa atribuída a ela: edita tudo (menos apagar)
         }
         /* 🛒 Lista de mercado: ela também faz as compras (✓, quanto, valor, onde, forma de pagamento) */
-        if (el.hasAttribute("data-cp") || el.hasAttribute("data-cp-q") || el.hasAttribute("data-mk")) return true;
+        if (el.hasAttribute("data-cp") || el.hasAttribute("data-cp-q") || el.hasAttribute("data-mk") || el.hasAttribute("data-mk-onde")) return true;
         if (el.hasAttribute("data-pg")) { var rp = el.getAttribute("data-pg"); if (/^cp:/.test(rp)) return true; if (/^cx:/.test(rp)) { var xp = ev && caixaLer(ev).itens.filter(function (y) { return "cx:" + y.id === rp; })[0]; return !!xp && xp.por === EU.uid; } return false; }
         if (el.hasAttribute("data-cx")) { var xc = ev && caixaLer(ev).itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0]; return !!xc && xc.por === EU.uid; }   // só os gastos que ela lançou
         if (el.hasAttribute("data-remover") || el.hasAttribute("data-esquecer")) return false;
@@ -8649,7 +9056,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = copia(c.tem);
             if (ehObjeto(c.sucos)) tarefas[ev.id].sucos = copia(c.sucos);      // sabores de suco deste evento (valor e pago de cada fruta)
             if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);
-            ["jantar", "carnes", "mesas"].forEach(function (k) { if (Array.isArray(c[k])) tarefas[ev.id][k] = copia(c[k]); });   // lista do jantar, carnes e mesas do evento
+            if (ehObjeto(c.desc)) tarefas[ev.id].desc = copia(c.desc);                 // 🍽️ descartáveis mudados neste evento (13/dez)
+            ["jantar", "carnes", "mesas", "inventario", "extras"].forEach(function (k) { if (Array.isArray(c[k])) tarefas[ev.id][k] = copia(c[k]); });   // lista do jantar, carnes e mesas do evento
             if (ehObjeto(c.lojas) && Object.keys(c.lojas).length) tarefas[ev.id].lojas = copia(c.lojas);      // 🏪 forma de pagamento por lugar de compra (13/dez)
             if (ehObjeto(c.caixa)) { var cxL = caixaLimpo(c.caixa); if (cxL) tarefas[ev.id].caixa = cxL; }     // 💰 Caixa do evento (12/dez)
             if (ehObjeto(c.naoTera) && Object.keys(c.naoTera).length) tarefas[ev.id].naoTera = copia(c.naoTera);   // 🚫 fornecedor padrão que não vai ter neste evento
