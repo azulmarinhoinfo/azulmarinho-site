@@ -395,6 +395,10 @@ body.seq-aberto{ overflow:hidden; }
 .lista-desc li.fora > span{ flex:1 1 170px; text-decoration:line-through; }
 .lista-desc li.fora > span small{ text-decoration:none; display:inline-block; }
 .cinza{ color:var(--texto-claro); }
+.cf-linha{ display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:8px 0; border-top:1px dashed var(--borda); }
+.cf-bts{ display:inline-flex; flex-wrap:wrap; gap:6px; }
+.cf-onde{ flex-basis:100%; color:var(--texto-claro); }
+.aviso-rasc{ display:block; margin-top:4px; color:#B45309; }
 .gelo-cfg{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:8px; margin:10px 0; }
 .gelo-cfg label{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13.5px; background:#F8FAFC; border-radius:10px; padding:7px 9px; }
 .gelo-cfg input{ width:64px; padding:4px 6px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
@@ -1732,6 +1736,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         seguro("selecionar convidados", incluirSelecionarConvidados);
         seguro("notificação", incluirNotificacaoNoPadrao);
         seguro("tarefas de compras", incluirComprasNoPadrao);
+        var tar13 = seguro("tarefas 13/dez", tarefas13dez, false);
         var fotosMudou = seguro("tarefa das fotos", renomearTarefaFotos, false);
         seguro("padrão dos áudios", atualizarPadraoAudios);
         seguro("tarefas do grupo", separarTarefasDoGrupo);
@@ -1749,6 +1754,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var semContrato = seguro("fornecedores contratados", soContratados, -1);      // -1 = já feito antes; 0 ou mais = feito agora (salva para não repetir)
         if (semContrato >= 0) cxMudou = true;
         seguro("fornecedores padrão", function () { estado.eventos.forEach(function (e) { if (trazerPadrao(e)) cxMudou = true; }); });
+        if (tar13 && !ehOperador()) cxMudou = true;
         window.EVENTOS = estado.eventos;
 
         var quem = document.getElementById("quem");
@@ -1995,6 +2001,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var tem = itensCompras(ev), l = (estado.fornecedores[ev.id] || []).filter(function (f) { return String(f.nome || "").trim() && !fornFora(f, tem); });
         var f = l.filter(function (x) { return x.tipo === cat; })[0];
         if (!f) f = l.filter(function (x) { var a = agendaDe(x.nome); return a && tiposDe(a).indexOf(cat) >= 0; })[0];
+        /* Carvão e gás (13/dez): fornecedor certo da churrasqueira mesmo sem estar no evento: o da agenda */
+        if (!f && (cat === "Gás" || cat === "Carvão e gelo")) f = (estado.agenda || []).filter(function (a) { return tiposDe(a).indexOf(cat) >= 0; })[0];
         return f ? f.nome : "";
     }
     function ondeDe(ev, k, cat) { var m = compradoLer(ev)[k] || {}; return m.onde ? { nome: m.onde, auto: false } : { nome: fornDoTipo(ev, cat), auto: true }; }
@@ -3412,6 +3420,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         ["Planejamento", "Definir data, horário e local", -30, "19:00", "20:00"],
         ["Planejamento", "Definir tema", -30, "20:00", "21:00"],
         ["Planejamento", "Escolher o que vai ter na festa (aba Compras)", -30, "21:00", "21:30"],
+        ["Planejamento", "Concluir os detalhes do evento", -29, "19:00", "19:30"],
         ["Convites", "Fazer novo convite", -28, "20:00", "21:30"],
         ["Convites", "Selecionar os convidados", -26, "19:00", "20:30"],
         ["Convites", "Criar o grupo do WhatsApp", -25, "20:00", "20:30"],
@@ -3420,13 +3429,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         ["Encomendas", "Encomendar personalizados", -20, "19:30", "20:00"],
         ["Encomendas", "Encomendar topo do bolo", -20, "20:00", "20:30"],
         ["Encomendas", "Encomendar doces", -14, "19:00", "19:45"],
+        ["Compras", "Definir as compras e onde comprar", -12, "20:00", "20:30"],
         ["Encomendas", "Encomendar bolo", -10, "19:00", "19:30"],
         ["Encomendas", "Encomendar salgadinhos", -10, "19:30", "20:00"],
+        ["Compras", "Conferir carvão e gás", -7, "19:30", "20:00"],
         ["Planejamento", "Criar playlist", -7, "20:00", "21:00"],
         ["Convites", "Confirmar presenças na lista", -5, "19:00", "20:30"],
         ["Convites", "Colocar as pessoas no grupo do WhatsApp", -4, "21:00", "21:30"],
         ["Convites", "Enviar a mensagem inicial no grupo", -4, "21:30", "21:45"],
-        ["Compras", "Fazer as compras com a 🛒 Lista de mercado", -4, "17:30", "18:00"],
+        ["Compras", "Iniciar as compras com a 🛒 Lista de mercado", -4, "17:30", "18:00"],
         ["Compras", "Comprar descartáveis, guardanapos e papel-toalha", -4, "18:00", "19:00"],
         ["Compras", "Compras supermercado (almoço)", -4, "19:00", "21:00"],
         ["Planejamento", "Ver previsão e plano B de chuva", -3, "18:00", "18:30"],
@@ -3451,7 +3462,6 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         ["Limpeza", "Cortar grama", -1, "09:30", "11:30"],
         ["Casa", "Guardar a carne no congelador", -1, "11:30", "12:00"],
         ["Montagem", "Conferir os itens da churrasqueira", -1, "12:30", "13:00"],
-        ["Compras", "Conferir carvão e gás", -1, "13:00", "13:30"],
         ["Limpeza", "Limpar piscina", -1, "13:30", "15:00"],
         ["Convites", "Lembrete aos confirmados (link do local)", -1, "12:00", "12:30"],
         ["Limpeza", "Limpar varanda", -1, "15:00", "16:00"],
@@ -3694,11 +3704,65 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
     /* Tarefa que só pode ser feita depois de outra: [tarefa, a que vem antes]. Enquanto a de antes não estiver feita,
        a tarefa fica trancada (some da faixa das abas e não mostra o botão de enviar). */
-    var DEPOIS_DE = [[/enviar.*convite/, /selecion.*convidad/], [/mensagem inicial/, /colocar.*grupo/]];
+    var RE_CONCLUIR = /concluir.*detalhes/;
+    var DEPOIS_DE = [[/enviar.*convite/, RE_CONCLUIR], [/enviar.*convite/, /selecion.*convidad/], [/mensagem inicial/, /colocar.*grupo/]];
     function tarefaAntes(ev, t) {
-        var k = chaveNome(t.t), regra = DEPOIS_DE.filter(function (x) { return x[0].test(k); })[0];
-        if (!regra) return null;
-        return cronograma(ev).itens.filter(function (x) { return x !== t && !x.feito && regra[1].test(chaveNome(x.t)); })[0] || null;
+        var k = chaveNome(t.t), regras = DEPOIS_DE.filter(function (x) { return x[0].test(k); });
+        if (!regras.length) return null;
+        var its = cronograma(ev).itens;
+        for (var i = 0; i < regras.length; i++) {
+            var a = its.filter(function (x) { return x !== t && !x.feito && (regras[i][1].test(chaveNome(x.t)) || (x.p && regras[i][1].test(chaveNome(x.p)))); })[0];
+            if (a) return a;
+        }
+        return null;
+    }
+    /* 13/dez: "Concluir os detalhes do evento" — enquanto esta tarefa existir e não estiver feita, o evento não sai do rascunho */
+    function detalhesPendentes(ev) {
+        var c = estado.tarefas[ev.id];
+        if (!c || !Array.isArray(c.itens)) return null;
+        return c.itens.filter(function (x) { return !x.feito && (RE_CONCLUIR.test(chaveNome(x.t)) || (x.p && RE_CONCLUIR.test(chaveNome(x.p)))); })[0] || null;
+    }
+    /* O que falta nos detalhes (para a tarefa "Concluir os detalhes do evento") */
+    function faltaNosDetalhes(ev) {
+        var tem = itensCompras(ev), l = [];
+        function ok(cond, txt, ab) { l.push({ ok: !!cond, txt: txt, aba: ab }); }
+        ok(String(ev.titulo || "").trim(), "Título", "detalhes");
+        ok(ev.data && ev.hora, "Data e horário", "detalhes");
+        ok(String(ev.local || "").trim(), "Local (endereço)", "detalhes");
+        ok(ev.tema, "Tema", "detalhes");
+        ok(String(ev.capa || "").trim(), "Foto de capa", "detalhes");
+        ok(String(ev.descricao || "").trim(), "Descrição (aparece na página do evento)", "detalhes");
+        ok(Object.keys(tem).some(function (k) { return tem[k] && k !== "almoco"; }), "O que vai ter na festa (Compras ①)", "compras");
+        ok((estado.fornecedores[ev.id] || []).some(function (f) { return String(f.nome || "").trim(); }), "Fornecedores (pelo menos um)", "fornecedores");
+        return l;
+    }
+    /* 13/dez: tarefas novas nos PADRÕES guardados (vale para os próximos eventos), uma vez só:
+       "Concluir os detalhes do evento", "Definir as compras e onde comprar", "Conferir carvão e gás" uma semana antes
+       (dá tempo de comprar) e "Fazer as compras..." vira "Iniciar as compras..." (também nos eventos que ainda não aconteceram). */
+    function tarefas13dez() {
+        var aj = estado.ajustes = estado.ajustes || {};
+        if (aj.migr && aj.migr.tarefas13dez) return false;
+        var velho = /^fazer as compras com a .*lista de mercado$/, hoje = hojeISO();
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (!Array.isArray(pd)) return;
+            function idx(re) { return pd.findIndex(function (x) { return Array.isArray(x) && re.test(chaveNome(x[1])); }); }
+            function antesDoDia(d) { var j = pd.findIndex(function (x) { return typeof x[2] === "number" && x[2] > d; }); return j >= 0 ? j : pd.length; }
+            pd.forEach(function (x) { if (Array.isArray(x) && velho.test(chaveNome(x[1]))) x[1] = NOME_MERCADO; });
+            if (idx(RE_CONCLUIR) < 0) { var e = idx(RE_ESCOLHER), dE = e >= 0 && typeof pd[e][2] === "number" ? pd[e][2] + 1 : -29; pd.splice(e >= 0 ? e + 1 : antesDoDia(dE), 0, ["Planejamento", "Concluir os detalhes do evento", dE, "19:00", "19:30"]); }
+            if (idx(/definir as compras/) < 0) pd.splice(antesDoDia(-12), 0, ["Compras", "Definir as compras e onde comprar", -12, "20:00", "20:30"]);
+            var cg = idx(/carvao e gas/);
+            if (cg >= 0 && typeof pd[cg][2] === "number" && pd[cg][2] > -7) { var x = pd.splice(cg, 1)[0]; x[2] = -7; x[3] = "19:30"; x[4] = "20:00"; pd.splice(antesDoDia(-7), 0, x); }
+        });
+        (estado.eventos || []).forEach(function (ev) {
+            if (!ev.data || ev.data < hoje) return;
+            var c = estado.tarefas[ev.id];
+            if (c && Array.isArray(c.itens)) c.itens.forEach(function (t) {
+                if (velho.test(chaveNome(t.t))) t.t = NOME_MERCADO;
+                if (t.p && velho.test(chaveNome(t.p))) t.p = NOME_MERCADO;
+            });
+        });
+        aj.migr = Object.assign({}, aj.migr, { tarefas13dez: true });
+        return true;
     }
     /* Eventos e padrão que já existiam ganham "Selecionar os convidados" logo antes de "Enviar o convite"
        (se o convite já foi enviado, ela já entra como feita). */
@@ -3776,7 +3840,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         return cronograma(ev).itens.some(function (t) { return re.test(chaveNome(t.t)) || (t.p && re.test(chaveNome(t.p))); });
     }
     /* 12/dez: duas tarefas novas no padrão (próximos eventos): escolher o que vai ter (Compras ①) e fazer as compras (② 🛒 Lista de mercado) */
-    var NOME_ESCOLHER = "Escolher o que vai ter na festa (aba Compras)", NOME_MERCADO = "Fazer as compras com a 🛒 Lista de mercado";
+    var NOME_ESCOLHER = "Escolher o que vai ter na festa (aba Compras)", NOME_MERCADO = "Iniciar as compras com a 🛒 Lista de mercado";
     var RE_ESCOLHER = /escolher o que vai ter/, RE_MERCADO = /lista de mercado/;
     function incluirComprasNoPadrao() {
         [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
@@ -5574,6 +5638,25 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             ["Som tocando e playlist no ponto", "Churrasqueira acesa", "Bebidas geladas", "Banheiro com papel e sabonete", "Luzes e automação ligadas", "Portão aberto / alguém para receber", "Celular carregado para as fotos"]]
     ];
 
+    /* 🔥 Conferir carvão e gás (13/dez): uma semana antes, para dar tempo de comprar.
+       tarefas[ev].conferir = { carvao: "tem"|"comprar", gas: "tem"|"comprar" }. "Comprar" põe na 🛒 Lista de mercado,
+       no fornecedor de "Carvão e gelo" / "Gás" (do evento ou da agenda). Carvão sem resposta continua na lista (como antes). */
+    function conferirEv(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.conferir) ? c.conferir : {}; }
+    function carvaoGasHTML(ev) {
+        var cf = conferirEv(ev), c = calcularCompras(gruposCompras(pessoasCompras(ev)), itensCompras(ev));
+        function linha(item, rot, cat, precisa) {
+            var v = cf[item], fn = fornDoTipo(ev, cat), a = fn ? agendaDe(fn) : null, nz = a && numero(a.whats);
+            return '<div class="cf-linha"><b>' + rot + '</b>' + (precisa ? ' <small>(precisa ' + precisa + ')</small>' : '') +
+                '<span class="cf-bts"><button class="b pequeno' + (v === "tem" ? ' cheio' : '') + '" data-acao="cf-marcar" data-item="' + item + '" data-v="tem">✅ Tem o suficiente</button>' +
+                '<button class="b pequeno' + (v === "comprar" ? ' cheio' : '') + '" data-acao="cf-marcar" data-item="' + item + '" data-v="comprar">🛒 Precisa comprar</button></span>' +
+                (v === "comprar" ? '<small class="cf-onde">Entrou na 🛒 Lista de mercado' + (fn ? ' em <b>' + esc(fn) + '</b>' : ' (escolha onde comprar lá)') + '.</small>' +
+                    (nz ? ' <a class="convite" href="' + esc(linkZap(nz, "Olá! Preciso de " + (item === "gas" ? "um botijão de gás" : precisa + " de carvão") + ". Consegue entregar até " + dataCurta(ev.data) + "?")) + '" target="whats-convite" rel="noopener">' + I.whats + 'Chamar ' + esc(fn) + '</a>' : '') : '') + '</div>';
+        }
+        return '<div class="subtitulo-info">Resultado</div>' +
+            linha("carvao", "🔥 Carvão", "Carvão e gelo", fmt(c.carvaoKg) + " kg") +
+            linha("gas", "🔥 Gás (botijão)", "Gás", "") +
+            '<p class="conta">O carvão e o gás saem do fornecedor de "Carvão e gelo" e de "Gás" (aba Fornecedores ou 📒 Agenda de fornecedores).</p>';
+    }
     function ligacoes(ev, t) {
         if (t.pis) return ligacaoPiscina(ev, t);
         var k = chaveNome(t.t), id = t.id, n = 0, partes = [], botao = "", resumo = "";
@@ -5602,7 +5685,22 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var lista = convidados(ev.id).filter(function (p) { return String(p.nome || "").trim(); });
 
         /* ---- Criar notificação do evento: passo a passo do aviso no celular + botão de teste ---- */
-        if (RE_ESCOLHER.test(k) || RE_MERCADO.test(k)) {
+        if (RE_CONCLUIR.test(k)) {
+            var fd = faltaNosDetalhes(ev), nOk = fd.filter(function (x) { return x.ok; }).length;
+            botao = "✅ Ver o que falta"; resumo = nOk === fd.length ? "Tudo preenchido ✓" : "Falta " + plural(fd.length - nOk, "item", "itens");
+            partes.push('<p class="nota-info">Confira os detalhes antes de convidar. <b>Enquanto esta tarefa não estiver feita, o evento não sai do rascunho</b> e a tarefa <b>Enviar o convite</b> fica esperando.</p>' +
+                '<ul class="pessoas-info lista-conferir">' + fd.map(function (x) { return '<li>' + (x.ok ? '✅ ' : '⬜ ') + esc(x.txt) + (x.ok ? '' : ' ' + irAba(x.aba, "Abrir →")) + '</li>'; }).join("") + '</ul>' +
+                (ev.rascunho ? '<p class="conta">Quando marcar esta tarefa como feita, desmarque <b>Rascunho</b> na aba Detalhes para o evento aparecer no site.</p>' : ''));
+        }
+        else if (/definir as compras/.test(k)) {
+            var gD = gruposCompras(pessoasCompras(ev)), temD = itensCompras(ev), itD = itensMercado(ev, gD, temD, calcularCompras(gD, temD)).filter(function (it) { return !fora(ev, it.k); }),
+                semD = itD.filter(function (it) { return !ondeDe(ev, it.k, it.cat).nome; });
+            botao = "🛒 Definir as compras"; resumo = plural(itD.length, "item", "itens") + " na lista" + (semD.length ? " · " + plural(semD.length, "sem lugar", "sem lugar") : " · todos com lugar ✓");
+            partes.push('<p class="nota-info">Com a lista de convidados e os detalhes prontos: em <b>① O que vai ter e quanto precisa</b>, confira as quantidades (descartáveis, gelo, mesas e cadeiras, jantar). Depois, na <b>② 🛒 Lista de mercado</b>, escolha <b>onde comprar</b> cada coisa (quem já tem fornecedor vem preenchido) e tire o que não vai comprar (✕).</p>' +
+                (semD.length ? '<p class="conta">Ainda sem lugar: ' + semD.map(function (it) { return esc(it.nome); }).join(", ") + '</p>' : '') +
+                '<div class="acoes-info"><button class="b cheio" data-acao="compras-ir" data-v="quanto">① Abrir Compras</button><button class="b" data-acao="compras-ir" data-v="mercado">🛒 Onde comprar</button></div>');
+        }
+        else if (RE_ESCOLHER.test(k) || RE_MERCADO.test(k)) {
             var merc = RE_MERCADO.test(k);
             botao = merc ? "🛒 Abrir a Lista de mercado" : "✅ Escolher o que vai ter";
             resumo = merc ? "Leve no celular: ✓, quanto comprou, valor, onde e forma de pagamento" : "Marque em Compras o que a festa vai ter";
@@ -5833,7 +5931,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var txtC = "☑️ " + t.t + " — " + ev.titulo + "\n" + lcf[2].map(function (x) { var oi = ehOperador() ? "" : obsItemDe(t, x); return "☐ " + x + (oi ? "\n   📝 " + oi : ""); }).join("\n");
             botao = "☑️ Ver o que conferir"; resumo = plural(lcf[2].length, "item", "itens") + " para conferir";
             partes.push('<p class="nota-info">' + lcf[1] + '</p><ul class="pessoas-info lista-conferir">' + lcf[2].map(function (x, i) { return itemConferirHTML(t, x, i); }).join("") + '</ul>' +
-                '<div class="acoes-info">' + copiar(txtC, "📋 Copiar a lista") + '</div>');
+                '<div class="acoes-info">' + copiar(txtC, "📋 Copiar a lista") + '</div>' + (/carvao e gas/.test(k) ? carvaoGasHTML(ev) : ''));
+            if (/carvao e gas/.test(k)) { var cfR = conferirEv(ev); resumo = ["carvao", "gas"].map(function (i) { return (i === "gas" ? "Gás" : "Carvão") + ": " + (cfR[i] === "tem" ? "tem ✓" : cfR[i] === "comprar" ? "comprar 🛒" : "?"); }).join(" · "); }
         }
         else if (/previs|chuva/.test(k)) {
             botao = "⛅ Ver previsão"; resumo = "A previsão aparece na página do evento";
@@ -6554,7 +6653,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
             '<div class="secao-form">Publicação</div>' +
             '<div class="campo"><label class="check"><input type="checkbox" data-c="rascunho"' + (ev.rascunho ? " checked" : "") + '> Rascunho: esconder este evento da lista do site</label>' +
-                '<span class="dica">Use enquanto ainda está preenchendo. O evento some da lista de eventos, mas quem recebe o convite abre a página pelo link normalmente.</span></div>' +
+                '<span class="dica">Use enquanto ainda está preenchendo. O evento some da lista de eventos, mas quem recebe o convite abre a página pelo link normalmente.</span>' +
+                (ev.rascunho && detalhesPendentes(ev) ? '<span class="dica aviso-rasc">🔒 Só sai do rascunho depois que a tarefa <b>Concluir os detalhes do evento</b> estiver feita (aba Tarefas).</span>' : '') + '</div>' +
         '</div>';
     }
 
@@ -7289,6 +7389,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return;
         }
         var v = el.type === "checkbox" ? el.checked : el.value;
+        /* 13/dez: o convite só sai do rascunho depois de "Concluir os detalhes do evento" */
+        if (c === "rascunho" && !v && ev.rascunho && detalhesPendentes(ev)) {
+            el.checked = true;
+            mostrarBarra("🔒 Primeiro conclua os detalhes: marque a tarefa \"Concluir os detalhes do evento\" como feita (aba Tarefas). Aí o evento pode sair do rascunho.", true);
+            return;
+        }
         if (c === "lat" || c === "lon") v = v === "" || isNaN(+v) ? "" : +v;
         if (c === "conviteTexto" && v.trim() === modeloConvite(ev).trim()) v = "";
         var temaAntigo = ev.tema, tituloAntigo = ev.titulo;
@@ -8720,6 +8826,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 marcarSujo(); var yF = window.scrollY; desenhar(); window.scrollTo(0, yF);
                 break;
             }
+            case "cf-marcar": {
+                var cT = estado.tarefas[ev.id];
+                if (!cT) break;
+                var cfM = cT.conferir = ehObjeto(cT.conferir) ? cT.conferir : {}, iM = alvo.getAttribute("data-item"), vM = alvo.getAttribute("data-v");
+                if (cfM[iM] === vM) delete cfM[iM]; else cfM[iM] = vM;
+                if (!Object.keys(cfM).length) delete cT.conferir;
+                marcarSujo(); var yCf = window.scrollY; desenhar(); window.scrollTo(0, yCf);
+                break;
+            }
             case "mk-pg-item": {
                 var refI = alvo.getAttribute("data-ref"), aI = pagAlvo(ev, refI);
                 if (aI) { aI.o.pg = { f: "pix", em: hojeISO() }; marcarSujo(); }
@@ -9058,7 +9173,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);
             if (ehObjeto(c.desc)) tarefas[ev.id].desc = copia(c.desc);                 // 🍽️ descartáveis mudados neste evento (13/dez)
             ["jantar", "carnes", "mesas", "inventario", "extras"].forEach(function (k) { if (Array.isArray(c[k])) tarefas[ev.id][k] = copia(c[k]); });   // lista do jantar, carnes e mesas do evento
-            if (ehObjeto(c.lojas) && Object.keys(c.lojas).length) tarefas[ev.id].lojas = copia(c.lojas);      // 🏪 forma de pagamento por lugar de compra (13/dez)
+            if (ehObjeto(c.lojas) && Object.keys(c.lojas).length) tarefas[ev.id].lojas = copia(c.lojas);
+            if (ehObjeto(c.conferir) && Object.keys(c.conferir).length) tarefas[ev.id].conferir = copia(c.conferir);     // 🔥 carvão e gás: tem / comprar (13/dez)      // 🏪 forma de pagamento por lugar de compra (13/dez)
             if (ehObjeto(c.caixa)) { var cxL = caixaLimpo(c.caixa); if (cxL) tarefas[ev.id].caixa = cxL; }     // 💰 Caixa do evento (12/dez)
             if (ehObjeto(c.naoTera) && Object.keys(c.naoTera).length) tarefas[ev.id].naoTera = copia(c.naoTera);   // 🚫 fornecedor padrão que não vai ter neste evento
             if (ehObjeto(c.comprado) && Object.keys(c.comprado).length) tarefas[ev.id].comprado = copia(c.comprado);           // ✓ já comprei    // o que comprou e o que sobrou (tarefa "Registrar sobras")
