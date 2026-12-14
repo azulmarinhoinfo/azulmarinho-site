@@ -16,6 +16,9 @@
                  lista.subs = subcategorias [{id, nome}]; tirar uma subcategoria deixa as tarefas dela sem subcategoria
        "ocultarLista" {id, oculta}  esconde/mostra o grupo SÓ para quem pediu (cada pessoa tem os seus ocultos)
        "ordemListas" {ids}          muda a ordem dos grupos (só admin)
+       "importar" {grupos:[{nome, icone, cor, subs:[nome], tarefas:[{...tarefa, subNome}]}]}
+                                    traz tarefas de fora (ex.: Microsoft To Do) — só admin. Grupo e subcategoria
+                                    com o mesmo nome são reaproveitados; tarefa aberta com o mesmo nome no mesmo grupo não repete.
        "icsNovo" {quem}             troca o código do link de calendário (desliga o antigo)
    Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
    ========================================================= */
@@ -221,6 +224,39 @@ export async function onRequest(context) {
         });
         await salvar();
         return resposta();
+    }
+
+    if (acao === "importar") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var grupos = Array.isArray(corpo.grupos) ? corpo.grupos.slice(0, 40) : [];
+        var chave = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); };
+        var novas = 0, repetidas = 0, gruposNovos = 0;
+        for (var gi = 0; gi < grupos.length; gi++) {
+            var g = grupos[gi] || {};
+            var lg = dados.listas.filter(function (l) { return chave(l.nome) === chave(g.nome); })[0];
+            if (!lg) {
+                if (dados.listas.length >= 40) continue;
+                lg = limparLista({ nome: g.nome, icone: g.icone, cor: g.cor, subs: [] });
+                if (!lg.nome) continue;
+                lg.id = novoId(); lg.criadoPor = eu; dados.listas.push(lg); gruposNovos++;
+            }
+            if (!Array.isArray(lg.subs)) lg.subs = [];
+            (Array.isArray(g.subs) ? g.subs : []).forEach(function (sn) {
+                if (sn && lg.subs.length < 30 && !lg.subs.some(function (x) { return chave(x.nome) === chave(sn); })) lg.subs.push(limparLista({ nome: "x", subs: [{ nome: sn }] }).subs[0]);
+            });
+            (Array.isArray(g.tarefas) ? g.tarefas : []).slice(0, 1000).forEach(function (bruta) {
+                var t = limparTarefa(Object.assign({}, bruta, { lista: lg.id, resp: "admin" }));
+                if (!t.t) return;
+                var sb = bruta && bruta.subNome ? lg.subs.filter(function (x) { return chave(x.nome) === chave(bruta.subNome); })[0] : null;
+                t.subcat = sb ? sb.id : "";
+                if (dados.tarefas.some(function (x) { return !x.feito && x.lista === lg.id && (x.subcat || "") === t.subcat && chave(x.t) === chave(t.t); })) { repetidas++; return; }
+                if (dados.tarefas.length >= MAX_TAREFAS) return;
+                t.id = novoId(); t.criadoPor = eu; t.autor = autor; t.criadoEm = agora; t.feito = false;
+                dados.tarefas.push(t); novas++;
+            });
+        }
+        await salvar();
+        return resposta({ importou: { novas: novas, repetidas: repetidas, gruposNovos: gruposNovos } });
     }
 
     /* ---------------- Link do calendário ---------------- */
