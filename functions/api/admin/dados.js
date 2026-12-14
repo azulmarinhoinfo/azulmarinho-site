@@ -159,7 +159,7 @@ export async function onRequestPut(context) {
 
     var atual = (await p.kv.get("versao")) || "";
     var operador = p.acesso.papel === "operador";
-    /* O operador só acrescenta (convidados, tarefas, marcas de feita), comparado com o que está salvo agora:
+    /* O operador só acrescenta e preenche o que está vazio (lib/operador.js), comparado com o que está salvo agora:
        não precisa recarregar quando o administrador salvou antes. */
     if (!operador && (corpo.versao || "") !== atual) {
         /* Só um operador salvou depois que o administrador abriu: o painel dele traz as novidades e salva de novo sozinho */
@@ -210,6 +210,9 @@ export async function onRequestPut(context) {
         /* Só grava o que mudou (limite grátis de gravações do KV) */
         if (JSON.stringify(m.convidados) !== JSON.stringify(antes.convidados)) await p.kv.put("convidados", JSON.stringify(m.convidados));
         if (JSON.stringify(m.tarefas) !== JSON.stringify(antes.tarefas)) await p.kv.put("tarefas", JSON.stringify(m.tarefas));
+        if (antes.eventos && JSON.stringify(m.eventos) !== JSON.stringify(antes.eventos)) await p.kv.put("eventos", JSON.stringify(m.eventos));
+        if (JSON.stringify(m.fornecedores) !== JSON.stringify(antes.fornecedores)) await p.kv.put("fornecedores", JSON.stringify(m.fornecedores));
+        if (m.agendaFornecedores && JSON.stringify(m.agendaFornecedores) !== JSON.stringify(antes.agendaFornecedores)) await p.kv.put("agendaFornecedores", JSON.stringify(m.agendaFornecedores));
         await p.kv.put("versao", vo);
         await atualizarContatos(p.kv, dosConvidados(m.convidados), function () { return tudoQueExiste(p.kv); });
         return json({ ok: true, versao: vo, recarregar: true });

@@ -766,7 +766,10 @@ body.seq-aberto{ overflow:hidden; }
 body.operador [data-op-trava]{ opacity:.55; cursor:not-allowed; }
 body.operador a.convite.op-trava{ opacity:.55; cursor:not-allowed; }
 body.operador .remover, body.operador .esquecer, body.operador [data-acao="excluir"], body.operador [data-acao="duplicar"], body.operador [data-acao="novo"],
-body.operador .padrao-t, body.operador [data-acao="sequencia"], body.operador [data-acao="sequencia-cobrar"], body.operador [data-acao="sequencia-agradecer"]{ display:none !important; }
+body.operador .padrao-t, body.operador [data-acao="fornecedor-remover"], body.operador [data-acao="ag-excluir"], body.operador [data-acao="cx-remover"], body.operador [data-acao="tarefa-remover"],
+body.operador [data-acao="jt-tirar"], body.operador [data-acao="cn-tirar"], body.operador [data-acao="ms-tirar"], body.operador [data-acao="inv-tirar"], body.operador [data-acao="fam-tirar"], body.operador [data-acao="desc-fora"],
+body.operador [data-acao="mk-fora"], body.operador [data-acao="capa-tirar"], body.operador [data-acao="limpar-envios"], body.operador [data-acao="lista-padrao"], body.operador [data-acao="desc-padrao"], body.operador [data-acao="tarefa-padrao"],
+body.operador [data-acao="tipo-novo"], body.operador [data-acao="inv-novo"], body.operador [data-acao="ms-novo"], body.operador [data-acao="fam-novo"], body.operador [data-acao="ag-excluir"], body.operador [data-acao="sequencia"], body.operador [data-acao="sequencia-cobrar"], body.operador [data-acao="sequencia-agradecer"]{ display:none !important; }
 .selo-por{ color:#0369A1; font-weight:500; }
 .acessos .regras-op{ margin:6px 0 18px; padding-left:4px; list-style:none; line-height:1.9; }
 .lista-acessos{ list-style:none; padding:0; margin:0 0 10px; }
@@ -1028,6 +1031,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function pessoasTarefa() { return [["", NOME_ADMIN]].concat(Object.keys(PESSOAS).map(function (id) { return [id, PESSOAS[id]]; })); }
     /* Opções do "quem faz": cada pessoa e, com operador(a) cadastrado, os dois juntos */
     function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : []); }
+    /* 14/dez: a operadora pode PEGAR para ela (ou para os dois) a tarefa do administrador, e devolver a que ela pegou ("pegou").
+       A que o administrador passou para ela, ela não devolve. Lista vazia = só mostra o selo. */
+    function opcoesRespPara(t) {
+        if (!ehOperador()) return opcoesResp();
+        var r = respDe(t), eu = [EU.uid, EU.nome + " (você)"], dois = ["ambos", nomeAmbos()];
+        if (r === "") return [["", NOME_ADMIN], eu, dois];
+        if (r === EU.uid || r === "ambos") return [eu, dois].concat(t.pegou === EU.uid ? [["", NOME_ADMIN + " (devolver)"]] : []);
+        return [];
+    }
     var CORES_PESSOA = ["#0F1F47", "#DB2777", "#7C3AED", "#EA580C", "#0D9488"];
     function corPessoa(uid) { if (uid === "ambos") return "#7C3AED"; var l = pessoasTarefa().map(function (x) { return x[0]; }), i = l.indexOf(uid || ""); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
     function seloResp(t) { var r = respDe(t); return '<span class="selo-resp" style="--cor:' + corPessoa(r) + '">' + (r === "ambos" ? "👥 " : "👤 ") + esc(nomeResp(r)) + '</span>'; }
@@ -1801,9 +1813,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         painel.classList.toggle("com-evento", aberto);
         if (telaAcessos && !ehOperador()) { painel.classList.remove("com-evento"); painel.classList.add("so-lista"); painel.innerHTML = acessosHTML(); return; }
         var faixaOp = ehOperador() ? '<div class="faixa-operador">👀 Você entrou como <b>' + esc(EU.nome) + '</b>, com acesso de <b>operador(a)</b>. ' +
-            'Você vê tudo. Nos eventos você pode: <b>adicionar convidados</b>, <b>adicionar tarefas</b> (em horário livre), <b>marcar tarefas como feitas</b> e ' +
-            '<b>mudar tudo nas tarefas que estão com você</b> (👤 ' + esc(EU.nome) + '): nome, dia, horários e anotação. Nenhuma tarefa pode ser apagada. ' +
-            'No <b>💰 Caixa</b> você lança os gastos que fez. O que aparece apagado (cinza) ou com 🔒 só o ' + esc(NOME_ADMIN) + ' muda.</div>' : "";
+            'Você pode <b>criar e editar</b>, mas <b>nada é apagado</b>: o que o ' + esc(NOME_ADMIN) + ' já preencheu fica como está, e o que está <b>vazio</b> você preenche. ' +
+            'Você adiciona convidados, fornecedores, gastos do 💰 Caixa, itens das compras e tarefas (em horário livre); marca pago, comprado, confirmado e feito. ' +
+            'Para mudar o dia ou o horário de uma tarefa do ' + esc(NOME_ADMIN) + ', <b>pegue ela para você</b> (troque 👤 ' + esc(NOME_ADMIN) + ' pelo seu nome). ' +
+            'O que aparece apagado (cinza) com 🔒 só o ' + esc(NOME_ADMIN) + ' muda.</div>' : "";
         painel.innerHTML = faixaOp + (aberto
             ? '<div class="voltar-lista"><button class="b pequeno" data-acao="voltar-lista">← Escolher outro evento</button></div>' +
               '<section class="caixa" id="editor">' + editorHTML() + '</section>'
@@ -1923,7 +1936,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function mudouPag(ev, el) {
         var a = pagAlvo(ev, el.getAttribute("data-pg")), campo = el.getAttribute("data-pgc");
         if (!a) return;
-        if (ehOperador() && !/^cp:/.test(el.getAttribute("data-pg")) && (!a.o.por || a.o.por !== EU.uid)) return;
+        if (ehOperador() && !permitido(el)) return;
         var pg = a.o.pg = a.o.pg || {};
         if (campo === "f") { if (el.value) pg.f = el.value; else { delete a.o.pg; } if (el.value && !pg.em) pg.em = hojeISO(); if (pg.f !== "parcelado") { delete pg.n; delete pg.pagas; } else { pg.n = pg.n || 2; pg.pagas = pg.pagas || (a.o.pago || a.o.ok ? pg.n : 0); } }
         if (campo === "n") { pg.n = Math.max(2, Math.min(24, parseInt(el.value, 10) || 2)); if ((pg.pagas || 0) > pg.n) pg.pagas = pg.n; }
@@ -1968,6 +1981,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (x.e) o.e = true;
             if (String(x.forn || "").trim()) o.forn = String(x.forn).trim();
             if (x.por) o.por = String(x.por);
+            if (ehObjeto(x.opv)) o.opv = copia(x.opv);
             if (x.pg && x.pg.f) o.pg = copia(x.pg);
             return o;
         });
@@ -2164,14 +2178,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 return '<button type="button" class="filtro-t' + (filtroCaixa === f[0] ? ' ativa' : '') + '" data-acao="cx-filtro" data-f="' + f[0] + '">' + f[1] + '</button>';
             }).join("") + '<button class="b pequeno" data-acao="copiar-caixa">📋 Copiar o resumo</button></div>';
         function passa(pago) { return filtroCaixa === "todos" || (filtroCaixa === "pago" ? pago : !pago); }
-        function editavel(x) { return !op || x.por === EU.uid; }
         function linhaItem(x, dentro) {
-            var ed = editavel(x), dis = ed ? '' : ' disabled';
+            var dis = '';     // operadora: cada campo é conferido em permitido() (14/dez: marca pago e preenche o vazio nos do Farley)
             return '<li class="cx-item' + (dentro ? ' dentro' : '') + (x.pago ? ' pago' : '') + '">' +
                 '<input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="O que foi" aria-label="Descrição"' + dis + '>' +
                 '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor"' + dis + '>' +
                 '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + dis + '> Pago</label>' +
-                (x.e ? '' : pagHTML("cx:" + x.id, x.pg, valorReais(x.v), !ed)) +
+                (x.e ? '' : pagHTML("cx:" + x.id, x.pg, valorReais(x.v))) +
                 (x.por ? '<small class="selo-por">lançado por ' + esc(nomePor(x.por)) + '</small>' : '') +
                 (op ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="cx-remover" data-id="' + x.id + '" title="Apagar" aria-label="Apagar ' + esc(x.d) + '">×</button>') + '</li>';
         }
@@ -2191,8 +2204,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     if (l.itens.length && !dentro.length && filtroCaixa !== "todos") return "";
                     return '<li class="cx-forn' + (l.pago ? ' pago' : '') + '"><span class="cxf-nome">🏪 <b>' + esc(f.nome) + '</b> <small>fornecedor' + (l.itens.length ? ' · ' + plural(l.itens.length, "item", "itens") + ' = <b>' + reais(l.v) + '</b>' + (l.pago ? ' · pago ✓' : '') : '') + '</small></span>' +
                         (l.itens.length ? '' : '<input type="text" inputmode="decimal" class="cx-v" data-fo="valor" data-i="' + l.i + '" value="' + esc(f.valor || "") + '" placeholder="R$" aria-label="Valor de ' + esc(f.nome) + '">' +
-                            '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + '> Pago</label>' + pagHTML("fo:" + l.i, f.pg, l.v, op)) +
-                        (op ? '' : '<button class="b pequeno" data-acao="cx-detalhar" data-i="' + l.i + '" title="Separar o valor em itens (ex.: balão, caixinhas)">➕ ' + (l.itens.length ? 'Item' : 'Detalhar em itens') + '</button>') +
+                            '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + '> Pago</label>' + pagHTML("fo:" + l.i, f.pg, l.v)) +
+                        ('<button class="b pequeno" data-acao="cx-detalhar" data-i="' + l.i + '" title="Separar o valor em itens (ex.: balão, caixinhas)">➕ ' + (l.itens.length ? 'Item' : 'Detalhar em itens') + '</button>') +
                         (l.itens.length ? '<ul>' + dentro.map(function (x) { return linhaItem(x, true); }).join("") + '</ul>' : '') + '</li>';
                 }
                 if (l.k === "item") return passa(l.pago) ? linhaItem(l.x, false) : "";
@@ -2234,9 +2247,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     nItens++;
                     if (!passa(l.pago)) return "";
                     return '<li class="cx-forn' + (l.pago ? ' pago' : '') + '"><span class="cxf-nome">' + emojiTipo(f.tipo) + ' ' + esc(nomeCat(f.tipo)) + ' <small>valor combinado</small></span>' +
-                        '<input type="text" inputmode="decimal" class="cx-v" data-fo="valor" data-i="' + l.i + '" value="' + esc(f.valor || "") + '" placeholder="R$ 0,00" aria-label="Valor de ' + esc(f.nome) + '"' + (op ? ' disabled' : '') + '>' +
-                        '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + (op ? ' disabled' : '') + '> Pago</label>' +
-                        (op ? '' : '<button class="b pequeno" data-acao="cx-detalhar" data-i="' + l.i + '" title="Separar o valor em itens">➕ Detalhar em itens</button>') + '</li>';
+                        '<input type="text" inputmode="decimal" class="cx-v" data-fo="valor" data-i="' + l.i + '" value="' + esc(f.valor || "") + '" placeholder="R$ 0,00" aria-label="Valor de ' + esc(f.nome) + '">' +
+                        '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + '> Pago</label>' +
+                        '<button class="b pequeno" data-acao="cx-detalhar" data-i="' + l.i + '" title="Separar o valor em itens">➕ Detalhar em itens</button></li>';
                 }
                 nItens++;
                 if (l.k === "item") return passa(l.pago) ? linhaItem(l.x, true) : "";
@@ -2253,7 +2266,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return detalhar("cx|" + ev.id + "|" + ch, resumo, corpo, false);
         }).join("");
         return (html || '<p class="vazio-cx">Nenhum gasto ainda. Contrate os fornecedores na aba <b>Fornecedores</b> e monte a lista em <b>Compras</b>: tudo aparece aqui sozinho, em R$ 0,00 até comprar.</p>') +
-            (op ? '' : '<p><button class="b pequeno" data-acao="forn-escolher-ir" data-tipo="__novo">＋ Fornecedor</button></p>');
+            '<p><button class="b pequeno" data-acao="forn-escolher-ir" data-tipo="__novo">＋ Fornecedor</button></p>';
     }
     function dataCurta(d) { var p = String(d).split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0].slice(2) : d; }
     function redesenharCaixa() { if (aba !== "caixa") return; var y = window.scrollY; desenhar(); window.scrollTo(0, y); }
@@ -2261,7 +2274,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function mudouCaixa(ev, el) {
         if (el.id === "cx-meta") { if (ehOperador()) return; var cm = caixaDe(ev); if (el.value.trim()) cm.meta = el.value.trim(); else delete cm.meta; marcarSujo(); return; }
         var cx = caixaDe(ev), x = cx.itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0], campo = el.getAttribute("data-cx");
-        if (!x || (ehOperador() && x.por !== EU.uid)) return;
+        if (!x || (ehOperador() && !permitido(el))) return;
         if (el.type === "checkbox") { if (el.checked) x[campo] = true; else delete x[campo]; } else x[campo] = el.value;
         if (x.forn) (estado.fornecedores[ev.id] || []).forEach(function (f) { if (chaveNome(f.nome) === chaveNome(x.forn) && f.tipo === x.cat) sincronizarForn(ev, f); });
         marcarSujo();
@@ -4673,8 +4686,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         '<input type="checkbox" class="ok" data-tf="feito" data-id="' + t.id + '"' + (t.feito ? " checked" : "") + ' title="Marcar como feita" aria-label="Feita">' +
                         '<span class="tt-box"><input type="text" data-tf="t" data-id="' + t.id + '" value="' + esc(t.t) + '" aria-label="Tarefa"' + (t.pis ? ' readonly title="Vem da agenda da Piscina"' : '') + '>' +
                             '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") +
-                                ' · ' + (ehOperador() || t.pis ? seloResp(t) : '<select class="sel-resp" data-tf="resp" data-id="' + t.id + '" style="--cor:' + corPessoa(respDe(t)) + '" aria-label="Quem faz" title="Quem faz esta tarefa">' +
-                                    opcoesResp().map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === respDe(t) ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select>') +
+                                ' · ' + (t.pis || !opcoesRespPara(t).length ? seloResp(t) : '<select class="sel-resp" data-tf="resp" data-id="' + t.id + '" style="--cor:' + corPessoa(respDe(t)) + '" aria-label="Quem faz" title="' + (ehOperador() && respDe(t) === "" ? '🙋 Escolha você (ou os dois) para pegar esta tarefa' : 'Quem faz esta tarefa') + '">' +
+                                    opcoesRespPara(t).map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === respDe(t) ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select>') +
                                 (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
                                 (t.ed ? ' · <span class="selo-por selo-ed">✏️ alterada por ' + esc(nomePor(t.ed)) + '</span>' : '') +
                                 (t.feito && t.feitoPor ? ' · <span class="selo-por">✅ marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
@@ -5977,7 +5990,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             else
             if (fs.length && !lc) resumo = fs.map(function (f) { return emojiTipo(f.tipo) + " " + f.nome; }).join(" • ");
             var listaF = marcadoTopo ? fs.filter(function (f) { return f.topo; }) : fs;
-            var custo = /pagar|buscar|encomend/.test(k) && !ehOperador();
+            var custo = /pagar|buscar|encomend/.test(k);
             var outrosTopo = marcadoTopo ? fs.filter(function (f) { return !f.topo; }) : [];
             partes.push('<div class="subtitulo-info">' + (ehTopo ? 'Quem faz o topo do bolo' : 'Fornecedores (' + tipos.join(", ") + ')') + '</div>' +
                 (ehTopo && fs.length && !marcadoTopo ? '<p class="nota-info">Marque <b>🎂 Faz o topo</b> em quem faz o topo do bolo. Assim só essa pessoa aparece aqui e o <b>Pago</b> fica só para ela.</p>' : '') +
@@ -5992,7 +6005,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 }).join("") + '</ul>' + (outrosTopo.length ? '<p class="nota-info">Também em Personalizados e lembrancinhas, mas não fazem o topo: ' + outrosTopo.map(function (f) {
                     return '<label class="marca"><input type="checkbox" data-fo="topo" data-i="' + todosF.indexOf(f) + '">' + esc(f.nome) + '</label>'; }).join(" ") + '</p>' : '')
                     : '<p class="nota-info">Nenhum fornecedor de ' + tipos.join(" ou ") + ' cadastrado neste evento.' + (ehTopo ? ' Na aba <b>Fornecedores</b>, cadastre quem faz o topo (ex.: a Michele) com o tipo <b>🎁 Personalizados e lembrancinhas</b>.' : '') + '</p>') +
-                '<div class="acoes-info">' + (ehOperador() ? '' : '<button class="b pequeno" data-acao="forn-escolher-ir" data-tipo="' + esc(tipos[0]) + '">＋ ' + (fs.length ? 'Outro fornecedor' : 'Adicionar fornecedor') + '</button>') + irAba("fornecedores", "📞 Abrir Fornecedores") + '</div>');
+                '<div class="acoes-info">' + '<button class="b pequeno" data-acao="forn-escolher-ir" data-tipo="' + esc(tipos[0]) + '">＋ ' + (fs.length ? 'Outro fornecedor' : 'Adicionar fornecedor') + '</button>' + irAba("fornecedores", "📞 Abrir Fornecedores") + '</div>');
         }
 
         if (!partes.length) return null;
@@ -7268,11 +7281,17 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (ev._ini) ev._ini.cron = false;   // mexeu nas tarefas: não monto de novo
             var tf = el.getAttribute("data-tf"), tt = tarefa(ev, el.getAttribute("data-id"));
             if (!tt || tf === "feito" || tt.pis) return;
-            if (tf === "resp") {          // só o administrador atribui
-                if (ehOperador()) return;
+            if (tf === "resp") {          // o administrador atribui; a operadora pega a do administrador (ou devolve a que ela pegou)
+                if (ehOperador()) {
+                    if (!opcoesRespPara(tt).some(function (o) { return o[0] === el.value; })) return;
+                    if (respDe(tt) === "" && el.value) tt.pegou = EU.uid;
+                    if (!el.value) delete tt.pegou;
+                    tt.ed = EU.uid;
+                }
                 tt.resp = el.value;
                 marcarSujo();
-                mostrarBarra("\"" + tt.t + "\" agora é d" + (el.value ? "a " : "o ") + nomeResp(el.value) + ".", false);
+                mostrarBarra(ehOperador() && el.value ? "🙋 \"" + tt.t + "\" agora é " + (el.value === "ambos" ? "de vocês dois" : "sua") + ". Você pode mudar o dia e os horários (o nome fica como o " + NOME_ADMIN + " escreveu)." :
+                    "\"" + tt.t + "\" agora é d" + (el.value ? "a " : "o ") + nomeResp(el.value) + ".", false);
                 return redesenharTarefas();
             }
             if (tf === "dia" && !/^\d{4}-\d{2}-\d{2}$/.test(el.value)) return;
@@ -8942,32 +8961,137 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item)$/;
-    var CAMPOS_LIVRES = /^(cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar)$/;
+    var CAMPOS_LIVRES = /^(cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento|nf-nome|nf-whats|nf-end|nf-site|nf-login|nf-obs-ag|nf-obs|nf-sem-end|nf-site-on|nf-pad|mk-d|mk-cat|mk-onde|mk-q)$/;
+
+    /* ---- Regra geral (14/dez): ela EDITA e CRIA, mas nunca EXCLUI. O que o Farley já preencheu fica;
+       o que está vazio ela preenche; o que ela preencheu (ou criou) ela corrige. Mesma conta do servidor (lib/operador.js). ---- */
+    function vazioOp(v) { return v === undefined || v === null || v === false || (typeof v === "string" && !v.trim()) || (Array.isArray(v) && !v.length) || (ehObjeto(v) && !Object.keys(v).filter(function (k) { return k !== "opv"; }).length); }
+    function marcaValor(v) { var s = estavel(v), h = 5381; for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); }
+    /* Como está salvo (antes do que ela mexeu agora) */
+    function salvoOp() { return baseSalva || {}; }
+    function salvoEvento(ev) { return (salvoOp().eventos || []).filter(function (e) { return e.id === ev.id; })[0]; }
+    function salvoCrono(ev) { var t = salvoOp().tarefas || {}; return t[ev.id] || {}; }
+    function salvoPorId(lista, id) { return (Array.isArray(lista) ? lista : []).filter(function (x) { return x && x.id === id; })[0]; }
+    function salvoForn(ev, f) {
+        if (!f) return null;
+        return ((salvoOp().fornecedores || {})[ev.id] || []).filter(function (x) { return +f.cad ? +x.cad === +f.cad && x.tipo === f.tipo : chaveNome(x.nome) === chaveNome(f.nome) && x.tipo === f.tipo; })[0];
+    }
+    function salvoAgenda(k) { return (salvoOp().agendaFornecedores || []).filter(function (x) { return chaveNome(x.nome) === k; })[0]; }
+    function salvoConv(ev, p) { return p && p.c ? ((salvoOp().convidados || {})[ev.id] || []).filter(function (x) { return x.c === p.c; })[0] : null; }
+    /* Pode mexer neste campo? Item que ainda não está salvo (acabou de criar) ou que ela criou: sim. */
+    function podeCampo(salvo, campo) {
+        if (!salvo || salvo.por === EU.uid) return true;
+        var v = salvo[campo];
+        return vazioOp(v) || !!(salvo.opv && salvo.opv[campo] && salvo.opv[campo] === marcaValor(v));
+    }
+    var TRAVADOS_EVENTO = /^(id|titulo|rascunho|capa|tema)$/;
+
+    /* O que ela criou agora (não estava salvo) vai marcado com "por": o servidor só aceita item novo assim.
+       (O que o Farley apagou e ainda está na tela dela não volta.) */
+    function chaveNovoOp(x) {
+        if (!ehObjeto(x)) return null;
+        if (x.id != null && x.id !== "") return "id:" + x.id;
+        if (x.c) return "c:" + x.c;
+        if (+x.cad) return "cad:" + x.cad + "|" + (x.tipo || "");
+        return x.nome ? "n:" + chaveNome(x.nome) + "|" + (x.tipo || "") : null;
+    }
+    function marcarNovosOp(novo, base) {
+        if (Array.isArray(novo)) {
+            var b = Array.isArray(base) ? base : [], m = {};
+            b.forEach(function (x) { var k = chaveNovoOp(x); if (k) m[k] = x; });
+            novo.forEach(function (x) {
+                if (!ehObjeto(x)) return;
+                var k = chaveNovoOp(x);
+                if (k && !m[k] && !x.por) x.por = EU.uid;
+                marcarNovosOp(x, k ? m[k] : null);
+            });
+            return;
+        }
+        if (!ehObjeto(novo)) return;
+        Object.keys(novo).forEach(function (k) { if (k !== "opv" && (Array.isArray(novo[k]) || ehObjeto(novo[k]))) marcarNovosOp(novo[k], ehObjeto(base) ? base[k] : null); });
+    }
+
     function permitido(el) {
         if (!ehOperador()) return true;
         var ev = atual && evento(atual);
         if (el.hasAttribute("data-abrir") || el.hasAttribute("data-aba") || el.hasAttribute("data-filtro") || el.hasAttribute("data-base") || el.hasAttribute("data-contato")) return true;
-        if (CAMPOS_LIVRES.test(el.id || "") || el.hasAttribute("data-tempo")) return true;   // cronômetro do modo tempo: só anota minutos
+        if (CAMPOS_LIVRES.test(el.id || "") || el.hasAttribute("data-tempo") || el.hasAttribute("data-nf-tipo")) return true;   // cronômetro do modo tempo; formulário de fornecedor novo
+        if (el.classList.contains("nf-it-d") || el.classList.contains("nf-it-v")) return true;
         var acao = el.getAttribute("data-acao");
         if (acao === "tarefa-desfazer") { var td = ev && tarefa(ev, el.getAttribute("data-id")); return !!td && (td.feitoPor === EU.uid || minhaTarefa(td)); }
+        if (acao === "cx-detalhar") {
+            /* Detalhar em itens o fornecedor do Farley que já tem valor mudaria o valor dele: só se ainda não tem valor ou já tem itens */
+            var fdt = ev && fornecedores(ev.id)[+el.getAttribute("data-i")], sdt = ev && salvoForn(ev, fdt);
+            return !!fdt && (!sdt || sdt.por === EU.uid || !String(sdt.valor || "").trim() || itensDoForn(caixaLer(ev), fdt).length > 0);
+        }
+        if (acao === "tarefa-pegar") return true;
         if (acao) return ACOES_LIVRES.test(acao);
+        if (!ev) return false;
         if (el.hasAttribute("data-tf")) {
-            var t = ev && tarefa(ev, el.getAttribute("data-id"));
+            var t = tarefa(ev, el.getAttribute("data-id")), tf = el.getAttribute("data-tf");
             if (!t) return false;
-            if (el.getAttribute("data-tf") === "feito") return !t.feito || t.feitoPor === EU.uid || minhaTarefa(t);
-            if (el.getAttribute("data-tf") === "resp") return false;      // só o administrador atribui
-            return minhaTarefa(t) && !t.pis;                              // a tarefa atribuída a ela: edita tudo (menos apagar)
+            if (tf === "feito") return !t.feito || t.feitoPor === EU.uid || minhaTarefa(t);
+            if (tf === "resp") return !t.pis && (respDe(t) === "" || minhaTarefa(t));     // 🙋 pegar a do Farley; a dela, entre ela e os dois
+            if (t.pis || !minhaTarefa(t)) return false;
+            if (tf === "t" || tf === "g") return t.por === EU.uid;                        // o escopo (nome e grupo) só na que ela criou
+            if (tf === "nota") { var st = salvoPorId(salvoCrono(ev).itens, t.id); return !st || !String(st.nota || "").trim() || st.notaPor === EU.uid; }
+            return true;                                                                   // dia e horários da tarefa que é dela
         }
         /* 🛒 Lista de mercado: ela também faz as compras (✓, quanto, valor, onde, forma de pagamento) */
         if (el.hasAttribute("data-cp") || el.hasAttribute("data-cp-q") || el.hasAttribute("data-mk") || el.hasAttribute("data-mk-onde")) return true;
-        if (el.hasAttribute("data-pg")) { var rp = el.getAttribute("data-pg"); if (/^cp:/.test(rp)) return true; if (/^cx:/.test(rp)) { var xp = ev && caixaLer(ev).itens.filter(function (y) { return "cx:" + y.id === rp; })[0]; return !!xp && xp.por === EU.uid; } return false; }
-        if (el.hasAttribute("data-cx")) { var xc = ev && caixaLer(ev).itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0]; return !!xc && xc.por === EU.uid; }   // só os gastos que ela lançou
-        if (el.hasAttribute("data-remover") || el.hasAttribute("data-esquecer")) return false;
-        if (el.hasAttribute("data-i") && (el.hasAttribute("data-c") || el.hasAttribute("data-m") || el.hasAttribute("data-campo") || el.hasAttribute("data-zap") || el.hasAttribute("data-grp") || el.classList.contains("convite"))) {
-            return !!ev && minha(convidados(ev.id)[+el.getAttribute("data-i")]);
+        if (el.hasAttribute("data-pg")) {
+            var rp = el.getAttribute("data-pg"), pp = rp.split(":"), kp = pp.slice(1).join(":");
+            if (pp[0] === "cp") return true;
+            if (pp[0] === "cx") return podeCampo(salvoPorId((salvoCrono(ev).caixa || {}).itens, kp), "pg");
+            if (pp[0] === "fo") return podeCampo(salvoForn(ev, fornecedores(ev.id)[+kp]), "pg");
+            if (pp[0] === "sb") return podeCampo((salvoCrono(ev).sucos || {})[kp], "pg");
+            return false;
         }
-        if (el.tagName === "A") return !el.classList.contains("convite");
+        /* 💰 Caixa: os gastos dela, por inteiro; nos do Farley marca pago e preenche o vazio (valor definido não muda) */
+        if (el.hasAttribute("data-cx")) {
+            var cc = el.getAttribute("data-cx"), sx = salvoPorId((salvoCrono(ev).caixa || {}).itens, el.getAttribute("data-id"));
+            if (/^(cat|forn|e)$/.test(cc)) return !sx || sx.por === EU.uid;      // categoria e fornecedor do gasto do Farley ficam
+            return podeCampo(sx, cc);
+        }
+        /* Fornecedores do evento e agenda */
+        if (el.hasAttribute("data-fo")) return podeCampo(salvoForn(ev, fornecedores(ev.id)[+el.getAttribute("data-i")]), el.getAttribute("data-fo"));
+        if (el.hasAttribute("data-ag") || el.hasAttribute("data-ag-tipo") || el.hasAttribute("data-ag-pad")) {
+            var sa = salvoAgenda(el.getAttribute("data-k"));
+            if (!sa || sa.por === EU.uid) return true;
+            if (el.hasAttribute("data-ag-tipo")) return (Array.isArray(sa.tipos) ? sa.tipos : [sa.tipo]).indexOf(el.getAttribute("data-ag-tipo")) < 0;   // só acrescenta tipo
+            if (el.hasAttribute("data-ag-pad")) return false;          // ⭐ padrão: só o Farley
+            var ca = el.getAttribute("data-ag");
+            if (ca === "ehSite") return !(sa.site || sa.login || sa.acesso);
+            return podeCampo(sa, ca);
+        }
+        /* Compras: no item do Farley o nome fica; quantidade e preço ela muda */
+        if (el.hasAttribute("data-jt") || el.hasAttribute("data-cn")) {
+            var lj = el.hasAttribute("data-jt") ? "jantar" : "carnes", sj = salvoPorId(salvoCrono(ev)[lj], el.getAttribute(el.hasAttribute("data-jt") ? "data-jt" : "data-cn"));
+            return el.getAttribute("data-campo") !== "nome" || podeCampo(sj, "nome");
+        }
+        if (el.hasAttribute("data-desc-q")) return true;
+        if (el.hasAttribute("data-desc-nome")) return podeCampo(salvoPorId((salvoCrono(ev).desc || {}).extras, el.getAttribute("data-desc-nome")), "nome");
+        if (el.hasAttribute("data-item-compra")) return !(salvoCrono(ev).tem || {})[el.getAttribute("data-item-compra")];    // marcar o que vai ter; desmarcar o do Farley, não
+        if (el.hasAttribute("data-refeicao")) { var tm = salvoCrono(ev).tem || {}; return !tm.almoco && !tm.jantar; }
+        if (el.hasAttribute("data-sabor")) return !(salvoCrono(ev).sucos || {})[el.getAttribute("data-sabor")];
+        if (el.hasAttribute("data-sabor-valor")) return podeCampo((salvoCrono(ev).sucos || {})[el.getAttribute("data-sabor-valor")], "valor");
+        if (el.hasAttribute("data-sabor-pago")) return podeCampo((salvoCrono(ev).sucos || {})[el.getAttribute("data-sabor-pago")], "pago");
+        if (el.hasAttribute("data-remover") || el.hasAttribute("data-esquecer")) return false;
+        /* Convidados: adiciona; nos do Farley muda as marcas (enviado, confirmado, não vai, no grupo) e preenche o vazio */
+        if (el.hasAttribute("data-i") && (el.hasAttribute("data-c") || el.hasAttribute("data-m") || el.hasAttribute("data-campo") || el.hasAttribute("data-zap") || el.hasAttribute("data-grp") || el.classList.contains("convite"))) {
+            var pc = convidados(ev.id)[+el.getAttribute("data-i")];
+            if (!pc) return false;
+            if (minha(pc)) return true;
+            if (el.hasAttribute("data-m") || el.hasAttribute("data-grp")) return true;
+            if (el.hasAttribute("data-zap") || el.classList.contains("convite")) return false;     // mandar convite pelo WhatsApp: só o Farley (ou os que ela pôs)
+            var cp2 = el.getAttribute("data-c") || el.getAttribute("data-campo");
+            return /^(nome|whats|tipo|sexo|idade)$/.test(cp2 || "") && podeCampo(salvoConv(ev, pc), cp2);
+        }
+        /* Detalhes do evento: o que o Farley já configurou fica; o vazio ela preenche */
+        if (el.hasAttribute("data-c")) { var ce = el.getAttribute("data-c"); return !TRAVADOS_EVENTO.test(ce) && podeCampo(salvoEvento(ev), ce); }
+        if (el.hasAttribute("data-cor") || el.id === "usar-cores") return podeCampo(salvoEvento(ev), "cores");
+        if (el.tagName === "A") return !el.classList.contains("convite") || !el.hasAttribute("data-i");    // 📞 Chamar o fornecedor: pode
         if (el.tagName === "SUMMARY") return true;
         return false;      // qualquer outro botão ou campo: só o administrador
     }
@@ -8988,7 +9112,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var alvo = e.target.closest("[data-abrir],[data-acao],[data-aba],[data-remover],[data-esquecer],[data-campo],[data-filtro],[data-base],[data-zap],.convite,button");
         if (!alvo || permitido(alvo)) return;
         e.preventDefault(); e.stopImmediatePropagation();
-        avisoOperador("🔒 Isso só o " + NOME_ADMIN + " pode mudar. Você pode adicionar convidados e tarefas, marcar tarefas como feitas, mudar as tarefas que estão com você e lançar gastos no Caixa.");
+        avisoOperador("🔒 Isso só o " + NOME_ADMIN + " pode mudar (já está preenchido ou é para apagar). Você pode criar coisas novas, preencher o que está vazio, marcar pago/comprado/feito e pegar tarefas para você.");
     }, true);
     new MutationObserver(function () { travarOperador(); }).observe(painel, { childList: true, subtree: true });
 
@@ -9152,6 +9276,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     if (p.parc) o.parc = p.parc;
                     if (Array.isArray(p.resp)) o.resp = p.resp.filter(function (v) { return v && v.c && /^(pai|mae|outro)$/.test(v.t); }).map(function (v) { return { c: v.c, t: v.t }; });
                     if (p.respPor && p.respEm) o.respPor = String(p.respPor);
+                    if (ehObjeto(p.opv)) o.opv = copia(p.opv);       // o que a operadora preencheu (ela pode corrigir)
                     return o; });
             var codigos = {};
             l.forEach(function (o) { if (o.c) codigos[o.c] = true; });
@@ -9167,7 +9292,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var c = s.tarefas[ev.id];
             if (!c || c._soVer || !Array.isArray(c.itens)) return;     // operador só vê o cronograma que o administrador ainda não montou
             tarefas[ev.id] = { base: c.base || ev.data, itens: c.itens.filter(function (t) { return String(t.t || "").trim() && /^\d{4}-\d{2}-\d{2}$/.test(t.dia || ""); })
-                .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.por) o.por = String(t.por); if (typeof t.resp === "string") o.resp = t.resp; if (String(t.nota || "").trim()) o.nota = String(t.nota).trim(); if (t.ed) o.ed = String(t.ed); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
+                .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.por) o.por = String(t.por); if (typeof t.resp === "string") o.resp = t.resp; if (String(t.nota || "").trim()) o.nota = String(t.nota).trim(); if (t.ed) o.ed = String(t.ed); if (t.pegou && typeof t.resp === "string" && t.resp !== "") o.pegou = String(t.pegou); if (o.nota && t.notaPor) o.notaPor = String(t.notaPor); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
             if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = copia(c.tem);
             if (ehObjeto(c.sucos)) tarefas[ev.id].sucos = copia(c.sucos);      // sabores de suco deste evento (valor e pago de cada fruta)
             if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);
@@ -9190,6 +9315,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 if (f.topo) o.topo = true;     // "🎂 Faz o topo do bolo" (antes se perdia ao salvar)
                 if (f.mao) o.mao = true;       // adicionado à mão com um tipo que não faz parte da festa
                 if (+f.cad) o.cad = +f.cad;    // quando entrou no evento (os novos aparecem em cima)
+                if (f.por) o.por = String(f.por);           // a operadora que pôs
+                if (ehObjeto(f.opv)) o.opv = copia(f.opv);
                 return o;
             });
             if (l.length) forn[ev.id] = l;
@@ -9200,6 +9327,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             CAMPOS_CADASTRO.forEach(function (x) { if (String(f[x] || "").trim()) o[x] = String(f[x]).trim(); });   // 📍 endereço, 🌐 site, login, observação do fornecedor
             if (f.semEnd) o.semEnd = true;
             if (+f.cad) o.cad = +f.cad;
+            if (f.por) o.por = String(f.por);
+            if (ehObjeto(f.opv)) o.opv = copia(f.opv);
             if (Array.isArray(f.pad) && f.pad.length) o.pad = f.pad.filter(function (t) { return tps.indexOf(t) >= 0; });
             if (o.pad && !o.pad.length) delete o.pad;
             return o;
@@ -9326,6 +9455,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
 
         var enviado = montarDados(fonteEstado()), mudouAte = mudancas;
+        if (ehOperador()) marcarNovosOp(enviado, baseSalva || {});
         salvando = true;
         var botao = document.getElementById("salvar");
         botao.disabled = true;
