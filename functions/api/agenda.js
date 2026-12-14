@@ -13,6 +13,9 @@
        "agenda" {id, ag | null}     📅 põe na agenda (dia, início, fim) ou tira
        "apagar" {id}                admin: todas; operador: só as que criou
        "novaLista" {lista}  "editarLista" {lista}  "apagarLista" {id}  (as tarefas vão para 📥 Geral)
+                 lista.subs = subcategorias [{id, nome}]; tirar uma subcategoria deixa as tarefas dela sem subcategoria
+       "ocultarLista" {id, oculta}  esconde/mostra o grupo SÓ para quem pediu (cada pessoa tem os seus ocultos)
+       "ordemListas" {ids}          muda a ordem dos grupos (só admin)
        "icsNovo" {quem}             troca o código do link de calendário (desliga o antigo)
    Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
    ========================================================= */
@@ -64,7 +67,7 @@ export async function onRequest(context) {
         else ics[eu] = config.ics[eu];
         if (ehAdmin) ics.geral = config.ics.geral;
         return json(Object.assign({
-            ok: true, listas: dados.listas, tarefas: dados.tarefas.map(visivel),
+            ok: true, listas: dados.listas, ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
         }, extra || {}));
@@ -93,6 +96,10 @@ export async function onRequest(context) {
     function listaExiste(id) { return dados.listas.some(function (l) { return l.id === id; }); }
     function pessoaExiste(id) { return id === "ambos" || pessoas.some(function (p) { return p.id === id; }); }
     async function salvar() { await gravar(env, CH_DADOS, dados); }
+    function conferirSub(t) {
+        var l = dados.listas.filter(function (x) { return x.id === t.lista; })[0];
+        if (!t.subcat || !l || !(l.subs || []).some(function (s) { return s.id === t.subcat; })) t.subcat = "";
+    }
 
     /* ---------------- Tarefas ---------------- */
     if (acao === "nova") {
@@ -105,6 +112,7 @@ export async function onRequest(context) {
             dados.tarefas = dados.tarefas.filter(function (t) { return t !== feitas[0]; });
         }
         if (!listaExiste(n.lista)) n.lista = "geral";
+        conferirSub(n);
         if (!pessoaExiste(n.resp)) n.resp = eu;
         if (!ehAdmin) { if (n.resp !== "ambos") n.resp = eu; n.privada = false; }
         n.id = novoId(); n.criadoPor = eu; n.autor = autor; n.criadoEm = agora; n.feito = false;
@@ -120,6 +128,7 @@ export async function onRequest(context) {
         var e = limparTarefa(corpo.tarefa);
         if (!e.t) return json({ erro: "Escreva a tarefa." }, 400);
         if (!listaExiste(e.lista)) e.lista = "geral";
+        conferirSub(e);
         if (!pessoaExiste(e.resp)) e.resp = antes.resp || "admin";
         if (!ehAdmin) {
             /* operador(a): só passa entre ele e "os dois" nas que ele mesmo criou; nas do Farley, quem faz não muda */
@@ -184,11 +193,32 @@ export async function onRequest(context) {
             var el = limparLista(corpo.lista);
             if (!el.nome) return json({ erro: "Escreva o nome do grupo." }, 400);
             Object.assign(dados.listas[li], el);
+            dados.tarefas.forEach(function (t) { if (t.lista === id) conferirSub(t); });
         } else {
             if (id === "geral") return json({ erro: "O grupo 📥 Geral não pode ser apagado (é para onde vão as tarefas sem grupo)." }, 400);
             dados.listas.splice(li, 1);
-            dados.tarefas.forEach(function (t) { if (t.lista === id) t.lista = "geral"; });
+            dados.tarefas.forEach(function (t) { if (t.lista === id) { t.lista = "geral"; t.subcat = ""; } });
+            Object.keys(dados.ocultas).forEach(function (k) { dados.ocultas[k] = dados.ocultas[k].filter(function (x) { return x !== id; }); });
         }
+        await salvar();
+        return resposta();
+    }
+
+    if (acao === "ocultarLista") {
+        if (!listaExiste(corpo.id)) return json({ erro: "Esse grupo não existe mais." }, 404);
+        var oc = (dados.ocultas[eu] || []).filter(function (x) { return x !== corpo.id && listaExiste(x); });
+        if (corpo.oculta === true) oc.push(corpo.id);
+        dados.ocultas[eu] = oc;
+        await salvar();
+        return resposta();
+    }
+    if (acao === "ordemListas") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var ids = Array.isArray(corpo.ids) ? corpo.ids.map(String) : [];
+        dados.listas.sort(function (a, b) {
+            var ia = ids.indexOf(a.id), ib = ids.indexOf(b.id);
+            return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+        });
         await salvar();
         return resposta();
     }
