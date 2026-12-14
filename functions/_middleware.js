@@ -15,6 +15,7 @@
 
    A Manutenção da casa (/manutencao/) também só abre com o login do painel.
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
+   📋 Tarefas e agenda (/agenda/) também (admin e operador).
    Minhas assinaturas (/assinaturas/) só abre para o ADMINISTRADOR (Farley).
    ========================================================= */
 
@@ -40,6 +41,10 @@ export async function onRequest(context) {
     if (caminho === "/atendimentos" || caminho.indexOf("/atendimentos/") === 0) {
         var acessoT = await conferirAcesso(context.request, context.env);
         if (acessoT.erro) return paginaSenha(acessoT.codigo === "sem-login", { titulo: "Atendimentos da Informática", icone: "💻", aberto: "" });
+    }
+    if (caminho === "/agenda" || caminho.indexOf("/agenda/") === 0) {
+        var acessoG = await conferirAcesso(context.request, context.env);
+        if (acessoG.erro) return paginaSenha(acessoG.codigo === "sem-login", { titulo: "Tarefas e agenda", icone: "📋", aberto: "" });
     }
     if (caminho === "/assinaturas" || caminho.indexOf("/assinaturas/") === 0) {
         var acessoA = await conferirAcesso(context.request, context.env);

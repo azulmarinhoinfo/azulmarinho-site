@@ -1,0 +1,207 @@
+/* =========================================================
+   /api/agenda — 📋 Tarefas e agenda (página /agenda/)
+   Precisa do login do site (🔑 Entrar). Admin (Farley) e operador(a) (Nayane).
+
+     GET  ?de=AAAA-MM-DD&ate=AAAA-MM-DD   (padrão: 7 dias para trás até 70 para a frente)
+          { listas, tarefas, externos, pessoas, papel, eu, ics }
+     GET  ?resumo=1   só os números de hoje (faixa da página inicial)
+     POST { acao, ... }
+       "nova"   {tarefa}            cria (operador: só para ele mesmo ou 👥 os dois)
+       "editar" {tarefa}            muda (admin: todas; operador: as que criou e as atribuídas a ele / aos dois)
+       "feito"  {id, feito}         marca/desmarca (quem pode editar). Se repete, cria a próxima.
+       "sub"    {id, i, f}          marca um passo
+       "agenda" {id, ag | null}     📅 põe na agenda (dia, início, fim) ou tira
+       "apagar" {id}                admin: todas; operador: só as que criou
+       "novaLista" {lista}  "editarLista" {lista}  "apagarLista" {id}  (as tarefas vão para 📥 Geral)
+       "icsNovo" {quem}             troca o código do link de calendário (desliga o antigo)
+   Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
+   ========================================================= */
+
+import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
+import {
+    CH_DADOS, CH_CONFIG, ID_OK, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
+    limparLista, limparTarefa, proximaVez, hojeBrasilia, itensExternos, esconderPrivada
+} from "../../lib/agenda.js";
+
+var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
+var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
+var NAO_SUA = { erro: "🔒 Essa tarefa é do Farley. Você muda as tarefas que criou e as que estão com você (ou com os dois).", codigo: "operador" };
+var SUMIU = { erro: "Essa tarefa não existe mais. Atualize a página." };
+
+function somaDias(dia, n) { var p = dia.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) + n * 86400000).toISOString().slice(0, 10); }
+
+export async function onRequest(context) {
+    var env = context.env, request = context.request, url = new URL(request.url);
+    var acesso = await conferirAcesso(request, env);
+    if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
+    if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
+
+    var ehAdmin = acesso.papel !== "operador";
+    var eu = ehAdmin ? "admin" : String(acesso.uid || "");
+    var autor = String(acesso.nome || (ehAdmin ? nomeAdmin(env) : "")).slice(0, 40);
+    var dados = await lerDados(env);
+    var config = await ler(env, CH_CONFIG, {});
+    if (!config.ics || typeof config.ics !== "object") config.ics = {};
+
+    var usuarios = await lerUsuarios(env);
+    var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
+
+    function visivel(t) { return ehAdmin || !t.privada ? t : esconderPrivada(t); }
+    function podeEditar(t) { return ehAdmin || (!t.privada && (t.criadoPor === eu || t.resp === eu || t.resp === "ambos")); }
+    function podeApagar(t) { return ehAdmin || t.criadoPor === eu; }
+
+    async function resposta(extra) {
+        var hoje = hojeBrasilia();
+        var de = DIA_OK.test(url.searchParams.get("de") || "") ? url.searchParams.get("de") : somaDias(hoje, -7);
+        var ate = DIA_OK.test(url.searchParams.get("ate") || "") ? url.searchParams.get("ate") : somaDias(hoje, 70);
+        if (ate < de || ate > somaDias(de, 400)) ate = somaDias(de, 70);
+        var mudouCfg = false;
+        if (!config.ics[eu]) { config.ics[eu] = novoCodigo(); mudouCfg = true; }
+        if (ehAdmin && !config.ics.geral) { config.ics.geral = novoCodigo(); mudouCfg = true; }
+        if (mudouCfg) await gravar(env, CH_CONFIG, config);
+        var ics = {};
+        if (ehAdmin) pessoas.forEach(function (p) { if (config.ics[p.id]) ics[p.id] = config.ics[p.id]; });
+        else ics[eu] = config.ics[eu];
+        if (ehAdmin) ics.geral = config.ics.geral;
+        return json(Object.assign({
+            ok: true, listas: dados.listas, tarefas: dados.tarefas.map(visivel),
+            externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
+            pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
+        }, extra || {}));
+    }
+
+    if (request.method === "GET") {
+        if (url.searchParams.get("resumo")) {
+            var hj = hojeBrasilia();
+            var minhas = dados.tarefas.filter(function (t) { return !t.feito && (t.resp === eu || t.resp === "ambos" || (!t.resp && ehAdmin)); });
+            var ext = (await itensExternos(env, hj, hj, ehAdmin)).filter(function (x) { return !x.feito && (x.quem === eu || x.quem === "ambos"); });
+            var hojeT = minhas.filter(function (t) { return (t.ag && t.ag.dia === hj) || (!t.ag && t.prazo === hj); });
+            var atras = minhas.filter(function (t) { var d = t.ag ? t.ag.dia : t.prazo; return d && d < hj; });
+            var prox = hojeT.map(function (t) { return { t: t.t, ini: (t.ag && t.ag.ini) || t.prazoHora || "" }; })
+                .concat(ext.map(function (x) { return { t: x.t, ini: x.ini }; }))
+                .sort(function (a, b) { return (a.ini || "99") < (b.ini || "99") ? -1 : 1; }).slice(0, 4);
+            return json({ ok: true, nome: autor, hoje: hojeT.length + ext.length, atrasadas: atras.length, abertas: minhas.length, proximos: prox });
+        }
+        return resposta();
+    }
+    if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+
+    var corpo = {};
+    try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
+    var acao = String(corpo.acao || ""), agora = Date.now();
+    function achar(id) { id = String(id || ""); return ID_OK.test(id) ? dados.tarefas.findIndex(function (t) { return t.id === id; }) : -1; }
+    function listaExiste(id) { return dados.listas.some(function (l) { return l.id === id; }); }
+    function pessoaExiste(id) { return id === "ambos" || pessoas.some(function (p) { return p.id === id; }); }
+    async function salvar() { await gravar(env, CH_DADOS, dados); }
+
+    /* ---------------- Tarefas ---------------- */
+    if (acao === "nova") {
+        var n = limparTarefa(corpo.tarefa);
+        if (!n.t) return json({ erro: "Escreva a tarefa." }, 400);
+        if (dados.tarefas.length >= MAX_TAREFAS) {
+            /* Abre espaço tirando as concluídas mais antigas */
+            var feitas = dados.tarefas.filter(function (t) { return t.feito; }).sort(function (a, b) { return (a.feitoEm || 0) - (b.feitoEm || 0); });
+            if (!feitas.length) return json({ erro: "Limite de tarefas atingido." }, 400);
+            dados.tarefas = dados.tarefas.filter(function (t) { return t !== feitas[0]; });
+        }
+        if (!listaExiste(n.lista)) n.lista = "geral";
+        if (!pessoaExiste(n.resp)) n.resp = eu;
+        if (!ehAdmin) { if (n.resp !== "ambos") n.resp = eu; n.privada = false; }
+        n.id = novoId(); n.criadoPor = eu; n.autor = autor; n.criadoEm = agora; n.feito = false;
+        dados.tarefas.push(n);
+        await salvar();
+        return resposta({ novoId: n.id });
+    }
+    if (acao === "editar") {
+        var i = achar(corpo.tarefa && corpo.tarefa.id);
+        if (i < 0) return json(SUMIU, 404);
+        var antes = dados.tarefas[i];
+        if (!podeEditar(antes)) return json(NAO_SUA, 403);
+        var e = limparTarefa(corpo.tarefa);
+        if (!e.t) return json({ erro: "Escreva a tarefa." }, 400);
+        if (!listaExiste(e.lista)) e.lista = "geral";
+        if (!pessoaExiste(e.resp)) e.resp = antes.resp || "admin";
+        if (!ehAdmin) {
+            /* operador(a): só passa entre ele e "os dois" nas que ele mesmo criou; nas do Farley, quem faz não muda */
+            if (antes.criadoPor !== eu || (e.resp !== eu && e.resp !== "ambos")) e.resp = antes.resp;
+            e.privada = false;
+        }
+        if (!e.origem && antes.origem) e.origem = antes.origem;
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        e.editadoPor = autor; e.editadoEm = agora;
+        dados.tarefas[i] = e;
+        await salvar();
+        return resposta();
+    }
+    if (acao === "feito" || acao === "sub" || acao === "agenda") {
+        var k = achar(corpo.id);
+        if (k < 0) return json(SUMIU, 404);
+        var t = dados.tarefas[k];
+        if (!podeEditar(t)) return json(NAO_SUA, 403);
+        if (acao === "feito") {
+            var marcar = corpo.feito === true;
+            if (marcar && !t.feito) {
+                t.feito = true; t.feitoEm = agora; t.feitoPor = autor;
+                if (t.repete) dados.tarefas.push(proximaVez(t));
+            } else if (!marcar) { t.feito = false; delete t.feitoEm; delete t.feitoPor; }
+        } else if (acao === "sub") {
+            var s = (t.sub || [])[parseInt(corpo.i, 10)];
+            if (!s) return json({ erro: "Esse passo não existe mais." }, 404);
+            s.f = corpo.f === true;
+        } else {
+            var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
+            if (lt.ag) t.ag = lt.ag; else delete t.ag;
+            t.editadoPor = autor; t.editadoEm = agora;
+        }
+        await salvar();
+        return resposta();
+    }
+    if (acao === "apagar") {
+        var j = achar(corpo.id);
+        if (j < 0) return json(SUMIU, 404);
+        if (!podeApagar(dados.tarefas[j])) return json({ erro: "🔒 Você só apaga as tarefas que você mesmo criou.", codigo: "operador" }, 403);
+        dados.tarefas.splice(j, 1);
+        await salvar();
+        return resposta();
+    }
+
+    /* ---------------- Listas (grupos) ---------------- */
+    if (acao === "novaLista") {
+        var nl = limparLista(corpo.lista);
+        if (!nl.nome) return json({ erro: "Escreva o nome do grupo." }, 400);
+        if (dados.listas.length >= 40) return json({ erro: "Limite de grupos atingido." }, 400);
+        nl.id = novoId(); nl.criadoPor = eu;
+        dados.listas.push(nl);
+        await salvar();
+        return resposta({ novaLista: nl.id });
+    }
+    if (acao === "editarLista" || acao === "apagarLista") {
+        var id = acao === "editarLista" ? corpo.lista && corpo.lista.id : corpo.id;
+        var li = dados.listas.findIndex(function (l) { return l.id === id; });
+        if (li < 0) return json({ erro: "Esse grupo não existe mais." }, 404);
+        if (!ehAdmin && dados.listas[li].criadoPor !== eu) return json({ erro: "🔒 Esse grupo foi criado pelo Farley.", codigo: "operador" }, 403);
+        if (acao === "editarLista") {
+            var el = limparLista(corpo.lista);
+            if (!el.nome) return json({ erro: "Escreva o nome do grupo." }, 400);
+            Object.assign(dados.listas[li], el);
+        } else {
+            if (id === "geral") return json({ erro: "O grupo 📥 Geral não pode ser apagado (é para onde vão as tarefas sem grupo)." }, 400);
+            dados.listas.splice(li, 1);
+            dados.tarefas.forEach(function (t) { if (t.lista === id) t.lista = "geral"; });
+        }
+        await salvar();
+        return resposta();
+    }
+
+    /* ---------------- Link do calendário ---------------- */
+    if (acao === "icsNovo") {
+        var q = String(corpo.quem || eu);
+        if (!ehAdmin && q !== eu) return json(SO_ADMIN, 403);
+        if (q !== "geral" && !pessoas.some(function (p) { return p.id === q; })) return json({ erro: "Pessoa não encontrada." }, 400);
+        config.ics[q] = novoCodigo();
+        await gravar(env, CH_CONFIG, config);
+        return resposta();
+    }
+
+    return json({ erro: "Ação desconhecida." }, 400);
+}

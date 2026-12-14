@@ -174,12 +174,20 @@
     .slide, .slide .fundo{ transition:none; }
     .slide.ativo .fundo{ transform:none; }
 }
+/* 📋 Faixa "Hoje" de quem entrou (Farley / Nayane): tarefas e agenda */
+.faixa-hoje{background:#E6F7FE;border-bottom:1px solid #b9e6f8;color:var(--marinho)}
+.faixa-hoje .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding-block:10px;font-size:15px}
+.faixa-hoje b{font-weight:700}
+.faixa-hoje .fh-prox{flex:1;min-width:200px;color:#24376B;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.faixa-hoje a{background:var(--marinho);color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:7px 16px;font-size:14px;white-space:nowrap}
+.faixa-hoje .fh-atras{color:#9b1c1c}
 </style>
 </head>
 
 <body data-pagina="inicio">
 
 <div id="topo"></div>
+<div class="faixa-hoje" id="faixa-hoje" hidden><div class="wrap"></div></div>
 
 <!-- ===================== VITRINE ROTATIVA ===================== -->
 <section class="vitrine" id="vitrine" aria-roledescription="carrossel" aria-label="Destaques da Azul Marinho">
@@ -284,7 +292,24 @@
 
 <div id="rodape"></div>
 
-<script src="/assets/js/site.js?v=20261205"></script>
+<script src="/assets/js/site.js?v=20261214"></script>
+<script>
+/* 📋 Quem entrou (Farley / Nayane) vê no topo o que tem para hoje e o atalho para Tarefas e agenda */
+(function () {
+    if (!window.fetch) return;
+    fetch("/api/agenda?resumo=1", { credentials: "same-origin", cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+            if (!d || !d.ok) return;
+            var f = document.getElementById("faixa-hoje"), e = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+            f.querySelector(".wrap").innerHTML = "<span>👋 <b>" + e(d.nome || "Olá") + "</b>, hoje: <b>" + d.hoje + "</b> na agenda" +
+                (d.atrasadas ? ' · <b class="fh-atras">🔴 ' + d.atrasadas + (d.atrasadas > 1 ? " atrasadas" : " atrasada") + "</b>" : "") + "</span>" +
+                '<span class="fh-prox">' + d.proximos.map(function (p) { return (p.ini ? p.ini + " " : "") + e(p.t); }).join(" · ") + "</span>" +
+                '<a href="/agenda/">📋 Tarefas e agenda</a>';
+            f.hidden = false;
+        }).catch(function () {});
+})();
+</script>
 <script src="/assets/data/servicos.js"></script>
 <script src="/assets/data/camisas.js"></script>
 <script src="/assets/js/eventos-comum.js?v=20261103a"></script>
