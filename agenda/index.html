@@ -352,6 +352,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <input id="rapido" maxlength="200" placeholder="➕ Nova tarefa… (Enter para adicionar)" aria-label="Nova tarefa">
       <button class="btn prim" type="submit">Adicionar</button>
     </form>
+    <div style="display:flex;gap:8px;margin:0 0 10px"><input type="search" class="busca" id="busca-tf" placeholder="🔎 Pesquisar nas tarefas (nome, passos, anotações)…" aria-label="Pesquisar nas tarefas"></div>
     <div class="grupos" id="grupos" role="group" aria-label="Listas e grupos"></div>
     <div class="lin-filtros">
       <div class="filtros" id="tf-pessoa" role="group" aria-label="De quem" style="margin:0"></div>
@@ -730,6 +731,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var p = pessoaReal(pessoaTf);
     return D.tarefas.filter(function (t) { return !t.oculta && (p === "todos" || daPessoa(t.resp, p)) && (!escondido(t.lista) || t.lista === grupo); });
   }
+  function semAc(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
+  $("busca-tf").addEventListener("input", function () { desenharTarefas(); });
   function desenharTarefas() {
     var base = tarefasVisiveis();
     var conta = function (v) { return base.filter(function (t) { return !t.feito && naVisao(t, v); }).length; };
@@ -762,13 +765,19 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var tl = Object.keys(tags).sort();
     if (tag && !tags[tag]) tag = "";
     $("tags").innerHTML = tl.length ? tl.map(function (x) { return '<button type="button" data-tag="' + esc(x) + '" aria-pressed="' + (tag === x) + '">#' + esc(x) + " (" + tags[x] + ")</button>"; }).join("") : "";
-    var l = base.filter(function (t) {
+    var qb = semAc($("busca-tf").value);
+    var l = qb ? base.filter(function (t) {
+      if (t.feito && !verFeitas) return false;
+      var g = D.listas.filter(function (x) { return x.id === t.lista; })[0];
+      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
+      return qb.split(" ").every(function (w) { return semAc(tudo).indexOf(w) >= 0; });
+    }) : base.filter(function (t) {
       if (subSel && gAb && t.lista === gAb.id) { var ok = subSel === "-" ? !nomeSub(t) : t.subcat === subSel; if (!ok) return false; }
       return naVisao(t, grupo) && (!tag || (t.tags || []).indexOf(tag) >= 0);
     });
     l.sort(ordenar);
     var el = $("lista-tf");
-    if (!l.length) { el.innerHTML = '<div class="vazio">' + (grupo === "hoje" ? "Nada para hoje. Escreva uma tarefa acima ☝️" : "Nenhuma tarefa aqui.") + "</div>"; return; }
+    if (!l.length) { el.innerHTML = '<div class="vazio">' + (qb ? "Nada encontrado para essa pesquisa." : grupo === "hoje" ? "Nada para hoje. Escreva uma tarefa acima ☝️" : "Nenhuma tarefa aqui.") + "</div>"; return; }
     if (grupo === "agendadas" || (ordem === "data" && grupo !== "concluidas")) {
       var h = hojeISO(), blocos = {}, ordemB = [];
       l.forEach(function (t) {
