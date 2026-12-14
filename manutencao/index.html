@@ -371,7 +371,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
     if (x.prof && x.prof.nome) det += '<span class="tag t-prof">👷 ' + esc(x.prof.nome) + (x.prof.area ? " (" + esc(x.prof.area) + ")" : "") + "</span>";
     if (x.feito) det += '<span class="tag t-loc">' + esc(x.local) + '</span><span class="tag t-ok">Feito ' + esc(dataBR(x.feitoEm)) + "</span>";
-    var mini = x.prof && x.prof.nome && !x.feito ? '<div class="mini"><a class="btn" target="_blank" rel="noopener" href="' + esc(linkProf(x)) + '">📲 Chamar ' + esc(x.prof.nome) + " no WhatsApp</a></div>" : "";
+    /* 📅 Adicionar à agenda: abre 📋 Tarefas e agenda com esta tarefa pronta para escolher o dia e o horário */
+    var linkAg = "/agenda/?nova=" + encodeURIComponent(x.oque + (x.local ? " (" + x.local + ")" : "")) + "&lista=casa&origem=manutencao:" + encodeURIComponent(x.id) + (x.obs ? "&nota=" + encodeURIComponent(x.obs) : "");
+    var mini = x.feito ? "" : '<div class="mini">' + (x.prof && x.prof.nome ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(linkProf(x)) + '">📲 Chamar ' + esc(x.prof.nome) + " no WhatsApp</a>" : "") +
+      '<a class="btn" href="' + esc(linkAg) + '">📅 Adicionar à agenda</a></div>';
     return '<div class="item' + (x.urgente ? " urgente" : "") + (x.feito ? " feito" : "") + '">' +
       '<input type="checkbox" data-feito="' + esc(x.id) + '"' + (x.feito ? " checked" : "") + (!meu(x) && !OPERADOR_MARCA_TODOS ? ' disabled title="Só o Farley marca esta tarefa"' : "") + ' aria-label="Marcar como feita: ' + esc(x.oque) + '">' +
       '<div class="txt"><div class="oque">' + esc(x.oque) + "</div>" +
