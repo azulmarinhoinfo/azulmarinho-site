@@ -297,6 +297,19 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .toggle{display:flex;gap:8px;align-items:center;font-size:15px;font-weight:600;margin-bottom:12px;cursor:pointer}
 .toggle input{width:20px;height:20px}
 .hoje-faixa{margin:0}
+.subs-f{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.subs-f button{font:inherit;font-size:13.5px;font-weight:600;border:1px dashed var(--cor,var(--line));background:var(--card);color:var(--ink);padding:4px 11px;border-radius:999px;cursor:pointer}
+.subs-f button[aria-pressed="true"]{border-style:solid;background:var(--cor,var(--brand));color:#fff}
+.gr-linha{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-left:5px solid var(--cor);border-radius:12px;margin-bottom:6px;background:var(--bg)}
+.gr-linha.esc{opacity:.55}
+@media (max-width:560px){.gr-linha{flex-wrap:wrap}.gr-linha .nm{flex-basis:100%}.gr-linha button{flex:1}}
+.gr-linha .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.gr-linha .nm small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+.gr-linha button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;font-size:15px;padding:4px 7px;cursor:pointer;min-width:34px}
+.gr-linha button:disabled{opacity:.3;cursor:default}
+.sub-ed{display:flex;gap:6px;margin-bottom:6px}
+.sub-ed input{flex:1;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+.sub-ed button{border:0;background:none;font-size:17px;cursor:pointer;color:var(--bad-ink)}
 @media (max-width:760px){.pn-grade{grid-template-columns:1fr}.resumo.r5{grid-template-columns:repeat(3,1fr)}.resumo.r5>div:nth-child(n+4){grid-column:span 1}}
 @media (max-width:560px){.escolha.quatro{grid-template-columns:1fr 1fr}.tf .bts .btn-ag{font-size:12px;padding:4px 7px}}
 </style>
@@ -345,6 +358,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label>Ordem <select id="ordem"><option value="data">📅 Data</option><option value="prio">🚦 Prioridade</option><option value="nova">🆕 Mais novas</option><option value="nome">🔤 Nome</option></select></label>
       <label><input type="checkbox" id="ver-feitas"> Mostrar concluídas</label>
     </div>
+    <div class="subs-f" id="subs-f" role="group" aria-label="Subcategorias" hidden></div>
     <div class="chips" id="tags" style="margin-bottom:10px"></div>
     <div id="lista-tf"><div class="vazio">Carregando…</div></div>
   </section>
@@ -382,7 +396,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <label class="campo">Anotações<textarea id="tf-nota" maxlength="2000"></textarea></label>
     <div class="duas">
       <label class="campo">Grupo<select id="tf-lista"></select></label>
+      <label class="campo" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
+    </div>
+    <div class="duas">
       <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option></select></label>
+      <span></span>
     </div>
     <div class="campo">Quem faz<div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
     <div class="campo">Prioridade<div class="escolha quatro" id="tf-prio">
@@ -449,6 +467,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="campo">Ícone <small>um emoji</small><input id="gr-icone" maxlength="8"></label>
     </div>
     <div class="campo">Cor<div class="chips" id="gr-cores"></div></div>
+    <h4>📂 Subcategorias</h4>
+    <p class="dica">Divisões dentro do grupo. Ex.: em 🏠 Casa → Elétrica, Jardim, Limpeza. Tirar uma subcategoria não apaga as tarefas: elas ficam no grupo, sem subcategoria.</p>
+    <div id="gr-subs"></div>
+    <button class="btn peq" type="button" id="gr-sub-add">➕ Subcategoria</button>
+    <label class="toggle" style="margin-top:14px"><input type="checkbox" id="gr-oculto"> 🙈 Ocultar este grupo (só para mim; volta em ⚙️ Grupos)</label>
     <p class="msg" id="gr-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="gr-apagar">🗑️ Apagar grupo</button>
@@ -456,6 +479,19 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button class="btn prim" type="submit">Salvar</button>
     </div>
   </form>
+</dialog>
+
+<!-- ===== ⚙️ Gerenciar grupos ===== -->
+<dialog id="dlg-grs">
+  <div class="in">
+    <h3>⚙️ Grupos</h3>
+    <p class="dica">✏️ editar (nome, ícone, cor e subcategorias) · 🙈 ocultar / 👁️ mostrar de novo (só para você) · 🗑️ excluir (as tarefas vão para 📥 Geral)<span id="grs-ordem-dica"> · ⬆️⬇️ mudar a ordem</span>.</p>
+    <div id="grs-lista"></div>
+    <div class="acoes">
+      <button class="btn esq" type="button" id="grs-novo">➕ Novo grupo</button>
+      <button class="btn prim" type="button" data-fechar>Pronto</button>
+    </div>
+  </div>
 </dialog>
 
 <!-- ===== Item de outra parte do site ===== -->
@@ -477,8 +513,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 
   /* ---------------- Estado ---------------- */
-  var D = { listas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
-  var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false;
+  var D = { listas: [], ocultas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
+  var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, subSel = "";
   var pessoaTf = "eu", pessoaAg = "geral", pessoaPn = "eu", modo = window.innerWidth >= 900 ? "semana" : "lista";
   var semIni = "", fontesOff = {};
   try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) modo = g.modo; if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; } catch (e) {}
@@ -533,7 +569,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
         if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status);
-        ["listas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
+        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
         return d;
       }); });
   }
@@ -686,9 +722,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (v === "todas") return true;
     return t.lista === v;
   }
+  function escondido(id) { return (D.ocultas || []).indexOf(id) >= 0; }
+  function nomeSub(t) { var l = lista(t.lista), x = (l.subs || []).filter(function (s) { return s.id === t.subcat; })[0]; return x ? x.nome : ""; }
   function tarefasVisiveis() {
     var p = pessoaReal(pessoaTf);
-    return D.tarefas.filter(function (t) { return !t.oculta && (p === "todos" || daPessoa(t.resp, p)); });
+    return D.tarefas.filter(function (t) { return !t.oculta && (p === "todos" || daPessoa(t.resp, p)) && (!escondido(t.lista) || t.lista === grupo); });
   }
   function desenharTarefas() {
     var base = tarefasVisiveis();
@@ -696,10 +734,21 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("grupos").innerHTML = VISOES.map(function (v) {
       var n = v[0] === "concluidas" ? base.filter(function (t) { return t.feito; }).length : conta(v[0]);
       return '<button type="button" data-g="' + v[0] + '" aria-pressed="' + (grupo === v[0]) + '">' + v[1] + " " + v[2] + (n ? " <i>" + n + "</i>" : "") + "</button>";
-    }).join("") + '<span class="sep"></span>' + D.listas.map(function (l) {
+    }).join("") + '<span class="sep"></span><button type="button" id="b-grs">⚙️ Grupos' + ((D.ocultas || []).length ? " <i>🙈 " + D.ocultas.length + "</i>" : "") + "</button>" + D.listas.filter(function (l) { return !escondido(l.id) || l.id === grupo; }).map(function (l) {
       var n = conta(l.id);
       return '<button type="button" data-g="' + esc(l.id) + '" style="--cor:' + esc(l.cor) + '" aria-pressed="' + (grupo === l.id) + '">' + esc(l.icone) + " " + esc(l.nome) + (n ? " <i>" + n + "</i>" : "") + "</button>";
-    }).join("") + '<button type="button" id="b-novo-gr">＋ Grupo</button>' + (D.listas.some(function (l) { return l.id === grupo; }) ? '<button type="button" id="b-ed-gr">✏️ Editar grupo</button>' : "");
+    }).join("") + '<button type="button" id="b-novo-gr">＋ Grupo</button>' + (D.listas.some(function (l) { return l.id === grupo; }) ? '<button type="button" id="b-ed-gr">✏️ Editar grupo</button>' : "") ;
+    /* Subcategorias do grupo aberto */
+    var gAb = D.listas.filter(function (l) { return l.id === grupo; })[0];
+    if (!gAb || !(gAb.subs || []).some(function (x) { return x.id === subSel; })) { if (subSel !== "-") subSel = ""; }
+    if (gAb && (gAb.subs || []).length) {
+      var nSub = function (id) { return base.filter(function (t) { return t.lista === gAb.id && !t.feito && (id === "-" ? !t.subcat || !(gAb.subs || []).some(function (x) { return x.id === t.subcat; }) : t.subcat === id); }).length; };
+      $("subs-f").innerHTML = [["", "Todas"]].concat(gAb.subs.map(function (x) { return [x.id, x.nome]; })).concat([["-", "Sem subcategoria"]]).map(function (o) {
+        var n = o[0] ? nSub(o[0]) : 0;
+        return '<button type="button" data-sub="' + esc(o[0]) + '" style="--cor:' + esc(gAb.cor) + '" aria-pressed="' + (subSel === o[0]) + '">' + esc(o[1]) + (n ? " (" + n + ")" : "") + "</button>";
+      }).join("");
+      $("subs-f").hidden = false;
+    } else { $("subs-f").hidden = true; subSel = ""; }
     var p = pessoaTf;
     if (D.pessoas.length > 1) {
       $("tf-pessoa").innerHTML = [["eu", "👤 Minhas"]].concat(D.pessoas.filter(function (x) { return x.id !== D.eu; }).map(function (x) { return [x.id, "👤 " + x.nome]; })).concat([["todos", "👥 Todos"]])
@@ -711,7 +760,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var tl = Object.keys(tags).sort();
     if (tag && !tags[tag]) tag = "";
     $("tags").innerHTML = tl.length ? tl.map(function (x) { return '<button type="button" data-tag="' + esc(x) + '" aria-pressed="' + (tag === x) + '">#' + esc(x) + " (" + tags[x] + ")</button>"; }).join("") : "";
-    var l = base.filter(function (t) { return naVisao(t, grupo) && (!tag || (t.tags || []).indexOf(tag) >= 0); });
+    var l = base.filter(function (t) {
+      if (subSel && gAb && t.lista === gAb.id) { var ok = subSel === "-" ? !nomeSub(t) : t.subcat === subSel; if (!ok) return false; }
+      return naVisao(t, grupo) && (!tag || (t.tags || []).indexOf(tag) >= 0);
+    });
     l.sort(ordenar);
     var el = $("lista-tf");
     if (!l.length) { el.innerHTML = '<div class="vazio">' + (grupo === "hoje" ? "Nada para hoje. Escreva uma tarefa acima ☝️" : "Nenhuma tarefa aqui.") + "</div>"; return; }
@@ -741,7 +793,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function cartaoTf(t) {
     var l = lista(t.lista), h = hojeISO(), pode = podeEditar(t);
     var meta = [];
-    if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + "</span>");
+    var sb = nomeSub(t);
+    if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + (sb ? " › " + esc(sb) : "") + "</span>");
+    else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
     if (t.prazo) meta.push('<span class="' + (!t.feito && t.prazo < h ? "atras" : t.prazo === h ? "hoje" : "") + '">⏰ ' + esc(quando(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
     if (t.repete) meta.push("<span>🔁 " + { dia: "todo dia", semana: "toda semana", mes: "todo mês", ano: "todo ano" }[t.repete] + "</span>");
     if (t.sub && t.sub.length) meta.push("<span>✔️ " + t.sub.filter(function (s) { return s.f; }).length + "/" + t.sub.length + "</span>");
@@ -763,10 +817,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("grupos").addEventListener("click", function (e) {
     if (e.target.closest("#b-novo-gr")) return abrirGrupo(null);
     if (e.target.closest("#b-ed-gr")) return abrirGrupo(lista(grupo));
+    if (e.target.closest("#b-grs")) return abrirGrupos();
     var b = e.target.closest("[data-g]"); if (!b) return;
     grupo = b.dataset.g; tag = ""; guardarPref(); desenharTarefas();
   });
   $("tf-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaTf = b.dataset.p; desenharTarefas(); } });
+  $("subs-f").addEventListener("click", function (e) { var b = e.target.closest("[data-sub]"); if (b) { subSel = b.dataset.sub; desenharTarefas(); } });
   $("tags").addEventListener("click", function (e) { var b = e.target.closest("[data-tag]"); if (b) { tag = tag === b.dataset.tag ? "" : b.dataset.tag; desenharTarefas(); } });
   $("ordem").addEventListener("change", function () { ordem = this.value; guardarPref(); desenharTarefas(); });
   $("ver-feitas").addEventListener("change", function () { verFeitas = this.checked; desenharTarefas(); });
@@ -775,6 +831,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     e.preventDefault();
     var t = $("rapido").value.trim(); if (!t) return;
     var nova = { t: t, lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: pessoaTf !== "eu" && pessoaTf !== "todos" && ehAdmin() ? pessoaTf : D.eu };
+    if (subSel && subSel !== "-") nova.subcat = subSel;
     if (grupo === "hoje") nova.prazo = hojeISO();
     if (grupo === "importantes") nova.flag = true;
     /* "#etiqueta" e "!" no texto: #ligar vira etiqueta, !!! prioridade alta */
@@ -818,6 +875,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
     $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || "";
     $("tf-lista").innerHTML = D.listas.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === x.lista ? " selected" : "") + ">" + esc(l.icone + " " + l.nome) + "</option>"; }).join("");
+    montarSubcat(x.lista, x.subcat || (!t && subSel !== "-" ? subSel : ""));
     $("tf-repete").value = x.repete || "";
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
@@ -847,6 +905,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("dlg-tf").showModal();
     if (!t) setTimeout(function () { $("tf-t").focus(); }, 30);
   }
+  function montarSubcat(lid, sel) {
+    var l = lista(lid), subs = l.subs || [];
+    $("tf-subcat").innerHTML = '<option value="">— nenhuma —</option>' + subs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === sel ? " selected" : "") + ">" + esc(x.nome) + "</option>"; }).join("");
+    $("tf-subcat-l").style.visibility = subs.length ? "" : "hidden";
+  }
+  $("tf-lista").addEventListener("change", function () { montarSubcat(this.value, ""); });
   function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); }
   function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); }
   $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; marcarResp(); ocupTf(); } });
@@ -879,7 +943,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("tf-passos").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("tf-passo-add").click(); } });
   $("f-tf").addEventListener("submit", function (e) {
     e.preventDefault();
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, repete: $("tf-repete").value, resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, repete: $("tf-repete").value, resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, sub: passos.filter(function (s) { return s.t.trim(); }), privada: $("tf-priv").checked };
     if ($("tf-na-ag").checked) {
@@ -960,13 +1024,27 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* =========================================================
      Grupos
      ========================================================= */
-  var grAtual = null, grCor = CORES[0];
+  var grAtual = null, grCor = CORES[0], grSubs = [];
+  function desenharSubsEd() {
+    $("gr-subs").innerHTML = grSubs.map(function (x, i) { return '<div class="sub-ed"><input data-si="' + i + '" value="' + esc(x.nome) + '" maxlength="40" placeholder="Nome da subcategoria"><button type="button" data-sx="' + i + '" aria-label="Tirar subcategoria">✖</button></div>'; }).join("");
+  }
+  $("gr-subs").addEventListener("input", function (e) { var i = e.target.dataset.si; if (i != null) grSubs[+i].nome = e.target.value; });
+  $("gr-subs").addEventListener("click", function (e) { var b = e.target.closest("[data-sx]"); if (b) { grSubs.splice(+b.dataset.sx, 1); desenharSubsEd(); } });
+  $("gr-subs").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("gr-sub-add").click(); } });
+  $("gr-sub-add").addEventListener("click", function () { grSubs.push({ nome: "" }); desenharSubsEd(); var l = $("gr-subs").querySelectorAll("input"); l[l.length - 1].focus(); });
   function abrirGrupo(l) {
     grAtual = l; grCor = l ? l.cor : CORES[(D.listas.length) % CORES.length];
     $("gr-tit").textContent = l ? "✏️ Grupo " + l.nome : "➕ Novo grupo";
     $("gr-nome").value = l ? l.nome : ""; $("gr-icone").value = l ? l.icone : "📋";
     $("gr-cores").innerHTML = CORES.map(function (c) { return '<button type="button" data-cor="' + c + '" style="background:' + c + ';width:34px;height:34px;padding:0" aria-label="Cor ' + c + '"></button>'; }).join("");
     marcarCor();
+    grSubs = l ? (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) : []; desenharSubsEd();
+    $("gr-oculto").checked = !!(l && escondido(l.id));
+    var meuG = !l || ehAdmin() || l.criadoPor === D.eu;
+    ["gr-nome", "gr-icone", "gr-sub-add"].forEach(function (id) { $(id).disabled = !meuG; });
+    $("gr-subs").querySelectorAll("input,button").forEach(function (x) { x.disabled = !meuG; });
+    $("gr-cores").querySelectorAll("button").forEach(function (x) { x.disabled = !meuG; });
+    if (!meuG) $("gr-tit").textContent = "🔒 Grupo " + l.nome + " (do Farley: você só pode ocultar)";
     $("gr-apagar").hidden = !l || l.id === "geral" || !(ehAdmin() || l.criadoPor === D.eu);
     $("gr-msg").textContent = "";
     $("dlg-gr").showModal();
@@ -975,15 +1053,56 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("gr-cores").addEventListener("click", function (e) { var b = e.target.closest("[data-cor]"); if (b) { grCor = b.dataset.cor; marcarCor(); } });
   $("f-gr").addEventListener("submit", function (e) {
     e.preventDefault();
-    var l = { nome: $("gr-nome").value, icone: $("gr-icone").value, cor: grCor };
+    var l = { nome: $("gr-nome").value, icone: $("gr-icone").value, cor: grCor, subs: grSubs.filter(function (x) { return x.nome.trim(); }) };
     if (grAtual) l.id = grAtual.id;
+    var querOculto = $("gr-oculto").checked;
+    if (grAtual && !(ehAdmin() || grAtual.criadoPor === D.eu)) {
+      /* grupo do Farley: a Nayane só esconde ou mostra para ela */
+      mandar({ acao: "ocultarLista", id: grAtual.id, oculta: querOculto }, querOculto ? "🙈 Grupo oculto" : "✓ Pronto").then(function () { $("dlg-gr").close(); desenharGrupos(); });
+      return;
+    }
     mandar(grAtual ? { acao: "editarLista", lista: l } : { acao: "novaLista", lista: l }, "✓ Grupo salvo").then(function (d) {
-      $("dlg-gr").close(); if (d && d.novaLista) { grupo = d.novaLista; guardarPref(); desenhar(); }
+      var id = grAtual ? grAtual.id : d && d.novaLista;
+      var p = id && querOculto !== escondido(id) ? mandar({ acao: "ocultarLista", id: id, oculta: querOculto }) : Promise.resolve();
+      return p.then(function () { $("dlg-gr").close(); if (d && d.novaLista && !querOculto) { grupo = d.novaLista; subSel = ""; guardarPref(); } desenhar(); desenharGrupos(); });
     }).catch(function (er) { $("gr-msg").textContent = er.message; });
   });
   $("gr-apagar").addEventListener("click", function () {
     if (!grAtual || !confirm("Apagar o grupo \"" + grAtual.nome + "\"? As tarefas dele vão para 📥 Geral.")) return;
-    mandar({ acao: "apagarLista", id: grAtual.id }, "Grupo apagado").then(function () { $("dlg-gr").close(); grupo = "todas"; guardarPref(); desenhar(); });
+    mandar({ acao: "apagarLista", id: grAtual.id }, "Grupo apagado").then(function () { $("dlg-gr").close(); if (grupo === grAtual.id) grupo = "todas"; guardarPref(); desenhar(); desenharGrupos(); });
+  });
+
+  /* ⚙️ Gerenciar grupos: lista de todos, com editar, ocultar, excluir e ordem */
+  function abrirGrupos() { desenharGrupos(); $("dlg-grs").showModal(); }
+  function desenharGrupos() {
+    $("grs-ordem-dica").hidden = !ehAdmin();
+    var n = D.listas.length;
+    $("grs-lista").innerHTML = D.listas.map(function (l, i) {
+      var esc2 = escondido(l.id), meu = ehAdmin() || l.criadoPor === D.eu;
+      var qt = D.tarefas.filter(function (t) { return t.lista === l.id && !t.feito && !t.oculta; }).length;
+      return '<div class="gr-linha' + (esc2 ? " esc" : "") + '" style="--cor:' + esc(l.cor) + '"><span class="nm">' + esc(l.icone + " " + l.nome) + (esc2 ? " 🙈" : "") +
+        "<small>" + qt + (qt === 1 ? " tarefa aberta" : " tarefas abertas") + ((l.subs || []).length ? " · 📂 " + l.subs.map(function (x) { return esc(x.nome); }).join(", ") : "") + "</small></span>" +
+        (ehAdmin() ? '<button type="button" data-gup="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Subir">⬆️</button><button type="button" data-gdn="' + i + '"' + (i < n - 1 ? "" : " disabled") + ' aria-label="Descer">⬇️</button>' : "") +
+        '<button type="button" data-goc="' + esc(l.id) + '" title="' + (esc2 ? "Mostrar de novo" : "Ocultar (só para você)") + '">' + (esc2 ? "👁️" : "🙈") + "</button>" +
+        (meu ? '<button type="button" data-ged="' + esc(l.id) + '" title="Editar">✏️</button>' : '<button type="button" disabled title="Grupo do Farley">🔒</button>') +
+        (meu && l.id !== "geral" ? '<button type="button" data-gdel="' + esc(l.id) + '" title="Excluir">🗑️</button>' : '<button type="button" disabled title="' + (l.id === "geral" ? "O 📥 Geral não pode ser excluído" : "Grupo do Farley") + '">🗑️</button>') + "</div>";
+    }).join("");
+  }
+  $("grs-novo").addEventListener("click", function () { abrirGrupo(null); });
+  $("grs-lista").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || b.disabled) return;
+    if (b.dataset.goc) { var oc = !escondido(b.dataset.goc); mandar({ acao: "ocultarLista", id: b.dataset.goc, oculta: oc }, oc ? "🙈 Grupo oculto" : "👁️ Grupo de volta").then(desenharGrupos); return; }
+    if (b.dataset.ged) { abrirGrupo(lista(b.dataset.ged)); return; }
+    if (b.dataset.gdel) {
+      var l = lista(b.dataset.gdel);
+      if (!confirm("Excluir o grupo \"" + l.nome + "\"? As tarefas dele vão para 📥 Geral.")) return;
+      mandar({ acao: "apagarLista", id: l.id }, "Grupo excluído").then(function () { if (grupo === l.id) grupo = "todas"; guardarPref(); desenhar(); desenharGrupos(); });
+      return;
+    }
+    var i = b.dataset.gup != null ? +b.dataset.gup : b.dataset.gdn != null ? +b.dataset.gdn : -1; if (i < 0) return;
+    var j = b.dataset.gup != null ? i - 1 : i + 1, ids = D.listas.map(function (x) { return x.id; });
+    var tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+    mandar({ acao: "ordemListas", ids: ids }).then(desenharGrupos);
   });
 
   /* =========================================================
