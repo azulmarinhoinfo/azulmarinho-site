@@ -489,6 +489,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <div id="grs-lista"></div>
     <div class="acoes">
       <button class="btn esq" type="button" id="grs-novo">➕ Novo grupo</button>
+      <button class="btn" type="button" id="grs-importar">📥 Importar tarefas</button>
+      <input type="file" id="grs-arquivo" accept=".json,application/json" hidden>
       <button class="btn prim" type="button" data-fechar>Pronto</button>
     </div>
   </div>
@@ -1075,7 +1077,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* ⚙️ Gerenciar grupos: lista de todos, com editar, ocultar, excluir e ordem */
   function abrirGrupos() { desenharGrupos(); $("dlg-grs").showModal(); }
   function desenharGrupos() {
-    $("grs-ordem-dica").hidden = !ehAdmin();
+    $("grs-ordem-dica").hidden = !ehAdmin(); $("grs-importar").hidden = !ehAdmin();
     var n = D.listas.length;
     $("grs-lista").innerHTML = D.listas.map(function (l, i) {
       var esc2 = escondido(l.id), meu = ehAdmin() || l.criadoPor === D.eu;
@@ -1089,6 +1091,23 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }).join("");
   }
   $("grs-novo").addEventListener("click", function () { abrirGrupo(null); });
+  /* 📥 Importar: arquivo .json com { grupos: [ { nome, icone, cor, subs, tarefas } ] } (ex.: o Microsoft To Do) */
+  $("grs-importar").addEventListener("click", function () { $("grs-arquivo").value = ""; $("grs-arquivo").click(); });
+  $("grs-arquivo").addEventListener("change", function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    f.text().then(function (txt) {
+      var d; try { d = JSON.parse(txt); } catch (e) { toast("⚠️ Esse arquivo não é de importação (.json)."); return; }
+      var gs = d && Array.isArray(d.grupos) ? d.grupos : null;
+      if (!gs) { toast("⚠️ Esse arquivo não tem grupos para importar."); return; }
+      var n = gs.reduce(function (s, g) { return s + ((g.tarefas || []).length); }, 0);
+      if (!confirm("Importar " + n + " tarefas em " + gs.length + " grupos?\n\n" + gs.map(function (g) { return (g.icone || "📋") + " " + g.nome + ": " + (g.tarefas || []).length + ((g.subs || []).length ? " (" + g.subs.join(", ") + ")" : ""); }).join("\n") + "\n\nGrupo e subcategoria com o mesmo nome são aproveitados. Tarefa que já existe (mesmo nome no mesmo lugar) não repete.")) return;
+      mandar({ acao: "importar", grupos: gs }).then(function (r) {
+        var i = r && r.importou || {};
+        toast("📥 " + (i.novas || 0) + " tarefas importadas" + (i.repetidas ? " · " + i.repetidas + " já existiam" : ""));
+        desenharGrupos();
+      });
+    });
+  });
   $("grs-lista").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b || b.disabled) return;
     if (b.dataset.goc) { var oc = !escondido(b.dataset.goc); mandar({ acao: "ocultarLista", id: b.dataset.goc, oculta: oc }, oc ? "🙈 Grupo oculto" : "👁️ Grupo de volta").then(desenharGrupos); return; }
