@@ -490,6 +490,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="toggle"><input type="checkbox" id="gr-partic"> 🔒 Grupo particular (só eu, Farley, vejo)</label>
       <p class="dica" style="margin-top:-6px">A Nayane (e qualquer outro usuário) não vê o grupo nem as tarefas dele. Se uma tarefa dele estiver na agenda, para ela aparece só "🔒 Ocupado (Farley)", para não marcar nada no mesmo horário.</p>
     </div>
+    <div id="gr-juntar-l" class="caixa-in" style="margin-top:14px">
+      <b>🔀 Passar tudo deste grupo para outro</b>
+      <p class="dica" style="margin:4px 0 8px">Todas as tarefas (abertas e concluídas) e as subcategorias vão para o grupo escolhido. Subcategoria com o mesmo nome é aproveitada. Depois este grupo é apagado, porque fica vazio.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><select id="gr-juntar" style="flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"></select>
+      <button class="btn" type="button" id="gr-juntar-ok">🔀 Passar tudo</button></div>
+    </div>
     <p class="msg" id="gr-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="gr-apagar">🗑️ Apagar grupo</button>
@@ -1123,6 +1129,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     grSubs = l ? (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) : []; desenharSubsEd();
     $("gr-oculto").checked = !!(l && escondido(l.id));
     $("gr-partic-l").hidden = !ehAdmin() || (l && l.id === "geral"); $("gr-partic").checked = !!(l && l.particular);
+    $("gr-juntar-l").hidden = !ehAdmin() || !l || l.id === "geral";
+    if (l) $("gr-juntar").innerHTML = '<option value="">Escolha o grupo que recebe…</option>' + D.listas.filter(function (x) { return x.id !== l.id; }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.icone + " " + x.nome) + "</option>"; }).join("");
     var meuG = !l || ehAdmin() || l.criadoPor === D.eu;
     ["gr-nome", "gr-icone", "gr-sub-add"].forEach(function (id) { $(id).disabled = !meuG; });
     $("gr-subs").querySelectorAll("input,button").forEach(function (x) { x.disabled = !meuG; });
@@ -1148,6 +1156,17 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var id = grAtual ? grAtual.id : d && d.novaLista;
       var p = id && querOculto !== escondido(id) ? mandar({ acao: "ocultarLista", id: id, oculta: querOculto }) : Promise.resolve();
       return p.then(function () { $("dlg-gr").close(); if (d && d.novaLista && !querOculto) { grupo = d.novaLista; subSel = ""; guardarPref(); } desenhar(); desenharGrupos(); });
+    }).catch(function (er) { $("gr-msg").textContent = er.message; });
+  });
+  $("gr-juntar-ok").addEventListener("click", function () {
+    var para = $("gr-juntar").value; if (!grAtual) return;
+    if (!para) { $("gr-msg").textContent = "Escolha o grupo que vai receber as tarefas."; return; }
+    var de = grAtual, alvo = lista(para);
+    var n = D.tarefas.filter(function (t) { return t.lista === de.id; }).length;
+    if (!confirm("Passar " + n + (n === 1 ? " tarefa" : " tarefas") + " e as subcategorias de " + de.icone + " " + de.nome + " para " + alvo.icone + " " + alvo.nome + "?\n\nDepois o grupo " + de.nome + " é apagado.")) return;
+    mandar({ acao: "juntarListas", de: de.id, para: para }).then(function (d) {
+      toast("🔀 " + ((d && d.movidas) || 0) + " tarefas passadas para " + alvo.icone + " " + alvo.nome);
+      $("dlg-gr").close(); grupo = para; subSel = ""; guardarPref(); desenhar(); desenharGrupos();
     }).catch(function (er) { $("gr-msg").textContent = er.message; });
   });
   $("gr-apagar").addEventListener("click", function () {

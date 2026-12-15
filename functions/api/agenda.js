@@ -19,6 +19,8 @@
        "ocultarLista" {id, oculta}  esconde/mostra o grupo SÓ para quem pediu (cada pessoa tem os seus ocultos)
        lista.particular (só admin)  🔒 grupo particular: os outros não veem o grupo e as tarefas dele viram "🔒 Ocupado"
        "ordemListas" {ids}          muda a ordem dos grupos (só admin)
+       "juntarListas" {de, para}    🔀 passa TUDO de um grupo para outro (tarefas e subcategorias; subcategoria com
+                                    o mesmo nome é reaproveitada) e apaga o grupo que ficou vazio — só admin
        "importar" {grupos:[{nome, icone, cor, subs:[nome], tarefas:[{...tarefa, subNome}]}]}
                                     traz tarefas de fora (ex.: Microsoft To Do) — só admin. Grupo e subcategoria
                                     com o mesmo nome são reaproveitados; tarefa aberta com o mesmo nome no mesmo grupo não repete.
@@ -60,6 +62,36 @@ export async function onRequest(context) {
     function podeEditar(t) { return ehAdmin || (!partic(t) && (t.criadoPor === eu || t.resp === eu || t.resp === "ambos")); }
     function podeApagar(t) { return ehAdmin || (!partic(t) && t.criadoPor === eu); }
     function listasDe() { return ehAdmin ? dados.listas : dados.listas.filter(function (l) { return !l.particular; }); }
+
+    /* 🔀 passa tudo de gDe para gPara (tarefas + subcategorias) e apaga gDe */
+    function juntar(gDe, gPara) {
+        var chJ = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); };
+        if (!Array.isArray(gPara.subs)) gPara.subs = [];
+        var mapa = {};
+        (gDe.subs || []).forEach(function (s) {
+            var ja = gPara.subs.filter(function (x) { return chJ(x.nome) === chJ(s.nome); })[0];
+            if (!ja && gPara.subs.length < 30) { ja = { id: s.id, nome: s.nome }; gPara.subs.push(ja); }
+            mapa[s.id] = ja ? ja.id : "";
+        });
+        var movidas = 0;
+        dados.tarefas.forEach(function (t) {
+            if (t.lista !== gDe.id) return;
+            t.lista = gPara.id; t.subcat = mapa[t.subcat] || ""; movidas++;
+        });
+        dados.listas = dados.listas.filter(function (l) { return l !== gDe; });
+        Object.keys(dados.ocultas).forEach(function (k) { dados.ocultas[k] = dados.ocultas[k].filter(function (x) { return x !== gDe.id; }); });
+        return movidas;
+    }
+    /* Uma vez só (Farley, 15/dez/2026): o grupo "Azul Marinho" que veio do To Do é todo de Informática → passa tudo para 💻 Informática */
+    if (ehAdmin && !(dados.feitos || {}).amInfo) {
+        var chM = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); };
+        var gAM = dados.listas.filter(function (l) { return chM(l.nome) === "azul marinho"; })[0], gInf = dados.listas.filter(function (l) { return chM(l.nome) === "informatica"; })[0];
+        if (gAM && gInf && gAM !== gInf) {
+            juntar(gAM, gInf);
+            dados.feitos = Object.assign({}, dados.feitos, { amInfo: Date.now() });
+            await salvar();
+        }
+    }
 
     async function resposta(extra) {
         var hoje = hojeBrasilia();
@@ -237,6 +269,16 @@ export async function onRequest(context) {
         dados.ocultas[eu] = oc;
         await salvar();
         return resposta();
+    }
+    if (acao === "juntarListas") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var gDe = dados.listas.filter(function (l) { return l.id === corpo.de; })[0], gPara = dados.listas.filter(function (l) { return l.id === corpo.para; })[0];
+        if (!gDe || !gPara) return json({ erro: "Esse grupo não existe mais. Atualize a página." }, 404);
+        if (gDe === gPara) return json({ erro: "Escolha outro grupo para receber as tarefas." }, 400);
+        if (gDe.id === "geral") return json({ erro: "O 📥 Geral não pode ser juntado (é para onde vão as tarefas sem grupo)." }, 400);
+        var movidas = juntar(gDe, gPara);
+        await salvar();
+        return resposta({ movidas: movidas });
     }
     if (acao === "ordemListas") {
         if (!ehAdmin) return json(SO_ADMIN, 403);
