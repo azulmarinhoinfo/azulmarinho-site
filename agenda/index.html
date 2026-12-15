@@ -288,6 +288,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .passos .ps input[type=checkbox]{width:20px;height:20px;accent-color:#1e6b33}
 .passos .ps button{border:0;background:none;font-size:17px;cursor:pointer;color:var(--bad-ink)}
 .escolha.quatro{grid-template-columns:repeat(4,1fr)}
+.rep-dias{margin:-4px 0 12px}
+.rep-dias small{display:block;color:var(--muted,#64748b);margin-bottom:4px}
+.rep-dias .chips.mes{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.rep-dias .chips.mes button{padding:5px 0;text-align:center}
 .dia-ocupado{font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
 .dia-ocupado p{margin:2px 0}
 .dia-ocupado .ch{color:var(--bad-ink);font-weight:700}
@@ -415,6 +419,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option></select></label>
       <span></span>
     </div>
+    <div class="rep-dias" id="tf-rep-dias" hidden></div>
     <div class="campo">Quem faz<div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
     <div class="campo">Prioridade<div class="escolha quatro" id="tf-prio">
       <button type="button" data-p="0">Nenhuma</button><button type="button" data-p="1">🔵 Baixa</button><button type="button" data-p="2">🟠 Média</button><button type="button" data-p="3">🔴 Alta</button>
@@ -833,7 +838,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + (sb ? " › " + esc(sb) : "") + "</span>");
     else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
     if (t.prazo) meta.push('<span class="' + (!t.feito && t.prazo < h ? "atras" : t.prazo === h ? "hoje" : "") + '">⏰ ' + esc(quando(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
-    if (t.repete) meta.push("<span>🔁 " + { dia: "todo dia", semana: "toda semana", mes: "todo mês", ano: "todo ano" }[t.repete] + "</span>");
+    if (t.repete) meta.push("<span>🔁 " + esc(textoRepete(t)) + "</span>");
     if (t.sub && t.sub.length) meta.push("<span>✔️ " + t.sub.filter(function (s) { return s.f; }).length + "/" + t.sub.length + "</span>");
     if (D.pessoas.length > 1 || t.resp === "ambos") meta.push(seloPessoa(t.resp || "admin"));
     if (t.prio) meta.push("<span>" + PRIO[t.prio].e + " " + PRIO[t.prio].n + "</span>");
@@ -911,7 +916,49 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* =========================================================
      Diálogo da tarefa
      ========================================================= */
-  var atual = null, respSel = "admin", prioSel = 0, passos = [];
+  var atual = null, respSel = "admin", prioSel = 0, passos = [], repDias = [];
+
+  /* 🔁 Repetir em dias escolhidos: toda semana → dias da semana; todo mês → dias do mês */
+  var SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+  function juntar(l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l.join(""); }
+  function textoRepete(t) {
+    var d = t.repDias || [];
+    if (t.repete === "semana" && d.length) {
+      if (d.join() === "1,2,3,4,5") return "seg a sex";
+      return juntar(d.map(function (x) { return SEM[x].toLowerCase(); }));
+    }
+    if (t.repete === "mes" && d.length) return (d.length > 1 ? "dias " : "dia ") + juntar(d.map(String)) + " do mês";
+    return { dia: "todo dia", semana: "toda semana", mes: "todo mês", ano: "todo ano" }[t.repete] || "";
+  }
+  function desenharRepDias() {
+    var r = $("tf-repete").value, box = $("tf-rep-dias");
+    if (r !== "semana" && r !== "mes") { box.hidden = true; box.innerHTML = ""; return; }
+    box.hidden = false;
+    var ops = r === "semana" ? [1, 2, 3, 4, 5, 6, 0] : Array.from({ length: 31 }, function (_, i) { return i + 1; });
+    box.innerHTML = "<small>" + (r === "semana" ? "Em quais dias da semana? Marque quantos quiser." : "Em quais dias do mês? Marque quantos quiser (31 num mês curto vira o último dia).") +
+      " Sem nenhum marcado, repete no mesmo dia de sempre.</small>" +
+      '<div class="chips' + (r === "mes" ? " mes" : "") + '">' + ops.map(function (x) {
+        return '<button type="button" data-rd="' + x + '" aria-pressed="' + (repDias.indexOf(x) >= 0) + '">' + (r === "semana" ? SEM[x] : x) + "</button>";
+      }).join("") + (r === "semana" ? '<button type="button" data-rd="uteis">Seg a Sex</button>' : "") + "</div>";
+  }
+  $("tf-repete").addEventListener("change", function () { repDias = []; desenharRepDias(); });
+  $("tf-rep-dias").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rd]"); if (!b) return;
+    if (b.dataset.rd === "uteis") repDias = [1, 2, 3, 4, 5];
+    else { var x = +b.dataset.rd, i = repDias.indexOf(x); if (i >= 0) repDias.splice(i, 1); else repDias.push(x); }
+    repDias.sort(function (a, b) { return a - b; });
+    desenharRepDias();
+  });
+  /* Primeiro dia (de hoje em diante) que bate com os dias escolhidos */
+  function primeiroDia(r, dias) {
+    var d = new Date(hojeISO() + "T12:00:00Z");
+    for (var i = 0; i < 400; i++) {
+      var ult = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+      if (r === "semana" ? dias.indexOf(d.getUTCDay()) >= 0 : dias.some(function (x) { return Math.min(x, ult) === d.getUTCDate(); })) return d.toISOString().slice(0, 10);
+      d.setUTCDate(d.getUTCDate() + 1);
+    }
+    return hojeISO();
+  }
   function abrirTf(t, pre) {
     atual = t || null; pre = pre || {};
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
@@ -921,6 +968,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     montarSubcat(x.lista, x.subcat || (!t && subSel !== "-" ? subSel : ""));
     fecharNovo();
     $("tf-repete").value = x.repete || "";
+    repDias = (x.repDias || []).slice(); desenharRepDias();
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
@@ -1031,7 +1079,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("tf-passos").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("tf-passo-add").click(); } });
   $("f-tf").addEventListener("submit", function (e) {
     e.preventDefault();
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, repete: $("tf-repete").value, resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, repete: $("tf-repete").value, repDias: /^(semana|mes)$/.test($("tf-repete").value) ? repDias.slice() : [], resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, sub: passos.filter(function (s) { return s.t.trim(); }), privada: $("tf-priv").checked };
     if ($("tf-na-ag").checked) {
@@ -1039,7 +1087,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       t.ag = { dia: $("tf-ag-dia").value, ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value };
       if (t.ag.fim && t.ag.ini && t.ag.fim <= t.ag.ini) { $("tf-msg").textContent = "O fim tem que ser depois do começo."; return; }
     }
-    if (t.repete && !t.prazo && !t.ag) t.prazo = hojeISO();
+    if (t.repete && !t.prazo && !t.ag) t.prazo = t.repDias.length ? primeiroDia(t.repete, t.repDias) : hojeISO();
     if (!t.t.trim()) { $("tf-msg").textContent = "Escreva a tarefa."; return; }
     if (atual) { t.id = atual.id; if (atual.origem) t.origem = atual.origem; } else if (preOrigem) t.origem = preOrigem;
     $("tf-salvar").disabled = true;
