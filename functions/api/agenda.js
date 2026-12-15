@@ -14,6 +14,8 @@
        "apagar" {id}                admin: todas; operador: só as que criou
        "novaLista" {lista}  "editarLista" {lista}  "apagarLista" {id}  (as tarefas vão para 📥 Geral)
                  lista.subs = subcategorias [{id, nome}]; tirar uma subcategoria deixa as tarefas dela sem subcategoria
+       "novaSub" {lista, nome}      ＋ nova subcategoria de dentro da tarefa (qualquer um que entra; criar nunca apaga nada).
+                                    Se já existe uma com o mesmo nome, devolve a que existe.
        "ocultarLista" {id, oculta}  esconde/mostra o grupo SÓ para quem pediu (cada pessoa tem os seus ocultos)
        "ordemListas" {ids}          muda a ordem dos grupos (só admin)
        "importar" {grupos:[{nome, icone, cor, subs:[nome], tarefas:[{...tarefa, subNome}]}]}
@@ -186,6 +188,20 @@ export async function onRequest(context) {
         dados.listas.push(nl);
         await salvar();
         return resposta({ novaLista: nl.id });
+    }
+    if (acao === "novaSub") {
+        var gs = dados.listas.filter(function (l) { return l.id === corpo.lista; })[0];
+        if (!gs) return json({ erro: "Esse grupo não existe mais. Atualize a página." }, 404);
+        var sn = limparLista({ nome: "x", subs: [{ nome: corpo.nome }] }).subs[0];
+        if (!sn) return json({ erro: "Escreva o nome da subcategoria." }, 400);
+        if (!Array.isArray(gs.subs)) gs.subs = [];
+        var ch = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); };
+        var ja = gs.subs.filter(function (x) { return ch(x.nome) === ch(sn.nome); })[0];
+        if (ja) return resposta({ novaSub: ja.id });
+        if (gs.subs.length >= 30) return json({ erro: "Esse grupo já tem 30 subcategorias (o máximo)." }, 400);
+        gs.subs.push(sn);
+        await salvar();
+        return resposta({ novaSub: sn.id });
     }
     if (acao === "editarLista" || acao === "apagarLista") {
         var id = acao === "editarLista" ? corpo.lista && corpo.lista.id : corpo.id;

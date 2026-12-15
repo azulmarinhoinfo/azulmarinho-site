@@ -300,6 +300,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .subs-f{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .subs-f button{font:inherit;font-size:13.5px;font-weight:600;border:1px dashed var(--cor,var(--line));background:var(--card);color:var(--ink);padding:4px 11px;border-radius:999px;cursor:pointer}
 .subs-f button[aria-pressed="true"]{border-style:solid;background:var(--cor,var(--brand));color:#fff}
+.subs-f button.add{border-style:dashed;color:var(--muted)}
+.novo-in{display:flex;gap:6px;align-items:center;margin:-4px 0 12px;padding:10px;border:1px dashed var(--ciano);border-radius:12px;background:var(--brand-soft);flex-wrap:wrap}
+.novo-in b{width:100%;font-size:14px}
+.novo-in input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.novo-in button{font:inherit;font-weight:700;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.novo-in button.ok{background:var(--brand);border-color:var(--brand);color:#fff}
 .gr-linha{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-left:5px solid var(--cor);border-radius:12px;margin-bottom:6px;background:var(--bg)}
 .gr-linha.esc{opacity:.55}
 @media (max-width:560px){.gr-linha{flex-wrap:wrap}.gr-linha .nm{flex-basis:100%}.gr-linha button{flex:1}}
@@ -398,6 +404,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <div class="duas">
       <label class="campo">Grupo<select id="tf-lista"></select></label>
       <label class="campo" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
+    </div>
+    <div class="novo-in" id="tf-novo" hidden>
+      <b id="tf-novo-tit"></b>
+      <input id="tf-novo-nome" maxlength="40" autocomplete="off">
+      <button type="button" class="ok" id="tf-novo-ok">✓ Criar</button>
+      <button type="button" id="tf-novo-x" aria-label="Cancelar">✖</button>
     </div>
     <div class="duas">
       <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option></select></label>
@@ -746,12 +758,14 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     /* Subcategorias do grupo aberto */
     var gAb = D.listas.filter(function (l) { return l.id === grupo; })[0];
     if (!gAb || !(gAb.subs || []).some(function (x) { return x.id === subSel; })) { if (subSel !== "-") subSel = ""; }
-    if (gAb && (gAb.subs || []).length) {
+    if (gAb) {
       var nSub = function (id) { return base.filter(function (t) { return t.lista === gAb.id && !t.feito && (id === "-" ? !t.subcat || !(gAb.subs || []).some(function (x) { return x.id === t.subcat; }) : t.subcat === id); }).length; };
       $("subs-f").innerHTML = [["", "Todas"]].concat(gAb.subs.map(function (x) { return [x.id, x.nome]; })).concat([["-", "Sem subcategoria"]]).map(function (o) {
         var n = o[0] ? nSub(o[0]) : 0;
         return '<button type="button" data-sub="' + esc(o[0]) + '" style="--cor:' + esc(gAb.cor) + '" aria-pressed="' + (subSel === o[0]) + '">' + esc(o[1]) + (n ? " (" + n + ")" : "") + "</button>";
       }).join("");
+      if (!(gAb.subs || []).length) $("subs-f").innerHTML = "";
+      $("subs-f").innerHTML += '<button type="button" class="add" id="b-nova-sub">＋ Subcategoria</button>';
       $("subs-f").hidden = false;
     } else { $("subs-f").hidden = true; subSel = ""; }
     var p = pessoaTf;
@@ -833,7 +847,14 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     grupo = b.dataset.g; tag = ""; guardarPref(); desenharTarefas();
   });
   $("tf-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaTf = b.dataset.p; desenharTarefas(); } });
-  $("subs-f").addEventListener("click", function (e) { var b = e.target.closest("[data-sub]"); if (b) { subSel = b.dataset.sub; desenharTarefas(); } });
+  $("subs-f").addEventListener("click", function (e) {
+    if (e.target.closest("#b-nova-sub")) {
+      var g = lista(grupo), nome = prompt("Nova subcategoria em " + g.icone + " " + g.nome + ":", "");
+      if (nome && nome.trim()) mandar({ acao: "novaSub", lista: g.id, nome: nome }, "✓ Subcategoria criada").then(function (d) { if (d && d.novaSub) { subSel = d.novaSub; desenharTarefas(); } });
+      return;
+    }
+    var b = e.target.closest("[data-sub]"); if (b) { subSel = b.dataset.sub; desenharTarefas(); }
+  });
   $("tags").addEventListener("click", function (e) { var b = e.target.closest("[data-tag]"); if (b) { tag = tag === b.dataset.tag ? "" : b.dataset.tag; desenharTarefas(); } });
   $("ordem").addEventListener("change", function () { ordem = this.value; guardarPref(); desenharTarefas(); });
   $("ver-feitas").addEventListener("change", function () { verFeitas = this.checked; desenharTarefas(); });
@@ -885,8 +906,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
     $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || "";
-    $("tf-lista").innerHTML = D.listas.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === x.lista ? " selected" : "") + ">" + esc(l.icone + " " + l.nome) + "</option>"; }).join("");
+    montarGrupos(x.lista);
     montarSubcat(x.lista, x.subcat || (!t && subSel !== "-" ? subSel : ""));
+    fecharNovo();
     $("tf-repete").value = x.repete || "";
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
@@ -916,12 +938,56 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("dlg-tf").showModal();
     if (!t) setTimeout(function () { $("tf-t").focus(); }, 30);
   }
+  var NOVO = "__novo", grupoAntes = "", subAntes = "", novoTipo = "";
+  function montarGrupos(sel) {
+    $("tf-lista").innerHTML = D.listas.map(function (l) { return '<option value="' + esc(l.id) + '"' + (l.id === sel ? " selected" : "") + ">" + esc(l.icone + " " + l.nome) + "</option>"; }).join("") +
+      '<option value="' + NOVO + '">＋ Novo grupo…</option>';
+    grupoAntes = $("tf-lista").value;
+  }
   function montarSubcat(lid, sel) {
     var l = lista(lid), subs = l.subs || [];
-    $("tf-subcat").innerHTML = '<option value="">— nenhuma —</option>' + subs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === sel ? " selected" : "") + ">" + esc(x.nome) + "</option>"; }).join("");
-    $("tf-subcat-l").style.visibility = subs.length ? "" : "hidden";
+    $("tf-subcat").innerHTML = '<option value="">— nenhuma —</option>' + subs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === sel ? " selected" : "") + ">" + esc(x.nome) + "</option>"; }).join("") +
+      '<option value="' + NOVO + '">＋ Nova subcategoria…</option>';
+    subAntes = $("tf-subcat").value;
   }
-  $("tf-lista").addEventListener("change", function () { montarSubcat(this.value, ""); });
+  /* ＋ Novo grupo / ＋ Nova subcategoria de dentro da tarefa (sem sair dela) */
+  function abrirNovo(tipo) {
+    novoTipo = tipo;
+    $("tf-novo-tit").textContent = tipo === "grupo" ? "＋ Novo grupo" : "＋ Nova subcategoria em " + lista($("tf-lista").value).icone + " " + lista($("tf-lista").value).nome;
+    $("tf-novo-nome").placeholder = tipo === "grupo" ? "Nome do grupo. Ex.: Carro" : "Nome da subcategoria. Ex.: Elétrica";
+    $("tf-novo-nome").value = ""; $("tf-novo").hidden = false; $("tf-msg").textContent = "";
+    setTimeout(function () { $("tf-novo-nome").focus(); }, 30);
+  }
+  function fecharNovo() { novoTipo = ""; $("tf-novo").hidden = true; }
+  $("tf-lista").addEventListener("change", function () {
+    if (this.value === NOVO) { this.value = grupoAntes; abrirNovo("grupo"); return; }
+    grupoAntes = this.value; montarSubcat(this.value, ""); if (novoTipo === "sub") fecharNovo();
+  });
+  $("tf-subcat").addEventListener("change", function () {
+    if (this.value === NOVO) { this.value = subAntes; abrirNovo("sub"); return; }
+    subAntes = this.value;
+  });
+  $("tf-novo-x").addEventListener("click", fecharNovo);
+  $("tf-novo-nome").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("tf-novo-ok").click(); } else if (e.key === "Escape") { e.preventDefault(); fecharNovo(); } });
+  $("tf-novo-ok").addEventListener("click", function () {
+    var nome = $("tf-novo-nome").value.trim(), b = this;
+    if (!nome) { $("tf-novo-nome").focus(); return; }
+    var semA = semAc;
+    var gid = $("tf-lista").value, sid = $("tf-subcat").value;
+    if (novoTipo === "grupo") {
+      var ja = D.listas.filter(function (l) { return semA(l.nome) === semA(nome); })[0];
+      if (ja) { montarGrupos(ja.id); montarSubcat(ja.id, ""); fecharNovo(); toast("Já existe: " + ja.icone + " " + ja.nome + " (escolhido)"); return; }
+    }
+    b.disabled = true;
+    var corpo = novoTipo === "grupo" ? { acao: "novaLista", lista: { nome: nome, icone: "📋", cor: CORES[D.listas.length % CORES.length], subs: [] } } : { acao: "novaSub", lista: gid, nome: nome };
+    var tipo = novoTipo;
+    mandar(corpo, tipo === "grupo" ? "✓ Grupo criado" : "✓ Subcategoria criada").then(function (d) {
+      if (tipo === "grupo" && d && d.novaLista) { montarGrupos(d.novaLista); montarSubcat(d.novaLista, ""); }
+      else if (d && d.novaSub) montarSubcat(gid, d.novaSub);
+      else { montarGrupos(gid); montarSubcat(gid, sid); }
+      fecharNovo();
+    }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { b.disabled = false; });
+  });
   function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); }
   function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); }
   $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; marcarResp(); ocupTf(); } });
