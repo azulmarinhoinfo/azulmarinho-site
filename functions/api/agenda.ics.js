@@ -45,7 +45,7 @@ export async function onRequestGet(context) {
     var ehAdmin = quem === "admin" || quem === "geral";
     var hoje = hojeBrasilia(), de = diaMais(hoje, -30), ate = diaMais(hoje, 180);
     var dados = await lerDados(env);
-    var itens = itensDasTarefas(dados.tarefas, de, ate).concat(await itensExternos(env, de, ate, ehAdmin));
+    var itens = itensDasTarefas(dados.tarefas, de, ate, dados.listas).concat(await itensExternos(env, de, ate, ehAdmin));
     if (quem !== "geral") itens = itens.filter(function (x) { return x.quem === quem || x.quem === "ambos"; });
 
     var nomeCal = quem === "geral" ? "Agenda geral Azul Marinho" : "Agenda " + (nomes[quem] || quem) + " (Azul Marinho)";

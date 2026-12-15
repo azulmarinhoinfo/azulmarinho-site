@@ -484,7 +484,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <p class="dica">Divisões dentro do grupo. Ex.: em 🏠 Casa → Elétrica, Jardim, Limpeza. Tirar uma subcategoria não apaga as tarefas: elas ficam no grupo, sem subcategoria.</p>
     <div id="gr-subs"></div>
     <button class="btn peq" type="button" id="gr-sub-add">➕ Subcategoria</button>
-    <label class="toggle" style="margin-top:14px"><input type="checkbox" id="gr-oculto"> 🙈 Ocultar este grupo (só para mim; volta em ⚙️ Grupos)</label>
+    <label class="toggle" style="margin-top:14px"><input type="checkbox" id="gr-oculto"> 🙈 Ocultar este grupo da MINHA lista</label>
+    <p class="dica" style="margin-top:-6px">Só tira o grupo da sua tela (as tarefas continuam na agenda). Os outros continuam vendo. Volta em ⚙️ Grupos.</p>
+    <div id="gr-partic-l">
+      <label class="toggle"><input type="checkbox" id="gr-partic"> 🔒 Grupo particular (só eu, Farley, vejo)</label>
+      <p class="dica" style="margin-top:-6px">A Nayane (e qualquer outro usuário) não vê o grupo nem as tarefas dele. Se uma tarefa dele estiver na agenda, para ela aparece só "🔒 Ocupado (Farley)", para não marcar nada no mesmo horário.</p>
+    </div>
     <p class="msg" id="gr-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="gr-apagar">🗑️ Apagar grupo</button>
@@ -498,7 +503,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 <dialog id="dlg-grs">
   <div class="in">
     <h3>⚙️ Grupos</h3>
-    <p class="dica">✏️ editar (nome, ícone, cor e subcategorias) · 🙈 ocultar / 👁️ mostrar de novo (só para você) · 🗑️ excluir (as tarefas vão para 📥 Geral)<span id="grs-ordem-dica"> · ⬆️⬇️ mudar a ordem</span>.</p>
+    <p class="dica">✏️ editar (nome, ícone, cor e subcategorias) · 🙈 ocultar / 👁️ mostrar de novo (só some da SUA tela; os outros continuam vendo) · 🔒 = grupo particular do Farley (ninguém mais vê; liga em ✏️) · 🗑️ excluir (as tarefas vão para 📥 Geral)<span id="grs-ordem-dica"> · ⬆️⬇️ mudar a ordem</span>.</p>
     <div id="grs-lista"></div>
     <div class="acoes">
       <button class="btn esq" type="button" id="grs-novo">➕ Novo grupo</button>
@@ -753,7 +758,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       return '<button type="button" data-g="' + v[0] + '" aria-pressed="' + (grupo === v[0]) + '">' + v[1] + " " + v[2] + (n ? " <i>" + n + "</i>" : "") + "</button>";
     }).join("") + '<span class="sep"></span><button type="button" id="b-grs">⚙️ Grupos' + ((D.ocultas || []).length ? " <i>🙈 " + D.ocultas.length + "</i>" : "") + "</button>" + D.listas.filter(function (l) { return !escondido(l.id) || l.id === grupo; }).map(function (l) {
       var n = conta(l.id);
-      return '<button type="button" data-g="' + esc(l.id) + '" style="--cor:' + esc(l.cor) + '" aria-pressed="' + (grupo === l.id) + '">' + esc(l.icone) + " " + esc(l.nome) + (n ? " <i>" + n + "</i>" : "") + "</button>";
+      return '<button type="button" data-g="' + esc(l.id) + '" style="--cor:' + esc(l.cor) + '" aria-pressed="' + (grupo === l.id) + '">' + esc(l.icone) + " " + esc(l.nome) + (l.particular ? " 🔒" : "") + (n ? " <i>" + n + "</i>" : "") + "</button>";
     }).join("") + '<button type="button" id="b-novo-gr">＋ Grupo</button>' + (D.listas.some(function (l) { return l.id === grupo; }) ? '<button type="button" id="b-ed-gr">✏️ Editar grupo</button>' : "") ;
     /* Subcategorias do grupo aberto */
     var gAb = D.listas.filter(function (l) { return l.id === grupo; })[0];
@@ -827,7 +832,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (D.pessoas.length > 1 || t.resp === "ambos") meta.push(seloPessoa(t.resp || "admin"));
     if (t.prio) meta.push("<span>" + PRIO[t.prio].e + " " + PRIO[t.prio].n + "</span>");
     (t.tags || []).forEach(function (x) { meta.push("<span>#" + esc(x) + "</span>"); });
-    if (t.privada) meta.push("<span>🔒 particular</span>");
+    if (t.privada || lista(t.lista).particular) meta.push("<span>🔒 particular</span>");
     if (t.origem && t.origem.tipo === "manutencao") meta.push('<a href="/manutencao/">🔧 da Manutenção</a>');
     var agTxt = t.ag ? "📅 " + quando(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "📅 Agenda";
     return '<div class="tf' + (t.feito ? " feito" : "") + '" style="--cor:' + esc(l.cor) + ";--pcor:" + (PRIO[t.prio || 0].c || "#64748B") + '">' +
@@ -1117,6 +1122,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     marcarCor();
     grSubs = l ? (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) : []; desenharSubsEd();
     $("gr-oculto").checked = !!(l && escondido(l.id));
+    $("gr-partic-l").hidden = !ehAdmin() || (l && l.id === "geral"); $("gr-partic").checked = !!(l && l.particular);
     var meuG = !l || ehAdmin() || l.criadoPor === D.eu;
     ["gr-nome", "gr-icone", "gr-sub-add"].forEach(function (id) { $(id).disabled = !meuG; });
     $("gr-subs").querySelectorAll("input,button").forEach(function (x) { x.disabled = !meuG; });
@@ -1130,7 +1136,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("gr-cores").addEventListener("click", function (e) { var b = e.target.closest("[data-cor]"); if (b) { grCor = b.dataset.cor; marcarCor(); } });
   $("f-gr").addEventListener("submit", function (e) {
     e.preventDefault();
-    var l = { nome: $("gr-nome").value, icone: $("gr-icone").value, cor: grCor, subs: grSubs.filter(function (x) { return x.nome.trim(); }) };
+    var l = { nome: $("gr-nome").value, icone: $("gr-icone").value, cor: grCor, subs: grSubs.filter(function (x) { return x.nome.trim(); }), particular: ehAdmin() && $("gr-partic").checked };
     if (grAtual) l.id = grAtual.id;
     var querOculto = $("gr-oculto").checked;
     if (grAtual && !(ehAdmin() || grAtual.criadoPor === D.eu)) {
@@ -1157,7 +1163,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("grs-lista").innerHTML = D.listas.map(function (l, i) {
       var esc2 = escondido(l.id), meu = ehAdmin() || l.criadoPor === D.eu;
       var qt = D.tarefas.filter(function (t) { return t.lista === l.id && !t.feito && !t.oculta; }).length;
-      return '<div class="gr-linha' + (esc2 ? " esc" : "") + '" style="--cor:' + esc(l.cor) + '"><span class="nm">' + esc(l.icone + " " + l.nome) + (esc2 ? " 🙈" : "") +
+      return '<div class="gr-linha' + (esc2 ? " esc" : "") + '" style="--cor:' + esc(l.cor) + '"><span class="nm">' + esc(l.icone + " " + l.nome) + (l.particular ? " 🔒" : "") + (esc2 ? " 🙈" : "") +
         "<small>" + qt + (qt === 1 ? " tarefa aberta" : " tarefas abertas") + ((l.subs || []).length ? " · 📂 " + l.subs.map(function (x) { return esc(x.nome); }).join(", ") : "") + "</small></span>" +
         (ehAdmin() ? '<button type="button" data-gup="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Subir">⬆️</button><button type="button" data-gdn="' + i + '"' + (i < n - 1 ? "" : " disabled") + ' aria-label="Descer">⬇️</button>' : "") +
         '<button type="button" data-goc="' + esc(l.id) + '" title="' + (esc2 ? "Mostrar de novo" : "Ocultar (só para você)") + '">' + (esc2 ? "👁️" : "🙈") + "</button>" +

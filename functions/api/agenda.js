@@ -17,6 +17,7 @@
        "novaSub" {lista, nome}      ＋ nova subcategoria de dentro da tarefa (qualquer um que entra; criar nunca apaga nada).
                                     Se já existe uma com o mesmo nome, devolve a que existe.
        "ocultarLista" {id, oculta}  esconde/mostra o grupo SÓ para quem pediu (cada pessoa tem os seus ocultos)
+       lista.particular (só admin)  🔒 grupo particular: os outros não veem o grupo e as tarefas dele viram "🔒 Ocupado"
        "ordemListas" {ids}          muda a ordem dos grupos (só admin)
        "importar" {grupos:[{nome, icone, cor, subs:[nome], tarefas:[{...tarefa, subNome}]}]}
                                     traz tarefas de fora (ex.: Microsoft To Do) — só admin. Grupo e subcategoria
@@ -28,7 +29,7 @@
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import {
     CH_DADOS, CH_CONFIG, ID_OK, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, proximaVez, hojeBrasilia, itensExternos, esconderPrivada
+    limparLista, limparTarefa, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular
 } from "../../lib/agenda.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -54,9 +55,11 @@ export async function onRequest(context) {
     var usuarios = await lerUsuarios(env);
     var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
 
-    function visivel(t) { return ehAdmin || !t.privada ? t : esconderPrivada(t); }
-    function podeEditar(t) { return ehAdmin || (!t.privada && (t.criadoPor === eu || t.resp === eu || t.resp === "ambos")); }
-    function podeApagar(t) { return ehAdmin || t.criadoPor === eu; }
+    function partic(t) { return ehParticular(t, dados.listas); }
+    function visivel(t) { return ehAdmin || !partic(t) ? t : esconderPrivada(t); }
+    function podeEditar(t) { return ehAdmin || (!partic(t) && (t.criadoPor === eu || t.resp === eu || t.resp === "ambos")); }
+    function podeApagar(t) { return ehAdmin || (!partic(t) && t.criadoPor === eu); }
+    function listasDe() { return ehAdmin ? dados.listas : dados.listas.filter(function (l) { return !l.particular; }); }
 
     async function resposta(extra) {
         var hoje = hojeBrasilia();
@@ -72,7 +75,7 @@ export async function onRequest(context) {
         else ics[eu] = config.ics[eu];
         if (ehAdmin) ics.geral = config.ics.geral;
         return json(Object.assign({
-            ok: true, listas: dados.listas, ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
+            ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
         }, extra || {}));
@@ -85,7 +88,7 @@ export async function onRequest(context) {
             var ext = (await itensExternos(env, hj, hj, ehAdmin)).filter(function (x) { return !x.feito && (x.quem === eu || x.quem === "ambos"); });
             var hojeT = minhas.filter(function (t) { return (t.ag && t.ag.dia === hj) || (!t.ag && t.prazo === hj); });
             var atras = minhas.filter(function (t) { var d = t.ag ? t.ag.dia : t.prazo; return d && d < hj; });
-            var prox = hojeT.map(function (t) { return { t: t.t, ini: (t.ag && t.ag.ini) || t.prazoHora || "" }; })
+            var prox = hojeT.map(function (t) { return { t: visivel(t).t, ini: (t.ag && t.ag.ini) || t.prazoHora || "" }; })
                 .concat(ext.map(function (x) { return { t: x.t, ini: x.ini }; }))
                 .sort(function (a, b) { return (a.ini || "99") < (b.ini || "99") ? -1 : 1; }).slice(0, 4);
             return json({ ok: true, nome: autor, hoje: hojeT.length + ext.length, atrasadas: atras.length, abertas: minhas.length, proximos: prox });
@@ -98,7 +101,7 @@ export async function onRequest(context) {
     try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var acao = String(corpo.acao || ""), agora = Date.now();
     function achar(id) { id = String(id || ""); return ID_OK.test(id) ? dados.tarefas.findIndex(function (t) { return t.id === id; }) : -1; }
-    function listaExiste(id) { return dados.listas.some(function (l) { return l.id === id; }); }
+    function listaExiste(id) { return listasDe().some(function (l) { return l.id === id; }); }
     function pessoaExiste(id) { return id === "ambos" || pessoas.some(function (p) { return p.id === id; }); }
     async function salvar() { await gravar(env, CH_DADOS, dados); }
     function conferirSub(t) {
@@ -182,6 +185,7 @@ export async function onRequest(context) {
     /* ---------------- Listas (grupos) ---------------- */
     if (acao === "novaLista") {
         var nl = limparLista(corpo.lista);
+        if (!ehAdmin) nl.particular = false;
         if (!nl.nome) return json({ erro: "Escreva o nome do grupo." }, 400);
         if (dados.listas.length >= 40) return json({ erro: "Limite de grupos atingido." }, 400);
         nl.id = novoId(); nl.criadoPor = eu;
@@ -190,7 +194,7 @@ export async function onRequest(context) {
         return resposta({ novaLista: nl.id });
     }
     if (acao === "novaSub") {
-        var gs = dados.listas.filter(function (l) { return l.id === corpo.lista; })[0];
+        var gs = listasDe().filter(function (l) { return l.id === corpo.lista; })[0];
         if (!gs) return json({ erro: "Esse grupo não existe mais. Atualize a página." }, 404);
         var sn = limparLista({ nome: "x", subs: [{ nome: corpo.nome }] }).subs[0];
         if (!sn) return json({ erro: "Escreva o nome da subcategoria." }, 400);
@@ -207,10 +211,13 @@ export async function onRequest(context) {
         var id = acao === "editarLista" ? corpo.lista && corpo.lista.id : corpo.id;
         var li = dados.listas.findIndex(function (l) { return l.id === id; });
         if (li < 0) return json({ erro: "Esse grupo não existe mais." }, 404);
+        if (!ehAdmin && dados.listas[li].particular) return json({ erro: "Esse grupo não existe mais." }, 404);
         if (!ehAdmin && dados.listas[li].criadoPor !== eu) return json({ erro: "🔒 Esse grupo foi criado pelo Farley.", codigo: "operador" }, 403);
         if (acao === "editarLista") {
             var el = limparLista(corpo.lista);
             if (!el.nome) return json({ erro: "Escreva o nome do grupo." }, 400);
+            if (!ehAdmin) el.particular = false;
+            if (id === "geral") el.particular = false;
             Object.assign(dados.listas[li], el);
             dados.tarefas.forEach(function (t) { if (t.lista === id) conferirSub(t); });
         } else {
