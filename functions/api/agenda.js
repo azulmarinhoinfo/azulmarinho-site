@@ -25,6 +25,11 @@
                                     traz tarefas de fora (ex.: Microsoft To Do) — só admin. Grupo e subcategoria
                                     com o mesmo nome são reaproveitados; tarefa aberta com o mesmo nome no mesmo grupo não repete.
        "icsNovo" {quem}             troca o código do link de calendário (desliga o antigo)
+     💰 Pagamentos (só admin; regras em lib/caixa.js):
+       "receber" {id, i, v, dia, desfazer}  recebeu o pagamento da tarefa (i = -1) ou do passo i → entra no Caixa
+                                    (assinatura: marca pago em /assinaturas/; dívida de outra tarefa: marca lá também)
+       "lancar" {lanc}  "apagarLanc" {id}   lançamento à mão no caixa / apagar
+       GET ?caixa=AAAA-MM            o caixa do mês (lançamentos, por área, assinaturas recebidas) e os 12 meses do ano
        "ext" {item, op, ...}        mexe, sem sair da agenda, no que vem de outras páginas:
                                     item "evt-<evento>-<tarefa>" (tarefa de evento), "pis-<dia>" (Piscina, só admin),
                                     "at-<id>" (atendimento, só admin)
@@ -37,8 +42,10 @@ import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.j
 import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular
+    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG
 } from "../../lib/agenda.js";
+import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes } from "../../lib/caixa.js";
+import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
@@ -105,6 +112,47 @@ export async function onRequest(context) {
         dados.feitos = Object.assign({}, dados.feitos, { assinAnuais: Date.now() });
         await salvar();
     }
+    /* 💰 Todo mês, a partir do dia 10 (Farley, 16/dez/2026): a tarefa "Pagamentos pendentes" com um passo por pessoa devendo
+       (assinaturas, pagamentos de tarefas e parcelas da loja Sports). Criada uma vez por mês (dados.feitos.ppAAAAMM). */
+    var hjP = hojeBrasilia(), chPP = "pp" + hjP.slice(0, 4) + hjP.slice(5, 7);
+    if (ehAdmin && +hjP.slice(8) >= 10 && !(dados.feitos || {})[chPP]) {
+        var marca = {}; marca[chPP] = Date.now();
+        if (!dados.tarefas.some(function (t) { return t.origem && t.origem.tipo === "pagamentos" && t.origem.id === chPP; })) {
+            var fimMes = new Date(Date.UTC(+hjP.slice(0, 4), +hjP.slice(5, 7), 0)).toISOString().slice(0, 10);
+            var asP = null; try { asP = await lerAssin(env); } catch (e) {}
+            var psP = await passosPendentes(env, dados, asP || {}, fimMes);
+            if (psP.length) {
+                var MESES_N = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+                var tot = psP.reduce(function (a, x) { return a + (x.v || 0); }, 0);
+                var tp = limparTarefa({ t: "💰 Pagamentos pendentes de " + MESES_N[+hjP.slice(5, 7) - 1], lista: "geral", prio: 3, flag: true, resp: "admin", prazo: hjP,
+                    nota: "Criada sozinha todo mês no dia 10. Total: R$ " + tot.toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, ".") + ".\nMarque o passo quando a pessoa pagar: o valor entra no 💰 Caixa (as assinaturas ficam pagas em /assinaturas/). O 📲 abre a cobrança no WhatsApp.",
+                    sub: psP, origem: { tipo: "pagamentos", id: chPP } });
+                tp.id = novoId(); tp.criadoPor = "admin"; tp.autor = autor; tp.criadoEm = Date.now(); tp.feito = false;
+                dados.tarefas.push(tp);
+            }
+        }
+        dados.feitos = Object.assign({}, dados.feitos, marca);
+        await salvar();
+    }
+    /* 💰 Caixa de um mês: lançamentos, total por área e as assinaturas recebidas no mês */
+    async function resumoCaixa(mes) {
+        if (!/^\d{4}-\d{2}$/.test(mes)) mes = hojeBrasilia().slice(0, 7);
+        var cx = await lerCaixa(env), ano = mes.slice(0, 4), mi = +mes.slice(5) - 1;
+        var asx = null; try { asx = await lerAssin(env); } catch (e) {}
+        var assinMeses = recebidoAssinMeses(asx || {}, ano);
+        var meses = [];
+        for (var i = 0; i < 12; i++) {
+            var mm = ano + "-" + String(i + 1).padStart(2, "0"), m = { mes: mm, porArea: {}, total: 0 };
+            AREAS.forEach(function (a) { m.porArea[a] = 0; });
+            cx.lanc.forEach(function (l) { if (l.dia.slice(0, 7) === mm) { m.porArea[l.area] = (m.porArea[l.area] || 0) + l.v; } });
+            m.porArea.assinaturas += assinMeses[i];
+            AREAS.forEach(function (a) { m.porArea[a] = Math.round(m.porArea[a] * 100) / 100; m.total += m.porArea[a]; });
+            m.total = Math.round(m.total * 100) / 100;
+            meses.push(m);
+        }
+        var lanc = cx.lanc.filter(function (l) { return l.dia.slice(0, 7) === mes; }).sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : b.em - a.em; });
+        return { ok: true, mes: mes, lanc: lanc, assinMes: assinMeses[mi], meses: meses, areas: AREAS };
+    }
     async function resposta(extra) {
         var hoje = hojeBrasilia();
         var de = DIA_OK.test(url.searchParams.get("de") || "") ? url.searchParams.get("de") : somaDias(hoje, -7);
@@ -118,7 +166,9 @@ export async function onRequest(context) {
         if (ehAdmin) pessoas.forEach(function (p) { if (config.ics[p.id]) ics[p.id] = config.ics[p.id]; });
         else ics[eu] = config.ics[eu];
         if (ehAdmin) ics.geral = config.ics.geral;
-        return json(Object.assign({
+        var pix = null;
+        if (ehAdmin) { try { var asx = await lerAssin(env); if (asx && asx.pix && asx.pix.chave) pix = asx.pix; } catch (e) {} }
+        return json(Object.assign({ pix: pix,
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
@@ -136,6 +186,10 @@ export async function onRequest(context) {
                 .concat(ext.map(function (x) { return { t: x.t, ini: x.ini }; }))
                 .sort(function (a, b) { return (a.ini || "99") < (b.ini || "99") ? -1 : 1; }).slice(0, 4);
             return json({ ok: true, nome: autor, hoje: hojeT.length + ext.length, atrasadas: atras.length, abertas: minhas.length, proximos: prox });
+        }
+        if (url.searchParams.get("caixa")) {
+            if (!ehAdmin) return json(SO_ADMIN, 403);
+            return json(await resumoCaixa(String(url.searchParams.get("caixa"))));
         }
         return resposta();
     }
@@ -159,6 +213,101 @@ export async function onRequest(context) {
             });
             if (!t.outras.length) delete t.outras;
         }
+    }
+
+    /* 💰 O que já foi recebido não se perde ao editar: volta do que estava gravado (pelo texto do passo) */
+    function manterPagos(antes, e) {
+        if (antes.pag && antes.pag.pg) {
+            e.pag = Object.assign({}, e.pag || antes.pag);
+            CAMPOS_PG.forEach(function (k) { if (antes.pag[k] !== undefined) e.pag[k] = antes.pag[k]; });
+        }
+        var usados = {};
+        (e.sub || []).forEach(function (s, i) {
+            var a = antes.sub && antes.sub[i] && antes.sub[i].t === s.t && antes.sub[i].pg ? i : -1;
+            if (a < 0) (antes.sub || []).some(function (x, j) { if (x.pg && x.t === s.t && !usados[j]) { a = j; return true; } });
+            if (a < 0 || usados[a]) return;
+            usados[a] = 1;
+            CAMPOS_PG.forEach(function (k) { if (antes.sub[a][k] !== undefined) s[k] = antes.sub[a][k]; });
+            s.f = true;
+        });
+    }
+    function itemPg(t, i) { return i < 0 ? t.pag : (t.sub || [])[i]; }
+    /* Tira o "recebido" de tudo que aponta para esse lançamento (a tarefa e o passo do "Pagamentos pendentes") */
+    function limparLanc(id) {
+        dados.tarefas.forEach(function (t) {
+            [t.pag].concat(t.sub || []).forEach(function (x, k) {
+                if (!x || x.lanc !== id) return;
+                delete x.pg; delete x.lanc; if (k > 0) x.f = false;
+            });
+        });
+    }
+
+    /* ---------------- 💰 Pagamentos e caixa (só o admin) ---------------- */
+    if (acao === "receber" || acao === "lancar" || acao === "apagarLanc") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var cx = await lerCaixa(env);
+        if (acao === "lancar") {
+            var nl0 = novoLanc(corpo.lanc || {}, autor);
+            if (!nl0.v) return json({ erro: "Escreva o valor recebido." }, 400);
+            if (!nl0.desc && !nl0.cli) return json({ erro: "Escreva de quem ou do que é." }, 400);
+            cx.lanc.push(nl0); await gravarCaixa(env, cx);
+            return json(Object.assign(await resumoCaixa(nl0.dia.slice(0, 7)), { lancou: nl0.id }));
+        }
+        if (acao === "apagarLanc") {
+            var ap = cx.lanc.filter(function (l) { return l.id === corpo.id; })[0];
+            if (!ap) return json({ erro: "Esse lançamento não existe mais." }, 404);
+            cx.lanc = cx.lanc.filter(function (l) { return l !== ap; }); await gravarCaixa(env, cx);
+            limparLanc(ap.id); await salvar();
+            return json(await resumoCaixa(String(corpo.mes || ap.dia.slice(0, 7))));
+        }
+        /* receber {id, i (-1 = o pagamento da tarefa), v, dia, desfazer} */
+        var kr = achar(corpo.id);
+        if (kr < 0) return json(SUMIU, 404);
+        var tr = dados.tarefas[kr], ir = parseInt(corpo.i, 10); if (!(ir >= -1)) ir = -1;
+        var it = itemPg(tr, ir);
+        if (!it) return json({ erro: "Esse pagamento não existe mais. Atualize a página." }, 404);
+        var dia = DIA_OK.test(corpo.dia || "") ? corpo.dia : hojeBrasilia();
+        if (corpo.desfazer === true) {
+            if (!it.pg) return resposta();
+            if (it.desf) {
+                var asD = await lerAssin(env);
+                if (asD) { desfazerAssin(asD, it.desf); await gravarAssin(env, asD); await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1)); }
+            }
+            if (it.lanc) { var idL = it.lanc; cx.lanc = cx.lanc.filter(function (l) { return l.id !== idL; }); await gravarCaixa(env, cx); limparLanc(idL); }
+            delete it.pg; delete it.lanc; delete it.desf; if (ir >= 0) it.f = false;
+            await salvar();
+            return resposta({ recebido: false });
+        }
+        if (it.pg) return resposta({ recebido: true, ja: true });
+        var v = valorR(corpo.v) || it.v || 0, ref = it.ref || "", msg = "", lanc = null;
+        if (/^as:/.test(ref)) {
+            /* 📺 Assinaturas: marca como pago lá (o caixa soma de lá, sem lançar aqui) */
+            var asR = await lerAssin(env);
+            if (!asR) return json({ erro: "Não achei as assinaturas." }, 404);
+            var antesA = pagarAssin(asR, ref.slice(3));
+            if (antesA.length) {
+                await gravarAssin(env, asR);
+                await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1));
+                it.desf = antesA;
+            } else msg = "Já estava pago nas assinaturas.";
+        } else {
+            if (!v) return json({ erro: "Escreva o valor recebido." }, 400);
+            var mT = /^tf:([a-z0-9]{3,40}):(-?\d+)$/.exec(ref), fonte = mT ? dados.tarefas.filter(function (x) { return x.id === mT[1]; })[0] : null;
+            var fi = fonte ? itemPg(fonte, +mT[2]) : null;
+            if (fi && fi.pg) { msg = "Já estava recebido na tarefa \"" + fonte.t + "\"."; }
+            else {
+                var desc = fonte ? fonte.t + (+mT[2] >= 0 ? " · " + fonte.sub[+mT[2]].t : "") : ir >= 0 && !/^sp:/.test(ref) ? tr.t + " · " + it.t : ir >= 0 ? it.t : tr.t;
+                lanc = novoLanc({ dia: dia, v: v, area: it.area || (fi && fi.area) || (/^sp:/.test(ref) ? "camisas" : (tr.pag && tr.pag.area) || "outro"),
+                    desc: String(desc).replace(/^[^\wÀ-ÿ]+/, ""), cli: it.cli || (fi && fi.cli) || (tr.pag && tr.pag.cli) || "", origem: fonte ? "tf:" + fonte.id + ":" + mT[2] : /^sp:/.test(ref) ? ref : "tf:" + tr.id + ":" + ir }, autor);
+                cx.lanc.push(lanc); await gravarCaixa(env, cx);
+                it.lanc = lanc.id;
+                if (fi) { fi.pg = dia; fi.lanc = lanc.id; if (+mT[2] >= 0) fi.f = true; }
+            }
+        }
+        it.pg = dia; if (ir >= 0) it.f = true;
+        tr.editadoPor = autor; tr.editadoEm = agora;
+        await salvar();
+        return resposta({ recebido: true, msg: msg, lanc: lanc ? lanc.id : "" });
     }
 
     /* ---------------- Itens de outras páginas (eventos, Piscina, atendimentos) ---------------- */
@@ -290,6 +439,7 @@ export async function onRequest(context) {
             e.privada = false;
         }
         if (!e.origem && antes.origem) e.origem = antes.origem;
+        manterPagos(antes, e);
         ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         e.editadoPor = autor; e.editadoEm = agora;
         dados.tarefas[i] = e;
