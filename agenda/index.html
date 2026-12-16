@@ -924,6 +924,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     (t.tags || []).forEach(function (x) { meta.push("<span>#" + esc(x) + "</span>"); });
     if (t.privada || lista(t.lista).particular) meta.push("<span>🔒 particular</span>");
     if (t.origem && t.origem.tipo === "manutencao") meta.push('<a href="/manutencao/">🔧 da Manutenção</a>');
+    if (t.origem && t.origem.tipo === "assinatura") meta.push('<a href="/assinaturas/">📺 das Assinaturas</a>');
     var agTxt = t.ag ? "📅 " + quando(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "📅 Agenda";
     return '<div class="tf' + (t.feito ? " feito" : "") + (t.naoFez ? " naofez" : "") + '" style="--cor:' + esc(l.cor) + ";--pcor:" + (PRIO[t.prio || 0].c || "#64748B") + '">' +
       '<button type="button" class="ck" role="checkbox" aria-checked="' + !!t.feito + '" data-feito="' + esc(t.id) + '" aria-label="Concluir: ' + esc(t.t) + '"' + (pode ? "" : ' disabled title="Tarefa do Farley"') + ">" + (t.naoFez ? "✖" : t.feito ? "✓" : "") + "</button>" +

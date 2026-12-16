@@ -262,6 +262,17 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .renova td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
 .renova input[type=text]{font:inherit;font-size:15px;width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
 .renova input[type=checkbox]{width:20px;height:20px}
+.seq-cob{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 14px}
+.seq-cob h3{margin:0 0 4px;font-size:16px}
+.seq-cob .mini{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seq-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 16px 10px;padding:8px 10px;border-radius:10px;background:#e8f6fd}
+.seq-bar span{flex:1;font-size:14px}
+#po-img{display:block;width:min(100%,360px);height:auto;margin:6px auto 10px;border-radius:12px}
+.po-campos{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:0 16px 8px}
+.po-campos label{display:flex;flex-direction:column;font-size:13px;gap:2px;flex:1;min-width:90px}
+.po-campos label:first-child{flex-basis:100%}
+.po-campos input{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+#po-texto{display:block;width:calc(100% - 32px);margin:0 16px;min-height:170px;font:14px/1.45 Inter,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
 #cob-texto{width:100%;min-height:220px;font:14px/1.45 Inter,system-ui,sans-serif;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical}
 .dica{font-size:13.5px;color:var(--muted);margin:6px 0 12px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
@@ -474,10 +485,31 @@ dialog h3{margin:0 0 12px;font-size:20px}
     <h3 id="c-titulo">📲 Cobrança</h3>
     <textarea id="cob-texto"></textarea>
     <p class="dica" id="c-dica"></p>
+    <div class="seq-bar" id="c-seq" hidden><span id="c-seq-n"></span><button class="btn peq" type="button" id="c-pular">Pular</button><button class="btn peq" type="button" id="c-prox">Próximo ▶</button></div>
     <div class="acoes">
       <button class="btn" type="button" data-fechar>Fechar</button>
       <button class="btn" type="button" id="c-copiar">📋 Copiar</button>
       <a class="btn prim" id="c-whats" target="_blank" rel="noopener">📲 Abrir o WhatsApp</a>
+    </div>
+  </form>
+</dialog>
+
+<!-- 📣 Post de vagas -->
+<dialog id="d-post">
+  <form method="dialog">
+    <h3 id="po-titulo">📣 Post de vagas</h3>
+    <canvas id="po-img" width="1080" height="1080" aria-label="Imagem do post"></canvas>
+    <div class="po-campos">
+      <label>Frase<input id="po-frase" maxlength="140"></label>
+      <button class="btn peq" type="button" id="po-outra">🔄 Outra frase</button>
+      <label>Vagas<input id="po-vagas" inputmode="numeric" maxlength="2"></label>
+      <label>Preço<input id="po-preco" inputmode="decimal" maxlength="10"></label>
+    </div>
+    <textarea id="po-texto" aria-label="Texto do post"></textarea>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Fechar</button>
+      <button class="btn" type="button" id="po-copiar">📋 Copiar texto</button>
+      <button class="btn prim" type="button" id="po-compart">📤 Compartilhar imagem</button>
     </div>
   </form>
 </dialog>
@@ -677,7 +709,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return '<section class="serv" id="s-' + s.id + '"><div class="cab"><div class="ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div>" +
       "<h3>" + esc(s.nome) + ' <span class="tag t-' + s.cobranca + '">' + (s.cobranca === "mensal" ? "Mensal" : "Anual") + "</span>" + vagas + "</h3>" +
       '<div class="info">' + info + "</div>" + (s.obs ? '<div class="info">📝 ' + esc(s.obs) + "</div>" : "") + "</div>" +
-      '<div class="bts"><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button></div>' +
+      '<div class="bts"><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div>' +
       '<div class="prog"><div class="trilho"><div class="cheio" style="width:' + Math.min(100, pct) + '%"></div></div>' +
       '<div class="leg"><span>Recebido <b>' + reais(receb) + "</b> de " + reais(receber) + " (" + pct + "%)</span><span>Custo " + reais(c.custo) + ' · <b style="color:' + (sobra < 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + (sobra < 0 ? "faltam " + reais(-sobra) : "sobra " + reais(sobra)) + "</b></span></div></div>" +
       "</div>" + (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:0 16px 14px">Ninguém nesta assinatura ainda.</p>') + "</section>";
@@ -908,7 +940,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
         : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button> <button type="button" class="chip" data-desist="' + x.s.id + "|" + x.m.id + '">❌ Desistiu</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
       return '<div class="pend"><div class="q">' + q + '</div><div class="mini" style="margin:0">' + b + ' <button type="button" class="btn peq" data-cobrar="' + esc(x.m.nome) + '">📲 Cobrar</button></div></div>';
     }
-    var h = '<h2 class="grupo-t">💰 Não pagaram (' + naoPagou.length + ")</h2>" + (naoPagou.length ? naoPagou.map(function (x) { return linha(x, "pagar"); }).join("") : '<p class="vazio">Todo mundo pagou ✓</p>');
+    var h = painelSeqCob() + '<h2 class="grupo-t">💰 Não pagaram (' + naoPagou.length + ")</h2>" + (naoPagou.length ? naoPagou.map(function (x) { return linha(x, "pagar"); }).join("") : '<p class="vazio">Todo mundo pagou ✓</p>');
     h += '<h2 class="grupo-t">○ Ainda não confirmaram (' + naoConf.length + ")</h2>" + (naoConf.length ? naoConf.map(function (x) { return linha(x, "conf"); }).join("") : '<p class="vazio">Todo mundo confirmou ✓</p>');
     return h;
   }
@@ -983,6 +1015,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var d = await r.json(); if (r.ok) acessos = d;
     } catch (e) {}
     acessosCarregando = false; desenhar();
+    pendParaAgenda();
   }
   /* Quem saiu (estava quando a senha foi trocada e não está mais) */
   function nomeDaChave(k) {
@@ -1010,10 +1043,10 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (!acessos) return null;
     var ativos = dados.servicos.filter(function (s) { return s.ativo !== false; }), itens = [];
     var semSenha = ativos.filter(function (s) { return !porEmail(s) && !((acessos.segredos[s.id] || {}).senha); });
-    itens.push({ ok: !semSenha.length, t: semSenha.length ? "Colocar a senha em 🔑 Acessos: " + semSenha.map(function (s) { return s.nome; }).join(", ") : "Senhas gravadas em 🔑 Acessos", ir: "acessos" });
+    itens.push({ k: "senhas", ok: !semSenha.length, t: semSenha.length ? "Colocar a senha em 🔑 Acessos: " + semSenha.map(function (s) { return s.nome; }).join(", ") : "Senhas gravadas em 🔑 Acessos", ir: "acessos" });
     var pess = {}; ativos.forEach(function (s) { membrosVigentes(s.id).forEach(function (m) { pess[chaveNome(m.nome)] = m.nome; }); });
     var semLink = Object.keys(pess).filter(function (k) { return !acessos.temLink[k]; });
-    itens.push({ ok: !semLink.length, t: semLink.length ? "Criar e mandar o 🔗 link de " + semLink.length + " pessoa" + (semLink.length > 1 ? "s" : "") + " (" + semLink.slice(0, 6).map(function (k) { return pess[k]; }).join(", ") + (semLink.length > 6 ? "…" : "") + ")" : "Todos com o link pessoal", ir: "acessos" });
+    itens.push({ k: "links", ok: !semLink.length, t: semLink.length ? "Criar e mandar o 🔗 link de " + semLink.length + " pessoa" + (semLink.length > 1 ? "s" : "") + " (" + semLink.slice(0, 6).map(function (k) { return pess[k]; }).join(", ") + (semLink.length > 6 ? "…" : "") + ")" : "Todos com o link pessoal", ir: "acessos" });
     var ras = (dados.rascunhos || {}), ka = Object.keys(ras).filter(function (a) { return !dados.anos[a]; }).sort().pop();
     var semEmail = [];
     ativos.filter(porEmail).forEach(function (s) {
@@ -1021,15 +1054,15 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var g = ka && ras[ka].servs && ras[ka].servs[s.id];
       (g && g.pessoas || []).forEach(function (p) { if (p.fica && !emailOk(p.email) && semEmail.indexOf(p.nome + " (" + s.nome + ")") < 0) semEmail.push(p.nome + " (" + s.nome + ")"); });
     });
-    itens.push({ ok: !semEmail.length, t: semEmail.length ? "Pegar o e-mail de " + semEmail.length + ": " + semEmail.slice(0, 5).join(", ") + (semEmail.length > 5 ? "…" : "") : "E-mails do YouTube/iCloud/Office completos", ir: "renova" });
+    itens.push({ k: "emails", ok: !semEmail.length, t: semEmail.length ? "Pegar o e-mail de " + semEmail.length + ": " + semEmail.slice(0, 5).join(", ") + (semEmail.length > 5 ? "…" : "") : "E-mails do YouTube/iCloud/Office completos", ir: "renova" });
     var t = tarefasSenha();
-    if (t.length) itens.push({ ok: false, t: "Trocar a senha: " + t.map(function (x) { return x.s.nome; }).join(", "), ir: "acessos" });
+    if (t.length) itens.push({ k: "troca", ok: false, t: "Trocar a senha: " + t.map(function (x) { return x.s.nome; }).join(", "), ir: "acessos" });
     var anoCal = String(new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear()), cal = (dados.trocaSenhas || {})[anoCal];
-    itens.push({ ok: !!cal, t: cal ? "Renovação de 10/jan no calendário" : "Pôr no calendário: renovação de 10/jan (trocar as senhas dos grupos que fecharam)", cal: anoCal });
+    itens.push({ k: "cal", ok: !!cal, t: cal ? "Renovação de 10/jan no calendário" : "Pôr no calendário: renovação de 10/jan (trocar as senhas dos grupos que fecharam)", cal: anoCal });
     if (ka) {
       var tot = 0, conf = 0, prazo = ras[ka].prazo || (Number(ka) - 1) + "-12-15";
       Object.keys(ras[ka].servs || {}).forEach(function (sid) { var g = ras[ka].servs[sid]; if (g.incluir === false) return; (g.pessoas || []).forEach(function (p) { if (p.fica) { tot++; if (p.confirmado) conf++; } }); });
-      itens.push({ ok: tot > 0 && conf === tot, t: tot ? (conf === tot ? "Todos confirmaram a renovação " + ka : "Confirmar clientes na renovação " + ka + ": " + conf + " de " + tot + " confirmaram (prazo " + diaMes(prazo) + ")") : "Começar a renovação " + ka, ir: "renova" });
+      itens.push({ k: "renova", ok: tot > 0 && conf === tot, t: tot ? (conf === tot ? "Todos confirmaram a renovação " + ka : "Confirmar clientes na renovação " + ka + ": " + conf + " de " + tot + " confirmaram (prazo " + diaMes(prazo) + ")") : "Começar a renovação " + ka, ir: "renova" });
     }
     return itens;
   }
@@ -1037,7 +1070,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var l = pendencias(); if (!l) return "";
     var falta = l.filter(function (x) { return !x.ok; }).length;
     return '<details class="pend-q"' + (falta ? " open" : "") + '><summary>📋 <b>Pendências</b> ' + (falta ? "(" + falta + ")" : "✓ tudo em dia") + "</summary><ul>" + l.map(function (x) {
-      return '<li class="' + (x.ok ? "ok" : "") + '"><span>' + (x.ok ? "✅ " : "⬜ ") + esc(x.t) + "</span>" +
+      return '<li class="' + (x.ok ? "ok" : "") + '"><span>' + (x.ok ? "✅ " : "⬜ ") + esc(x.t) + (!x.ok && (dados.pendAgenda || {})[x.k] ? ' <a class="tag t-ok" href="/agenda/">📅 na agenda</a>' : "") + "</span>" +
         (x.cal && x.ok ? '<button type="button" class="btn peq" data-caldesfaz="' + x.cal + '">↺ Desfazer</button>' : "") +
         (!x.ok && x.ir === "acessos" ? '<button type="button" class="btn peq" data-aba="acessos">Abrir</button>' : "") +
         (!x.ok && x.ir === "renova" ? '<button type="button" class="btn peq" data-renovar>Abrir</button>' : "") +
@@ -1177,6 +1210,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var url = location.origin + "/acesso/#" + j.codigo, tel = telDe(nome);
     var t = "Olá, " + nome.split(/[\s(]/)[0] + "! 🔐\n\nEste é o seu *link pessoal* para ver o login, a senha e o e-mail dos códigos das suas assinaturas:\n" + url +
       "\n\nQuando a senha mudar, é só abrir o link de novo: ele mostra sempre a senha atual.\n⚠️ O link é só seu: não passe para ninguém.";
+    seqCob = null; mostraSeqCob("");
     $("c-titulo").textContent = "🔗 Link de acesso de " + nome;
     $("cob-texto").value = t;
     $("c-dica").innerHTML = (tel ? "Vai abrir a conversa com " + esc(tel) + "." : "Sem WhatsApp anotado: o WhatsApp abre para você escolher a pessoa.") +
@@ -1219,6 +1253,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     if (d.ics) { baixarICS(tarefasSenha().filter(function (x) { return x.s.id === d.ics; })); return; }
     if ("icsall" in d) { baixarICS(tarefasSenha()); return; }
     if (d.icsano) { icsAno(d.icsano); return; }
+    if (d.post) { abrirPost(d.post, false); return; }
+    if (d.postr) { abrirPost(d.postr, true); return; }
+    if (d.seqcob) { comecarSeq(d.seqcob); return; }
     if (d.caldesfaz) { if (dados.trocaSenhas) delete dados.trocaSenhas[d.caldesfaz]; salvar("↺ Desfeito"); return; }
     if (d.desfazertroca) { carregarAcessos({ desfazerTroca: d.desfazertroca }); toast("↺ A tarefa voltou"); return; }
     if (d.calok) { dados.trocaSenhas = dados.trocaSenhas || {}; dados.trocaSenhas[d.calok] = Date.now(); salvar("✓ Anotado: está no calendário"); return; }
@@ -2251,7 +2288,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     });
     var h = '<p class="pend-t">' + (pend ? "⏳ <b>Faltam responder: " + pend + "</b> · ✓ confirmaram: " + confs.length + " · ❌ saíram: " + sairam.length : "✓ <b>Todo mundo respondeu.</b> ✓ " + confs.length + " confirmaram · ❌ " + sairam.length + " saíram") + "</p>" +
       '<div class="conta" style="background:#e3f4e6"><b>🟢 Vagas disponíveis em ' + esc(novoAno) + "</b><br>" +
-      (vagas.length ? vagas.map(function (v) { return esc((v.r.s.icone || "") + " " + v.r.s.nome) + ": <b>" + v.livre + " vaga" + (v.livre > 1 ? "s" : "") + "</b> <small>(" + v.f + " de " + v.r.n + ")</small>"; }).join("<br>")
+      (vagas.length ? vagas.map(function (v) { return esc((v.r.s.icone || "") + " " + v.r.s.nome) + ": <b>" + v.livre + " vaga" + (v.livre > 1 ? "s" : "") + "</b> <small>(" + v.f + " de " + v.r.n + ")</small>" + ' <button type="button" class="btn peq" data-postr="' + v.r.s.id + '">📣 Post</button>'; }).join("<br>")
         : '<span class="dica">Nenhuma vaga sobrando por enquanto.</span>') + "</div>";
     confs.sort(function (a, b) { return (a.p.pago ? 1 : 0) - (b.p.pago ? 1 : 0); });
     var npg = confs.filter(function (x) { return !x.p.pago; }).length;
@@ -2539,12 +2576,12 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("f-pix").onsubmit = async function (e) { e.preventDefault(); dados.pix = { chave: $("p-chave").value.trim(), nome: $("p-nome").value.trim() }; $("d-pix").close(); await salvar("✓ Pix salvo"); };
 
   /* ---------- cobrança (WhatsApp) ---------- */
-  function abrirCobranca(nome) {
+  function abrirCobranca(nome, etapa) {
     var p = pessoas().find(function (x) { return chaveNome(x.nome) === chaveNome(nome); }); if (!p) return;
-    var itens = p.itens.filter(function (x) { return faltaValor(x.m) > 0 || !x.m.confirmado; });
+    var itens = p.itens.filter(function (x) { return etapa ? faltaValor(x.m) > 0 : faltaValor(x.m) > 0 || !x.m.confirmado; });
     if (!itens.length) itens = p.itens;
     var primeiro = p.nome.split(/[\s(]/)[0], total = 0, nomes = [];
-    var t = "Olá, " + primeiro + "! Tudo bem? 😊\n\n";
+    var t = "Olá, " + primeiro + "! Tudo bem? 😊\n\n" + (ETAPAS[etapa] ? ETAPAS[etapa].abre + "\n\n" : "");
     var anuais = itens.filter(function (x) { return x.m.cobranca !== "mensal"; }), mensais = itens.filter(function (x) { return x.m.cobranca === "mensal"; });
     if (anuais.length) {
       t += "*Renovação anual " + ano + "* das assinaturas:\n";
@@ -2562,7 +2599,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
     if (itens.length > 1) t += "\n*Total: " + reais(total) + "*\n";
     if (dados.pix.chave) t += "\n*Pix:* " + dados.pix.chave + "\n" + (dados.pix.nome ? "*" + dados.pix.nome + "*\n" : "");
-    t += "\nFavor colocar na descrição do PIX: (" + nomes.join(", ") + ")\n\nObrigado! 🙏";
+    t += "\nFavor colocar na descrição do PIX: (" + nomes.join(", ") + ")\n\n" + (ETAPAS[etapa] ? ETAPAS[etapa].fecha + "\n\n" : "") + "Obrigado! 🙏";
     var tel = telDe(p.nome);
     $("c-titulo").textContent = "📲 Cobrar " + p.nome;
     $("cob-texto").value = t;
@@ -2572,10 +2609,171 @@ dialog h3{margin:0 0 12px;font-size:20px}
       var txt = encodeURIComponent($("cob-texto").value), cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       var n = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
       this.href = cel ? "https://wa.me/" + n + "?text=" + txt : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + txt;
+      if (etapa && seqCob) marcarEnviada(p.nome);
     };
-    $("d-cob").showModal();
+    mostraSeqCob(etapa ? p.nome : "");
+    if (!$("d-cob").open) $("d-cob").showModal();
   }
   $("c-copiar").onclick = function () { copiar($("cob-texto").value, "📋 Mensagem copiada"); };
+
+
+  /* ---------- 📲 Cobrança em sequência (lembrete antes do dia 10, dia 10, atrasados): uma pessoa por vez, quem já pagou fica de fora ---------- */
+  var ETAPAS = {
+    antes: { nome: "Antes do dia 10", abre: "Passando para lembrar que o pagamento das assinaturas vence no *dia 10*:", fecha: "Se já pagou, pode desconsiderar esta mensagem. 😉" },
+    dia10: { nome: "Dia 10", abre: "Hoje, *dia 10*, vence o pagamento das assinaturas:", fecha: "Se já pagou, pode desconsiderar esta mensagem. 😉" },
+    atraso: { nome: "Atrasados", abre: "O pagamento das assinaturas venceu no *dia 10* e aqui ainda aparece em aberto:", fecha: "Se já pagou, me mande o comprovante, por favor, que eu dou baixa aqui." }
+  };
+  var seqCob = null;
+  function enviadas(etapa) { var c = (dados.cobEnv = dados.cobEnv || {}), a = (c[ano] = c[ano] || {}); return (a[etapa] = a[etapa] || {}); }
+  function filaCob(etapa) {
+    var env = enviadas(etapa);
+    return pessoas().filter(function (p) { return p.itens.some(function (x) { return faltaValor(x.m) > 0; }) && !env[chaveNome(p.nome)]; }).map(function (p) { return p.nome; });
+  }
+  function painelSeqCob() {
+    var tem = pessoas().some(function (p) { return p.itens.some(function (x) { return faltaValor(x.m) > 0; }); });
+    if (!tem) return "";
+    return '<div class="seq-cob"><h3>📲 Cobrança em sequência</h3><p class="dica" style="margin:0">Uma pessoa por vez, com a mensagem pronta. Quem já pagou fica de fora, e quem já recebeu a mensagem daquela etapa também.</p><div class="mini">' +
+      Object.keys(ETAPAS).map(function (k) { var n = filaCob(k).length; return '<button type="button" class="btn peq' + (n ? " prim" : "") + '" data-seqcob="' + k + '">' + ETAPAS[k].nome + " · " + (n ? "faltam " + n : "✓ todos") + "</button>"; }).join("") + "</div></div>";
+  }
+  function comecarSeq(etapa) {
+    seqCob = { etapa: etapa, pulados: {} };
+    proximoSeq();
+  }
+  function proximoSeq() {
+    if (!seqCob) return;
+    var l = filaCob(seqCob.etapa).filter(function (n) { return !seqCob.pulados[chaveNome(n)]; });
+    if (!l.length) { var nome = ETAPAS[seqCob.etapa].nome; seqCob = null; if ($("d-cob").open) $("d-cob").close(); toast("✓ Cobrança “" + nome + "” terminada"); desenhar(); return; }
+    seqCob.atual = l[0]; seqCob.resto = l.length;
+    abrirCobranca(l[0], seqCob.etapa);
+  }
+  function mostraSeqCob(nome) {
+    var on = !!(seqCob && nome);
+    $("c-seq").hidden = !on;
+    if (on) { $("c-seq-n").textContent = "📲 " + ETAPAS[seqCob.etapa].nome + ": faltam " + seqCob.resto + (enviadas(seqCob.etapa)[chaveNome(nome)] ? " · ✓ mandada" : ""); $("c-prox").classList.toggle("prim", !!enviadas(seqCob.etapa)[chaveNome(nome)]); }
+  }
+  function marcarEnviada(nome) {
+    enviadas(seqCob.etapa)[chaveNome(nome)] = Date.now();
+    mostraSeqCob(nome);
+    salvar();
+  }
+  $("c-pular").onclick = function () { if (seqCob && seqCob.atual) seqCob.pulados[chaveNome(seqCob.atual)] = 1; proximoSeq(); };
+  $("c-prox").onclick = function () { if (seqCob && seqCob.atual && !enviadas(seqCob.etapa)[chaveNome(seqCob.atual)]) seqCob.pulados[chaveNome(seqCob.atual)] = 1; proximoSeq(); };
+  $("d-cob").addEventListener("close", function () { if (seqCob) { seqCob = null; desenhar(); } });
+
+  /* ---------- 📋 Pendências viram tarefa na agenda (uma vez por ano cada uma) ---------- */
+  var pendEnviando = false;
+  async function pendParaAgenda() {
+    var l = pendencias(); if (!l || pendEnviando) return;
+    var a = anoAtual(), pa = dados.pendAgenda = dados.pendAgenda || {}, novas = l.filter(function (x) { return !x.ok && x.k && pa[x.k] !== a; });
+    if (!novas.length) return;
+    pendEnviando = true;
+    var feitas = 0;
+    for (var i = 0; i < novas.length; i++) {
+      var x = novas[i];
+      try {
+        var r = await fetch("/api/agenda", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ acao: "nova", tarefa: { t: "📺 " + x.t, lista: "assinaturas", prio: 2, prazo: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nota: "Pendência de Minhas assinaturas: " + location.origin + "/assinaturas/", origem: { tipo: "assinatura", id: "pend" + x.k } } }) });
+        if (r.ok) { pa[x.k] = a; feitas++; }
+      } catch (e) {}
+    }
+    pendEnviando = false;
+    if (feitas) { await salvar(); toast("📅 " + feitas + (feitas > 1 ? " pendências viraram tarefas" : " pendência virou tarefa") + " na agenda"); }
+  }
+
+  /* ---------- 📣 Post de vagas: imagem + texto prontos para copiar e postar ---------- */
+  var FRASES_POR = [
+    [/netflix/, ["Séries e filmes sem pesar no bolso 🍿", "Maratona garantida o ano todo"]],
+    [/spotify|deezer|music/, ["Música sem anúncio, o dia inteiro 🎧", "Sua playlist sem interrupção"]],
+    [/youtube/, ["YouTube sem propaganda, no seu e-mail ▶️", "Vídeo sem anúncio e música junto"]],
+    [/disney|star/, ["Disney, Marvel e Star Wars por um preço que cabe 🏰"]],
+    [/max|hbo/, ["As séries da HBO pelo preço de um lanche 🎬"]],
+    [/prime|amazon/, ["Filmes, séries e frete grátis numa vaga só 📦"]],
+    [/apple|icloud/, ["Espaço de sobra no iCloud, sem apagar foto 📸"]],
+    [/office|microsoft/, ["Word, Excel e 1 TB no OneDrive na sua conta 💻"]],
+    [/globo/, ["Novela, futebol e jornal ao vivo 📺"]]
+  ];
+  var FRASES = ["Assinatura dividida, preço de verdade 💙", "Pague só a sua parte e aproveite tudo", "Vaga aberta: entra quem chamar primeiro 🚀", "Grupo organizado, acesso garantido o ano todo"];
+  var post = null;
+  function frasesDe(s) { var k = semAcento(s.id + " " + s.nome), l = []; FRASES_POR.forEach(function (f) { if (f[0].test(k)) l = l.concat(f[1]); }); return l.concat(FRASES); }
+  function abrirPost(sid, daRenova) {
+    var s = servico(sid); if (!s) return;
+    var cob, preco, vagas, anoT;
+    if (daRenova && renova[sid]) {
+      var r = renova[sid], f = (r.pessoas || []).filter(function (p) { return p.fica; }).length;
+      cob = r.s.cobranca === "mensal" ? "mensal" : "anual"; preco = r.padrao || 0; vagas = Math.max(0, (r.n || 0) - f); anoT = novoAno;
+    } else {
+      var c = doAno()[sid], ms = c ? c.membros : [];
+      cob = s.cobranca === "mensal" ? "mensal" : "anual"; preco = valorComum(ms, cob) || (ms[0] && ms[0].valor) || 0; vagas = Math.max(0, (s.vagas || 0) - ms.length); anoT = ano;
+    }
+    var fs = frasesDe(s);
+    post = { s: s, cob: cob, ano: anoT, frases: fs, i: 0 };
+    $("po-titulo").textContent = "📣 Post de vagas: " + s.nome;
+    $("po-frase").value = (dados.frases || {})[sid] || fs[0];
+    $("po-vagas").value = vagas || 1;
+    $("po-preco").value = preco ? numTexto(preco) : "";
+    refazPost();
+    $("d-post").showModal();
+  }
+  function precoTxt() {
+    var v = numero($("po-preco").value); if (!v) return "";
+    return post.cob === "mensal" ? reais(v) + " por mês" : reais(v) + " por ano (dá " + reais(r2(v / 12)) + " por mês)";
+  }
+  function textoPost() {
+    var s = post.s, n = parseInt($("po-vagas").value, 10) || 1, pr = precoTxt();
+    return "📣 *Vaga aberta: " + s.nome + "* " + (s.icone || "") + "\n\n" + $("po-frase").value.trim() + "\n\n" +
+      (pr ? "💰 " + pr + "\n" : "") + "🎟️ " + n + (n > 1 ? " vagas disponíveis" : " vaga disponível") + (post.ano ? " para " + post.ano : "") + "\n" +
+      (s.plano ? "📺 " + s.plano + "\n" : "") + "\nQuer entrar? Me chama aqui! 😉";
+  }
+  function quebra(g, t, larg) {
+    var ps = t.split(/\s+/), l = [], at = "";
+    ps.forEach(function (p) { var x = at ? at + " " + p : p; if (g.measureText(x).width > larg && at) { l.push(at); at = p; } else at = x; });
+    if (at) l.push(at); return l;
+  }
+  var logoPost = new Image(); logoPost.src = "/logo.png"; logoPost.onload = function () { if (post && $("d-post").open) desenhaPost(); };
+  function desenhaPost() {
+    var c = $("po-img"), g = c.getContext("2d"), W = 1080, s = post.s;
+    var gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0, "#0F1F47"); gr.addColorStop(1, "#00ADEF");
+    g.fillStyle = gr; g.fillRect(0, 0, W, W);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
+    g.font = "bold 64px system-ui,sans-serif"; g.fillText("VAGA ABERTA", W / 2, 110);
+    g.font = "230px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.fillText(s.icone || "📺", W / 2, 320);
+    var tam = 96; g.font = "bold " + tam + "px system-ui,sans-serif";
+    while (g.measureText(s.nome).width > 960 && tam > 40) { tam -= 6; g.font = "bold " + tam + "px system-ui,sans-serif"; }
+    g.fillText(s.nome, W / 2, 500);
+    g.font = "500 46px system-ui,sans-serif";
+    quebra(g, $("po-frase").value.trim(), 940).slice(0, 2).forEach(function (l, i) { g.fillText(l, W / 2, 590 + i * 58); });
+    var v = numero($("po-preco").value);
+    if (v) {
+      var pt = reais(v) + (post.cob === "mensal" ? "/mês" : "/ano");
+      g.font = "bold 84px system-ui,sans-serif"; var lw = g.measureText(pt).width + 90;
+      g.fillStyle = "#fff"; g.beginPath(); if (g.roundRect) g.roundRect((W - lw) / 2, 720, lw, 130, 65); else g.rect((W - lw) / 2, 720, lw, 130); g.fill();
+      g.fillStyle = "#0F1F47"; g.fillText(pt, W / 2, 787);
+    }
+    var n = parseInt($("po-vagas").value, 10) || 1;
+    g.fillStyle = "#fff"; g.font = "bold 54px system-ui,sans-serif"; g.fillText("🎟️ " + n + (n > 1 ? " vagas" : " vaga") + (post.ano ? " para " + post.ano : ""), W / 2, 920);
+    if (logoPost.complete && logoPost.naturalWidth) { var lh = 70, lw2 = logoPost.naturalWidth * lh / logoPost.naturalHeight; g.drawImage(logoPost, (W - lw2) / 2, 975, lw2, lh); }
+    else { g.font = "600 36px system-ui,sans-serif"; g.fillText("Azul Marinho", W / 2, 1010); }
+  }
+  function refazPost() { $("po-texto").value = textoPost(); desenhaPost(); }
+  ["po-frase", "po-vagas", "po-preco"].forEach(function (id) { $(id).addEventListener("input", refazPost); });
+  $("po-outra").onclick = function () { post.i = (post.i + 1) % post.frases.length; $("po-frase").value = post.frases[post.i]; refazPost(); };
+  function guardaFrase() {
+    var f = $("po-frase").value.trim(), fr = dados.frases = dados.frases || {};
+    if (f && fr[post.s.id] !== f) { fr[post.s.id] = f; salvar(); }
+  }
+  $("po-copiar").onclick = function () { guardaFrase(); copiar($("po-texto").value, "📋 Texto copiado"); };
+  $("po-compart").onclick = function () {
+    guardaFrase();
+    var txt = $("po-texto").value, nome = "vaga-" + post.s.id + ".png";
+    $("po-img").toBlob(async function (b) {
+      var arq = new File([b], nome, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [arq] })) {
+        try { await navigator.share({ files: [arq], text: txt }); return; } catch (e) { if (e && e.name === "AbortError") return; }
+      }
+      var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+      copiar(txt, "🖼️ Imagem baixada e texto copiado");
+    }, "image/png");
+  };
 
   /* ---------- cópia ---------- */
   $("b-baixar").onclick = function () {

@@ -36,7 +36,7 @@
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { responsavel } from "../../lib/operador.js";
 import {
-    CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
+    CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular
 } from "../../lib/agenda.js";
 
@@ -99,6 +99,12 @@ export async function onRequest(context) {
         }
     }
 
+    /* Uma vez só (Farley, 16/dez/2026): lembretes do ano das assinaturas viram tarefas anuais no grupo 📺 Assinaturas */
+    if (ehAdmin && !(dados.feitos || {}).assinAnuais) {
+        semearAssinaturas(dados, autor);
+        dados.feitos = Object.assign({}, dados.feitos, { assinAnuais: Date.now() });
+        await salvar();
+    }
     async function resposta(extra) {
         var hoje = hojeBrasilia();
         var de = DIA_OK.test(url.searchParams.get("de") || "") ? url.searchParams.get("de") : somaDias(hoje, -7);
@@ -246,13 +252,20 @@ export async function onRequest(context) {
     if (acao === "nova") {
         var n = limparTarefa(corpo.tarefa);
         if (!n.t) return json({ erro: "Escreva a tarefa." }, 400);
+        /* Já existe uma tarefa aberta vinda do mesmo lugar (ex.: pendência das assinaturas): não duplica */
+        if (n.origem) { var jaT = dados.tarefas.filter(function (t) { return !t.feito && t.origem && t.origem.tipo === n.origem.tipo && t.origem.id === n.origem.id; })[0]; if (jaT) return resposta({ novoId: jaT.id, ja: true }); }
         if (dados.tarefas.length >= MAX_TAREFAS) {
             /* Abre espaço tirando as concluídas mais antigas */
             var feitas = dados.tarefas.filter(function (t) { return t.feito; }).sort(function (a, b) { return (a.feitoEm || 0) - (b.feitoEm || 0); });
             if (!feitas.length) return json({ erro: "Limite de tarefas atingido." }, 400);
             dados.tarefas = dados.tarefas.filter(function (t) { return t !== feitas[0]; });
         }
-        if (!listaExiste(n.lista)) n.lista = "geral";
+        if (!listaExiste(n.lista)) {
+            /* Pelo nome (ex.: "assinaturas" → o grupo 📺 Assinaturas, qualquer que seja o id dele) */
+            var chL = function (x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, ""); };
+            var porNome = dados.listas.filter(function (l) { return chL(l.nome) === n.lista; })[0];
+            n.lista = porNome ? porNome.id : "geral";
+        }
         conferirSub(n);
         if (!pessoaExiste(n.resp)) n.resp = eu;
         if (!ehAdmin) { if (n.resp !== "ambos") n.resp = eu; n.privada = false; }
