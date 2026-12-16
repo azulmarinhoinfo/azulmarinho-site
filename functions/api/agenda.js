@@ -27,9 +27,10 @@
        "icsNovo" {quem}             troca o código do link de calendário (desliga o antigo)
      💰 Pagamentos (só admin; regras em lib/caixa.js):
        "receber" {id, i, v, dia, desfazer}  recebeu o pagamento da tarefa (i = -1) ou do passo i → entra no Caixa
-                                    (assinatura: marca pago em /assinaturas/; dívida de outra tarefa: marca lá também)
+                                    (assinatura: marca pago em /assinaturas/; dívida de outra tarefa: marca lá também;
+                                     parcela da loja Sports: dá a baixa na encomenda de lá)
        "lancar" {lanc}  "apagarLanc" {id}   lançamento à mão no caixa / apagar
-       GET ?caixa=AAAA-MM            o caixa do mês (lançamentos, por área, assinaturas recebidas) e os 12 meses do ano
+       GET ?caixa=AAAA-MM            o caixa do mês (lançamentos, por área, assinaturas recebidas, o que entrou na loja Sports) e os 12 meses do ano
        "ext" {item, op, ...}        mexe, sem sair da agenda, no que vem de outras páginas:
                                     item "evt-<evento>-<tarefa>" (tarefa de evento), "pis-<dia>" (Piscina, só admin),
                                     "at-<id>" (atendimento, só admin)
@@ -44,7 +45,7 @@ import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG
 } from "../../lib/agenda.js";
-import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -140,18 +141,21 @@ export async function onRequest(context) {
         var cx = await lerCaixa(env), ano = mes.slice(0, 4), mi = +mes.slice(5) - 1;
         var asx = null; try { asx = await lerAssin(env); } catch (e) {}
         var assinMeses = recebidoAssinMeses(asx || {}, ano);
+        var sp = { meses: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], lista: [] };
+        try { sp = await recebidoSports(env, ano, mes); } catch (e) {}
         var meses = [];
         for (var i = 0; i < 12; i++) {
             var mm = ano + "-" + String(i + 1).padStart(2, "0"), m = { mes: mm, porArea: {}, total: 0 };
             AREAS.forEach(function (a) { m.porArea[a] = 0; });
             cx.lanc.forEach(function (l) { if (l.dia.slice(0, 7) === mm) { m.porArea[l.area] = (m.porArea[l.area] || 0) + l.v; } });
             m.porArea.assinaturas += assinMeses[i];
+            m.porArea.camisas += sp.meses[i];
             AREAS.forEach(function (a) { m.porArea[a] = Math.round(m.porArea[a] * 100) / 100; m.total += m.porArea[a]; });
             m.total = Math.round(m.total * 100) / 100;
             meses.push(m);
         }
         var lanc = cx.lanc.filter(function (l) { return l.dia.slice(0, 7) === mes; }).sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : b.em - a.em; });
-        return { ok: true, mes: mes, lanc: lanc, assinMes: assinMeses[mi], meses: meses, areas: AREAS };
+        return { ok: true, mes: mes, lanc: lanc, assinMes: assinMeses[mi], sports: sp.lista, meses: meses, areas: AREAS };
     }
     async function resposta(extra) {
         var hoje = hojeBrasilia();
@@ -269,7 +273,8 @@ export async function onRequest(context) {
         var dia = DIA_OK.test(corpo.dia || "") ? corpo.dia : hojeBrasilia();
         if (corpo.desfazer === true) {
             if (!it.pg) return resposta();
-            if (it.desf) {
+            if (it.desf && !Array.isArray(it.desf) && it.desf.sp) await desfazerSports(env, it.desf);
+            else if (it.desf) {
                 var asD = await lerAssin(env);
                 if (asD) { desfazerAssin(asD, it.desf); await gravarAssin(env, asD); await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1)); }
             }
@@ -290,15 +295,21 @@ export async function onRequest(context) {
                 await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1));
                 it.desf = antesA;
             } else msg = "Já estava pago nas assinaturas.";
+        } else if (/^sp:/.test(ref)) {
+            /* 👕 Loja Sports: dá a baixa da parcela lá (o caixa soma de lá, sem lançar aqui) */
+            var rs = await receberSports(env, ref, dia);
+            if (rs.erro) return json({ erro: rs.erro }, 404);
+            if (rs.ja) msg = "Essa parcela já estava recebida na loja Sports.";
+            else it.desf = rs.desf;
         } else {
             if (!v) return json({ erro: "Escreva o valor recebido." }, 400);
             var mT = /^tf:([a-z0-9]{3,40}):(-?\d+)$/.exec(ref), fonte = mT ? dados.tarefas.filter(function (x) { return x.id === mT[1]; })[0] : null;
             var fi = fonte ? itemPg(fonte, +mT[2]) : null;
             if (fi && fi.pg) { msg = "Já estava recebido na tarefa \"" + fonte.t + "\"."; }
             else {
-                var desc = fonte ? fonte.t + (+mT[2] >= 0 ? " · " + fonte.sub[+mT[2]].t : "") : ir >= 0 && !/^sp:/.test(ref) ? tr.t + " · " + it.t : ir >= 0 ? it.t : tr.t;
-                lanc = novoLanc({ dia: dia, v: v, area: it.area || (fi && fi.area) || (/^sp:/.test(ref) ? "camisas" : (tr.pag && tr.pag.area) || "outro"),
-                    desc: String(desc).replace(/^[^\wÀ-ÿ]+/, ""), cli: it.cli || (fi && fi.cli) || (tr.pag && tr.pag.cli) || "", origem: fonte ? "tf:" + fonte.id + ":" + mT[2] : /^sp:/.test(ref) ? ref : "tf:" + tr.id + ":" + ir }, autor);
+                var desc = fonte ? fonte.t + (+mT[2] >= 0 ? " · " + fonte.sub[+mT[2]].t : "") : ir >= 0 ? tr.t + " · " + it.t : tr.t;
+                lanc = novoLanc({ dia: dia, v: v, area: it.area || (fi && fi.area) || (tr.pag && tr.pag.area) || "outro",
+                    desc: String(desc).replace(/^[^\wÀ-ÿ]+/, ""), cli: it.cli || (fi && fi.cli) || (tr.pag && tr.pag.cli) || "", origem: fonte ? "tf:" + fonte.id + ":" + mT[2] : "tf:" + tr.id + ":" + ir }, autor);
                 cx.lanc.push(lanc); await gravarCaixa(env, cx);
                 it.lanc = lanc.id;
                 if (fi) { fi.pg = dia; fi.lanc = lanc.id; if (+mT[2] >= 0) fi.f = true; }

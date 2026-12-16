@@ -1486,14 +1486,16 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var mx = Math.max.apply(null, CX.meses.map(function (x) { return x.total; }).concat([1]));
     $("cx-barras").innerHTML = CX.meses.map(function (x) { return '<button type="button" data-cxir="' + x.mes + '" aria-pressed="' + (x.mes === CX.mes) + '" style="height:' + Math.max(3, Math.round(x.total / mx * 90)) + 'px" title="' + esc(nomeMes(x.mes) + ": " + reais(x.total)) + '" aria-label="' + esc(nomeMes(x.mes) + ": " + reais(x.total)) + '"></button>'; }).join("");
     $("cx-meses").innerHTML = MESES.map(function (x) { return "<span>" + x + "</span>"; }).join("");
-    var l = CX.lanc;
-    $("cx-lista").innerHTML = (CX.assinMes ? '<ul class="cx-l"><li><span class="v">' + esc(reais(CX.assinMes)) + '</span><span class="d">📺 Assinaturas recebidas no mês<small>Vem das 📺 Assinaturas (quem está marcado como pago). <a href="/assinaturas/#caixa">Abrir o caixa das assinaturas</a></small></span></li></ul>' : "") +
+    var l = CX.lanc, sp = CX.sports || [];
+    $("cx-lista").innerHTML = (sp.length ? '<ul class="cx-l">' + sp.map(function (x) {
+        return '<li><span class="v">' + esc(reais(x.v)) + '</span><span class="d">👕 ' + esc(x.cli ? x.cli + " · " + x.desc : x.desc) + "<small>" + esc(dm(x.dia)) + (x.forma ? " · " + esc(x.forma) : "") + ' · na <a href="https://sports.azulmarinhoinfo.com.br/admin/">loja Sports</a></small></span></li>';
+      }).join("") + "</ul>" : "") + (CX.assinMes ? '<ul class="cx-l"><li><span class="v">' + esc(reais(CX.assinMes)) + '</span><span class="d">📺 Assinaturas recebidas no mês<small>Vem das 📺 Assinaturas (quem está marcado como pago). <a href="/assinaturas/#caixa">Abrir o caixa das assinaturas</a></small></span></li></ul>' : "") +
       (l.length ? '<ul class="cx-l">' + l.map(function (x) {
         var a = AREAS[x.area] || AREAS.outro;
         return '<li><span class="v">' + esc(reais(x.v)) + '</span><span class="d">' + a.ic + " " + esc(x.desc || x.cli) + "<small>" + esc(dm(x.dia)) + (x.cli && x.desc ? " · " + esc(x.cli) : "") + (x.forma ? " · " + esc(x.forma) : "") + " · " + esc(a.n) + (x.origem ? " · pela tarefa" : " · lançado à mão") + "</small></span>" +
           '<button class="btn peq" type="button" data-cxapagar="' + esc(x.id) + '" title="Apagar este lançamento" aria-label="Apagar este lançamento">🗑️</button></li>';
-      }).join("") + "</ul>" : '<div class="vazio">Nenhum recebimento lançado em ' + esc(nomeMes(CX.mes).toLowerCase()) + ".</div>");
-    $("cx-dica").innerHTML = "💡 Os recebimentos entram aqui quando você marca ✓ Recebi numa tarefa (ou um passo com valor). 👕 Camisas recebidas aqui continuam precisando da baixa na <a href=\"https://sports.azulmarinhoinfo.com.br/admin/\">loja Sports</a>.";
+      }).join("") + "</ul>" : sp.length || CX.assinMes ? "" : '<div class="vazio">Nenhum recebimento em ' + esc(nomeMes(CX.mes).toLowerCase()) + ".</div>");
+    $("cx-dica").innerHTML = "💡 Os recebimentos entram aqui quando você marca ✓ Recebi numa tarefa (ou um passo com valor). 👕 As camisas vêm sozinhas da <a href=\"https://sports.azulmarinhoinfo.com.br/admin/\">loja Sports</a>: o que você registra lá aparece aqui, e a parcela recebida por uma tarefa já dá a baixa lá.";
     if (!$("cx-dia").value) $("cx-dia").value = hojeISO();
     if (!$("cx-area").innerHTML) $("cx-area").innerHTML = opsArea("eventos");
   }
