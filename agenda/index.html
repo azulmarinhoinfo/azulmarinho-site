@@ -259,6 +259,15 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grade .col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0,transparent 47px,var(--line) 47px,var(--line) 48px)}
 .grade .bl{position:absolute;border-radius:7px;padding:2px 5px;font-size:11.5px;line-height:1.25;color:#fff;background:var(--cor);overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.6)}
 .grade .bl.feito{opacity:.5;text-decoration:line-through}
+.grade .bl.mexe{cursor:grab;user-select:none;-webkit-user-select:none}
+.grade .bl.arrastando{opacity:.85;cursor:grabbing;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.x-passos label{display:flex;gap:8px;align-items:flex-start;margin:0 0 6px;font-size:15px}
+.x-passos input{width:20px;height:20px;flex:none;accent-color:#1e6b33;margin-top:1px}
+.x-passos .ok{text-decoration:line-through;color:var(--muted)}
+.x-est{font-weight:700;margin:0 0 8px}
+.busca-ag{display:flex;gap:8px;margin:0 0 10px}
+.busca-ag input{flex:1;font:inherit;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-width:0}
+.busca-ag input:focus{border-color:var(--ciano);outline:0}
 .grade .bl.choque{outline:3px solid #dc2626;outline-offset:-1px}
 .grade .bl b{display:block;font-weight:700}
 .grade .agora{position:absolute;left:0;right:0;border-top:2px solid #dc2626;z-index:3}
@@ -400,6 +409,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <b id="sem-tit">–</b>
       <button class="btn peq" type="button" data-sem="1">Próxima ▶</button>
     </div>
+    <div class="busca-ag"><input type="search" id="ag-busca" placeholder="🔎 Procurar na agenda (eventos, piscina, tarefas...)" aria-label="Procurar na agenda"></div>
     <div class="fontes" id="fontes" role="group" aria-label="O que mostrar"></div>
     <div id="ag-choques"></div>
     <div id="ag-corpo"><div class="vazio">Carregando…</div></div>
@@ -545,6 +555,30 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   </div>
 </dialog>
 
+<!-- ===== Item de outra página que dá para mexer aqui (evento, piscina, atendimento) ===== -->
+<dialog id="dlg-x">
+  <div class="in">
+    <h3 id="x-tit"></h3>
+    <p class="dica" id="x-fonte"></p>
+    <p class="x-est" id="x-est"></p>
+    <div class="hora3" id="x-quando">
+      <label class="campo">Dia<input type="date" id="x-dia"></label>
+      <label class="campo">Começa<input type="time" id="x-ini"></label>
+      <label class="campo" id="x-fim-l">Termina<input type="time" id="x-fim"></label>
+    </div>
+    <div class="x-passos" id="x-passos"></div>
+    <label class="campo" id="x-nota-l">📝 Anotações<textarea id="x-nota" rows="3"></textarea></label>
+    <p class="msg" id="x-msg" role="status"></p>
+    <div class="acoes">
+      <a class="btn esq" id="x-ir" href="#">Abrir</a>
+      <button class="btn" type="button" id="x-naofiz">✖ Não fiz</button>
+      <button class="btn" type="button" id="x-feito">✓ Concluir</button>
+      <button class="btn prim" type="button" id="x-salvar">Salvar</button>
+      <button class="btn" type="button" data-fechar>Fechar</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- ===== Item de outra parte do site ===== -->
 <dialog id="dlg-ext">
   <div class="in">
@@ -653,7 +687,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     return r;
   }
   function todosItens() {
-    var r = itensTarefas().concat(D.externos.map(function (x) { return Object.assign({ cor: FONTES[x.fonte] ? FONTES[x.fonte].cor : "#64748B" }, x); }));
+    var r = itensTarefas().concat(D.externos.map(function (x) { var y = Object.assign({ cor: FONTES[x.fonte] ? FONTES[x.fonte].cor : "#64748B" }, x); if (x.naoFez) y.t = "✖ " + x.t; return y; }));
     return r;
   }
   /* Choques: duas coisas com horário, no mesmo dia, que se cruzam, da mesma pessoa (👥 os dois contam para cada um) */
@@ -953,7 +987,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }
     if ((b = e.target.closest("[data-ag]"))) { abrirAg(acharTf(b.dataset.ag)); return; }
     if ((b = e.target.closest("[data-abrir]"))) { var ta = acharTf(b.dataset.abrir); if (ta && !ta.oculta) abrirTf(ta); return; }
-    if ((b = e.target.closest("[data-item]"))) { abrirItem(b.dataset.item); return; }
+    if ((b = e.target.closest("[data-item]"))) { if (Date.now() - fimArrasto > 400) abrirItem(b.dataset.item); return; }
     if ((b = e.target.closest("[data-ir-grupo]"))) { grupo = b.dataset.irGrupo; trocarAba("tarefas"); return; }
     if ((b = e.target.closest("[data-fechar]"))) { b.closest("dialog").close(); return; }
   });
@@ -1454,7 +1488,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var itens = todos.filter(function (x) { return x.dia >= de && x.dia <= ate && !fontesOff[x.fonte] && daPessoa(x.quem, pessoaAg); });
     var chS = ch.filter(function (c) { return c.dia >= de && c.dia <= ate && (pessoaAg === "geral" || c.quem.indexOf(pessoaAg) >= 0); });
     $("ag-choques").innerHTML = chS.length ? '<div class="aviso erro">⚠️ <b>' + chS.length + (chS.length > 1 ? " choques" : " choque") + " de horário nesta semana:</b> " + chS.slice(0, 4).map(function (c) { return esc(diaCurto(c.dia) + " " + c.a.ini + " " + c.a.t + " ✖ " + c.b.t); }).join(" · ") + "</div>" : "";
-    if (modo === "semana") desenharGrade(de, itens); else desenharLista(de, itens);
+    var q = normal($("ag-busca").value);
+    if (q) desenharBusca(q, todos); else if (modo === "semana") desenharGrade(de, itens); else desenharLista(de, itens);
     desenharSync();
   }
   function desenharLista(de, itens) {
@@ -1489,10 +1524,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       grupos.forEach(function (gr) { var n = Math.max.apply(null, gr.map(function (x) { return x._p; })) + 1; gr.forEach(function (x) { x._n = n; }); });
       var bl = l.map(function (x) {
         var top = Math.max(0, (x._f[0] - H0 * 60) / 60 * PX), alt = Math.max(18, (x._f[1] - Math.max(x._f[0], H0 * 60)) / 60 * PX - 2);
-        return '<div class="bl' + (x.feito ? " feito" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
+        return '<div class="bl' + (x.feito ? " feito" : "") + (podeMexer(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
       }).join("");
       var linhaAgora = d === h && agoraMin() > H0 * 60 ? '<div class="agora" style="top:' + (agoraMin() - H0 * 60) / 60 * PX + 'px"></div>' : "";
-      return '<div class="col" style="height:' + alto + 'px">' + bl + linhaAgora + "</div>";
+      return '<div class="col" data-dia="' + d + '" style="height:' + alto + 'px">' + bl + linhaAgora + "</div>";
     }).join("");
     $("ag-corpo").innerHTML = '<div class="grade-sc"><div class="grade">' + cab + todoDia + horas + cols + "</div></div>";
     var sc = $("ag-corpo").querySelector(".grade-sc"); if (sc) sc.scrollTop = 0;
@@ -1511,6 +1546,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function abrirItem(id) {
     var x = todosItens().filter(function (i) { return i.id === id; })[0]; if (!x) return;
     if (x.tid) { var t = acharTf(x.tid); if (t && !t.oculta) return abrirTf(t); }
+    if (x.editavel) return abrirX(x);
     var f = FONTES[x.fonte] || {};
     $("ext-tit").textContent = (f.ic || "") + " " + x.t;
     $("ext-info").innerHTML = "<p><span class=\"rot\">Quando</span><br>" + esc(diaLongo(x.dia)) + (x.ini ? " · " + esc(x.ini) + (x.fim ? " às " + esc(x.fim) : "") : " · dia todo") + "</p>" +
@@ -1521,6 +1557,113 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("ext-ir").textContent = "Abrir " + (f.nome || "");
     $("dlg-ext").showModal();
   }
+
+  /* 🔎 Procurar em tudo que a agenda carregou (umas 10 semanas), não só nesta semana */
+  function normal(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); }
+  function desenharBusca(q, todos) {
+    var achados = todos.filter(function (x) { return !fontesOff[x.fonte] && normal(x.t + " " + (x.sub || "") + " " + (x.nota || "")).indexOf(q) >= 0; })
+      .sort(function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : ordHora(a, b); });
+    $("ag-choques").innerHTML = "";
+    $("ag-corpo").innerHTML = '<p class="dica">' + (achados.length ? achados.length + (achados.length > 1 ? " encontrados" : " encontrado") : "Nada encontrado") +
+      " de " + esc(diaCurto(D.de)) + " a " + esc(diaCurto(D.ate)) + ".</p>" + achados.slice(0, 150).map(function (x) { return cartaoAg(x, true); }).join("");
+  }
+  var tBusca;
+  $("ag-busca").addEventListener("input", function () { clearTimeout(tBusca); tBusca = setTimeout(desenharAgenda, 200); });
+
+  /* ✏️ Evento, Piscina e atendimento: mexe aqui mesmo, sem sair da agenda */
+  var xAtual = null;
+  function abrirX(x) {
+    xAtual = x;
+    var f = FONTES[x.fonte] || {}, pis = x.fonte === "piscina";
+    $("x-tit").textContent = (pis ? "" : (f.ic || "") + " ") + x.t;
+    $("x-fonte").textContent = (f.nome || "") + (x.sub ? " · " + x.sub : "") + (x.grupo ? " · " + x.grupo : "") + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "");
+    $("x-est").textContent = x.naoFez ? "✖ Marcado como não fiz" : x.feito ? "✓ Feito" : "";
+    $("x-est").hidden = !x.feito;
+    $("x-dia").value = x.dia; $("x-ini").value = x.ini || ""; $("x-fim").value = x.fim || "";
+    $("x-fim-l").hidden = pis;
+    $("x-nota-l").hidden = x.fonte === "atendimento";
+    $("x-nota").value = x.nota || "";
+    $("x-passos").innerHTML = (x.passos || []).map(function (s, i) {
+      return '<label><input type="checkbox" data-xp="' + i + '"' + (s.f ? " checked" : "") + '><span' + (s.f ? ' class="ok"' : "") + ">" + esc(s.t) + "</span></label>";
+    }).join("");
+    $("x-feito").textContent = x.feito ? "↩️ Desmarcar" : "✓ Concluir";
+    $("x-naofiz").hidden = !!x.feito;
+    $("x-ir").href = x.link || "#"; $("x-ir").hidden = !x.link; $("x-ir").textContent = "Abrir " + (f.nome || "");
+    $("x-msg").textContent = pis && x.base !== x.dia ? "Era do dia " + diaCurto(x.base) + "." : "";
+    $("dlg-x").showModal();
+  }
+  function ext(op, extra) { return api(Object.assign({ acao: "ext", item: xAtual.id, op: op }, extra || {})); }
+  /* Salva primeiro o que mudou (dia/hora e anotação) */
+  function salvarX() {
+    var x = xAtual, p = Promise.resolve();
+    var dia = $("x-dia").value, ini = $("x-ini").value, fim = x.fonte === "piscina" ? "" : $("x-fim").value;
+    if (!dia) { $("x-msg").textContent = "Escolha o dia."; return Promise.reject(new Error("dia")); }
+    /* Mudou só o começo: o fim anda junto (mesma duração) */
+    if (fim && fim === (x.fim || "") && ini && x.ini && ini !== x.ini && min(x.fim) > min(x.ini)) fim = hhmm(Math.min(min(ini) + min(x.fim) - min(x.ini), 1439));
+    if (dia !== x.dia || ini !== (x.ini || "") || (fim && fim !== (x.fim || ""))) p = p.then(function () { return ext("mover", { dia: dia, ini: ini, fim: fim }); });
+    if (!$("x-nota-l").hidden && $("x-nota").value.trim() !== String(x.nota || "").trim()) p = p.then(function () { return ext("nota", { nota: $("x-nota").value }); });
+    return p;
+  }
+  function fimX(msg) { return function () { $("dlg-x").close(); desenhar(); if (msg) toast(msg); }; }
+  function erroX(e) { if (e.message !== "login" && e.message !== "dia") $("x-msg").textContent = "⚠️ " + e.message; }
+  $("x-salvar").addEventListener("click", function () { salvarX().then(fimX("Salvo ✓")).catch(erroX); });
+  $("x-feito").addEventListener("click", function () {
+    var vai = !xAtual.feito;
+    salvarX().then(function () { return ext("feito", { feito: vai }); }).then(fimX(vai ? "✓ Feito" : "↩️ Desmarcado")).catch(erroX);
+  });
+  $("x-naofiz").addEventListener("click", function () {
+    salvarX().then(function () { return ext("feito", { feito: true, naoFez: true }); }).then(fimX("✖ Marcado como não fiz")).catch(erroX);
+  });
+  $("x-passos").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-xp]"); if (!c) return;
+    c.nextSibling.className = c.checked ? "ok" : "";
+    ext("passo", { i: +c.dataset.xp, f: c.checked }).then(function () {
+      var nx = todosItens().filter(function (i) { return i.id === xAtual.id; })[0]; if (nx) xAtual = nx;
+      desenhar();
+    }).catch(function (er) { c.checked = !c.checked; erroX(er); });
+  });
+
+  /* ↔️ Arrastar na semana (mouse ou caneta; no celular, toque e mude o dia/hora na janela) */
+  function podeMexer(x) {
+    if (x.prazo || !x.ini || x.festa) return false;
+    if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
+    return !!x.editavel;
+  }
+  var arr = null, fimArrasto = 0;
+  $("ag-corpo").addEventListener("pointerdown", function (e) {
+    if (e.pointerType === "touch" || e.button !== 0) return;
+    var b = e.target.closest(".bl.mexe"); if (!b) return;
+    var x = todosItens().filter(function (i) { return i.id === b.dataset.item; })[0]; if (!x) return;
+    var f = faixa(x);
+    arr = { b: b, x: x, y0: e.clientY, x0: e.clientX, top0: b.offsetTop, ini: f[0], dur: f[1] - f[0], ok: false, dia: x.dia, novoIni: f[0] };
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (!arr) return;
+    var dy = e.clientY - arr.y0, dx = e.clientX - arr.x0;
+    if (!arr.ok && Math.abs(dy) < 5 && Math.abs(dx) < 5) return;
+    arr.ok = true; arr.b.classList.add("arrastando");
+    var passo = Math.round(dy / PX * 4) * 15, ni = Math.max(H0 * 60, Math.min(H1 * 60 - 15, arr.ini + passo));
+    var col = null;
+    $("ag-corpo").querySelectorAll(".col").forEach(function (c) { var r = c.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right) col = c; });
+    if (col && col !== arr.b.parentNode) col.appendChild(arr.b);
+    if (col) arr.dia = col.dataset.dia;
+    arr.novoIni = ni;
+    arr.b.style.top = (ni - H0 * 60) / 60 * PX + "px"; arr.b.style.left = "2px"; arr.b.style.width = "calc(100% - 4px)";
+    arr.b.querySelector("b").textContent = hhmm(ni);
+    e.preventDefault();
+  });
+  window.addEventListener("pointerup", function () {
+    if (!arr) return;
+    var a = arr; arr = null;
+    if (!a.ok) return;
+    fimArrasto = Date.now();
+    if (a.dia === a.x.dia && a.novoIni === a.ini) { desenharAgenda(); return; }
+    var ini = hhmm(a.novoIni), fim = hhmm(Math.min(a.novoIni + a.dur, 1439)), x = a.x, corpo;
+    if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: ini } };
+    else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
+    else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
+    mandar(corpo, "↔️ " + diaCurto(a.dia) + " às " + ini).catch(function () { desenhar(); });
+  });
 
   /* 📲 Links de calendário (iPhone / Google Agenda) */
   function desenharSync() {

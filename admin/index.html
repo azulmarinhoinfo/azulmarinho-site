@@ -464,6 +464,17 @@ body.seq-aberto{ overflow:hidden; }
 .linha-tarefa.s-atrasada{ border-left-color:#F43F5E; background:#FFF1F2; }
 .linha-tarefa.s-agora{ border-left-color:var(--ciano); background:var(--ciano-claro); }
 .linha-tarefa.piscar{ animation:piscar 1.6s ease-out; }
+.busca-tarefas{ margin:10px 0 6px; }
+.busca-tarefas input{ width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:10px 12px; border:1.5px solid var(--borda); border-radius:10px; background:#fff; }
+.busca-tarefas input:focus{ outline:none; border-color:var(--ciano); box-shadow:0 0 0 3px rgba(0,173,239,.18); }
+.selo-naofez{ color:#B91C1C; font-weight:600; }
+.pop-tarefa-fundo{ position:fixed; inset:0; background:rgba(15,31,71,.45); z-index:900; }
+.pop-tarefa{ position:fixed; z-index:901; left:50%; top:50%; transform:translate(-50%,-50%); width:min(760px,calc(100vw - 20px)); max-height:calc(100vh - 30px); overflow:auto;
+    background:#fff; border-radius:16px; box-shadow:0 18px 50px rgba(0,0,0,.3); padding:14px 16px; box-sizing:border-box; }
+.pop-tarefa .pop-cab{ display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; font-size:17px; }
+.pop-tarefa .pop-x{ border:0; background:none; font-size:26px; line-height:1; cursor:pointer; color:var(--texto-claro); }
+.pop-tarefa .pop-lista{ list-style:none; margin:0; padding:0; }
+.pop-tarefa .pop-acoes{ display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:10px; }
 @keyframes piscar{ from{ background:#FEF08A; } }
 .selo-t{ display:inline-block; font-size:12px; font-weight:700; border-radius:999px; padding:2px 9px; white-space:nowrap; }
 .selo-t.atrasada{ background:#FFE4E6; color:#9F1239; } .selo-t.agora{ background:#E0F2FE; color:#075985; }
@@ -4550,9 +4561,29 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<button class="b pequeno" data-acao="copiar-tarefas">📋 Copiar pendentes</button></div>' +
             avisoCelHTML();
         var cP = { base: c.base, itens: c.itens.filter(passaPessoa), escondidas: c.escondidas };      // filtro por pessoa vale também no andamento e no calendário
-        if (vistaTarefas === "andamento") return html + andamentoHTML(ev, cP, a);
-        if (vistaTarefas === "calendario") return html + calendarioHTML(ev, cP, a);
-        return html + listaTarefasHTML(ev, c, a);
+        var pop = popTarefaHTML(ev, a);
+        if (vistaTarefas === "andamento") return html + andamentoHTML(ev, cP, a) + pop;
+        if (vistaTarefas === "calendario") return html + calendarioHTML(ev, cP, a) + pop;
+        return html + listaTarefasHTML(ev, c, a) + pop;
+    }
+    /* 🪟 Tocou numa tarefa (calendário, andamento): abre aqui mesmo, sem trocar de tela */
+    var popTarefa = null, popAntes = null, buscaTarefas = "";
+    function normalBusca(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim(); }
+    function popTarefaHTML(ev, a) {
+        var t = popTarefa && tarefa(ev, popTarefa);
+        if (!t) { popTarefa = null; return ""; }
+        return '<div class="pop-tarefa-fundo" data-acao="pop-fechar"></div>' +
+            '<div class="pop-tarefa" role="dialog" aria-modal="true" aria-label="Tarefa">' +
+                '<div class="pop-cab"><b>' + iconeGrupo(t.g) + " " + esc(t.t) + '</b><button type="button" class="pop-x" data-acao="pop-fechar" aria-label="Fechar">×</button></div>' +
+                '<ul class="pop-lista">' + linhaTarefaHTML(ev, t, a, choques(cronograma(ev).itens), true) + '</ul>' +
+                '<div class="pop-acoes">' + (t.feito ? '' : '<button type="button" class="b" data-acao="tarefa-naofiz" data-id="' + t.id + '">✖ Não fiz</button>') +
+                    '<button type="button" class="b" data-acao="pop-lista">📋 Ver na lista</button>' +
+                    '<button type="button" class="b cheio" data-acao="pop-fechar">Fechar</button></div>' +
+            '</div>';
+    }
+    function fecharPop() {
+        if (popTarefa && popAntes) { if (!popAntes.ed) delete tarefaEditando[popTarefa]; if (!popAntes.info) delete infoAberta[popTarefa]; }
+        popTarefa = null; popAntes = null;
     }
 
     /* 📊 Quem faz o quê: um cartão por pessoa (toque = ver só as dela) */
@@ -4639,6 +4670,38 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<textarea data-tf="nota" data-id="' + t.id + '" placeholder="Ex.: comprar na loja do centro, levar a sacola grande">' + esc(t.nota || "") + '</textarea></label></div>';
     }
 
+    /* Uma linha da lista de tarefas (também usada na janelinha que abre ao tocar na tarefa no calendário) */
+    function linhaTarefaHTML(ev, t, a, ch, noPop) {
+        var antes = tarefaAntes(ev, t), lg = antes ? null : ligacoes(ev, t), aberta = lg && (infoAberta[t.id] || noPop);
+        var tranca = t.pis ? ' disabled title="Dia e horário da agenda da Piscina"' : '';
+        var s = situacaoTarefa(t, a), invertido = minutos(t.fim) != null && minutos(t.ini) != null && minutos(t.fim) <= minutos(t.ini);
+        return '<li class="linha-tarefa s-' + s + '"' + (noPop ? '' : ' data-linha-tarefa="' + t.id + '"') + ' data-busca="' + esc(normalBusca(t.t + " " + (t.g || "") + " " + (t.nota || ""))) + '">' +
+            '<input type="checkbox" class="ok" data-tf="feito" data-id="' + t.id + '"' + (t.feito ? " checked" : "") + ' title="Marcar como feita" aria-label="Feita">' +
+            '<span class="tt-box"><input type="text" data-tf="t" data-id="' + t.id + '" value="' + esc(t.t) + '" aria-label="Tarefa"' + (t.pis ? ' readonly title="Vem da agenda da Piscina"' : '') + '>' +
+                '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") +
+                    ' · ' + (t.pis || !opcoesRespPara(t).length ? seloResp(t) : '<select class="sel-resp" data-tf="resp" data-id="' + t.id + '" style="--cor:' + corPessoa(respDe(t)) + '" aria-label="Quem faz" title="' + (ehOperador() && respDe(t) === "" ? '🙋 Escolha você (ou os dois) para pegar esta tarefa' : 'Quem faz esta tarefa') + '">' +
+                        opcoesRespPara(t).map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === respDe(t) ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select>') +
+                    (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
+                    (t.ed ? ' · <span class="selo-por selo-ed">✏️ alterada por ' + esc(nomePor(t.ed)) + '</span>' : '') +
+                    (t.naoFez ? ' · <span class="selo-por selo-naofez">✖ não fiz</span>' : '') + (t.feito && t.feitoPor ? ' · <span class="selo-por">' + (t.naoFez ? '✖' : '✅') + ' marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
+                (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') + botaoObs(t) + botaoEditarTarefa(t) +
+                (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + botaoTempoLista(ev, t) + '</span>' +
+            '<span class="quando">' +
+                (antes ? '<span class="selo-t trancada" title="Faça antes: ' + esc(antes.t) + '">🔒 depois de ' + esc(antes.t) + '</span>' : "") +
+                (s === "feita" ? (t.naoFez ? '<span class="selo-t atrasada">Não fiz ✖</span>' : '<span class="selo-t feita">Feita ✓</span>') : s === "atrasada" ? '<span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? '<span class="selo-t agora">Agora</span>' : "") +
+                (ch[t.id] ? '<span class="selo-t choque" title="Outra tarefa no mesmo horário">⚠️ mesmo horário</span>' : "") +
+                (invertido ? '<span class="selo-t choque">⚠️ termina antes de começar</span>' : "") +
+                '<input type="date" data-tf="dia" data-id="' + t.id + '" value="' + esc(t.dia) + '" aria-label="Dia"' + tranca + '>' +
+                '<input type="time" data-tf="ini" data-id="' + t.id + '" value="' + esc(t.ini || "") + '" aria-label="Começa"' + tranca + '>' +
+                '<span class="as">às</span>' +
+                '<input type="time" data-tf="fim" data-id="' + t.id + '" value="' + esc(t.fim || "") + '" aria-label="Termina"' + tranca + '>' +
+            '</span>' +
+            (t.pis ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="tarefa-remover" data-id="' + t.id + '" title="Apagar tarefa" aria-label="Apagar ' + esc(t.t) + '">×</button>') +
+            obsHTML(t) + editarTarefaHTML(t) +
+            (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : '') +
+        '</li>';
+    }
+
     function listaTarefasHTML(ev, c, a) {
         COPIAS = {};
         var ch = choques(c.itens), dias = [], porDia = {}, temC = itensCompras(ev);
@@ -4658,13 +4721,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<button class="b pequeno" data-acao="tarefa-desfazer" data-id="' + tu.id + '">↶ Desfazer</button>' +
                 '<button class="b pequeno" data-acao="tarefas-filtro" data-f="concluidas">Ver concluídas</button></div>';
         }
+        var qB = normalBusca(buscaTarefas);
         c.itens.slice().sort(ordemTarefa).forEach(function (t) {
             if (!passaFiltro(t, a, filtroTarefas)) return;
+            if (qB && normalBusca(t.t + " " + (t.g || "") + " " + (t.nota || "")).indexOf(qB) < 0) return;
             if (!porDia[t.dia]) { porDia[t.dia] = []; dias.push(t.dia); }
             porDia[t.dia].push(t);
         });
         var diaNovo = a.dia < ev.data ? a.dia : ev.data;
-        var html = avisoEsc + filtros + desfazer + '<div class="add-tarefa">' +
+        var html = avisoEsc + filtros + '<div class="busca-tarefas"><input type="search" id="busca-tarefas" value="' + esc(buscaTarefas) + '" placeholder="🔎 Procurar tarefa (nome, grupo ou anotação)" aria-label="Procurar tarefa" autocomplete="off"></div>' + desfazer + '<div class="add-tarefa">' +
                 '<input id="nt-titulo" placeholder="Nova tarefa (ex.: Encher balões)" autocomplete="off" aria-label="Nova tarefa">' +
                 '<input id="nt-dia" type="date" value="' + diaNovo + '" aria-label="Dia">' +
                 '<input id="nt-ini" type="time" value="19:00" aria-label="Começa">' +
@@ -4673,41 +4738,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     return '<option value="' + g[0] + '"' + (g[0] === "Outras" ? " selected" : "") + '>' + g[1] + " " + g[0] + '</option>';
                 }).join("") + '</select>' +
                 '<button class="b cheio" data-acao="tarefa-add">Adicionar</button></div>';
-        if (!dias.length) html += '<p style="margin-top:18px;color:var(--texto-claro)">' + (!c.itens.length ? 'Nenhuma tarefa. Adicione acima ou use <b>Recomeçar do padrão</b>.' :
+        if (!dias.length && qB) html += '<p style="margin-top:18px;color:var(--texto-claro)">Nenhuma tarefa com "' + esc(buscaTarefas) + '" neste filtro.</p>';
+        else if (!dias.length) html += '<p style="margin-top:18px;color:var(--texto-claro)">' + (!c.itens.length ? 'Nenhuma tarefa. Adicione acima ou use <b>Recomeçar do padrão</b>.' :
             filtroTarefas === "pendentes" ? '🎉 Nenhuma tarefa pendente. Tudo feito!' : filtroTarefas === "atrasadas" ? '👍 Nenhuma tarefa atrasada.' : 'Nenhuma tarefa concluída ainda.') + '</p>';
         html += dias.map(function (dia) {
             return '<div class="dia-tarefas' + (dia === ev.data ? " festa" : "") + '"><h3>' + diaCurto(dia) + '<small>' + quandoRelativo(dia, ev) + '</small>' +
                 (dia === a.dia ? '<span class="hj">hoje</span>' : "") + '</h3><ul>' +
-                porDia[dia].map(function (t) {
-                    var antes = tarefaAntes(ev, t), lg = antes ? null : ligacoes(ev, t), aberta = lg && infoAberta[t.id];
-                    var tranca = t.pis ? ' disabled title="Dia e horário da agenda da Piscina"' : '';
-                    var s = situacaoTarefa(t, a), invertido = minutos(t.fim) != null && minutos(t.ini) != null && minutos(t.fim) <= minutos(t.ini);
-                    return '<li class="linha-tarefa s-' + s + '" data-linha-tarefa="' + t.id + '">' +
-                        '<input type="checkbox" class="ok" data-tf="feito" data-id="' + t.id + '"' + (t.feito ? " checked" : "") + ' title="Marcar como feita" aria-label="Feita">' +
-                        '<span class="tt-box"><input type="text" data-tf="t" data-id="' + t.id + '" value="' + esc(t.t) + '" aria-label="Tarefa"' + (t.pis ? ' readonly title="Vem da agenda da Piscina"' : '') + '>' +
-                            '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") +
-                                ' · ' + (t.pis || !opcoesRespPara(t).length ? seloResp(t) : '<select class="sel-resp" data-tf="resp" data-id="' + t.id + '" style="--cor:' + corPessoa(respDe(t)) + '" aria-label="Quem faz" title="' + (ehOperador() && respDe(t) === "" ? '🙋 Escolha você (ou os dois) para pegar esta tarefa' : 'Quem faz esta tarefa') + '">' +
-                                    opcoesRespPara(t).map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === respDe(t) ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select>') +
-                                (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
-                                (t.ed ? ' · <span class="selo-por selo-ed">✏️ alterada por ' + esc(nomePor(t.ed)) + '</span>' : '') +
-                                (t.feito && t.feitoPor ? ' · <span class="selo-por">✅ marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
-                            (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') + botaoObs(t) + botaoEditarTarefa(t) +
-                            (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + botaoTempoLista(ev, t) + '</span>' +
-                        '<span class="quando">' +
-                            (antes ? '<span class="selo-t trancada" title="Faça antes: ' + esc(antes.t) + '">🔒 depois de ' + esc(antes.t) + '</span>' : "") +
-                            (s === "feita" ? '<span class="selo-t feita">Feita ✓</span>' : s === "atrasada" ? '<span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? '<span class="selo-t agora">Agora</span>' : "") +
-                            (ch[t.id] ? '<span class="selo-t choque" title="Outra tarefa no mesmo horário">⚠️ mesmo horário</span>' : "") +
-                            (invertido ? '<span class="selo-t choque">⚠️ termina antes de começar</span>' : "") +
-                            '<input type="date" data-tf="dia" data-id="' + t.id + '" value="' + esc(t.dia) + '" aria-label="Dia"' + tranca + '>' +
-                            '<input type="time" data-tf="ini" data-id="' + t.id + '" value="' + esc(t.ini || "") + '" aria-label="Começa"' + tranca + '>' +
-                            '<span class="as">às</span>' +
-                            '<input type="time" data-tf="fim" data-id="' + t.id + '" value="' + esc(t.fim || "") + '" aria-label="Termina"' + tranca + '>' +
-                        '</span>' +
-                        (t.pis ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="tarefa-remover" data-id="' + t.id + '" title="Apagar tarefa" aria-label="Apagar ' + esc(t.t) + '">×</button>') +
-                        obsHTML(t) + editarTarefaHTML(t) +
-                        (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : '') +
-                    '</li>';
-                }).join("") + '</ul></div>';
+                porDia[dia].map(function (t) { return linhaTarefaHTML(ev, t, a, ch); }).join("") + '</ul></div>';
         }).join("");
         html += padraoBoxHTML(ev);
         if (!temposCarregados) carregarTempos();
@@ -6353,14 +6390,25 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* Redesenha sem perder a posição da tela nem o campo em que o cursor estava */
     function redesenharTarefas() {
         var y = window.scrollY, f = document.activeElement, alvo = f && f.getAttribute && f.getAttribute("data-tf") ? [f.getAttribute("data-id"), f.getAttribute("data-tf")] : null;
+        var naPop = !!(f && f.closest && f.closest(".pop-tarefa")), naBusca = f && f.id === "busca-tarefas";
         desenhar();
         window.scrollTo(0, y);
-        if (alvo) { var el = painel.querySelector('[data-id="' + alvo[0] + '"][data-tf="' + alvo[1] + '"]'); if (el) el.focus(); }
+        if (alvo) { var el = (naPop && painel.querySelector(".pop-tarefa") || painel).querySelector('[data-id="' + alvo[0] + '"][data-tf="' + alvo[1] + '"]'); if (el) el.focus(); }
+        if (naBusca) { var bt = document.getElementById("busca-tarefas"); if (bt) { bt.focus(); bt.setSelectionRange(bt.value.length, bt.value.length); } }
         if (focarTarefa) {
             var li = painel.querySelector('[data-linha-tarefa="' + focarTarefa + '"]');
             focarTarefa = null;
             if (li) { li.scrollIntoView({ block: "center" }); li.classList.add("piscar"); }
         }
+    }
+    /* 🔎 Procurar: esconde na hora as linhas que não batem (e os dias que ficaram vazios) */
+    function filtrarBuscaTarefas() {
+        var q = normalBusca(buscaTarefas);
+        painel.querySelectorAll(".dia-tarefas").forEach(function (d) {
+            var algum = false;
+            d.querySelectorAll("li.linha-tarefa").forEach(function (li) { var ok = !q || (li.getAttribute("data-busca") || "").indexOf(q) >= 0; li.hidden = !ok; if (ok) algum = true; });
+            d.hidden = !algum;
+        });
     }
     var timerTarefas = null, tarefaMudou = false;
     function redesenharDepois() {
@@ -7240,6 +7288,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var ev = atual && evento(atual);
         if (!ev) return;
         var el = e.target, c = el.getAttribute("data-c");
+        if (el.id === "busca-tarefas") { buscaTarefas = el.value; filtrarBuscaTarefas(); return; }
         if (el.hasAttribute("data-ajuste") || el.hasAttribute("data-ajuste-sab")) return;
         /* 👥 Passar várias: marcar tarefas e escolher para quem (só na tela, até tocar em Passar) */
         if (el.hasAttribute("data-rvsel") && respVarias) { if (el.checked) respVarias.sel[el.getAttribute("data-rvsel")] = true; else delete respVarias.sel[el.getAttribute("data-rvsel")]; var rvb = painel.querySelector("[data-rv-n]"); if (rvb) rvb.textContent = Object.keys(respVarias.sel).length; return; }
@@ -7577,11 +7626,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (!tt) return;
             if (tf === "feito") {
                 if (el.checked) {
-                    tt.feito = true; if (ehOperador()) tt.feitoPor = EU.uid; else delete tt.feitoPor;
+                    tt.feito = true; delete tt.naoFez; if (ehOperador()) tt.feitoPor = EU.uid; else delete tt.feitoPor;
                     var xRod = tempoDe(ev, tt.id);
                     if (xRod && xRod.rodando) { xRod = tempoPausar(Object.assign({}, xRod)); temposEv[ev.id][tt.id] = xRod; salvarTempo(ev, tt, xRod); }   // cronômetro ligado: para e anota
                 }
-                else { delete tt.feito; delete tt.feitoPor; }
+                else { delete tt.feito; delete tt.feitoPor; delete tt.naoFez; }
                 ultimaConcluida = el.checked ? tt.id : null;
                 clearTimeout(timerConcluida);
                 if (el.checked) timerConcluida = setTimeout(function () { ultimaConcluida = null; var fc = painel.querySelector(".faixa-concluida"); if (fc) fc.remove(); }, 8000);
@@ -8547,7 +8596,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
             case "tarefa-desfazer":
                 var td = tarefa(ev, alvo.getAttribute("data-id"));
-                if (td) { delete td.feito; delete td.feitoPor; marcarSujo(); }
+                if (td) { delete td.feito; delete td.feitoPor; delete td.naoFez; marcarSujo(); }
                 ultimaConcluida = null;
                 redesenharTarefas();
                 break;
@@ -8604,9 +8653,33 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 break;
 
             case "ir-tarefa":
-                vistaTarefas = "lista";
-                focarTarefa = alvo.getAttribute("data-id");
+                fecharPop();
+                popTarefa = alvo.getAttribute("data-id");
+                popAntes = { ed: !!tarefaEditando[popTarefa], info: !!infoAberta[popTarefa] };
+                if (ev && tarefa(ev, popTarefa) && podeEditarTarefa(tarefa(ev, popTarefa))) tarefaEditando[popTarefa] = true;
                 redesenharTarefas();
+                break;
+
+            case "pop-fechar":
+                fecharPop();
+                redesenharTarefas();
+                break;
+
+            case "pop-lista":
+                vistaTarefas = "lista";
+                focarTarefa = popTarefa;
+                fecharPop();
+                redesenharTarefas();
+                break;
+
+            case "tarefa-naofiz":
+                var tnf = ev && tarefa(ev, alvo.getAttribute("data-id"));
+                if (tnf) {
+                    tnf.feito = true; tnf.naoFez = true;
+                    if (ehOperador()) tnf.feitoPor = EU.uid; else delete tnf.feitoPor;
+                    marcarSujo(); fecharPop(); redesenharTarefas();
+                    mostrarBarra("✖ Marcada como não fiz. Fica em Concluídas.", false, true);
+                }
                 break;
 
             case "tarefas-mover":
@@ -8961,8 +9034,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar)$/;
-    var CAMPOS_LIVRES = /^(cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento|nf-nome|nf-whats|nf-end|nf-site|nf-login|nf-obs-ag|nf-obs|nf-sem-end|nf-site-on|nf-pad|mk-d|mk-cat|mk-onde|mk-q)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar)$/;
+    var CAMPOS_LIVRES = /^(busca-tarefas|cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento|nf-nome|nf-whats|nf-end|nf-site|nf-login|nf-obs-ag|nf-obs|nf-sem-end|nf-site-on|nf-pad|mk-d|mk-cat|mk-onde|mk-q)$/;
 
     /* ---- Regra geral (14/dez): ela EDITA e CRIA, mas nunca EXCLUI. O que o Farley já preencheu fica;
        o que está vazio ela preenche; o que ela preencheu (ou criou) ela corrige. Mesma conta do servidor (lib/operador.js). ---- */
@@ -9026,6 +9099,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return !!fdt && (!sdt || sdt.por === EU.uid || !String(sdt.valor || "").trim() || itensDoForn(caixaLer(ev), fdt).length > 0);
         }
         if (acao === "tarefa-pegar") return true;
+        if (acao === "tarefa-naofiz") { var tn0 = ev && tarefa(ev, el.getAttribute("data-id")); return !!tn0 && !tn0.feito; }
         if (acao) return ACOES_LIVRES.test(acao);
         if (!ev) return false;
         if (el.hasAttribute("data-tf")) {
@@ -9292,7 +9366,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var c = s.tarefas[ev.id];
             if (!c || c._soVer || !Array.isArray(c.itens)) return;     // operador só vê o cronograma que o administrador ainda não montou
             tarefas[ev.id] = { base: c.base || ev.data, itens: c.itens.filter(function (t) { return String(t.t || "").trim() && /^\d{4}-\d{2}-\d{2}$/.test(t.dia || ""); })
-                .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.por) o.por = String(t.por); if (typeof t.resp === "string") o.resp = t.resp; if (String(t.nota || "").trim()) o.nota = String(t.nota).trim(); if (t.ed) o.ed = String(t.ed); if (t.pegou && typeof t.resp === "string" && t.resp !== "") o.pegou = String(t.pegou); if (o.nota && t.notaPor) o.notaPor = String(t.notaPor); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
+                .map(function (t) { var o = { id: t.id, t: String(t.t).trim(), g: t.g || "Outras", dia: t.dia, ini: t.ini || "", fim: t.fim || "" }; if (t.feito) o.feito = true; if (t.feito && t.feitoPor) o.feitoPor = String(t.feitoPor); if (t.feito && t.naoFez) o.naoFez = true; if (t.por) o.por = String(t.por); if (typeof t.resp === "string") o.resp = t.resp; if (String(t.nota || "").trim()) o.nota = String(t.nota).trim(); if (t.ed) o.ed = String(t.ed); if (t.pegou && typeof t.resp === "string" && t.resp !== "") o.pegou = String(t.pegou); if (o.nota && t.notaPor) o.notaPor = String(t.notaPor); if (t.p) o.p = String(t.p); if (t.pis) o.pis = String(t.pis); return o; }) };
             if (c.tem && typeof c.tem === "object") tarefas[ev.id].tem = copia(c.tem);
             if (ehObjeto(c.sucos)) tarefas[ev.id].sucos = copia(c.sucos);      // sabores de suco deste evento (valor e pago de cada fruta)
             if (ehObjeto(c.sobras)) tarefas[ev.id].sobras = copia(c.sobras);

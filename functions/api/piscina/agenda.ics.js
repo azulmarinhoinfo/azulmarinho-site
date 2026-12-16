@@ -37,25 +37,29 @@ export async function onRequestGet(context) {
         "METHOD:PUBLISH", "X-WR-CALNAME:Piscina", "X-WR-TIMEZONE:America/Sao_Paulo",
         "REFRESH-INTERVAL;VALUE=DURATION:PT12H", "X-PUBLISHED-TTL:PT12H"
     ];
+    /* Mudanças feitas pela agenda (/agenda/, KV agenda:piscina): outro dia, outro horário, ✓ feito */
+    var pm = {};
+    try { pm = env.DADOS ? JSON.parse((await env.DADOS.get("agenda:piscina")) || "{}") || {} : {}; } catch (e) { pm = {}; }
     /* 4 semanas para trás e 26 para a frente */
     for (var i = -28; i <= 182; i++) {
         var dia = new Date(base + i * 86400000).toISOString().slice(0, 10);
-        var t = tarefasDoDia(dia, inicio);
+        var t = tarefasDoDia(dia, inicio), o = pm[dia] || {};
         if (!t || (t.opcional && !c.quarta)) continue;
-        var ini = inicioUTC(dia, t.hora);
+        var diaF = /^\d{4}-\d{2}-\d{2}$/.test(o.para || "") ? o.para : dia;
+        var ini = inicioUTC(diaF, /^([01]\d|2[0-3]):[0-5]\d$/.test(o.ini || "") ? o.ini : t.hora);
         linhas.push(
             "BEGIN:VEVENT",
             "UID:piscina-" + dia.replace(/-/g, "") + "@azulmarinhoinfo.com.br",
             "DTSTAMP:" + agora,
             "DTSTART:" + carimbo(ini),
             "DTEND:" + carimbo(ini + t.minutos * 60000),
-            dobrar("SUMMARY:" + esc("🏊 Piscina: " + t.curto + (t.opcional ? " (opcional)" : ""))),
+            dobrar("SUMMARY:" + esc((o.naoFez ? "✖ " : o.feito ? "✓ " : "") + "🏊 Piscina: " + t.curto + (t.opcional ? " (opcional)" : ""))),
             dobrar("DESCRIPTION:" + esc("Semana " + t.semana + (t.semana === 1 ? " (com algicida)" : "") + "\n" +
                 t.tarefas.map(function (x) { return "• " + x; }).join("\n") + "\n\nPlano completo: https://azulmarinhoinfo.com.br/piscina/")),
             "URL:https://azulmarinhoinfo.com.br/piscina/#calendario",
-            "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + esc(t.nome), "TRIGGER:PT0S", "END:VALARM",
             "END:VEVENT"
         );
+        if (!o.feito) linhas.splice(linhas.length - 1, 0, "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + esc(t.nome), "TRIGGER:PT0S", "END:VALARM");
     }
     linhas.push("END:VCALENDAR");
     return new Response(linhas.join("\r\n") + "\r\n", {

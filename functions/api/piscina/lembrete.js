@@ -4,7 +4,8 @@
                      (.github/workflows/piscina-lembrete.yml). Nos dias que têm
                      tarefa, deixa o aviso agendado no ntfy para a hora da tarefa
                      (domingo 20h, outros dias 23h, em piscina/agenda.js).
-                     No máximo um aviso por dia.
+                     No máximo um aviso por dia. Respeita o que foi mudado na
+                     agenda (KV agenda:piscina): dia trocado, outro horário, já feito.
      GET ?ver=1      mostra o que seria enviado hoje, sem enviar
      POST ?teste=1   com o login do painel: manda um aviso de teste agora
    ========================================================= */
@@ -56,6 +57,22 @@ export async function onRequest(context) {
     var c = await lerConfig(env);
     var hoje = hojeBrasilia();
     var t = tarefasDoDia(hoje, c.inicioSemana1 || INICIO_PADRAO);
+    var forcar = false;
+    /* Mudanças feitas pela agenda (/agenda/, KV agenda:piscina): dia trocado, outro horário, já feito */
+    var pm = {};
+    try { pm = JSON.parse((await env.DADOS.get("agenda:piscina")) || "{}") || {}; } catch (e) { pm = {}; }
+    var oh = pm[hoje] || {};
+    if (t && (oh.feito || (oh.para && oh.para !== hoje) || (t.opcional && !c.quarta))) t = null;
+    if (!t) {
+        /* Um dia da piscina que foi passado para hoje */
+        Object.keys(pm).sort().some(function (d) {
+            if (d === hoje || (pm[d] || {}).para !== hoje || pm[d].feito) return false;
+            var td = tarefasDoDia(d, c.inicioSemana1 || INICIO_PADRAO);
+            if (td) { t = td; oh = pm[d]; forcar = true; }
+            return !!td;
+        });
+    }
+    if (t && /^([01]\d|2[0-3]):[0-5]\d$/.test(oh.ini || "")) t.hora = oh.ini;
 
     if (url.searchParams.get("teste")) {
         if (request.method !== "POST") return json({ erro: "Use POST." }, 405);
@@ -68,7 +85,7 @@ export async function onRequest(context) {
         return json({ enviado: await enviar(env, m), mensagem: m });
     }
 
-    var deveAvisar = !!t && c.avisos && (!t.opcional || c.quarta);
+    var deveAvisar = !!t && c.avisos && (!t.opcional || c.quarta || forcar);
     if (request.method === "GET" || url.searchParams.get("ver")) {
         return json({ hoje: hoje, tarefas: t, avisaHoje: deveAvisar });
     }

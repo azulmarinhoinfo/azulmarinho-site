@@ -25,12 +25,18 @@
                                     traz tarefas de fora (ex.: Microsoft To Do) — só admin. Grupo e subcategoria
                                     com o mesmo nome são reaproveitados; tarefa aberta com o mesmo nome no mesmo grupo não repete.
        "icsNovo" {quem}             troca o código do link de calendário (desliga o antigo)
+       "ext" {item, op, ...}        mexe, sem sair da agenda, no que vem de outras páginas:
+                                    item "evt-<evento>-<tarefa>" (tarefa de evento), "pis-<dia>" (Piscina, só admin),
+                                    "at-<id>" (atendimento, só admin)
+                                    op "feito" {feito, naoFez} · "nota" {nota} · "mover" {dia, ini, fim} · "passo" {i, f} (Piscina)
+                                    Operador(a) nas tarefas de evento segue as mesmas regras do painel (lib/operador.js).
    Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
    ========================================================= */
 
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
+import { responsavel } from "../../lib/operador.js";
 import {
-    CH_DADOS, CH_CONFIG, ID_OK, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
+    CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular
 } from "../../lib/agenda.js";
 
@@ -147,6 +153,93 @@ export async function onRequest(context) {
             });
             if (!t.outras.length) delete t.outras;
         }
+    }
+
+    /* ---------------- Itens de outras páginas (eventos, Piscina, atendimentos) ---------------- */
+    if (acao === "ext") {
+        var item = String(corpo.item || ""), op = String(corpo.op || "");
+        var HR = /^([01]\d|2[0-3]):[0-5]\d$/;
+        var nDia = DIA_OK.test(corpo.dia || "") ? corpo.dia : "", nIni = HR.test(corpo.ini || "") ? corpo.ini : "", nFim = HR.test(corpo.fim || "") ? corpo.fim : "";
+        var mE = /^evt-(.+)-(t[a-z0-9]{2,20})$/.exec(item);
+        if (mE) {
+            var tarefasEv = await ler(env, "tarefas", {}), cx = tarefasEv && tarefasEv[mE[1]];
+            var it = cx && Array.isArray(cx.itens) ? cx.itens.filter(function (x) { return x && x.id === mE[2]; })[0] : null;
+            if (!it) return json({ erro: "Essa tarefa do evento não existe mais. Atualize a página." }, 404);
+            var r = responsavel(it), minha = ehAdmin || r === eu || r === "ambos";
+            if (op === "feito") {
+                if (corpo.feito === true) {
+                    if (it.feito && !corpo.naoFez === !it.naoFez) return resposta();
+                    if (it.feito && !ehAdmin && it.feitoPor !== eu && !minha) return json(NAO_SUA, 403);
+                    it.feito = true;
+                    if (ehAdmin) delete it.feitoPor; else it.feitoPor = eu;
+                    if (corpo.naoFez === true) it.naoFez = true; else delete it.naoFez;
+                } else {
+                    if (!it.feito) return resposta();
+                    if (!ehAdmin && !(it.feitoPor === eu || (minha && !it.feitoPor))) return json({ erro: "🔒 Quem marcou foi o Farley. Só ele desmarca.", codigo: "operador" }, 403);
+                    delete it.feito; delete it.feitoPor; delete it.naoFez;
+                }
+            } else if (op === "nota") {
+                if (!minha) return json(NAO_SUA, 403);
+                if (!ehAdmin && String(it.nota || "").trim() && it.notaPor !== eu) return json({ erro: "🔒 Essa anotação é do Farley. Só ele muda.", codigo: "operador" }, 403);
+                var nt = String(corpo.nota || "").trim().slice(0, 1000);
+                if (nt) { it.nota = nt; if (ehAdmin) delete it.notaPor; else it.notaPor = eu; } else { delete it.nota; delete it.notaPor; }
+            } else if (op === "mover") {
+                if (it.pis) return json({ erro: "Essa é da Piscina: mude o horário pela Piscina." }, 400);
+                if (!minha) return json(NAO_SUA, 403);
+                if (!nDia) return json({ erro: "Escolha o dia." }, 400);
+                it.dia = nDia;
+                if (nIni) { it.ini = nIni; it.fim = nFim && nFim > nIni ? nFim : it.fim && it.fim > nIni ? it.fim : nIni; }
+            } else return json({ erro: "Não entendi o que mudar." }, 400);
+            if (!ehAdmin) it.ed = eu;
+            await gravar(env, "tarefas", tarefasEv);
+            await env.DADOS.put("versao", Date.now().toString(36));       // o painel dos eventos aberto junta sozinho ao salvar
+            return resposta();
+        }
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var mP = /^pis-(\d{4}-\d{2}-\d{2})$/.exec(item);
+        if (mP) {
+            var pm = await ler(env, CH_PISCINA, {});
+            if (!pm || typeof pm !== "object" || Array.isArray(pm)) pm = {};
+            var o = pm[mP[1]] || {};
+            if (op === "feito") {
+                if (corpo.feito === true) { o.feito = true; if (corpo.naoFez === true) o.naoFez = true; else delete o.naoFez; }
+                else { delete o.feito; delete o.naoFez; }
+            } else if (op === "nota") {
+                var np = String(corpo.nota || "").trim().slice(0, 2000);
+                if (np) o.nota = np; else delete o.nota;
+            } else if (op === "passo") {
+                var ip = Math.floor(+corpo.i);
+                if (!(ip >= 0 && ip < 40)) return json({ erro: "Passo inválido." }, 400);
+                var lf = (o.f || []).filter(function (x) { return x !== ip; });
+                if (corpo.f === true) lf.push(ip);
+                if (lf.length) o.f = lf.sort(function (a, b) { return a - b; }); else delete o.f;
+            } else if (op === "mover") {
+                if (!nDia) return json({ erro: "Escolha o dia." }, 400);
+                if (nDia === mP[1]) delete o.para; else o.para = nDia;
+                if (nIni) o.ini = nIni;
+            } else return json({ erro: "Não entendi o que mudar." }, 400);
+            if (Object.keys(o).length) pm[mP[1]] = o; else delete pm[mP[1]];
+            /* Guarda só uns 120 dias para trás */
+            var corte = somaDias(hojeBrasilia(), -120);
+            Object.keys(pm).forEach(function (k) { if (k < corte) delete pm[k]; });
+            await gravar(env, CH_PISCINA, pm);
+            return resposta();
+        }
+        var mA = /^at-(.+)$/.exec(item);
+        if (mA) {
+            var ag = await ler(env, "atend:agenda", []);
+            var a = Array.isArray(ag) ? ag.filter(function (x) { return x && String(x.id) === mA[1]; })[0] : null;
+            if (!a) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
+            if (op === "feito") { a.feito = corpo.feito === true; a.feitoEm = a.feito ? agora : 0; a.quem = a.feito ? autor : ""; }
+            else if (op === "mover") {
+                if (!nDia) return json({ erro: "Escolha o dia." }, 400);
+                a.dia = nDia;
+                if (nIni) { a.ini = nIni; a.fim = nFim && nFim > nIni ? nFim : a.fim && a.fim > nIni ? a.fim : nIni; }
+            } else return json({ erro: "Não entendi o que mudar." }, 400);
+            await gravar(env, "atend:agenda", ag);
+            return resposta();
+        }
+        return json({ erro: "Esse item não dá para mudar por aqui. Abra a página dele." }, 400);
     }
 
     /* ---------------- Tarefas ---------------- */

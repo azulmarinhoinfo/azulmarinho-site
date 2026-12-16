@@ -976,13 +976,23 @@ var ano=+hoje.slice(0,4), mes=+hoje.slice(5,7)-1, sel=hoje, fotos={};
 function iso(a,m,d){var x=new Date(Date.UTC(a,m,d));return x.toISOString().slice(0,10);}
 function inicio(){return cfg.inicioSemana1||INICIO_PADRAO;}
 function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+/* O que foi mudado pela agenda (/agenda/): dia trocado, outro horário, feito */
+function mud(){return cfg.mudancas||{};}
+function br(d){return d.slice(8)+'/'+d.slice(5,7);}
+function doDia(d){
+  var m=mud(), o=m[d]||{}, t=tarefasDoDia(d,inicio());
+  if(t&&!(o.para&&o.para!==d)) return {t:t,base:d,o:o};
+  var r=null;
+  Object.keys(m).some(function(k){if(k!==d&&(m[k]||{}).para===d){var tk=tarefasDoDia(k,inicio());if(tk){r={t:tk,base:k,o:m[k],veio:true};return true;}}return false;});
+  return r||(t?{t:t,base:d,o:o,saiu:o.para}:null);
+}
 function desenhar(){
   titulo.textContent=MESES[mes].charAt(0).toUpperCase()+MESES[mes].slice(1)+' de '+ano;
   grid.textContent='';
   SEM.forEach(function(s){grid.appendChild(el('div','cal-wd',s));});
   var primeiro=new Date(Date.UTC(ano,mes,1)).getUTCDay();
   for(var i=0;i<42;i++){
-    var d=iso(ano,mes,1-primeiro+i), t=tarefasDoDia(d,inicio());
+    var d=iso(ano,mes,1-primeiro+i), x=doDia(d), t=x&&!x.saiu?x.t:null;
     if(i>=35&&+d.slice(5,7)-1!==mes&&i%7===0) break;
     var b=el('button','cal-d'); b.type='button'; b.dataset.d=d;
     if(+d.slice(5,7)-1!==mes) b.classList.add('fora');
@@ -992,9 +1002,10 @@ function desenhar(){
     if(t&&t.dia===0) n.appendChild(el('small',null,'Sem. '+t.semana));
     b.appendChild(n);
     if(t){
-      b.appendChild(el('span','t '+CLS[t.dia],t.dia===1?'Aspirar':t.curto));
+      b.appendChild(el('span','t '+CLS[t.dia],(x.o.naoFez?'✖ ':x.o.feito?'✓ ':'')+(t.dia===1?'Aspirar':t.curto)));
       if(t.dia===1&&t.semana===1) b.appendChild(el('span','t t-alg','Algicida'));
     }
+    if(x&&x.saiu) b.appendChild(el('span','t','→ '+br(x.saiu)));
     if(fotos[d]) b.appendChild(el('span','t t-foto','📷 Diário'));
     b.setAttribute('aria-label',d.split('-').reverse().join('/')+(t?': '+t.curto:': livre'));
     b.onclick=function(){sel=this.dataset.d;desenhar();};
@@ -1003,13 +1014,21 @@ function desenhar(){
   mostrar(sel);
 }
 function mostrar(d){
-  var t=tarefasDoDia(d,inicio()); painel.textContent='';
+  var x=doDia(d), t=x&&!x.saiu?x.t:null; painel.textContent='';
   var data=d.split('-').reverse().join('/');
-  if(!t){painel.appendChild(el('h4',null,data+' · dia livre'));painel.appendChild(el('p',null,new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))).getUTCDay()===6?'Piscina liberada.':'Nenhuma tarefa do plano.'));}
+  if(x&&x.saiu){painel.appendChild(el('h4',null,data+' · '+x.t.nome));painel.appendChild(el('p',null,'Passado para '+br(x.saiu)+' pela agenda.'));}
+  else if(!t){painel.appendChild(el('h4',null,data+' · dia livre'));painel.appendChild(el('p',null,new Date(Date.UTC(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8))).getUTCDay()===6?'Piscina liberada.':'Nenhuma tarefa do plano.'));}
   else{
     painel.appendChild(el('h4',null,data+' · '+t.nome+(t.opcional?' (opcional)':'')+' · Semana '+t.semana));
-    var ul=el('ul');t.tarefas.forEach(function(x){ul.appendChild(el('li',null,x));});painel.appendChild(ul);
+    var o=x.o||{}, info=[];
+    if(x.veio) info.push('Veio de '+br(x.base)+' pela agenda');
+    if(o.ini) info.push('às '+o.ini);
+    if(o.naoFez) info.push('✖ Não fiz'); else if(o.feito) info.push('✓ Feito');
+    if(info.length) painel.appendChild(el('p',null,info.join(' · ')+'.'));
+    var ul=el('ul');t.tarefas.forEach(function(s,i){ul.appendChild(el('li',null,((o.f||[]).indexOf(i)>=0?'✓ ':'')+s));});painel.appendChild(ul);
+    if(o.nota) painel.appendChild(el('p',null,'📝 '+o.nota));
   }
+  if(cfg.logado){var a=el('a',null,'📅 Mudar dia, horário ou marcar feito na agenda');a.href='/agenda/';painel.appendChild(a);}
   if(fotos[d]) painel.appendChild(el('p',null,'📷 Tem registro no Diário neste dia.'));
 }
 document.getElementById('cal-ant').onclick=function(){mes--;if(mes<0){mes=11;ano--;}desenhar();};

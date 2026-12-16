@@ -53,7 +53,7 @@ export async function onRequestGet(context) {
     var linhas = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azul Marinho//Agenda//PT-BR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
         dobrar("X-WR-CALNAME:" + esc(nomeCal)), "X-WR-TIMEZONE:America/Sao_Paulo", "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
     itens.forEach(function (x) {
-        var titulo = x.privada && quem !== "admin" && quem !== "geral" ? "🔒 Ocupado" : (x.feito ? "✓ " : FONTE[x.fonte] || "") + x.t;
+        var titulo = x.privada && quem !== "admin" && quem !== "geral" ? "🔒 Ocupado" : (x.naoFez ? "✖ " : x.feito ? "✓ " : FONTE[x.fonte] || "") + x.t;
         if (quem === "geral" && x.quem !== "admin") titulo += " [" + (nomes[x.quem] || x.quem) + "]";
         linhas.push("BEGIN:VEVENT", "UID:" + x.id + "@agenda.azulmarinhoinfo.com.br", "DTSTAMP:" + agora);
         if (x.ini) {

@@ -1,6 +1,6 @@
 /* =========================================================
    /api/piscina/config — agenda e avisos da piscina
-     GET   aberto: { inicioSemana1, quarta, avisos, logado } (+ topico se logado)
+     GET   aberto: { inicioSemana1, quarta, avisos, logado } (+ topico e mudancas feitas pela agenda, se logado)
      POST  com o login do painel: grava { inicioSemana1, quarta, avisos }
    ========================================================= */
 
@@ -18,7 +18,11 @@ export async function onRequest(context) {
     if (request.method === "GET") {
         var c = await lerConfig(env);
         c.logado = logado;
-        if (logado) c.topico = topico(env);
+        if (logado) {
+            c.topico = topico(env);
+            /* O que foi mudado pela agenda (/agenda/): outro dia, outro horário, feito */
+            try { c.mudancas = JSON.parse((await env.DADOS.get("agenda:piscina")) || "{}") || {}; } catch (e) { c.mudancas = {}; }
+        }
         return json(c);
     }
 
