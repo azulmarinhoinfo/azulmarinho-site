@@ -289,6 +289,18 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .passos .ps button{border:0;background:none;font-size:17px;cursor:pointer;color:var(--bad-ink)}
 .escolha.quatro{grid-template-columns:repeat(4,1fr)}
 .rep-dias{margin:-4px 0 12px}
+.rep-datas{display:flex;gap:6px;align-items:center;margin-top:6px}
+.rep-datas input{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.chips button.tira::after{content:" ✖";color:var(--bad-ink)}
+.passos .ps button.det{color:var(--muted);font-size:15px}
+.passos .ps button.det[aria-pressed="true"]{color:#0b7fb0}
+.passos .ps-det{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-2px 0 10px 26px;font-size:13px;color:var(--muted)}
+.passos .ps-det input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.passos .ps-det input[type=number]{width:74px}
+.passos .ps .pmeta{font-size:12px;color:#0b7fb0;white-space:nowrap}
+.tf.naofez .ck{background:var(--bad-ink);border-color:var(--bad-ink)}
+.tf .nf{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--muted);padding:3px 8px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.tf .nf:hover{color:var(--bad-ink);border-color:var(--bad-ink)}
 .rep-dias small{display:block;color:var(--muted,#64748b);margin-bottom:4px}
 .rep-dias .chips.mes{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .rep-dias .chips.mes button{padding:5px 0;text-align:center}
@@ -358,11 +370,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   <!-- ===== Tarefas ===== -->
   <section id="sec-tarefas" hidden>
-    <form class="add-rapido" id="f-rapido" autocomplete="off">
-      <input id="rapido" maxlength="200" placeholder="➕ Nova tarefa… (Enter para adicionar)" aria-label="Nova tarefa">
-      <button class="btn prim" type="submit">Adicionar</button>
-    </form>
-    <div style="display:flex;gap:8px;margin:0 0 10px"><input type="search" class="busca" id="busca-tf" placeholder="🔎 Pesquisar nas tarefas (nome, passos, anotações)…" aria-label="Pesquisar nas tarefas"></div>
+    <div class="add-rapido">
+      <input type="search" id="busca-tf" placeholder="🔎 Pesquisar nas tarefas (nome, passos, anotações)…" aria-label="Pesquisar nas tarefas" autocomplete="off">
+      <button class="btn prim" type="button" id="b-nova-tf">➕ Nova tarefa</button>
+    </div>
     <div class="grupos" id="grupos" role="group" aria-label="Listas e grupos"></div>
     <div class="lin-filtros">
       <div class="filtros" id="tf-pessoa" role="group" aria-label="De quem" style="margin:0"></div>
@@ -415,9 +426,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button type="button" class="ok" id="tf-novo-ok">✓ Criar</button>
       <button type="button" id="tf-novo-x" aria-label="Cancelar">✖</button>
     </div>
+    <div class="campo">Também aparece em <small>outros grupos (ex.: o tablet na Informática e as camisas na Sports)</small>
+      <div class="chips" id="tf-outras" style="margin:0 0 4px"></div>
+      <select id="tf-outra-add"></select>
+    </div>
     <div class="duas">
-      <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option></select></label>
-      <span></span>
+      <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option><option value="datas">📆 Só em datas escolhidas</option></select></label>
+      <label class="campo" id="tf-rep-ate-l" hidden>Repetir até <small>opcional</small><input type="date" id="tf-rep-ate"></label>
     </div>
     <div class="rep-dias" id="tf-rep-dias" hidden></div>
     <div class="campo">Quem faz<div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
@@ -431,6 +446,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="campo">Prazo (até quando) <input type="date" id="tf-prazo"></label>
       <label class="campo">Hora do prazo <small>opcional</small><input type="time" id="tf-prazo-h"></label>
     </div>
+    <label class="campo" id="tf-min-l">⏱ Quanto tempo leva <small>em minutos. Se os passos têm tempo, a soma é feita sozinha.</small><input type="number" id="tf-min" min="0" max="6000" inputmode="numeric" placeholder="Ex.: 30"></label>
+    <p class="dica" id="tf-tempo" hidden></p>
     <h4>📅 Na agenda</h4>
     <label class="toggle"><input type="checkbox" id="tf-na-ag"> Reservar um horário na agenda para fazer</label>
     <div id="tf-ag" class="caixa-in" hidden>
@@ -444,11 +461,14 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <h4>✔️ Passos</h4>
     <div class="passos" id="tf-passos"></div>
     <button class="btn peq" type="button" id="tf-passo-add">➕ Passo</button>
+    <p class="dica">Toque no 📅 do passo para dar dia, hora e tempo. Ex.: cobrar a 1ª parcela no dia 5 e a 2ª no dia 8. Passo com dia aparece na agenda.</p>
     <label class="toggle" id="tf-priv-l" style="margin-top:12px"><input type="checkbox" id="tf-priv"> 🔒 Particular (a Nayane vê só "Ocupado" no horário)</label>
     <p class="quem" id="tf-quem"></p>
     <p class="msg" id="tf-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="tf-apagar">🗑️ Apagar</button>
+      <button class="btn" type="button" id="tf-naofiz" title="Sai da lista sem apagar, e conta como não feita">✖ Não fiz</button>
+      <button class="btn" type="button" id="tf-concluir">✓ Concluir</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
       <button class="btn prim" type="submit" id="tf-salvar">Salvar</button>
     </div>
@@ -623,6 +643,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var l = lista(t.lista);
       if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: t.ag.ini || "", fim: t.ag.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
       else if (t.prazo && !t.feito) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: "⏰ " + t.t, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
+      /* Passos com dia marcado (ex.: cobrar a 1ª parcela no dia 5) */
+      if (!t.feito && !t.oculta) (t.sub || []).forEach(function (s, i) {
+        if (!s.dia || s.f) return;
+        var fim = s.ini && s.min > 0 ? hhmm(min(s.ini) + s.min) : "";
+        r.push({ id: "ps-" + t.id + "-" + i, tid: t.id, passo: i, fonte: "tarefa", t: "✔️ " + s.t, sub: t.t, dia: s.dia, ini: s.ini || "", fim: fim, quem: t.resp || "admin", feito: false, cor: l.cor, prio: t.prio });
+      });
     });
     return r;
   }
@@ -696,7 +722,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var hoje = meus.filter(function (x) { return x.dia === h; }).sort(ordHora);
     var semana = meus.filter(function (x) { return x.dia >= h && x.dia <= sete && !x.feito; });
     var ch = choques.filter(function (c) { return c.dia >= h && c.quem.some(function (q) { return daPessoa(q, p) || p === "geral"; }); });
-    var feitas7 = tfs.filter(function (t) { return t.feito && t.feitoEm > Date.now() - 7 * 864e5; }).length;
+    var feitas7 = tfs.filter(function (t) { return t.feito && !t.naoFez && t.feitoEm > Date.now() - 7 * 864e5; }).length;
     $("pn-kpis").innerHTML =
       '<div class="r-hoje"><b>' + hoje.filter(function (x) { return !x.feito; }).length + "</b><span>para hoje</span></div>" +
       '<div class="r-bad"><b>' + atras.length + "</b><span>tarefas atrasadas</span></div>" +
@@ -721,7 +747,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       }).join("") + '</span><span class="v">' + (Math.round(l.tot * 10) / 10).toString().replace(".", ",") + " h</span></div>";
     }).join("") + '<div class="legenda">' + Object.keys(FONTES).map(function (k) { return '<span style="--cor:' + FONTES[k].cor + '">' + FONTES[k].ic + " " + FONTES[k].nome + "</span>"; }).join("") + "</div>";
     /* Por grupo */
-    var maxG = 1, gr = D.listas.map(function (l) { var n = abertas.filter(function (t) { return t.lista === l.id; }).length; if (n > maxG) maxG = n; return { l: l, n: n }; }).filter(function (x) { return x.n; });
+    var maxG = 1, gr = D.listas.map(function (l) { var n = abertas.filter(function (t) { return emGrupo(t, l.id); }).length; if (n > maxG) maxG = n; return { l: l, n: n }; }).filter(function (x) { return x.n; });
     $("pn-grupos").innerHTML = gr.length ? gr.map(function (x) {
       return '<div class="barra-h"><span class="rot">' + esc(x.l.icone + " " + x.l.nome) + '</span><span class="trilho"><i style="--cor:' + esc(x.l.cor) + ";width:" + (x.n / maxG * 100) + '%"></i></span><span class="v">' + x.n + "</span></div>";
     }).join("") : '<div class="vazio">Nenhuma tarefa aberta.</div>';
@@ -729,10 +755,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("pn-prio").innerHTML = pr.map(function (x) {
       return '<div class="barra-h"><span class="rot">' + (PRIO[x.k].e || "⚪") + " " + PRIO[x.k].n + '</span><span class="trilho"><i style="--cor:' + (PRIO[x.k].c || "#94a3b8") + ";width:" + (x.n / maxP * 100) + '%"></i></span><span class="v">' + x.n + "</span></div>";
     }).join("") + '<p class="dica" style="margin-top:8px">⭐ Importantes abertas: <b>' + abertas.filter(function (t) { return t.flag; }).length + "</b></p>";
-    var tot = tfs.length, f = tfs.filter(function (t) { return t.feito; }).length;
+    var tot = tfs.length, f = tfs.filter(function (t) { return t.feito && !t.naoFez; }).length;
+    var nf30 = tfs.filter(function (t) { return t.naoFez && t.feitoEm > Date.now() - 30 * 864e5; }).length, ff30 = tfs.filter(function (t) { return t.feito && !t.naoFez && t.feitoEm > Date.now() - 30 * 864e5; }).length;
     $("pn-feitas").innerHTML = '<p style="margin:0"><b>' + f + "</b> de <b>" + tot + "</b> tarefas concluídas</p>" +
       '<div class="prog"><i style="width:' + (tot ? f / tot * 100 : 0) + '%"></i></div>' +
-      '<p class="dica">Últimos 7 dias: ' + feitas7 + " · Últimos 30 dias: " + tfs.filter(function (t) { return t.feito && t.feitoEm > Date.now() - 30 * 864e5; }).length + "</p>";
+      '<p class="dica">Últimos 7 dias: ' + feitas7 + " · Últimos 30 dias: " + ff30 + "</p>" +
+      (nf30 || ff30 ? '<p class="dica">🎯 Efetividade em 30 dias: <b>' + Math.round(ff30 / (ff30 + nf30) * 100) + "%</b> (" + ff30 + " feitas, " + nf30 + " não fiz)</p>" : "");
   }
   $("pn-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaPn = b.dataset.p; desenhar(); } });
   function ordHora(a, b) { return (a.ini || "") < (b.ini || "") ? -1 : (a.ini || "") > (b.ini || "") ? 1 : 0; }
@@ -748,11 +776,23 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (t.feito && !verFeitas) return false;
     if (v === "hoje") return d && d <= h && !t.feito || (t.feito && d === h);
     if (v === "agendadas") return !!d;
-    if (v === "importantes") return t.flag || t.prio === 3;
+    if (v === "importantes") return !!t.flag;
     if (v === "atrasadas") return d && d < h && !t.feito;
     if (v === "todas") return true;
-    return t.lista === v;
+    return emGrupo(t, v);
   }
+  /* A tarefa está nesse grupo? (no principal ou em "Também aparece em") */
+  function emGrupo(t, gid) { return t.lista === gid || (t.outras || []).some(function (o) { return o.lista === gid; }); }
+  /* Subcategoria da tarefa dentro de um grupo */
+  function subDe(t, gid) { if (t.lista === gid) return t.subcat || ""; var o = (t.outras || []).filter(function (x) { return x.lista === gid; })[0]; return o ? o.subcat || "" : ""; }
+  /* Tempo: soma dos passos com tempo, ou o tempo da tarefa */
+  function tempoTf(t) {
+    var soma = 0, falta = 0, tem = false;
+    (t.sub || []).forEach(function (s) { if (s.min > 0) { tem = true; soma += s.min; if (!s.f) falta += s.min; } });
+    if (!tem) { soma = t.min > 0 ? t.min : 0; falta = t.feito ? 0 : soma; }
+    return { total: soma, falta: falta, passos: tem };
+  }
+  function txtMin(m) { var h = Math.floor(m / 60), r = m % 60; return h ? h + "h" + (r ? String(r).padStart(2, "0") : "") : r + " min"; }
   function escondido(id) { return (D.ocultas || []).indexOf(id) >= 0; }
   function nomeSub(t) { var l = lista(t.lista), x = (l.subs || []).filter(function (s) { return s.id === t.subcat; })[0]; return x ? x.nome : ""; }
   function tarefasVisiveis() {
@@ -775,7 +815,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var gAb = D.listas.filter(function (l) { return l.id === grupo; })[0];
     if (!gAb || !(gAb.subs || []).some(function (x) { return x.id === subSel; })) { if (subSel !== "-") subSel = ""; }
     if (gAb) {
-      var nSub = function (id) { return base.filter(function (t) { return t.lista === gAb.id && !t.feito && (id === "-" ? !t.subcat || !(gAb.subs || []).some(function (x) { return x.id === t.subcat; }) : t.subcat === id); }).length; };
+      var nSub = function (id) { return base.filter(function (t) { var sc = subDe(t, gAb.id); return emGrupo(t, gAb.id) && !t.feito && (id === "-" ? !sc || !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === id); }).length; };
       $("subs-f").innerHTML = [["", "Todas"]].concat(gAb.subs.map(function (x) { return [x.id, x.nome]; })).concat([["-", "Sem subcategoria"]]).map(function (o) {
         var n = o[0] ? nSub(o[0]) : 0;
         return '<button type="button" data-sub="' + esc(o[0]) + '" style="--cor:' + esc(gAb.cor) + '" aria-pressed="' + (subSel === o[0]) + '">' + esc(o[1]) + (n ? " (" + n + ")" : "") + "</button>";
@@ -802,12 +842,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
       return qb.split(" ").every(function (w) { return semAc(tudo).indexOf(w) >= 0; });
     }) : base.filter(function (t) {
-      if (subSel && gAb && t.lista === gAb.id) { var ok = subSel === "-" ? !nomeSub(t) : t.subcat === subSel; if (!ok) return false; }
+      if (subSel && gAb && emGrupo(t, gAb.id)) { var sc = subDe(t, gAb.id), ok = subSel === "-" ? !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === subSel; if (!ok) return false; }
       return naVisao(t, grupo) && (!tag || (t.tags || []).indexOf(tag) >= 0);
     });
     l.sort(ordenar);
     var el = $("lista-tf");
-    if (!l.length) { el.innerHTML = '<div class="vazio">' + (qb ? "Nada encontrado para essa pesquisa." : grupo === "hoje" ? "Nada para hoje. Escreva uma tarefa acima ☝️" : "Nenhuma tarefa aqui.") + "</div>"; return; }
+    if (!l.length) { el.innerHTML = '<div class="vazio">' + (qb ? "Nada encontrado para essa pesquisa." : grupo === "hoje" ? "Nada para hoje. Toque em ➕ Nova tarefa ☝️" : "Nenhuma tarefa aqui.") + "</div>"; return; }
     if (grupo === "agendadas" || (ordem === "data" && grupo !== "concluidas")) {
       var h = hojeISO(), blocos = {}, ordemB = [];
       l.forEach(function (t) {
@@ -837,23 +877,29 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var sb = nomeSub(t);
     if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + (sb ? " › " + esc(sb) : "") + "</span>");
     else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
+    (t.outras || []).forEach(function (o) { if (o.lista === grupo) return; var lo = lista(o.lista), so = (lo.subs || []).filter(function (x) { return x.id === o.subcat; })[0]; meta.push('<span style="color:' + esc(lo.cor) + ';font-weight:600">＋ ' + esc(lo.icone + " " + lo.nome) + (so ? " › " + esc(so.nome) : "") + "</span>"); });
     if (t.prazo) meta.push('<span class="' + (!t.feito && t.prazo < h ? "atras" : t.prazo === h ? "hoje" : "") + '">⏰ ' + esc(quando(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
     if (t.repete) meta.push("<span>🔁 " + esc(textoRepete(t)) + "</span>");
     if (t.sub && t.sub.length) meta.push("<span>✔️ " + t.sub.filter(function (s) { return s.f; }).length + "/" + t.sub.length + "</span>");
+    var pd = (t.sub || []).filter(function (s) { return s.dia && !s.f; }).sort(function (a, b) { return a.dia < b.dia ? -1 : 1; })[0];
+    if (pd && !t.feito) meta.push('<span class="' + (pd.dia < h ? "atras" : pd.dia === h ? "hoje" : "") + '">📅 ' + esc(pd.t.length > 24 ? pd.t.slice(0, 23) + "…" : pd.t) + " " + esc(quando(pd.dia)) + "</span>");
+    var tp = tempoTf(t);
+    if (tp.total) meta.push("<span>⏱ " + (tp.passos && tp.falta !== tp.total && !t.feito ? "falta " + txtMin(tp.falta) + " de " + txtMin(tp.total) : txtMin(tp.total)) + "</span>");
     if (D.pessoas.length > 1 || t.resp === "ambos") meta.push(seloPessoa(t.resp || "admin"));
     if (t.prio) meta.push("<span>" + PRIO[t.prio].e + " " + PRIO[t.prio].n + "</span>");
     (t.tags || []).forEach(function (x) { meta.push("<span>#" + esc(x) + "</span>"); });
     if (t.privada || lista(t.lista).particular) meta.push("<span>🔒 particular</span>");
     if (t.origem && t.origem.tipo === "manutencao") meta.push('<a href="/manutencao/">🔧 da Manutenção</a>');
     var agTxt = t.ag ? "📅 " + quando(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "📅 Agenda";
-    return '<div class="tf' + (t.feito ? " feito" : "") + '" style="--cor:' + esc(l.cor) + ";--pcor:" + (PRIO[t.prio || 0].c || "#64748B") + '">' +
-      '<button type="button" class="ck" role="checkbox" aria-checked="' + !!t.feito + '" data-feito="' + esc(t.id) + '" aria-label="Concluir: ' + esc(t.t) + '"' + (pode ? "" : ' disabled title="Tarefa do Farley"') + ">" + (t.feito ? "✓" : "") + "</button>" +
+    return '<div class="tf' + (t.feito ? " feito" : "") + (t.naoFez ? " naofez" : "") + '" style="--cor:' + esc(l.cor) + ";--pcor:" + (PRIO[t.prio || 0].c || "#64748B") + '">' +
+      '<button type="button" class="ck" role="checkbox" aria-checked="' + !!t.feito + '" data-feito="' + esc(t.id) + '" aria-label="Concluir: ' + esc(t.t) + '"' + (pode ? "" : ' disabled title="Tarefa do Farley"') + ">" + (t.naoFez ? "✖" : t.feito ? "✓" : "") + "</button>" +
       '<div class="txt" data-abrir="' + esc(t.id) + '"><div class="tt">' + esc(t.t) + "</div>" +
       (meta.length ? '<div class="meta">' + meta.join("") + "</div>" : "") +
       (t.nota ? '<div class="nota-c">' + esc(t.nota) + "</div>" : "") +
-      (t.feito && t.feitoPor ? '<div class="quem">✓ ' + esc(t.feitoPor) + (t.feitoEm ? " em " + esc(new Date(t.feitoEm).toLocaleDateString("pt-BR")) : "") + "</div>" : "") + "</div>" +
+      (t.feito && t.feitoPor ? '<div class="quem">' + (t.naoFez ? "✖ Não fiz · marcado por " : "✓ ") + esc(t.feitoPor) + (t.feitoEm ? " em " + esc(new Date(t.feitoEm).toLocaleDateString("pt-BR")) : "") + "</div>" : "") + "</div>" +
       '<div class="bts">' + (pode ? '<button type="button" class="flag" data-flag="' + esc(t.id) + '" aria-pressed="' + !!t.flag + '" title="Importante" aria-label="Importante">⭐</button>' : "") +
-      (pode && !t.feito ? '<button type="button" class="btn-ag' + (t.ag ? " na" : "") + '" data-ag="' + esc(t.id) + '" title="' + (t.ag ? "Mudar o horário na agenda" : "Adicionar à agenda") + '">' + esc(agTxt) + "</button>" : "") + "</div></div>";
+      (pode && !t.feito ? '<button type="button" class="btn-ag' + (t.ag ? " na" : "") + '" data-ag="' + esc(t.id) + '" title="' + (t.ag ? "Mudar o horário na agenda" : "Adicionar à agenda") + '">' + esc(agTxt) + "</button>" +
+        '<button type="button" class="nf" data-naofez="' + esc(t.id) + '" title="Não fiz: sai da lista sem apagar">✖ Não fiz</button>' : "") + "</div></div>";
   }
   $("grupos").addEventListener("click", function (e) {
     if (e.target.closest("#b-novo-gr")) return abrirGrupo(null);
@@ -874,30 +920,30 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("tags").addEventListener("click", function (e) { var b = e.target.closest("[data-tag]"); if (b) { tag = tag === b.dataset.tag ? "" : b.dataset.tag; desenharTarefas(); } });
   $("ordem").addEventListener("change", function () { ordem = this.value; guardarPref(); desenharTarefas(); });
   $("ver-feitas").addEventListener("change", function () { verFeitas = this.checked; desenharTarefas(); });
-  /* Adicionar rápido: entra no grupo aberto; em "Hoje" já vem com prazo hoje; em "Importantes" com ⭐ */
-  $("f-rapido").addEventListener("submit", function (e) {
-    e.preventDefault();
-    var t = $("rapido").value.trim(); if (!t) return;
-    var nova = { t: t, lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: pessoaTf !== "eu" && pessoaTf !== "todos" && ehAdmin() ? pessoaTf : D.eu };
-    if (subSel && subSel !== "-") nova.subcat = subSel;
-    if (grupo === "hoje") nova.prazo = hojeISO();
-    if (grupo === "importantes") nova.flag = true;
-    /* "#etiqueta" e "!" no texto: #ligar vira etiqueta, !!! prioridade alta */
-    var tags = []; nova.t = nova.t.replace(/(^|\s)#([\wÀ-ú-]+)/g, function (m, a, b) { tags.push(b); return a; }).trim();
-    var pm = /(^|\s)(!{1,3})(\s|$)/.exec(nova.t); if (pm) { nova.prio = pm[2].length; nova.t = nova.t.replace(pm[0], " ").trim(); }
-    nova.tags = tags;
-    $("rapido").value = "";
-    mandar({ acao: "nova", tarefa: nova }, "✓ Tarefa adicionada");
-  });
+  /* ➕ Nova tarefa: abre o formulário completo, já no grupo aberto; em "Hoje" com prazo hoje; em "Importantes" com ⭐ */
+  function preNova() {
+    var pre = { lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: pessoaTf !== "eu" && pessoaTf !== "todos" && ehAdmin() ? pessoaTf : D.eu };
+    if (subSel && subSel !== "-") pre.subcat = subSel;
+    if (grupo === "hoje") pre.prazo = hojeISO();
+    if (grupo === "importantes") pre.flag = true;
+    /* O que está escrito na pesquisa vira o nome (se não achou nada) */
+    var q = $("busca-tf").value.trim(); if (q && !$("lista-tf").querySelector(".tf")) pre.t = q;
+    return pre;
+  }
+  $("b-nova-tf").addEventListener("click", function () { abrirTf(null, preNova()); });
 
   /* Cliques na lista (e no painel) */
   document.addEventListener("click", function (e) {
     var b;
     if ((b = e.target.closest("[data-feito]"))) {
       var t = acharTf(b.dataset.feito); if (!t || !podeEditar(t)) return;
-      var f = !t.feito; t.feito = f; desenhar();
+      var f = !t.feito; t.feito = f; if (!f) delete t.naoFez; desenhar();
       mandar({ acao: "feito", id: t.id, feito: f }, f ? (t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!") : "Desmarcada").catch(function () { carregar(); });
       return;
+    }
+    if ((b = e.target.closest("[data-naofez]"))) {
+      var tn = acharTf(b.dataset.naofez); if (!tn || !podeEditar(tn)) return;
+      naoFiz(tn); return;
     }
     if ((b = e.target.closest("[data-flag]"))) {
       var tf = acharTf(b.dataset.flag); if (!tf) return;
@@ -912,6 +958,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if ((b = e.target.closest("[data-fechar]"))) { b.closest("dialog").close(); return; }
   });
   function acharTf(id) { return D.tarefas.filter(function (t) { return t.id === id; })[0]; }
+  /* ✖ Não fiz: sai da lista sem apagar (fica em Concluídas como "não fiz" e conta na efetividade) */
+  function naoFiz(t) {
+    t.feito = true; t.naoFez = true; desenhar();
+    return mandar({ acao: "feito", id: t.id, feito: true, naoFez: true }, t.repete ? "✖ Marcada como não feita. A próxima já está marcada 🔁" : "✖ Marcada como não feita").catch(function () { carregar(); });
+  }
 
   /* =========================================================
      Diálogo da tarefa
@@ -923,15 +974,25 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function juntar(l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : l.join(""); }
   function textoRepete(t) {
     var d = t.repDias || [];
-    if (t.repete === "semana" && d.length) {
-      if (d.join() === "1,2,3,4,5") return "seg a sex";
-      return juntar(d.map(function (x) { return SEM[x].toLowerCase(); }));
-    }
-    if (t.repete === "mes" && d.length) return (d.length > 1 ? "dias " : "dia ") + juntar(d.map(String)) + " do mês";
-    return { dia: "todo dia", semana: "toda semana", mes: "todo mês", ano: "todo ano" }[t.repete] || "";
+    if (t.repete === "datas") return "em " + juntar((t.repDatas || []).filter(function (x) { return x >= (dataTf(t) || ""); }).slice(0, 4).map(function (x) { return x.slice(8) + "/" + x.slice(5, 7); })) + ((t.repDatas || []).filter(function (x) { return x >= (dataTf(t) || ""); }).length > 4 ? "…" : "");
+    var r = "";
+    if (t.repete === "mes" && d.length) r = (d.length > 1 ? "dias " : "dia ") + juntar(d.map(String)) + " do mês";
+    else r = { dia: "todo dia", semana: "toda semana", mes: "todo mês", ano: "todo ano" }[t.repete] || "";
+    if (t.repete === "semana" && d.length) r = textoSem(d);
+    return r + (t.repAte ? " até " + t.repAte.slice(8) + "/" + t.repAte.slice(5, 7) + "/" + t.repAte.slice(0, 4) : "");
   }
+  function textoSem(d) { return d.join() === "1,2,3,4,5" ? "seg a sex" : juntar(d.map(function (x) { return SEM[x].toLowerCase(); })); }
+  var repDatas = [];
   function desenharRepDias() {
     var r = $("tf-repete").value, box = $("tf-rep-dias");
+    $("tf-rep-ate-l").hidden = !r || r === "datas";
+    if (r === "datas") {
+      box.hidden = false;
+      box.innerHTML = "<small>Em quais datas? Ex.: 15/01, 16/02 e 08/06. Ao concluir, a tarefa volta na próxima data da lista. Acabou a lista, para de repetir.</small>" +
+        '<div class="chips">' + (repDatas.length ? repDatas.map(function (d) { return '<button type="button" class="tira" data-rdx="' + esc(d) + '" title="Tirar esta data">' + esc(d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4)) + "</button>"; }).join("") : '<small style="margin:0">Nenhuma data ainda.</small>') + "</div>" +
+        '<div class="rep-datas"><input type="date" id="tf-rd-nova" aria-label="Nova data"><button type="button" class="btn peq" id="tf-rd-add">＋ Pôr data</button></div>';
+      return;
+    }
     if (r !== "semana" && r !== "mes") { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
     var ops = r === "semana" ? [1, 2, 3, 4, 5, 6, 0] : Array.from({ length: 31 }, function (_, i) { return i + 1; });
@@ -942,7 +1003,14 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       }).join("") + (r === "semana" ? '<button type="button" data-rd="uteis">Seg a Sex</button>' : "") + "</div>";
   }
   $("tf-repete").addEventListener("change", function () { repDias = []; desenharRepDias(); });
+  function porData() {
+    var d = $("tf-rd-nova") && $("tf-rd-nova").value; if (!d) return;
+    if (repDatas.indexOf(d) < 0) repDatas.push(d); repDatas.sort(); desenharRepDias();
+  }
+  $("tf-rep-dias").addEventListener("change", function (e) { if (e.target.id === "tf-rd-nova") porData(); });
   $("tf-rep-dias").addEventListener("click", function (e) {
+    if (e.target.closest("#tf-rd-add")) { porData(); return; }
+    var x = e.target.closest("[data-rdx]"); if (x) { repDatas = repDatas.filter(function (d) { return d !== x.dataset.rdx; }); desenharRepDias(); return; }
     var b = e.target.closest("[data-rd]"); if (!b) return;
     if (b.dataset.rd === "uteis") repDias = [1, 2, 3, 4, 5];
     else { var x = +b.dataset.rd, i = repDias.indexOf(x); if (i >= 0) repDias.splice(i, 1); else repDias.push(x); }
@@ -968,7 +1036,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     montarSubcat(x.lista, x.subcat || (!t && subSel !== "-" ? subSel : ""));
     fecharNovo();
     $("tf-repete").value = x.repete || "";
-    repDias = (x.repDias || []).slice(); desenharRepDias();
+    repDias = (x.repDias || []).slice(); repDatas = (x.repDatas || []).slice(); $("tf-rep-ate").value = x.repAte || ""; desenharRepDias();
+    outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
+    $("tf-min").value = x.min || "";
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
@@ -986,11 +1056,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("tf-prazo").value = x.prazo || ""; $("tf-prazo-h").value = x.prazoHora || "";
     $("tf-na-ag").checked = !!x.ag; $("tf-ag").hidden = !x.ag;
     $("tf-ag-dia").value = x.ag ? x.ag.dia : (x.prazo || hojeISO()); $("tf-ag-ini").value = x.ag ? x.ag.ini || "" : ""; $("tf-ag-fim").value = x.ag ? x.ag.fim || "" : "";
-    passos = (x.sub || []).map(function (s) { return { t: s.t, f: s.f }; }); desenharPassos();
+    passos = (x.sub || []).map(function (s) { var p = { t: s.t, f: s.f }; ["dia", "ini", "min"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); p.det = !!(s.dia || s.min); return p; }); desenharPassos();
     $("tf-priv-l").hidden = !ehAdmin(); $("tf-priv").checked = !!x.privada;
     $("tf-apagar").hidden = !t || !podeApagar(t);
     var ro = t && !podeEditar(t);
     $("tf-salvar").hidden = ro;
+    $("tf-naofiz").hidden = $("tf-concluir").hidden = !t || ro || !!t.feito;
     $("tf-quem").textContent = t ? "Criada por " + (t.autor || "Farley") + (t.criadoEm ? " em " + new Date(t.criadoEm).toLocaleDateString("pt-BR") : "") + (t.editadoPor ? " · mudada por " + t.editadoPor + " em " + new Date(t.editadoEm).toLocaleDateString("pt-BR") : "") + (ro ? " · 🔒 tarefa do Farley (só ele muda)" : "") : "";
     $("tf-msg").textContent = "";
     ocupTf();
@@ -1067,34 +1138,114 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function ocupTf() {
     $("tf-ag-ocup").innerHTML = $("tf-na-ag").checked ? ocupacao($("tf-ag-dia").value, $("tf-ag-ini").value, $("tf-ag-fim").value, respSel, atual && atual.id, "tf") : "";
   }
+  /* Também aparece em: outros grupos/subgrupos */
+  var outras = [];
+  function desenharOutras() {
+    var princ = $("tf-lista").value;
+    $("tf-outras").innerHTML = outras.map(function (o, i) {
+      var l = lista(o.lista), sc = (l.subs || []).filter(function (x) { return x.id === o.subcat; })[0];
+      return '<button type="button" class="tira" data-outx="' + i + '" title="Tirar deste grupo">' + esc(l.icone + " " + l.nome + (sc ? " › " + sc.nome : "")) + "</button>";
+    }).join("");
+    var ops = [];
+    D.listas.forEach(function (l) {
+      [{ id: "", nome: "" }].concat(l.subs || []).forEach(function (sc) {
+        var ja = outras.some(function (o) { return o.lista === l.id && o.subcat === sc.id; }) || (l.id === princ && sc.id === $("tf-subcat").value);
+        if (!ja) ops.push('<option value="' + esc(l.id + "|" + sc.id) + '">' + esc((sc.id ? "    › " + sc.nome : l.icone + " " + l.nome)) + "</option>");
+      });
+    });
+    $("tf-outra-add").innerHTML = '<option value="">＋ Pôr também em outro grupo…</option>' + ops.join("");
+  }
+  $("tf-outra-add").addEventListener("change", function () {
+    var v = this.value; if (!v) return;
+    var p = v.split("|"); if (outras.length < 6) outras.push({ lista: p[0], subcat: p[1] || "" }); else toast("Até 6 grupos a mais");
+    desenharOutras();
+  });
+  $("tf-outras").addEventListener("click", function (e) { var b = e.target.closest("[data-outx]"); if (b) { outras.splice(+b.dataset.outx, 1); desenharOutras(); } });
+  $("tf-lista").addEventListener("change", function () { desenharOutras(); });
+  $("tf-subcat").addEventListener("change", function () { desenharOutras(); });
+
+  /* Passos: texto, feito e (no 📅) dia, hora e tempo */
   function desenharPassos() {
     $("tf-passos").innerHTML = passos.map(function (s, i) {
-      return '<div class="ps"><input type="checkbox" data-pf="' + i + '"' + (s.f ? " checked" : "") + ' aria-label="Passo feito"><input type="text" data-pt="' + i + '" value="' + esc(s.t) + '" maxlength="120" placeholder="Passo ' + (i + 1) + '"><button type="button" data-px="' + i + '" aria-label="Tirar passo">✖</button></div>';
+      var resumo = (s.dia ? "📅 " + s.dia.slice(8) + "/" + s.dia.slice(5, 7) + (s.ini ? " " + s.ini : "") : "") + (s.min ? (s.dia ? " · " : "") + "⏱ " + txtMin(+s.min) : "");
+      return '<div class="ps"><input type="checkbox" data-pf="' + i + '"' + (s.f ? " checked" : "") + ' aria-label="Passo feito"><input type="text" data-pt="' + i + '" value="' + esc(s.t) + '" maxlength="120" placeholder="Passo ' + (i + 1) + '">' +
+        (resumo && !s.det ? '<span class="pmeta">' + esc(resumo) + "</span>" : "") +
+        '<button type="button" class="det" data-pdet="' + i + '" aria-pressed="' + !!s.det + '" title="Dia, hora e tempo do passo" aria-label="Dia, hora e tempo do passo">📅</button><button type="button" data-px="' + i + '" aria-label="Tirar passo">✖</button></div>' +
+        (s.det ? '<div class="ps-det">Dia <input type="date" data-pd="' + i + '" value="' + esc(s.dia || "") + '"> Hora <input type="time" data-ph="' + i + '" value="' + esc(s.ini || "") + '"> ⏱ <input type="number" min="0" max="1440" inputmode="numeric" data-pm="' + i + '" value="' + esc(s.min || "") + '" placeholder="min"> min</div>' : "");
     }).join("");
+    tempoForm();
   }
-  $("tf-passos").addEventListener("input", function (e) { var i = e.target.dataset.pt; if (i != null) passos[+i].t = e.target.value; });
-  $("tf-passos").addEventListener("change", function (e) { var i = e.target.dataset.pf; if (i != null) passos[+i].f = e.target.checked; });
-  $("tf-passos").addEventListener("click", function (e) { var b = e.target.closest("[data-px]"); if (b) { passos.splice(+b.dataset.px, 1); desenharPassos(); } });
+  function tempoForm() {
+    var tp = tempoTf({ sub: passos, min: +$("tf-min").value || 0 });
+    $("tf-min-l").hidden = tp.passos;
+    $("tf-tempo").hidden = !tp.passos;
+    if (tp.passos) $("tf-tempo").textContent = "⏱ Tempo total pelos passos: " + txtMin(tp.total) + (tp.falta !== tp.total ? " (falta " + txtMin(tp.falta) + ")" : "");
+  }
+  $("tf-min").addEventListener("input", tempoForm);
+  $("tf-passos").addEventListener("input", function (e) {
+    var d = e.target.dataset;
+    if (d.pt != null) passos[+d.pt].t = e.target.value;
+    if (d.pm != null) { passos[+d.pm].min = Math.max(0, parseInt(e.target.value, 10) || 0); tempoForm(); }
+  });
+  $("tf-passos").addEventListener("change", function (e) {
+    var d = e.target.dataset;
+    if (d.pf != null) { passos[+d.pf].f = e.target.checked; tempoForm(); }
+    if (d.pd != null) passos[+d.pd].dia = e.target.value;
+    if (d.ph != null) passos[+d.ph].ini = e.target.value;
+  });
+  $("tf-passos").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-px]"); if (b) { passos.splice(+b.dataset.px, 1); desenharPassos(); return; }
+    b = e.target.closest("[data-pdet]"); if (b) { var p = passos[+b.dataset.pdet]; p.det = !p.det; desenharPassos(); }
+  });
   $("tf-passo-add").addEventListener("click", function () { passos.push({ t: "", f: false }); desenharPassos(); var l = $("tf-passos").querySelectorAll("input[type=text]"); if (l.length) l[l.length - 1].focus(); });
   $("tf-passos").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("tf-passo-add").click(); } });
+  /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
+  function lerTf() {
+    var rp = $("tf-repete").value;
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, repete: rp, repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
+      flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+      prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked,
+      sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; return p; }),
+      outras: outras.filter(function (o) { return !(o.lista === $("tf-lista").value && o.subcat === $("tf-subcat").value); }), min: +$("tf-min").value || 0 };
+    if (rp === "datas") {
+      if (!repDatas.length) { $("tf-msg").textContent = "Escolha as datas em que a tarefa repete."; return null; }
+      t.repDatas = repDatas.slice();
+    } else if (rp && $("tf-rep-ate").value) t.repAte = $("tf-rep-ate").value;
+    if ($("tf-na-ag").checked) {
+      if (!$("tf-ag-dia").value) { $("tf-msg").textContent = "Escolha o dia na agenda."; return null; }
+      t.ag = { dia: $("tf-ag-dia").value, ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value };
+      if (t.ag.fim && t.ag.ini && t.ag.fim <= t.ag.ini) { $("tf-msg").textContent = "O fim tem que ser depois do começo."; return null; }
+    }
+    if (rp === "datas") {
+      /* Começa na primeira data de hoje em diante (ou a primeira da lista) */
+      var prim = repDatas.filter(function (d) { return d >= hojeISO(); })[0] || repDatas[0];
+      if (!t.prazo && !t.ag) t.prazo = prim;
+    } else if (t.repete && !t.prazo && !t.ag) t.prazo = t.repDias.length ? primeiroDia(t.repete, t.repDias) : hojeISO();
+    if (t.repAte && (t.ag ? t.ag.dia : t.prazo) > t.repAte) { $("tf-msg").textContent = "O \"repetir até\" é antes do primeiro dia da tarefa."; return null; }
+    if (!t.t.trim()) { $("tf-msg").textContent = "Escreva a tarefa."; return null; }
+    if (atual) { t.id = atual.id; if (atual.origem) t.origem = atual.origem; } else if (preOrigem) t.origem = preOrigem;
+    return t;
+  }
   $("f-tf").addEventListener("submit", function (e) {
     e.preventDefault();
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, repete: $("tf-repete").value, repDias: /^(semana|mes)$/.test($("tf-repete").value) ? repDias.slice() : [], resp: respSel, prio: prioSel,
-      flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
-      prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, sub: passos.filter(function (s) { return s.t.trim(); }), privada: $("tf-priv").checked };
-    if ($("tf-na-ag").checked) {
-      if (!$("tf-ag-dia").value) { $("tf-msg").textContent = "Escolha o dia na agenda."; return; }
-      t.ag = { dia: $("tf-ag-dia").value, ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value };
-      if (t.ag.fim && t.ag.ini && t.ag.fim <= t.ag.ini) { $("tf-msg").textContent = "O fim tem que ser depois do começo."; return; }
-    }
-    if (t.repete && !t.prazo && !t.ag) t.prazo = t.repDias.length ? primeiroDia(t.repete, t.repDias) : hojeISO();
-    if (!t.t.trim()) { $("tf-msg").textContent = "Escreva a tarefa."; return; }
-    if (atual) { t.id = atual.id; if (atual.origem) t.origem = atual.origem; } else if (preOrigem) t.origem = preOrigem;
+    var t = lerTf(); if (!t) return;
     $("tf-salvar").disabled = true;
     mandar({ acao: atual ? "editar" : "nova", tarefa: t }, atual ? "✓ Tarefa salva" : "✓ Tarefa criada")
       .then(function () { $("dlg-tf").close(); preOrigem = null; }).catch(function (er) { $("tf-msg").textContent = er.message; })
       .then(function () { $("tf-salvar").disabled = false; });
   });
+  /* ✓ Concluir / ✖ Não fiz de dentro da tarefa: salva o que mudou e marca */
+  function marcarDoForm(naoFez) {
+    if (!atual) return;
+    var t = lerTf(); if (!t) return;
+    var id = atual.id;
+    $("tf-salvar").disabled = true;
+    api({ acao: "editar", tarefa: t }).then(function () {
+      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez }, naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!");
+    }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-salvar").disabled = false; });
+  }
+  $("tf-concluir").addEventListener("click", function () { marcarDoForm(false); });
+  $("tf-naofiz").addEventListener("click", function () { marcarDoForm(true); });
   $("tf-apagar").addEventListener("click", function () {
     if (!atual || !confirm("Apagar a tarefa \"" + atual.t + "\"?")) return;
     mandar({ acao: "apagar", id: atual.id }, "Tarefa apagada").then(function () { $("dlg-tf").close(); });

@@ -31,7 +31,7 @@
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import {
     CH_DADOS, CH_CONFIG, ID_OK, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular
+    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular
 } from "../../lib/agenda.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,6 +139,14 @@ export async function onRequest(context) {
     function conferirSub(t) {
         var l = dados.listas.filter(function (x) { return x.id === t.lista; })[0];
         if (!t.subcat || !l || !(l.subs || []).some(function (s) { return s.id === t.subcat; })) t.subcat = "";
+        /* Outros grupos: só os que existem (e o subgrupo tem de ser daquele grupo) */
+        if (t.outras) {
+            t.outras = t.outras.filter(function (o) { return listaExiste(o.lista); }).map(function (o) {
+                var lo = dados.listas.filter(function (x) { return x.id === o.lista; })[0];
+                return { lista: o.lista, subcat: o.subcat && lo && (lo.subs || []).some(function (s) { return s.id === o.subcat; }) ? o.subcat : "" };
+            });
+            if (!t.outras.length) delete t.outras;
+        }
     }
 
     /* ---------------- Tarefas ---------------- */
@@ -176,7 +184,7 @@ export async function onRequest(context) {
             e.privada = false;
         }
         if (!e.origem && antes.origem) e.origem = antes.origem;
-        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         e.editadoPor = autor; e.editadoEm = agora;
         dados.tarefas[i] = e;
         await salvar();
@@ -188,15 +196,32 @@ export async function onRequest(context) {
         var t = dados.tarefas[k];
         if (!podeEditar(t)) return json(NAO_SUA, 403);
         if (acao === "feito") {
-            var marcar = corpo.feito === true;
+            /* ✖ Não fiz: sai da lista como "não feita" (conta na efetividade) e, se repete, vem a próxima */
+            var marcar = corpo.feito === true, naoFez = marcar && corpo.naoFez === true;
             if (marcar && !t.feito) {
                 t.feito = true; t.feitoEm = agora; t.feitoPor = autor;
-                if (t.repete) dados.tarefas.push(proximaVez(t));
-            } else if (!marcar) { t.feito = false; delete t.feitoEm; delete t.feitoPor; }
+                if (naoFez) t.naoFez = true; else delete t.naoFez;
+                if (t.repete) { var px = proximaVez(t); if (px) dados.tarefas.push(px); }
+            } else if (marcar && t.feito) {
+                if (naoFez) t.naoFez = true; else delete t.naoFez;
+            } else if (!marcar) { t.feito = false; delete t.feitoEm; delete t.feitoPor; delete t.naoFez; }
         } else if (acao === "sub") {
             var s = (t.sub || [])[parseInt(corpo.i, 10)];
             if (!s) return json({ erro: "Esse passo não existe mais." }, 404);
             s.f = corpo.f === true;
+        } else if (corpo.passo !== undefined) {
+            /* Arrastou um passo com dia marcado para outro dia/hora */
+            var ps = (t.sub || [])[parseInt(corpo.passo, 10)];
+            if (!ps) return json({ erro: "Esse passo não existe mais." }, 404);
+            var np = limparPasso(Object.assign({}, ps, { dia: corpo.ag && corpo.ag.dia, ini: corpo.ag && corpo.ag.ini }));
+            ps.dia = np.dia; if (np.ini) ps.ini = np.ini; else delete ps.ini;
+            if (!ps.dia) delete ps.dia;
+            t.editadoPor = autor; t.editadoEm = agora;
+        } else if (corpo.prazo !== undefined) {
+            /* Arrastou o prazo para outro dia/hora */
+            var lp = limparTarefa(Object.assign({}, t, { prazo: corpo.prazo, prazoHora: corpo.prazoHora || "" }));
+            t.prazo = lp.prazo; t.prazoHora = lp.prazoHora;
+            t.editadoPor = autor; t.editadoEm = agora;
         } else {
             var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
             if (lt.ag) t.ag = lt.ag; else delete t.ag;
