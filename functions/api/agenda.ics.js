@@ -65,7 +65,7 @@ export async function onRequestGet(context) {
         linhas.push(dobrar("SUMMARY:" + esc(titulo)));
         var desc = [x.sub, x.quem === "ambos" ? "👥 Farley e Nayane juntos" : "", x.link ? (x.link.charAt(0) === "/" ? "https://azulmarinhoinfo.com.br" + x.link : x.link) : ""].filter(Boolean).join("\n");
         if (desc && !(x.privada && quem !== "admin" && quem !== "geral")) linhas.push(dobrar("DESCRIPTION:" + esc(desc)));
-        if (!x.feito && x.ini && x.fonte !== "piscina") linhas.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + esc("Lembrete"), "TRIGGER:-PT15M", "END:VALARM");
+        if (!x.feito && x.ini && x.fonte !== "piscina" && !x.repetida) linhas.push("BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + esc("Lembrete"), "TRIGGER:-PT15M", "END:VALARM");
         linhas.push("END:VEVENT");
     });
     linhas.push("END:VCALENDAR");

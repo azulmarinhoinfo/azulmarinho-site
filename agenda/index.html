@@ -786,6 +786,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var l = lista(t.lista);
       if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: t.ag.ini || "", fim: t.ag.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
       else if (t.prazo && !t.feito) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: "⏰ " + t.t, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
+      vezesRepete(t).forEach(function (d) {
+        if (t.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: t.ag.ini || "", fim: t.ag.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
+        else r.push({ id: "trp-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, prazo: true, t: "⏰🔁 " + t.t, sub: "Prazo", dia: d, ini: "", fim: "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
+      });
       /* Passos com dia marcado (ex.: cobrar a 1ª parcela no dia 5) */
       if (!t.feito && !t.oculta) (t.sub || []).forEach(function (s, i) {
         if (!s.dia || s.f) return;
@@ -793,6 +797,36 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
         r.push({ id: "ps-" + t.id + "-" + i, tid: t.id, passo: i, fonte: "tarefa", t: "✔️ " + s.t, sub: t.t, dia: s.dia, ini: s.ini || "", fim: fim, quem: t.resp || "admin", feito: false, cor: l.cor, prio: t.prio });
       });
     });
+    return r;
+  }
+  /* 🔁 Tarefa que repete ocupa a agenda em todas as próximas vezes (até onde a agenda carregou), não só na primeira.
+     Mesma conta de lib/agenda.js (ocorrencias). Clicar abre a tarefa; não dá para arrastar uma vez só. */
+  function somarDia(d, rep, dias) {
+    var x = dUTC(d);
+    dias = (dias || []).map(Number);
+    if (dias.length && (rep === "semana" || rep === "mes")) {
+      for (var i = 0; i < 400; i++) {
+        x = new Date(x.getTime() + 864e5);
+        var ult = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
+        if (rep === "semana" ? dias.indexOf(x.getUTCDay()) >= 0 : dias.some(function (n) { return Math.min(n, ult) === x.getUTCDate(); })) return iso(x);
+      }
+      return d;
+    }
+    if (rep === "dia") return mais(d, 1);
+    if (rep === "semana") return mais(d, 7);
+    if (rep === "mes") { x.setUTCMonth(x.getUTCMonth() + 1); return iso(x); }
+    if (rep === "ano") { x.setUTCFullYear(x.getUTCFullYear() + 1); return iso(x); }
+    return d;
+  }
+  function vezesRepete(t) {
+    var r = [], base = t.ag ? t.ag.dia : t.prazo, h = hojeISO(), ate = D.ate && D.ate > mais(h, 70) ? D.ate : mais(h, 70);
+    if (!t.repete || t.feito || t.naoFez || !/^\d{4}-\d{2}-\d{2}$/.test(base || "")) return r;
+    var d = base;
+    for (var i = 0; i < 400; i++) {
+      var n = t.repete === "datas" ? ((t.repDatas || []).filter(function (x) { return x > d; })[0] || "") : somarDia(d, t.repete, t.repDias);
+      if (!n || n <= d || n > ate || (t.repAte && n > t.repAte)) break;
+      d = n; if (d >= h) r.push(d);
+    }
     return r;
   }
   function todosItens() {
@@ -1958,7 +1992,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   /* ↔️ Arrastar na semana (mouse ou caneta; no celular, toque e mude o dia/hora na janela) */
   function podeMexer(x) {
-    if (x.prazo || !x.ini || x.festa) return false;
+    if (x.prazo || !x.ini || x.festa || x.repetida) return false;
     if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
     return !!x.editavel;
   }
