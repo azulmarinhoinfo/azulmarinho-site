@@ -1424,7 +1424,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { b.disabled = false; });
   });
   /* 🔒 Particular não aparece quando a tarefa é 👥 dos dois: ela já é da Nayane também */
-  function privVis() { $("tf-priv-l").hidden = !ehAdmin() || respSel === "ambos"; if (respSel === "ambos") $("tf-priv").checked = false; }
+  /* 🔒 Particular só faz sentido em grupo que a Nayane vê; num grupo particular (ex.: Futurotec) ela já não vê nada (17/dez) */
+  function privVis() {
+    var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
+    $("tf-priv-l").hidden = !ehAdmin() || respSel === "ambos" || !!(l && l.particular);
+    if (respSel === "ambos") $("tf-priv").checked = false;
+  }
+  $("tf-lista").addEventListener("change", privVis);
   function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); }
   function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); }
   $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; marcarResp(); privVis(); ocupTf(); } });
