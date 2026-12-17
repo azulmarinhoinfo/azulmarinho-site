@@ -247,7 +247,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .ag .choq{color:var(--bad-ink);font-size:13px;font-weight:700;margin-top:2px}
 .ag.dia-todo{padding:6px 12px}
 .ag.dia-todo .hora{font-size:12px}
-.grade-sc{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.grade-sc{overflow:auto;max-height:calc(100vh - 230px);min-height:360px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .grade{display:grid;grid-template-columns:44px repeat(7,minmax(118px,1fr));min-width:880px}
 .grade .cab{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:6px 4px;text-align:center;font-size:13px;font-weight:700;z-index:2}
 .grade .cab.hoje{color:#0b7fb0;background:var(--brand-soft)}
@@ -2041,7 +2041,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }
     $("ag-corpo").innerHTML = '<div class="mes">' + html + "</div>";
   }
-  var H0 = 6, H1 = 24, PX = 48;
+  var H0 = 0, H1 = 24, PX = 48;     /* as 24 horas; abre rolada nas 7h (17/dez) */
   function desenharGrade(dias, itens) {
     var h = hojeISO();
     var alto = (H1 - H0) * PX;
@@ -2072,8 +2072,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       }).join("");
       return '<div class="col" data-dia="' + d + '" style="height:' + alto + 'px">' + rz + bl + linhaAgora + "</div>";
     }).join("");
-    $("ag-corpo").innerHTML = '<div class="grade-sc"><div class="grade' + (dias.length === 1 ? " um" : "") + '">' + cab + todoDia + horas + cols + "</div></div>";
-    var sc = $("ag-corpo").querySelector(".grade-sc"); if (sc) sc.scrollTop = 0;
+    var scA = $("ag-corpo").querySelector(".grade-sc"), topoA = scA && scA.dataset.dias === dias.join(",") ? scA.scrollTop : null;
+    $("ag-corpo").innerHTML = '<div class="grade-sc" data-dias="' + dias.join(",") + '"><div class="grade' + (dias.length === 1 ? " um" : "") + '">' + cab + todoDia + horas + cols + "</div></div>";
+    var sc = $("ag-corpo").querySelector(".grade-sc"), c1 = sc && sc.querySelector(".col");
+    if (sc && c1) sc.scrollTop = topoA != null ? topoA : Math.max(0, c1.getBoundingClientRect().top - sc.getBoundingClientRect().top + 7 * PX - 40);
   }
   $("ag-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaAg = b.dataset.p; guardarPref(); desenharAgenda(); } });
   $("ag-modo").addEventListener("click", function (e) {
