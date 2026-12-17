@@ -4180,7 +4180,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var l = [], ini = PISCINA.cfg.inicioSemana1 || PISCINA.mod.INICIO_PADRAO;
         for (var n = -PISCINA_DIAS_ANTES; n <= 0; n++) {
             var d = somarDias(ev.data, n), x = PISCINA.mod.tarefasDoDia(d, ini);
-            if (x) l.push({ dia: d, x: x });
+            /* igual à /agenda/: o dia opcional (quarta) só entra se estiver ligado na Piscina */
+            if (x && !(x.opcional && !(x.dia === 3 && PISCINA.cfg.quarta))) l.push({ dia: d, x: x });
         }
         return l;
     }
@@ -4210,14 +4211,20 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             mudou = true;          // a festa mudou de data: a piscina daquele dia não é mais da semana da festa
             return false;
         });
+        /* 17/dez: vale o que foi mudado pela agenda (outro dia, outro horário, ✓ feito), igual à /agenda/ e à /piscina/ */
+        var mudAg = (PISCINA.cfg && PISCINA.cfg.mudancas) || {}, inicioP = PISCINA.cfg.inicioSemana1 || PISCINA.mod.INICIO_PADRAO;
         rot.forEach(function (r) {
             var t = c.itens.filter(function (x) { return x.pis === r.dia; })[0];
-            var ini = r.x.hora, fim = hhmm(minutos(ini) + r.x.minutos), titulo = tituloPiscina(r.x);
+            var pm = PISCINA.mod.piscinaComMudanca ? PISCINA.mod.piscinaComMudanca(r.dia, inicioP, mudAg[r.dia]) : null;
+            var dia = pm ? pm.dia : r.dia, ini = pm ? pm.ini : r.x.hora, fim = pm ? pm.fim : hhmm(minutos(ini) + r.x.minutos), titulo = tituloPiscina(r.x);
+            var feito = !!(pm && pm.feito), naoFez = !!(pm && pm.naoFez);
             if (!t) {
-                t = { id: "t" + novoCodigo().slice(0, 8), g: "Piscina", t: titulo, pis: r.dia, dia: r.dia, ini: ini, fim: fim };
-                c.itens.push(t); novas.push(t); mudou = true;
-            } else if (t.t !== titulo || t.dia !== r.dia || t.ini !== ini || t.fim !== fim || t.g !== "Piscina") {
-                t.t = titulo; t.dia = r.dia; t.ini = ini; t.fim = fim; t.g = "Piscina"; mudou = true;
+                t = { id: "t" + novoCodigo().slice(0, 8), g: "Piscina", t: titulo, pis: r.dia, dia: dia, ini: ini, fim: fim };
+                if (feito) { t.feito = true; if (naoFez) t.naoFez = true; }
+                c.itens.push(t); if (!feito) novas.push(t); mudou = true;
+            } else if (t.t !== titulo || t.dia !== dia || t.ini !== ini || t.fim !== fim || t.g !== "Piscina" || !!t.feito !== feito || !!t.naoFez !== naoFez) {
+                t.t = titulo; t.dia = dia; t.ini = ini; t.fim = fim; t.g = "Piscina"; mudou = true;
+                if (feito) { t.feito = true; if (naoFez) t.naoFez = true; else delete t.naoFez; } else { delete t.feito; delete t.naoFez; delete t.feitoPor; }
             }
         });
         novas.forEach(function (p) { desviarDaPiscina(c, p, movidas); });

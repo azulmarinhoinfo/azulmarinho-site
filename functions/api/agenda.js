@@ -46,7 +46,7 @@ import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.j
 import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG
+    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -57,6 +57,21 @@ var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
 var NAO_SUA = { erro: "🔒 Essa tarefa é do Farley. Você muda as tarefas que criou e as que estão com você (ou com os dois).", codigo: "operador" };
 var SUMIU = { erro: "Essa tarefa não existe mais. Atualize a página." };
+
+/* A piscina dentro do cronograma dos eventos acompanha o que foi mudado pela agenda (17/dez/2026) */
+async function piscinaNosEventos(env, pm) {
+    try {
+        var pc = await ler(env, "piscina:config", {}), evs = await ler(env, "eventos", []), tEv = await ler(env, "tarefas", {});
+        if (!tEv || typeof tEv !== "object") return 0;
+        if (pm === undefined) pm = await ler(env, CH_PISCINA, {});
+        var n = acertarPiscinaEventos(evs, tEv, pm || {}, (pc && pc.inicioSemana1) || "", hojeBrasilia());
+        if (n) {
+            await gravar(env, "tarefas", tEv);
+            await env.DADOS.put("versao", Date.now().toString(36));     // o painel dos eventos aberto junta sozinho
+        }
+        return n;
+    } catch (e) { return 0; }
+}
 
 function somaDias(dia, n) { var p = dia.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) + n * 86400000).toISOString().slice(0, 10); }
 
@@ -120,6 +135,12 @@ export async function onRequest(context) {
             dados.feitos = Object.assign({}, dados.feitos, { manut: Date.now(), manutN: mN });
             await salvar();
         } catch (e) {}
+    }
+    /* Uma vez só (Farley, 17/dez/2026): acerta a piscina dos eventos com o que já tinha sido mudado pela agenda */
+    if (ehAdmin && !(dados.feitos || {}).pisEv) {
+        var nPis = await piscinaNosEventos(env);
+        dados.feitos = Object.assign({}, dados.feitos, { pisEv: Date.now(), pisEvN: nPis });
+        await salvar();
     }
     /* Uma vez só (Farley, 16/dez/2026): lembretes do ano das assinaturas viram tarefas anuais no grupo 📺 Assinaturas */
     if (ehAdmin && !(dados.feitos || {}).assinAnuais) {
@@ -396,6 +417,7 @@ export async function onRequest(context) {
             var corte = somaDias(hojeBrasilia(), -120);
             Object.keys(pm).forEach(function (k) { if (k < corte) delete pm[k]; });
             await gravar(env, CH_PISCINA, pm);
+            await piscinaNosEventos(env, pm);
             return resposta();
         }
         var mA = /^at-(.+)$/.exec(item);

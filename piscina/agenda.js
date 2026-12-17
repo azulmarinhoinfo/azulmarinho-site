@@ -74,3 +74,17 @@ export function inicioUTC(iso, hora) {
     var p = iso.split("-"), h = String(hora || "00:00").split(":");
     return Date.UTC(+p[0], +p[1] - 1, +p[2], +h[0] + 3, +h[1]);
 }
+
+/* Dia, horário e ✓ de uma tarefa da piscina depois do que foi mudado pela agenda (/agenda/, KV agenda:piscina).
+   base = dia do plano; mud = { para, ini, feito, naoFez } daquele dia (ou nada). Usado pela agenda, pelo
+   cronograma dos eventos (admin) e pelo acerto do servidor, para os três mostrarem sempre a mesma coisa. */
+export function piscinaComMudanca(base, inicio, mud) {
+    var x = tarefasDoDia(base, inicio);
+    if (!x) return null;
+    mud = mud && typeof mud === "object" ? mud : {};
+    var dia = /^\d{4}-\d{2}-\d{2}$/.test(mud.para || "") ? mud.para : base;
+    var ini = /^([01]\d|2[0-3]):[0-5]\d$/.test(mud.ini || "") ? mud.ini : (x.hora || "20:00");
+    var h = ini.split(":"), m = Math.min(+h[0] * 60 + +h[1] + (x.minutos || 60), 1439);
+    var fim = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+    return { x: x, dia: dia, ini: ini, fim: fim, feito: !!mud.feito, naoFez: !!(mud.feito && mud.naoFez) };
+}
