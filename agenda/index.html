@@ -263,6 +263,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grade .bl.feito{opacity:.5;text-decoration:line-through}
 .grade .bl.mexe{cursor:grab;user-select:none;-webkit-user-select:none}
 .grade .bl.arrastando{opacity:.85;cursor:grabbing;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.grade .td span.mexe{cursor:grab;user-select:none;-webkit-user-select:none}
+.grade .saindo{opacity:.35}
+.grade .td.alvo{background:var(--brand-soft);outline:2px dashed var(--ciano);outline-offset:-2px}
+.grade .td span.fant{opacity:.85;box-shadow:0 4px 12px rgba(0,0,0,.25)}
 .grade .res{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--rc) 13%,transparent);border-left:3px solid var(--rc);pointer-events:none;z-index:0}
 .grade .res span{position:absolute;right:3px;top:1px;font-size:10px;font-weight:700;color:var(--rc);opacity:.85;white-space:nowrap;overflow:hidden;max-width:95%}
 .grade .bl{z-index:1}
@@ -642,6 +646,19 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 </dialog>
 
 <!-- ===== 📅 Adicionar à agenda ===== -->
+<dialog id="dlg-dur">
+  <form method="dialog" id="f-dur" autocomplete="off">
+    <h3>⏱ Quanto tempo leva?</h3>
+    <p class="dica" id="dur-info"></p>
+    <div class="chips" id="dur-chips"></div>
+    <label class="campo" style="margin-top:10px">Ou em minutos<input type="number" id="dur-min" min="5" max="1440" step="5" inputmode="numeric"></label>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit">📅 Pôr na agenda</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlg-ag">
   <form method="dialog" id="f-ag" autocomplete="off">
     <h3>📅 Adicionar à agenda</h3>
@@ -2080,7 +2097,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var alto = (H1 - H0) * PX;
     var cab = '<div class="cab"></div>' + dias.map(function (d) { return '<div class="cab' + (d === h ? " hoje" : "") + '"' + (dias.length > 1 ? ' data-ir-dia="' + d + '" style="cursor:pointer"' : "") + ">" + SEMANA[dUTC(d).getUTCDay()] + "<small>" + d.slice(8) + "/" + d.slice(5, 7) + "</small></div>"; }).join("");
     var todoDia = '<div class="td" style="font-size:10px;color:var(--muted)">dia todo</div>' + dias.map(function (d) {
-      return '<div class="td">' + itens.filter(function (x) { return x.dia === d && (!x.ini || x.prazo); }).map(function (x) { return '<span style="--cor:' + esc(x.cor) + '" data-item="' + esc(x.id) + '" title="' + esc(x.t) + '">' + esc(x.t) + "</span>"; }).join("") + "</div>";
+      return '<div class="td" data-dia="' + d + '">' + itens.filter(function (x) { return x.dia === d && (!x.ini || x.prazo); }).map(function (x) { return '<span' + (podeMexerTodo(x) ? ' class="mexe"' : "") + ' style="--cor:' + esc(x.cor) + '" data-item="' + esc(x.id) + '" title="' + esc(x.t) + (podeMexerTodo(x) ? " · arraste para outro dia ou para um horário" : "") + '">' + esc(x.t) + "</span>"; }).join("") + "</div>";
     }).join("");
     var horas = '<div class="horas" style="height:' + alto + 'px">'; for (var k = H0 + 1; k < H1; k++) horas += '<div style="top:' + (k - H0) * PX + 'px">' + k + "h</div>"; horas += "</div>";
     var cols = dias.map(function (d) {
@@ -2379,47 +2396,113 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }).catch(function (er) { c.checked = !c.checked; erroX(er); });
   });
 
-  /* ↔️ Arrastar na semana (mouse ou caneta; no celular, toque e mude o dia/hora na janela) */
+  /* ↔️ Arrastar na semana (mouse ou caneta; no celular, toque e mude o dia/hora na janela).
+     Também as de "dia todo": para outro dia (dia todo) ou para um horário (pergunta quanto tempo leva).
+     E uma com horário pode ir para a faixa "dia todo". */
   function podeMexer(x) {
     if (x.prazo || !x.ini || x.festa || x.repetida) return false;
     if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
     return !!x.editavel;
   }
+  function podeMexerTodo(x) {
+    if (x.festa || x.repetida || x.feito) return false;
+    if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
+    return !!x.editavel && !x.ini;
+  }
   var arr = null, fimArrasto = 0;
   $("ag-corpo").addEventListener("pointerdown", function (e) {
     if (e.pointerType === "touch" || e.button !== 0) return;
-    var b = e.target.closest(".bl.mexe"); if (!b) return;
+    var b = e.target.closest(".bl.mexe, .td span.mexe"); if (!b) return;
     var x = todosItens().filter(function (i) { return i.id === b.dataset.item; })[0]; if (!x) return;
-    var f = faixa(x);
-    arr = { b: b, x: x, y0: e.clientY, x0: e.clientX, top0: b.offsetTop, ini: f[0], dur: f[1] - f[0], ok: false, dia: x.dia, novoIni: f[0] };
+    var todo = b.tagName === "SPAN", f = todo ? [0, 0] : faixa(x);
+    arr = { b: b, x: x, todo: todo, y0: e.clientY, x0: e.clientX, ini: f[0], dur: f[1] - f[0], ok: false, dia: x.dia, novoIni: f[0], alvo: todo ? "td" : "col", fant: null };
   });
+  function tirarFant() { if (arr && arr.fant) { arr.fant.remove(); arr.fant = null; } $("ag-corpo").querySelectorAll(".td.alvo").forEach(function (t) { t.classList.remove("alvo"); }); }
+  function durPadrao(x) { var t = x.tid ? acharTf(x.tid) : null; return t && t.min > 0 ? Math.min(t.min, 720) : 60; }
   window.addEventListener("pointermove", function (e) {
     if (!arr) return;
     var dy = e.clientY - arr.y0, dx = e.clientX - arr.x0;
     if (!arr.ok && Math.abs(dy) < 5 && Math.abs(dx) < 5) return;
-    arr.ok = true; arr.b.classList.add("arrastando");
-    var passo = Math.round(dy / PX * 4) * 15, ni = Math.max(H0 * 60, Math.min(H1 * 60 - 15, arr.ini + passo));
-    var col = null;
-    $("ag-corpo").querySelectorAll(".col").forEach(function (c) { var r = c.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right) col = c; });
-    if (col && col !== arr.b.parentNode) col.appendChild(arr.b);
-    if (col) arr.dia = col.dataset.dia;
-    arr.novoIni = ni;
-    arr.b.style.top = (ni - H0 * 60) / 60 * PX + "px"; arr.b.style.left = "2px"; arr.b.style.width = "calc(100% - 4px)";
-    arr.b.querySelector("b").textContent = hhmm(ni);
+    arr.ok = true; arr.b.classList.add("saindo");
+    var achou = null, tipo = "";
+    $("ag-corpo").querySelectorAll(".td[data-dia], .col").forEach(function (c) {
+      var r = c.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) { achou = c; tipo = c.classList.contains("td") ? "td" : "col"; }
+    });
+    if (!achou) { e.preventDefault(); return; }
+    /* Com horário, só tarefa vai para "dia todo" (o resto precisa de horário) */
+    if (tipo === "td" && !arr.todo && !arr.x.tid) { e.preventDefault(); return; }
+    tirarFant();
+    arr.alvo = tipo; arr.dia = achou.dataset.dia;
+    if (tipo === "td") {
+      var sp = document.createElement("span"); sp.className = "fant"; sp.style.setProperty("--cor", arr.x.cor || "#64748B"); sp.textContent = arr.x.t;
+      achou.appendChild(sp); achou.classList.add("alvo"); arr.fant = sp;
+    } else {
+      var ni;
+      if (arr.todo) { var rc = achou.getBoundingClientRect(); ni = Math.round(((e.clientY - rc.top) / PX * 60 + H0 * 60) / 15) * 15; }
+      else ni = arr.ini + Math.round(dy / PX * 4) * 15;
+      var du = arr.todo ? durPadrao(arr.x) : arr.dur;
+      ni = Math.max(H0 * 60, Math.min(H1 * 60 - 15, ni));
+      arr.novoIni = ni;
+      var bl = document.createElement("div"); bl.className = "bl arrastando"; bl.style.setProperty("--cor", arr.x.cor || "#64748B");
+      bl.style.top = (ni - H0 * 60) / 60 * PX + "px"; bl.style.height = Math.max(18, du / 60 * PX - 2) + "px"; bl.style.left = "2px"; bl.style.width = "calc(100% - 4px)";
+      bl.innerHTML = "<b>" + hhmm(ni) + "</b>" + esc(arr.x.t);
+      achou.appendChild(bl); arr.fant = bl;
+    }
     e.preventDefault();
   });
   window.addEventListener("pointerup", function () {
     if (!arr) return;
-    var a = arr; arr = null;
+    var a = arr; tirarFant(); arr = null; a.b.classList.remove("saindo");
     if (!a.ok) return;
     fimArrasto = Date.now();
-    if (a.dia === a.x.dia && a.novoIni === a.ini) { desenharAgenda(); return; }
-    var ini = hhmm(a.novoIni), fim = hhmm(Math.min(a.novoIni + a.dur, 1439)), x = a.x, corpo;
+    var x = a.x, t = x.tid ? acharTf(x.tid) : null;
+    if (a.alvo === "td") {
+      if (!a.todo && !t) { desenharAgenda(); return; }
+      if (a.todo && a.dia === x.dia) { desenharAgenda(); return; }
+      var cT;
+      if (x.passo != null) cT = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: "" } };
+      else if (x.prazo) cT = { acao: "agenda", id: x.tid, prazo: a.dia, prazoHora: (t && t.prazoHora) || "" };
+      else if (t) cT = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: "", fim: "" } };
+      else cT = { acao: "ext", item: x.id, op: "mover", dia: a.dia };
+      mandar(cT, "↔️ " + diaCurto(a.dia) + " · dia todo").catch(function () { desenhar(); });
+      return;
+    }
+    if (a.todo) { perguntarDur(a); return; }
+    if (a.dia === x.dia && a.novoIni === a.ini) { desenharAgenda(); return; }
+    var ini = hhmm(a.novoIni), fim = hhmm(Math.min(a.novoIni + a.dur, 1439)), corpo;
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: ini } };
     else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
-    var tA = x.tid ? acharTf(x.tid) : null, avA = avisoReserva(a.dia, ini, fim, tA ? tA.lista : "", tA ? tA.subcat : "");
+    var avA = avisoReserva(a.dia, ini, fim, t ? t.lista : "", t ? t.subcat : "");
     mandar(corpo, (avA ? avA + " · " : "") + "↔️ " + diaCurto(a.dia) + " às " + ini).catch(function () { desenhar(); });
+  });
+  /* Soltou uma de "dia todo" num horário: quanto tempo leva? (1h às 9h = 9h às 10h) */
+  var durA = null, DURS = [[15, "15 min"], [30, "30 min"], [45, "45 min"], [60, "1h"], [90, "1h30"], [120, "2h"], [180, "3h"], [240, "4h"]];
+  function perguntarDur(a) {
+    durA = a; desenharAgenda();
+    var d = durPadrao(a.x);
+    $("dur-info").textContent = a.x.t.replace(/^⏰\s*/, "") + " · " + diaCurto(a.dia) + " às " + hhmm(a.novoIni);
+    $("dur-min").value = d; durChips();
+    $("dlg-dur").showModal();
+  }
+  function durChips() {
+    var v = +$("dur-min").value || 0;
+    $("dur-chips").innerHTML = DURS.map(function (c) { return '<button type="button" data-dur="' + c[0] + '" aria-pressed="' + (v === c[0]) + '">' + c[1] + "</button>"; }).join("");
+  }
+  $("dur-chips").addEventListener("click", function (e) { var b = e.target.closest("[data-dur]"); if (b) { $("dur-min").value = b.dataset.dur; durChips(); } });
+  $("dur-min").addEventListener("input", durChips);
+  $("f-dur").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var a = durA; if (!a) return;
+    var du = Math.max(5, Math.min(1440, +$("dur-min").value || 60)), x = a.x, t = x.tid ? acharTf(x.tid) : null;
+    var ini = hhmm(a.novoIni), fim = hhmm(Math.min(a.novoIni + du, 1439)), corpo;
+    if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: ini } };
+    else if (t) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
+    else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
+    var avA = avisoReserva(a.dia, ini, fim, t ? t.lista : "", t ? t.subcat : "");
+    durA = null; $("dlg-dur").close();
+    mandar(corpo, (avA ? avA + " · " : "") + "📅 " + diaCurto(a.dia) + " " + ini + "–" + fim).catch(function () { desenhar(); });
   });
 
   /* 📲 Links de calendário (iPhone / Google Agenda) */
