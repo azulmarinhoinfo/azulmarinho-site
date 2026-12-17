@@ -1024,6 +1024,9 @@ function mostrar(d){
     if(x.veio) info.push('Veio de '+br(x.base)+' pela agenda');
     if(o.ini) info.push('às '+o.ini);
     if(o.naoFez) info.push('✖ Não fiz'); else if(o.feito) info.push('✓ Feito');
+    var tp=(cfg.tempos&&cfg.tempos[x.base||d])||o.tempo;
+    if(tp&&tp.rodando) info.push('⏱️ contando o tempo desde '+new Date(tp.rodando).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}));
+    else if(tp&&tp.seg) info.push('⏱️ levou '+Math.max(1,Math.round(tp.seg/60))+' min');
     if(info.length) painel.appendChild(el('p',null,info.join(' · ')+'.'));
     var ul=el('ul');passosDoDia(t,o).forEach(function(s,i){ul.appendChild(el('li',null,((o.f||[]).indexOf(i)>=0?'✓ ':'')+s));});painel.appendChild(ul);
     if(o.nota) painel.appendChild(el('p',null,'📝 '+o.nota));

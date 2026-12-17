@@ -860,6 +860,9 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 .pag{ display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px; }
 .pag select, .pag input{ padding:5px 8px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:13px; background:#fff; }
 .pag select:disabled{ background:var(--fundo-suave); color:var(--texto-claro); }
+.pag-parte{ display:inline-flex; align-items:center; gap:4px; font-size:13px; color:var(--texto); }
+.pag-parte input{ width:92px; }
+.pag-falta{ font-size:13px; color:#b45309; }
 .pag-parc{ display:inline-flex; flex-wrap:wrap; gap:4px; align-items:center; color:var(--texto); }
 .pag-parc input{ width:52px; }
 /* 🛒 Compras em duas partes */
@@ -1959,14 +1962,27 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     var PAG_FORMAS = [["pix", "Pix"], ["dinheiro", "Dinheiro"], ["debito", "Débito"], ["credito", "Crédito à vista"], ["parcelado", "Crédito parcelado"], ["doacao", "🎁 Doação (de graça)"]];
     function ehDoacao(pg) { return !!(pg && pg.f === "doacao"); }
     function nomeForma(f) { var x = PAG_FORMAS.filter(function (y) { return y[0] === f; })[0]; return x ? x[1] : "Sem forma"; }
+    /* 17/dez: em qualquer forma dá para parcelar (n) e pagar só uma parte agora (parte = R$ já pago, parteEm = dia).
+       O que falta (valor − parte) é que se divide nas parcelas. */
+    function parcelasDe(pg) { return !pg || !pg.f || pg.f === "doacao" ? 1 : pg.f === "parcelado" ? Math.max(2, Math.min(24, +pg.n || 2)) : Math.max(1, Math.min(24, +pg.n || 1)); }
+    function partePaga(pg, v) { return Math.max(0, Math.min(+((pg || {}).parte) || 0, v || 0)); }
+    function valorJaPago(v, pg, pago) {
+        if (pago) return v;
+        var p = partePaga(pg, v), n = parcelasDe(pg);
+        return n > 1 ? p + (v - p) / n * Math.min(n, +((pg || {}).pagas) || 0) : p;
+    }
     function pagHTML(ref, pg, valor, travado) {
         pg = pg || {};
-        var dis = travado ? ' disabled' : '', n = pg.f === "parcelado" ? (+pg.n || 2) : 0;
+        var dis = travado ? ' disabled' : '', n = pg.f && pg.f !== "doacao" ? parcelasDe(pg) : 0, parte = partePaga(pg, valor || Infinity), resto = valor ? Math.max(0, valor - parte) : 0;
         return '<span class="pag">' +
             '<select data-pg="' + esc(ref) + '" data-pgc="f" aria-label="Forma de pagamento"' + dis + '><option value="">💳 Forma de pagamento</option>' +
                 PAG_FORMAS.map(function (x) { return '<option value="' + x[0] + '"' + (pg.f === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join("") + '</select>' +
-            (n ? '<span class="pag-parc"><input type="number" min="2" max="24" data-pg="' + esc(ref) + '" data-pgc="n" value="' + n + '" aria-label="Parcelas"' + dis + '>x' +
-                (valor ? ' de <b>' + reais(valor / n) + '</b>' : '') +
+            (pg.f && pg.f !== "doacao" ? '<label class="pag-parte" title="Pagou só uma parte (sinal, entrada)? Escreva quanto já pagou">💵 Já paguei <input data-pg="' + esc(ref) + '" data-pgc="parte" inputmode="decimal" placeholder="R$ 0,00" value="' + (parte ? esc(reais(parte)) : '') + '" aria-label="Quanto já pagou"' + dis + '></label>' +
+                (function () { var falta = n > 1 ? resto - resto / n * Math.min(n, +pg.pagas || 0) : resto; return parte && valor && falta > 0.004 ? '<span class="pag-falta">falta <b>' + reais(falta) + '</b></span>' : ''; })() +
+                (pg.f !== "parcelado" ? '<select data-pg="' + esc(ref) + '" data-pgc="n" aria-label="Parcelas"' + dis + '>' +
+                    Array.apply(null, Array(24)).map(function (_, k) { return '<option value="' + (k + 1) + '"' + (n === k + 1 ? ' selected' : '') + '>' + (k ? (k + 1) + 'x' : 'À vista (1x)') + '</option>'; }).join("") + '</select>' : '') : '') +
+            (n > 1 ? '<span class="pag-parc">' + (pg.f === "parcelado" ? '<input type="number" min="2" max="24" data-pg="' + esc(ref) + '" data-pgc="n" value="' + n + '" aria-label="Parcelas"' + dis + '>x' : '') +
+                (valor ? (pg.f === "parcelado" ? '' : n + 'x') + ' de <b>' + reais(resto / n) + '</b>' : '') +
                 ' · <select data-pg="' + esc(ref) + '" data-pgc="pagas" aria-label="Parcelas pagas"' + dis + '>' +
                     Array.apply(null, Array(n + 1)).map(function (_, k) { return '<option value="' + k + '"' + ((+pg.pagas || 0) === k ? ' selected' : '') + '>' + k + ' de ' + n + ' paga' + (k === 1 ? '' : 's') + '</option>'; }).join("") +
                 '</select></span>' : '') + '</span>';
@@ -1990,12 +2006,26 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (!a) return;
         if (ehOperador() && !permitido(el)) return;
         var pg = a.o.pg = a.o.pg || {};
-        if (campo === "f") { if (el.value) pg.f = el.value; else { delete a.o.pg; } if (el.value && !pg.em) pg.em = hojeISO(); if (pg.f !== "parcelado") { delete pg.n; delete pg.pagas; } else { pg.n = pg.n || 2; pg.pagas = pg.pagas || (a.o.pago || a.o.ok ? pg.n : 0); } }
-        if (campo === "n") { pg.n = Math.max(2, Math.min(24, parseInt(el.value, 10) || 2)); if ((pg.pagas || 0) > pg.n) pg.pagas = pg.n; }
-        if (campo === "pagas") {
-            pg.pagas = parseInt(el.value, 10) || 0;
-            /* Parcelado: fica "pago" quando todas as parcelas foram pagas */
-            if (a.pago === "pago") { if (pg.pagas >= (pg.n || 2)) a.o.pago = true; else delete a.o.pago; }
+        var vTot = valorReais(a.o.valor || a.o.v || "");
+        if (campo === "f") {
+            if (el.value) pg.f = el.value; else { delete a.o.pg; }
+            if (el.value && !pg.em) pg.em = hojeISO();
+            if (pg.f === "doacao") { delete pg.n; delete pg.pagas; delete pg.parte; delete pg.parteEm; }
+            else if (pg.f === "parcelado") { pg.n = Math.max(2, +pg.n || 2); pg.pagas = pg.pagas || (a.o.pago || a.o.ok ? pg.n : 0); }
+            else if (!(+pg.n > 1)) { delete pg.n; delete pg.pagas; }
+        }
+        if (campo === "n") {
+            var nn = Math.max(pg.f === "parcelado" ? 2 : 1, Math.min(24, parseInt(el.value, 10) || 1));
+            if (nn > 1) { pg.n = nn; if ((pg.pagas || 0) > nn) pg.pagas = nn; pg.pagas = pg.pagas || 0; } else { delete pg.n; delete pg.pagas; }
+        }
+        if (campo === "parte") {
+            var vp = valorReais(el.value);
+            if (vp > 0) { pg.parte = Math.round(vp * 100) / 100; pg.parteEm = hojeISO(); } else { delete pg.parte; delete pg.parteEm; }
+        }
+        if (campo === "pagas") pg.pagas = parseInt(el.value, 10) || 0;
+        /* Fica "pago" quando o que já pagou (parte + parcelas pagas) chega ao valor todo */
+        if (a.pago === "pago" && (campo === "pagas" || campo === "parte" || campo === "n") && vTot > 0) {
+            if (valorJaPago(vTot, pg, false) >= vTot - 0.004) a.o.pago = true; else delete a.o.pago;
         }
         var tipo = el.getAttribute("data-pg").split(":")[0];
         if (tipo === "lj") { var kl = el.getAttribute("data-pg").slice(3), lj = lojasEv(ev); if (lj[kl] && !Object.keys(lj[kl]).length) delete lj[kl]; fornecedores(ev.id).forEach(function (f) { if (chaveNome(f.nome) === kl && f !== a.o && a.o.pg) f.pg = copia(a.o.pg); }); }
@@ -2008,9 +2038,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* Em que mês cai cada pagamento: à vista no mês da compra (ou do evento); parcelado, uma parcela por mês a partir do mês seguinte à compra */
     function mesesDoPagamento(v, pg, pago, ev) {
         var base = (pg && pg.em) || ev.data || hojeISO(), y = +base.slice(0, 4), m = +base.slice(5, 7);
-        if (!pg || pg.f !== "parcelado") return [{ mes: base.slice(0, 7), v: v, pago: pago }];
-        var n = +pg.n || 2, pagas = +pg.pagas || 0, r = [];
-        for (var i = 1; i <= n; i++) { var mm = m + i, yy = y + Math.floor((mm - 1) / 12); mm = ((mm - 1) % 12) + 1; r.push({ mes: yy + "-" + dois(mm), v: v / n, pago: pago || i <= pagas, parc: i + "/" + n }); }
+        var parte = partePaga(pg, v), n = parcelasDe(pg), r = [];
+        if (parte && !pago) { r.push({ mes: ((pg.parteEm || base) + "").slice(0, 7), v: parte, pago: true, parc: "entrada" }); v -= parte; }
+        if (v <= 0.004) return r;
+        if (n <= 1) { r.push({ mes: base.slice(0, 7), v: v, pago: pago }); return r; }
+        var pagas = +pg.pagas || 0, desloca = pg.f === "parcelado" || pg.f === "credito" ? 1 : 0;   // cartão: 1ª parcela no mês seguinte
+        for (var i = 1; i <= n; i++) { var mm = m + i - 1 + desloca, yy = y + Math.floor((mm - 1) / 12); mm = ((mm - 1) % 12) + 1; r.push({ mes: yy + "-" + dois(mm), v: v / n, pago: pago || i <= pagas, parc: i + "/" + n }); }
         return r;
     }
     var MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -2094,7 +2127,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var porForma = {}, porMes = {};
         function somar(c, v, pago, pg) {
             if (ehDoacao(pg)) return;           // 🎁 doação: não custou nada
-            c.total += v; if (pago) c.pago += v;
+            c.total += v; c.pago += valorJaPago(v, pg, pago);
             if (!v) return;
             var fm = pg && pg.f ? pg.f : "";
             porForma[fm] = (porForma[fm] || 0) + v;
@@ -2193,14 +2226,14 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         /* 📅 O que vence em cada mês (parcelado: uma parcela por mês) */
         var meses = Object.keys(k.porMes).sort();
-        if (meses.length > 1 || formas.indexOf("parcelado") >= 0) {
+        if (meses.length > 1 || formas.indexOf("parcelado") >= 0) {     // 17/dez: entrada (parte paga) e parcelas em qualquer forma também
             var mxM = Math.max.apply(null, meses.map(function (m) { return k.porMes[m].v; })) || 1;
             gr += '<div class="subtitulo-resp">📅 Quanto sai em cada mês</div><div class="cx-barras">' + meses.map(function (m) {
                 var o = k.porMes[m];
                 return '<div class="cx-barra-linha" title="' + nomeMes(m) + ': ' + reais(o.v) + ' (pago ' + reais(o.pago) + ')"><span class="cxb-nome">' + nomeMes(m) + '</span>' +
                     '<span class="cxb-trilho"><i class="pg" style="width:' + (o.pago * 100 / mxM) + '%"></i><i class="fl" style="width:' + ((o.v - o.pago) * 100 / mxM) + '%"></i></span>' +
                     '<span class="cxb-valor">' + reais(o.v) + (o.v - o.pago > 0.004 ? ' <small>falta ' + reais(o.v - o.pago) + '</small>' : ' <small>pago ✓</small>') + '</span></div>';
-            }).join("") + '</div><p class="dica-cx">À vista conta no mês da compra; <b>crédito parcelado</b>, uma parcela por mês a partir do mês seguinte.</p>';
+            }).join("") + '</div><p class="dica-cx">À vista conta no mês da compra; o que já pagou (💵 Já paguei) conta no dia em que anotou; parcelado no cartão, uma parcela por mês a partir do mês seguinte; nas outras formas, a partir do mês da compra.</p>';
         }
         /* Comparação com os outros eventos */
         var outros = estado.eventos.filter(function (e) { return /^\d{4}-\d{2}-\d{2}$/.test(e.data || "") && (e.id === ev.id || estado.tarefas[e.id] || (estado.fornecedores[e.id] || []).length); })
@@ -2261,7 +2294,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         (l.itens.length ? '<ul>' + dentro.map(function (x) { return linhaItem(x, true); }).join("") + '</ul>' : '') + '</li>';
                 }
                 if (l.k === "item") return passa(l.pago) ? linhaItem(l.x, false) : "";
-                return passa(l.pago) ? '<li class="cx-auto' + (l.pago ? ' pago' : '') + '"><span>' + esc(l.d) + ' <small>vem de ' + esc(l.de) + '</small></span><b>' + reais(l.v) + '</b><small>' + (l.pago ? 'pago ✓' : 'falta pagar') + (l.pg && l.pg.f ? ' · ' + esc(nomeForma(l.pg.f)) + (l.pg.f === "parcelado" ? ' ' + (l.pg.pagas || 0) + '/' + (l.pg.n || 2) : '') : '') + '</small></li>' : "";
+                return passa(l.pago) ? '<li class="cx-auto' + (l.pago ? ' pago' : '') + '"><span>' + esc(l.d) + ' <small>vem de ' + esc(l.de) + '</small></span><b>' + reais(l.v) + '</b><small>' + (l.pago ? 'pago ✓' : partePaga(l.pg, l.v) ? 'pago ' + reais(partePaga(l.pg, l.v)) + ', falta ' + reais(l.v - valorJaPago(l.v, l.pg, false)) : 'falta pagar') + (l.pg && l.pg.f ? ' · ' + esc(nomeForma(l.pg.f)) + (parcelasDe(l.pg) > 1 ? ' ' + (l.pg.pagas || 0) + '/' + parcelasDe(l.pg) : '') : '') + '</small></li>' : "";
             }).join("");
             if (!linhas) return "";
             return '<div class="cx-cat" id="cx-cat-' + chaveNome(c.tipo).replace(/[^a-z0-9]+/g, "-") + '"><h3><span>' + c.emoji + ' ' + esc(nomeCat(c.tipo)) + '</span><span>' + reais(c.total) +
@@ -3174,7 +3207,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* Pago? À vista: quando marcou ✓ comprei. Parcelado: quando todas as parcelas foram pagas. */
     function pagoMercado(ev, k) {
         var m = compradoLer(ev)[k] || {};
-        if (m.pg && m.pg.f === "parcelado") return (+m.pg.pagas || 0) >= (+m.pg.n || 2);
+        if (m.pg && parcelasDe(m.pg) > 1) return (+m.pg.pagas || 0) >= parcelasDe(m.pg);
         return !!m.ok;
     }
     function valorMercado(ev, it) {
@@ -4325,6 +4358,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (cfg && PISCINA) PISCINA.cfg = cfg;
         if (!r || !r.ok || d.erro) { mostrarBarra(d.erro || "Não consegui salvar na agenda da Piscina. Tente de novo.", true); redesenharTarefas(); return false; }
         mostrarBarra("Salvo. A agenda e a página da Piscina já mostram assim.", false);
+        if (op === "feito") { temposPedindo = false; carregarTempos(); }   // ⏱️ o servidor para o cronômetro ao concluir
         redesenharTarefas();
         return true;
     }

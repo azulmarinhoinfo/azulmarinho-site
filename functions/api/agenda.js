@@ -46,7 +46,8 @@ import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.j
 import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos
+    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
+    tempoLimpo, tempoMudar, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -59,6 +60,36 @@ var NAO_SUA = { erro: "🔒 Essa tarefa é do Farley. Você muda as tarefas que 
 var SUMIU = { erro: "Essa tarefa não existe mais. Atualize a página." };
 
 /* A piscina dentro do cronograma dos eventos acompanha o que foi mudado pela agenda (17/dez/2026) */
+/* ⏱️ Cronômetro de uma tarefa de evento no KV "tempos" (o mesmo do ▶ Começar do painel dos eventos) */
+async function tempoNoEvento(env, evId, t, op, agora) {
+    var tt = await ler(env, "tempos", {});
+    if (!tt || typeof tt !== "object" || Array.isArray(tt)) tt = {};
+    var m = tt[evId] = tt[evId] || {}, antes = m[t.id] || {};
+    if (op === "pausar" && !antes.rodando) return false;
+    var nx = tempoMudar(antes, op, agora);
+    if (nx) { nx.t = String(t.t || "").slice(0, 160); if (antes.plan != null) nx.plan = antes.plan; nx.em = agora; m[t.id] = nx; }
+    else delete m[t.id];
+    if (!Object.keys(m).length) delete tt[evId];
+    await env.DADOS.put("tempos", JSON.stringify(tt));
+    return true;
+}
+/* 🎉 "Colocar em um evento?": grava a tarefa no cronograma do evento. Devolve { ev, item } ou { erro } */
+async function moverParaEvento(env, t, evId) {
+    var evs = await ler(env, "eventos", []), ev = (Array.isArray(evs) ? evs : []).filter(function (e) { return e && e.id === evId; })[0];
+    var r = tarefaParaEvento(t, ev);
+    if (r.erro) return r;
+    var tEv = await ler(env, "tarefas", {});
+    if (!tEv || typeof tEv !== "object" || Array.isArray(tEv)) tEv = {};
+    var c = tEv[evId];
+    if (!c || !Array.isArray(c.itens)) return { erro: "As tarefas desse evento ainda não foram montadas. Abra o evento no painel, aba Tarefas, e salve uma vez." };
+    if (c.itens.some(function (x) { return x && !x.feito && chaveT(x.t) === chaveT(r.item.t) && x.dia === r.item.dia; })) return { ev: ev, item: null, ja: true };
+    c.itens.push(r.item);
+    c.itens.sort(function (a, b) { return String(a.dia + (a.ini || "")).localeCompare(String(b.dia + (b.ini || ""))); });
+    await gravar(env, "tarefas", tEv);
+    await env.DADOS.put("versao", Date.now().toString(36));     // o painel dos eventos aberto junta sozinho
+    return { ev: ev, item: r.item };
+}
+function chaveT(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
 async function piscinaNosEventos(env, pm) {
     try {
         var pc = await ler(env, "piscina:config", {}), evs = await ler(env, "eventos", []), tEv = await ler(env, "tarefas", {});
@@ -142,6 +173,30 @@ export async function onRequest(context) {
         dados.feitos = Object.assign({}, dados.feitos, { pisEv: Date.now(), pisEvN: nPis });
         await salvar();
     }
+    /* Uma vez só (Farley, 17/dez/2026): a tarefa "tia, cadeirinha e mesas, criança Lucas" criada na agenda vai para o mesversário */
+    var movEv = [];
+    if (ehAdmin && !(dados.feitos || {}).tiaEv) {
+        var evM = eventoPorNome(await ler(env, "eventos", []), /m[eê]s ?vers|mesvers/, hojeBrasilia()), nMov = 0;
+        if (evM) {
+            var alvos = dados.tarefas.filter(function (t) { var k = chaveT(t.t); return !t.feito && !t.repete && (/cadeirinh/.test(k) && /mesa|\btia\b/.test(k) || /crianca.*lucas|lucas.*crianca/.test(k)); });
+            for (var ia = 0; ia < alvos.length; ia++) {
+                var tA = Object.assign({}, alvos[ia]);
+                if (!tA.ag && !tA.prazo) tA.prazo = evM.data;
+                var rM = await moverParaEvento(env, tA, evM.id);
+                if (rM.erro) continue;
+                dados.tarefas = dados.tarefas.filter(function (t) { return t !== alvos[ia]; });
+                movEv.push({ t: alvos[ia].t, ev: String(evM.titulo || "") }); nMov++;
+            }
+        }
+        dados.feitos = Object.assign({}, dados.feitos, { tiaEv: Date.now(), tiaEvN: nMov });
+        await salvar();
+    }
+    /* Uma vez só (Farley, 17/dez/2026): a missa de domingo vira tarefa que repete toda semana */
+    if (ehAdmin && !(dados.feitos || {}).missa) {
+        semearMissa(dados, autor);
+        dados.feitos = Object.assign({}, dados.feitos, { missa: Date.now() });
+        await salvar();
+    }
     /* Uma vez só (Farley, 16/dez/2026): lembretes do ano das assinaturas viram tarefas anuais no grupo 📺 Assinaturas */
     if (ehAdmin && !(dados.feitos || {}).assinAnuais) {
         semearAssinaturas(dados, autor);
@@ -190,7 +245,11 @@ export async function onRequest(context) {
         if (ehAdmin) ics.geral = config.ics.geral;
         var pix = null;
         if (ehAdmin) { try { var asx = await lerAssin(env); if (asx && asx.pix && asx.pix.chave) pix = asx.pix; } catch (e) {} }
-        return json(Object.assign({ pix: pix,
+        var eventosL = [];
+        if (ehAdmin) { var evsR = await ler(env, "eventos", []); eventosL = (Array.isArray(evsR) ? evsR : []).filter(function (e) { return e && e.id && (e.data || "9") >= somaDias(hoje, -30); })
+            .sort(function (a, b) { return String(a.data || "").localeCompare(String(b.data || "")); }).slice(0, 40).map(function (e) { return { id: e.id, titulo: String(e.titulo || e.id).slice(0, 80), data: e.data || "" }; }); }
+        if (movEv.length) extra = Object.assign({}, extra, { movEv: movEv });
+        return json(Object.assign({ pix: pix, eventos: eventosL, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
@@ -365,6 +424,7 @@ export async function onRequest(context) {
                     if (it.feito && !corpo.naoFez === !it.naoFez) return resposta();
                     if (it.feito && !ehAdmin && it.feitoPor !== eu && !minha) return json(NAO_SUA, 403);
                     it.feito = true;
+                    await tempoNoEvento(env, mE[1], it, "pausar", agora);     // cronômetro ligado: para e anota
                     if (ehAdmin) delete it.feitoPor; else it.feitoPor = eu;
                     if (corpo.naoFez === true) it.naoFez = true; else delete it.naoFez;
                 } else {
@@ -396,7 +456,12 @@ export async function onRequest(context) {
             if (!pm || typeof pm !== "object" || Array.isArray(pm)) pm = {};
             var o = pm[mP[1]] || {};
             if (op === "feito") {
-                if (corpo.feito === true) { o.feito = true; if (corpo.naoFez === true) o.naoFez = true; else delete o.naoFez; }
+                if (corpo.feito === true) {
+                    o.feito = true; if (corpo.naoFez === true) o.naoFez = true; else delete o.naoFez;
+                    var pEvF = piscinaNoEvento(await ler(env, "tarefas", {}), mP[1]);
+                    if (pEvF) await tempoNoEvento(env, pEvF.ev, pEvF.t, "pausar", agora);
+                    else if (o.tempo && o.tempo.rodando) o.tempo = tempoMudar(o.tempo, "pausar", agora);
+                }
                 else { delete o.feito; delete o.naoFez; }
             } else if (op === "nota") {
                 var np = String(corpo.nota || "").trim().slice(0, 2000);
@@ -432,7 +497,10 @@ export async function onRequest(context) {
             var ag = await ler(env, "atend:agenda", []);
             var a = Array.isArray(ag) ? ag.filter(function (x) { return x && String(x.id) === mA[1]; })[0] : null;
             if (!a) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
-            if (op === "feito") { a.feito = corpo.feito === true; a.feitoEm = a.feito ? agora : 0; a.quem = a.feito ? autor : ""; }
+            if (op === "feito") {
+                a.feito = corpo.feito === true; a.feitoEm = a.feito ? agora : 0; a.quem = a.feito ? autor : "";
+                if (a.feito && a.tempo && a.tempo.rodando) a.tempo = tempoMudar(a.tempo, "pausar", agora);
+            }
             else if (op === "mover") {
                 if (!nDia) return json({ erro: "Escolha o dia." }, 400);
                 a.dia = nDia;
@@ -444,10 +512,66 @@ export async function onRequest(context) {
         return json({ erro: "Esse item não dá para mudar por aqui. Abra a página dele." }, 400);
     }
 
+    /* ---------------- ⏱️ Cronômetro (17/dez): ▶ Começar / ⏸ Pausar em qualquer tarefa da agenda ---------------- */
+    if (acao === "tempo") {
+        var opT = String(corpo.op || "");
+        if (!/^(comecar|pausar)$/.test(opT)) return json({ erro: "Não entendi o que fazer com o tempo." }, 400);
+        if (corpo.id) {                                   // tarefa da própria agenda
+            var kT = achar(corpo.id);
+            if (kT < 0) return json(SUMIU, 404);
+            var tT = dados.tarefas[kT];
+            if (!podeEditar(tT)) return json(NAO_SUA, 403);
+            var nT = tempoMudar(tT.tempo, opT, agora);
+            if (nT) tT.tempo = nT; else delete tT.tempo;
+            await salvar();
+            return resposta();
+        }
+        var itT = String(corpo.item || "");
+        var mTE = /^evt-(.+)-(t[a-z0-9]{2,20})$/.exec(itT);
+        if (mTE) {                                        // tarefa de evento: fica registrado no evento
+            var tEvT = await ler(env, "tarefas", {}), cT = tEvT && tEvT[mTE[1]];
+            var iT = cT && Array.isArray(cT.itens) ? cT.itens.filter(function (x) { return x && x.id === mTE[2]; })[0] : null;
+            if (!iT) return json({ erro: "Essa tarefa do evento não existe mais. Atualize a página." }, 404);
+            var rT = responsavel(iT);
+            if (!(ehAdmin || rT === eu || rT === "ambos")) return json(NAO_SUA, 403);
+            await tempoNoEvento(env, mTE[1], iT, opT, agora);
+            return resposta();
+        }
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var mTP = /^pis-(\d{4}-\d{2}-\d{2})$/.exec(itT);
+        if (mTP) {                                        // piscina: no evento, se ela está num evento; senão, só na piscina
+            var pEv = piscinaNoEvento(await ler(env, "tarefas", {}), mTP[1]);
+            if (pEv) { await tempoNoEvento(env, pEv.ev, pEv.t, opT, agora); return resposta(); }
+            var pmT = await ler(env, CH_PISCINA, {});
+            if (!pmT || typeof pmT !== "object" || Array.isArray(pmT)) pmT = {};
+            var oT = pmT[mTP[1]] || {}, nP = tempoMudar(oT.tempo, opT, agora);
+            if (nP) oT.tempo = nP; else delete oT.tempo;
+            if (Object.keys(oT).length) pmT[mTP[1]] = oT; else delete pmT[mTP[1]];
+            await gravar(env, CH_PISCINA, pmT);
+            return resposta();
+        }
+        var mTA = /^at-(.+)$/.exec(itT);
+        if (mTA) {                                        // atendimento da Informática
+            var agT = await ler(env, "atend:agenda", []);
+            var aT = Array.isArray(agT) ? agT.filter(function (x) { return x && String(x.id) === mTA[1]; })[0] : null;
+            if (!aT) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
+            var nA = tempoMudar(aT.tempo, opT, agora);
+            if (nA) aT.tempo = nA; else delete aT.tempo;
+            await gravar(env, "atend:agenda", agT);
+            return resposta();
+        }
+        return json({ erro: "Esse item não tem cronômetro por aqui." }, 400);
+    }
+
     /* ---------------- Tarefas ---------------- */
     if (acao === "nova") {
         var n = limparTarefa(corpo.tarefa);
         if (!n.t) return json({ erro: "Escreva a tarefa." }, 400);
+        if (ehAdmin && corpo.evento) {
+            var rN = await moverParaEvento(env, n, String(corpo.evento));
+            if (rN.erro) return json({ erro: rN.erro }, 400);
+            return resposta({ paraEvento: { t: n.t, ev: String(rN.ev.titulo || ""), ja: !!rN.ja } });
+        }
         /* Já existe uma tarefa aberta vinda do mesmo lugar (ex.: pendência das assinaturas): não duplica */
         if (n.origem) { var jaT = dados.tarefas.filter(function (t) { return !t.feito && t.origem && t.origem.tipo === n.origem.tipo && t.origem.id === n.origem.id; })[0]; if (jaT) return resposta({ novoId: jaT.id, ja: true }); }
         if (dados.tarefas.length >= MAX_TAREFAS) {
@@ -488,9 +612,17 @@ export async function onRequest(context) {
             var la = dados.listas.filter(function (l) { return l.id === antes.lista; })[0];
             if (la && la.particular) e.lista = antes.lista;
         }
+        if (ehAdmin && corpo.evento) {
+            var eM = Object.assign({}, e, { feito: !!antes.feito });
+            var rE = await moverParaEvento(env, eM, String(corpo.evento));
+            if (rE.erro) return json({ erro: rE.erro }, 400);
+            dados.tarefas.splice(i, 1);
+            await salvar();
+            return resposta({ paraEvento: { t: e.t, ev: String(rE.ev.titulo || ""), ja: !!rE.ja } });
+        }
         if (!e.origem && antes.origem) e.origem = antes.origem;
         manterPagos(antes, e);
-        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         e.editadoPor = autor; e.editadoEm = agora;
         dados.tarefas[i] = e;
         await salvar();
@@ -506,6 +638,7 @@ export async function onRequest(context) {
             var marcar = corpo.feito === true, naoFez = marcar && corpo.naoFez === true;
             if (marcar && !t.feito) {
                 t.feito = true; t.feitoEm = agora; t.feitoPor = autor;
+                if (t.tempo && t.tempo.rodando) t.tempo = tempoMudar(t.tempo, "pausar", agora);
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
                 if (t.repete) { var px = proximaVez(t); if (px) dados.tarefas.push(px); }
             } else if (marcar && t.feito) {
@@ -653,6 +786,16 @@ export async function onRequest(context) {
         }
         await salvar();
         return resposta({ importou: { novas: novas, repetidas: repetidas, gruposNovos: gruposNovos } });
+    }
+
+    /* ---------------- ⏰ Horários reservados ---------------- */
+    if (acao === "reservas") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var rs = limparReservas(corpo.reservas);
+        if (!rs) return json({ erro: "Não entendi os horários." }, 400);
+        config.reservas = rs;
+        await gravar(env, CH_CONFIG, config);
+        return resposta();
     }
 
     /* ---------------- Link do calendário ---------------- */

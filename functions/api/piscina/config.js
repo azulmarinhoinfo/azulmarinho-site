@@ -4,6 +4,7 @@
      POST  com o login do painel: grava { inicioSemana1, quarta, avisos }
    ========================================================= */
 
+import { tempoLimpo } from "../../../lib/agenda.js";
 import { conferirAcesso, soAdmin, json } from "../../../lib/acesso.js";
 import { lerConfig, CHAVE_CONFIG, topico } from "../../../lib/piscina.js";
 
@@ -22,6 +23,17 @@ export async function onRequest(context) {
             c.topico = topico(env);
             /* O que foi mudado pela agenda (/agenda/): outro dia, outro horário, feito */
             try { c.mudancas = JSON.parse((await env.DADOS.get("agenda:piscina")) || "{}") || {}; } catch (e) { c.mudancas = {}; }
+            /* ⏱️ Tempo das tarefas da piscina que estão num evento (fica registrado no evento) */
+            c.tempos = {};
+            try {
+                var tEv = JSON.parse((await env.DADOS.get("tarefas")) || "{}") || {}, tps = JSON.parse((await env.DADOS.get("tempos")) || "{}") || {};
+                Object.keys(tEv).forEach(function (ev) {
+                    ((tEv[ev] && tEv[ev].itens) || []).forEach(function (t) {
+                        var x = t && t.pis ? tempoLimpo((tps[ev] || {})[t.id]) : null;
+                        if (x && !c.tempos[t.pis]) c.tempos[t.pis] = x;
+                    });
+                });
+            } catch (e) {}
         }
         return json(c);
     }
