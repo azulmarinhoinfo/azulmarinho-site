@@ -86,5 +86,12 @@ export function piscinaComMudanca(base, inicio, mud) {
     var ini = /^([01]\d|2[0-3]):[0-5]\d$/.test(mud.ini || "") ? mud.ini : (x.hora || "20:00");
     var h = ini.split(":"), m = Math.min(+h[0] * 60 + +h[1] + (x.minutos || 60), 1439);
     var fim = String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-    return { x: x, dia: dia, ini: ini, fim: fim, feito: !!mud.feito, naoFez: !!(mud.feito && mud.naoFez) };
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(mud.fim || "") && mud.fim > ini) fim = mud.fim;     // fim escolhido na agenda ou no evento
+    return { x: x, dia: dia, ini: ini, fim: fim, feito: !!mud.feito, naoFez: !!(mud.feito && mud.naoFez), passos: passosDoDia(x, mud), nota: String(mud.nota || "").trim().slice(0, 2000) };
+}
+
+/* Os passos daquele dia: os do plano, ou os que foram editados só para aquele dia (mud.passos, pelo evento ou pela agenda) */
+export function passosDoDia(x, mud) {
+    var l = mud && Array.isArray(mud.passos) ? mud.passos.map(function (s) { return String(s || "").trim().slice(0, 200); }).filter(Boolean) : null;
+    return l && l.length ? l : (x && x.tarefas ? x.tarefas.slice() : []);
 }

@@ -411,6 +411,13 @@ export async function onRequest(context) {
                 if (!nDia) return json({ erro: "Escolha o dia." }, 400);
                 if (nDia === mP[1]) delete o.para; else o.para = nDia;
                 if (nIni) o.ini = nIni;
+                if (nFim && nFim > (o.ini || "")) o.fim = nFim; else if (corpo.fim !== undefined) delete o.fim;
+            } else if (op === "passos") {
+                /* Editar os passos só deste dia (pelo evento ou pela agenda); lista vazia volta aos do plano */
+                var lp = Array.isArray(corpo.passos) ? corpo.passos.map(function (x) { return String(x || "").trim().slice(0, 200); }).filter(Boolean).slice(0, 40) : [];
+                if (lp.length) o.passos = lp; else delete o.passos;
+                delete o.f;          // os passos mudaram: as marcações antigas não valem mais
+                if (Array.isArray(corpo.f)) { var fv = corpo.f.map(Number).filter(function (i) { return i >= 0 && i < lp.length; }); if (fv.length) o.f = fv.sort(function (a, b) { return a - b; }); }
             } else return json({ erro: "Não entendi o que mudar." }, 400);
             if (Object.keys(o).length) pm[mP[1]] = o; else delete pm[mP[1]];
             /* Guarda só uns 120 dias para trás */

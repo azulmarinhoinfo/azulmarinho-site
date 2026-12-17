@@ -567,6 +567,19 @@ body.seq-aberto{ overflow:hidden; }
 .remover.vazio{ display:inline-block; width:32px; cursor:default; }
 .remover.vazio:hover{ background:none; }
 .passos-piscina{ margin:8px 0 10px 20px; line-height:1.6; }
+body.embutido > :not(#painel):not(#barra):not(script){ display:none !important; }
+body.embutido{ background:transparent; padding:0 !important; margin:0; }
+body.embutido #painel{ display:block; padding:0; margin:0; max-width:none; }
+body.embutido .caixa.embutida{ margin:0; padding:10px; box-shadow:none; }
+body.embutido .pop-lista{ list-style:none; margin:0; padding:0; }
+body.embutido .emb-cab{ font-size:13px; color:#64748B; margin:0 0 6px; }
+body.embutido .emb-rodape{ margin-top:10px; }
+body.embutido .barra{ position:static; }
+.passos-piscina.ck{ list-style:none; margin-left:4px; }
+.passos-piscina.ck label{ display:flex; gap:8px; align-items:flex-start; cursor:pointer; }
+.passos-piscina.ck input{ margin-top:4px; width:auto; }
+.passos-piscina .riscado{ text-decoration:line-through; opacity:.65; }
+textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; border:1px solid var(--borda, #CBD5E1); }
 .b-padrao.igual{ border-color:var(--borda); background:transparent; color:var(--texto-claro); font-weight:500; }
 .b-padrao.igual:hover{ background:var(--borda); color:var(--texto); }
 /* Modo tempo (botão "⏱️ Tempo das tarefas"): só pendentes, com cronômetro, detalhes e Concluir */
@@ -1023,6 +1036,22 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     var aba = "detalhes";
     var sujo = false;
     var painel = document.getElementById("painel");
+    /* 17/dez: /admin/?so=<tarefa>&embutido=1#<evento> mostra só aquela tarefa, aberta com tudo que é ligado a ela.
+       A agenda principal (/agenda/) abre assim dentro da janela da tarefa ("🔎 Ver tudo desta tarefa"). */
+    var MODO_SO = (function () { var q = new URLSearchParams(location.search); return q.get("embutido") === "1" ? String(q.get("so") || "") : ""; })();
+    if (MODO_SO) {
+        document.body.classList.add("embutido");
+        var avisarAltura = function () { try { parent.postMessage({ am: "altura", h: Math.ceil(document.documentElement.scrollHeight) }, location.origin); } catch (e) {} };
+        if (window.ResizeObserver) new ResizeObserver(avisarAltura).observe(document.body);
+        setInterval(avisarAltura, 1500);
+        window.addEventListener("message", function (e) {
+            if (e.origin !== location.origin || !e.data || e.data.am !== "salvar") return;
+            if (sujo) salvar(AUTO);
+            var n = 0, timer = setInterval(function () {
+                if ((!sujo && !salvando) || ++n > 40) { clearInterval(timer); try { parent.postMessage({ am: "salvo", ok: !sujo }, location.origin); } catch (er) {} }
+            }, 150);
+        });
+    }
     /* Quem entrou: "admin" (pode tudo) ou "operador" (vê tudo; adiciona convidados e tarefas e marca feitas).
        As regras valem no servidor (lib/operador.js); aqui o painel só tranca o que ele não pode mexer. */
     var PAPEL = "admin", EU = { uid: "", nome: "" }, PESSOAS = {}, NOME_ADMIN = "Farley", telaAcessos = false;
@@ -1828,6 +1857,17 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             'Você adiciona convidados, fornecedores, gastos do 💰 Caixa, itens das compras e tarefas (em horário livre); marca pago, comprado, confirmado e feito. ' +
             'Para mudar o dia ou o horário de uma tarefa do ' + esc(NOME_ADMIN) + ', <b>pegue ela para você</b> (troque 👤 ' + esc(NOME_ADMIN) + ' pelo seu nome). ' +
             'O que aparece apagado (cinza) com 🔒 só o ' + esc(NOME_ADMIN) + ' muda.</div>' : "";
+        if (MODO_SO) {
+            var evS = aberto && evento(atual), tS = null, cS = null;
+            if (evS) { tarefasHTML(evS); cS = cronograma(evS); tS = cS.itens.filter(function (x) { return x.id === MODO_SO; })[0]; }
+            if (tS) { infoAberta[tS.id] = true; }
+            painel.innerHTML = tS ? '<section class="caixa embutida"><div class="emb-cab">🎉 ' + esc(evS.titulo || "Evento") + ' · ' + esc(dataCurta(evS.data)) + '</div>' +
+                    '<ul class="pop-lista">' + linhaTarefaHTML(evS, tS, agora(), choques(cS.itens), true) + '</ul>' +
+                    '<div class="emb-rodape"><a class="b pequeno" href="/admin/?aba=tarefas#' + encodeURIComponent(evS.id) + '" target="_top">Abrir o evento</a></div></section>'
+                : '<div class="caixa aviso">Essa tarefa não está mais no evento (ou está escondida porque o item foi desmarcado em Compras).</div>';
+            ligarEditor(); crescerTextos(painel); travarOperador();
+            return;
+        }
         painel.innerHTML = faixaOp + (aberto
             ? '<div class="voltar-lista"><button class="b pequeno" data-acao="voltar-lista">← Escolher outro evento</button></div>' +
               '<section class="caixa" id="editor">' + editorHTML() + '</section>'
@@ -1847,6 +1887,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
     /* App no celular: o endereço guarda o evento, a aba e a parte de Compras, para voltar na mesma tela (assets/js/site.js) */
     function lembrarEndereco() {
+        if (MODO_SO) return;
         try {
             var q = new URLSearchParams(location.search), ev = atual && evento(atual);
             if (ev) { q.set("aba", aba); if (aba === "compras" && parteCompras === "mercado") q.set("parte", "mercado"); else q.delete("parte"); }
@@ -4217,13 +4258,14 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var t = c.itens.filter(function (x) { return x.pis === r.dia; })[0];
             var pm = PISCINA.mod.piscinaComMudanca ? PISCINA.mod.piscinaComMudanca(r.dia, inicioP, mudAg[r.dia]) : null;
             var dia = pm ? pm.dia : r.dia, ini = pm ? pm.ini : r.x.hora, fim = pm ? pm.fim : hhmm(minutos(ini) + r.x.minutos), titulo = tituloPiscina(r.x);
-            var feito = !!(pm && pm.feito), naoFez = !!(pm && pm.naoFez);
+            var feito = !!(pm && pm.feito), naoFez = !!(pm && pm.naoFez), notaP = pm ? pm.nota : String(t && t.nota || "");
             if (!t) {
                 t = { id: "t" + novoCodigo().slice(0, 8), g: "Piscina", t: titulo, pis: r.dia, dia: dia, ini: ini, fim: fim };
                 if (feito) { t.feito = true; if (naoFez) t.naoFez = true; }
                 c.itens.push(t); if (!feito) novas.push(t); mudou = true;
-            } else if (t.t !== titulo || t.dia !== dia || t.ini !== ini || t.fim !== fim || t.g !== "Piscina" || !!t.feito !== feito || !!t.naoFez !== naoFez) {
+            } else if (t.t !== titulo || t.dia !== dia || t.ini !== ini || t.fim !== fim || t.g !== "Piscina" || !!t.feito !== feito || !!t.naoFez !== naoFez || String(t.nota || "") !== notaP) {
                 t.t = titulo; t.dia = dia; t.ini = ini; t.fim = fim; t.g = "Piscina"; mudou = true;
+                if (notaP) t.nota = notaP; else delete t.nota;
                 if (feito) { t.feito = true; if (naoFez) t.naoFez = true; else delete t.naoFez; } else { delete t.feito; delete t.naoFez; delete t.feitoPor; }
             }
         });
@@ -4237,19 +4279,55 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             (movidas.length ? ". Para não bater com a piscina, mudei o horário de: " + movidas.map(function (t) { return t.t + " (" + t.ini + ")"; }).join(", ") : "") +
             ".", false);
     }
-    function ligacaoPiscina(ev, t) {
+    /* 17/dez: a tarefa da piscina dentro do evento funciona como as outras (✓, dia, horário, anotação) e cada passo
+       pode ser marcado e editado. Tudo vai para a agenda (/api/agenda, ação "ext" pis-<dia>), que é a fonte da piscina:
+       a /agenda/, a /piscina/ e o evento mostram sempre o mesmo. */
+    var pisEditando = {};
+    function mudPiscina(t) { return ((PISCINA && PISCINA.cfg && PISCINA.cfg.mudancas) || {})[t.pis] || {}; }
+    function passosPiscina(t) {
         var x = PISCINA && PISCINA.mod.tarefasDoDia(t.pis, PISCINA.cfg.inicioSemana1 || PISCINA.mod.INICIO_PADRAO);
+        if (!x) return null;
+        var mud = mudPiscina(t);
+        return { x: x, mud: mud, passos: PISCINA.mod.passosDoDia ? PISCINA.mod.passosDoDia(x, mud) : x.tarefas, f: Array.isArray(mud.f) ? mud.f : [] };
+    }
+    function ligacaoPiscina(ev, t) {
+        var pp = passosPiscina(t), x = pp && pp.x, pode = !ehOperador(), editado = pp && Array.isArray(pp.mud.passos) && pp.mud.passos.length;
+        var feitos = pp ? pp.passos.filter(function (s, i) { return pp.f.indexOf(i) >= 0; }).length : 0;
+        var html;
+        if (!pp) html = '<p class="nota-info">Carregando os passos da Piscina…</p>';
+        else if (pisEditando[t.id] && pode) html = '<p class="nota-info">Um passo por linha. Vale só para este dia (' + esc(diaCurto(t.pis)) + '); os outros dias continuam com os do plano.</p>' +
+            '<textarea class="pis-editar" data-pised="' + t.id + '" rows="' + Math.min(Math.max(pp.passos.length + 1, 4), 14) + '">' + esc(pp.passos.join("\n")) + '</textarea>' +
+            '<div class="acoes-info"><button class="b cheio pequeno" data-acao="pis-passos-salvar" data-id="' + t.id + '">💾 Salvar passos</button>' +
+            '<button class="b pequeno" data-acao="pis-passos-cancelar" data-id="' + t.id + '">Cancelar</button>' +
+            (editado ? '<button class="b pequeno" data-acao="pis-passos-padrao" data-id="' + t.id + '">↺ Voltar aos do plano</button>' : '') + '</div>';
+        else html = '<p class="nota-info">' + esc(x.nome) + ", Semana " + x.semana + (x.semana === 1 ? " (com algicida)" : " (sem algicida)") +
+                (editado ? ". Passos editados só para este dia." : ". Os passos são os mesmos da página da Piscina e da agenda.") + "</p>" +
+            '<ul class="passos-piscina ck">' + pp.passos.map(function (p, i) {
+                var ok = pp.f.indexOf(i) >= 0;
+                return '<li><label><input type="checkbox" data-pisf="' + i + '" data-id="' + t.id + '"' + (ok ? " checked" : "") + (pode ? "" : " disabled") + '> <span' + (ok ? ' class="riscado"' : '') + '>' + esc(p) + '</span></label></li>';
+            }).join("") + '</ul>' +
+            '<div class="acoes-info">' + (pode ? '<button class="b pequeno" data-acao="pis-passos-editar" data-id="' + t.id + '">✏️ Editar passos</button>' : '') +
+            '<a class="b pequeno" href="/piscina/" target="piscina" rel="noopener">Abrir o plano da Piscina</a></div>';
         return {
             botao: "🏊 Ver os passos",
-            resumo: x ? x.nome + " · Semana " + x.semana : "da agenda da Piscina",
-            html: (x ? '<p class="nota-info">' + esc(x.nome) + ", " + x.hora + " (cerca de " + horasTexto(x.minutos) + "), Semana " + x.semana +
-                (x.semana === 1 ? " (com algicida)" : " (sem algicida)") + ". Os passos são os mesmos da página da Piscina.</p>" +
-                '<ol class="passos-piscina">' + x.tarefas.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join("") + '</ol>'
-                : '<p class="nota-info">Carregando os passos da Piscina…</p>') +
-                '<div class="acoes-info"><a class="b pequeno" href="/piscina/" target="piscina" rel="noopener">Abrir o plano da Piscina</a></div>'
+            resumo: pp ? feitos + " de " + pp.passos.length + " passos" + (x ? " · Semana " + x.semana : "") : "da agenda da Piscina",
+            html: html
         };
     }
-
+    /* Manda a mudança para a agenda e traz de volta o que vale agora */
+    async function piscinaNaAgenda(t, op, extra) {
+        if (ehOperador()) { mostrarBarra("A piscina quem muda é o " + NOME_ADMIN + ".", true); redesenharTarefas(); return false; }
+        mostrarBarra("Salvando na agenda da Piscina…", false);
+        var corpo = Object.assign({ acao: "ext", item: "pis-" + t.pis, op: op }, extra || {});
+        var r = await fetch("/api/agenda", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) }).catch(function () { return null; });
+        var d = r ? await r.json().catch(function () { return {}; }) : {};
+        var cfg = await fetch("/api/piscina/config", { credentials: "same-origin", cache: "no-store" }).then(function (x) { return x.ok ? x.json() : null; }).catch(function () { return null; });
+        if (cfg && PISCINA) PISCINA.cfg = cfg;
+        if (!r || !r.ok || d.erro) { mostrarBarra(d.erro || "Não consegui salvar na agenda da Piscina. Tente de novo.", true); redesenharTarefas(); return false; }
+        mostrarBarra("Salvo. A agenda e a página da Piscina já mostram assim.", false);
+        redesenharTarefas();
+        return true;
+    }
     function agora() { var a = new Date(); return { dia: diaISO(a), min: a.getHours() * 60 + a.getMinutes() }; }
     function situacaoTarefa(t, a) {
         if (t.feito) return "feita";
@@ -4663,12 +4741,14 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
     /* ✏️ Editar: grupo e anotação só deste evento (quem pode editar a tarefa) */
     function botaoEditarTarefa(t) {
-        if (t.pis || !podeEditarTarefa(t)) return t.nota && !tarefaEditando[t.id] ? '<span class="nota-tarefa" title="Anotação deste evento">🗒️ ' + esc(t.nota) + '</span>' : '';
+        if ((t.pis && ehOperador()) || (!t.pis && !podeEditarTarefa(t))) return t.nota && !tarefaEditando[t.id] ? '<span class="nota-tarefa" title="Anotação deste evento">🗒️ ' + esc(t.nota) + '</span>' : '';
         return '<button class="ver-obs' + (t.nota ? ' tem' : '') + '" data-acao="tarefa-editar" data-id="' + t.id + '" title="Mudar o grupo ou escrever uma anotação só deste evento">✏️ Editar' + (tarefaEditando[t.id] ? ' ▴' : ' ▾') + '</button>' +
             (t.nota && !tarefaEditando[t.id] ? '<span class="nota-tarefa" title="Anotação deste evento">🗒️ ' + esc(t.nota) + '</span>' : '');
     }
     function editarTarefaHTML(t) {
-        if (!tarefaEditando[t.id] || t.pis || !podeEditarTarefa(t)) return "";
+        if (!tarefaEditando[t.id] || (t.pis && ehOperador()) || (!t.pis && !podeEditarTarefa(t))) return "";
+        if (t.pis) return '<div class="obs-tarefa editar-tarefa"><label><small>🗒️ Anotação deste dia da piscina (aparece também na agenda e na página da Piscina)</small>' +
+            '<textarea data-tf="nota" data-id="' + t.id + '" placeholder="Ex.: pH estava alto, corrigi com redutor">' + esc(t.nota || "") + '</textarea></label></div>';
         var gruposE = GRUPOS_TAREFA.some(function (g) { return g[0] === (t.g || "Outras"); }) ? GRUPOS_TAREFA : [[t.g, "📌"]].concat(GRUPOS_TAREFA);
         return '<div class="obs-tarefa editar-tarefa"><label><small>Grupo</small><select data-tf="g" data-id="' + t.id + '">' + gruposE.map(function (g) {
                     return '<option value="' + esc(g[0]) + '"' + (g[0] === (t.g || "Outras") ? " selected" : "") + '>' + g[1] + " " + esc(g[0]) + '</option>';
@@ -4680,7 +4760,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* Uma linha da lista de tarefas (também usada na janelinha que abre ao tocar na tarefa no calendário) */
     function linhaTarefaHTML(ev, t, a, ch, noPop) {
         var antes = tarefaAntes(ev, t), lg = antes ? null : ligacoes(ev, t), aberta = lg && (infoAberta[t.id] || noPop);
-        var tranca = t.pis ? ' disabled title="Dia e horário da agenda da Piscina"' : '';
+        var tranca = t.pis && ehOperador() ? ' disabled title="Dia e horário da agenda da Piscina"' : '';
         var s = situacaoTarefa(t, a), invertido = minutos(t.fim) != null && minutos(t.ini) != null && minutos(t.fim) <= minutos(t.ini);
         return '<li class="linha-tarefa s-' + s + '"' + (noPop ? '' : ' data-linha-tarefa="' + t.id + '"') + ' data-busca="' + esc(normalBusca(t.t + " " + (t.g || "") + " " + (t.nota || ""))) + '">' +
             '<input type="checkbox" class="ok" data-tf="feito" data-id="' + t.id + '"' + (t.feito ? " checked" : "") + ' title="Marcar como feita" aria-label="Feita">' +
@@ -4692,7 +4772,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     (t.ed ? ' · <span class="selo-por selo-ed">✏️ alterada por ' + esc(nomePor(t.ed)) + '</span>' : '') +
                     (t.naoFez ? ' · <span class="selo-por selo-naofez">✖ não fiz</span>' : '') + (t.feito && t.feitoPor ? ' · <span class="selo-por">' + (t.naoFez ? '✖' : '✅') + ' marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
                 (lg ? '<button class="ver-info' + (aberta ? ' aberta' : '') + '" data-acao="info-abrir" data-id="' + t.id + '" aria-expanded="' + (aberta ? 'true' : 'false') + '">' + lg.botao + (aberta ? ' ▴' : ' ▾') + '</button>' : '') + botaoObs(t) + botaoEditarTarefa(t) +
-                (t.pis ? '<span class="selo-piscina" title="Os dias e horários vêm da página da Piscina">🏊 da agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + botaoTempoLista(ev, t) + '</span>' +
+                (t.pis ? '<span class="selo-piscina" title="Mudou aqui, muda na agenda e na página da Piscina">🏊 ligada à agenda da Piscina</span>' : ehOperador() ? '' : botaoPadrao(ev, t)) + botaoTempoLista(ev, t) + '</span>' +
             '<span class="quando">' +
                 (antes ? '<span class="selo-t trancada" title="Faça antes: ' + esc(antes.t) + '">🔒 depois de ' + esc(antes.t) + '</span>' : "") +
                 (s === "feita" ? (t.naoFez ? '<span class="selo-t atrasada">Não fiz ✖</span>' : '<span class="selo-t feita">Feita ✓</span>') : s === "atrasada" ? '<span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? '<span class="selo-t agora">Agora</span>' : "") +
@@ -7627,10 +7707,27 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (el.getAttribute("data-ag") === "site" || el.getAttribute("data-ag") === "end") { var yAs = window.scrollY; desenhar(); window.scrollTo(0, yAs); return; }
         /* 🛒 Lista de mercado: valor pago e onde comprou (saiu do campo: atualiza os totais) */
         if (el.hasAttribute("data-mk") || (aba === "compras" && el.hasAttribute("data-cx"))) { var ymk = window.scrollY; desenhar(); window.scrollTo(0, ymk); return; }
+        if (el.hasAttribute("data-pisf")) {           // ✓ de um passo da piscina
+            var tpf = tarefa(ev, el.getAttribute("data-id"));
+            if (tpf && tpf.pis) piscinaNaAgenda(tpf, "passo", { i: +el.getAttribute("data-pisf"), f: el.checked });
+            return;
+        }
         if (el.hasAttribute("data-tf")) {
             if (ev._ini) ev._ini.cron = false;   // mexeu nas tarefas: não monto de novo
             var tf = el.getAttribute("data-tf"), tt = tarefa(ev, el.getAttribute("data-id"));
             if (!tt) return;
+            if (tt.pis) {                            // 🏊 piscina: o que mudar aqui vai para a agenda (fonte única)
+                if (tf === "feito") return piscinaNaAgenda(tt, "feito", { feito: el.checked });
+                if (tf === "nota") return piscinaNaAgenda(tt, "nota", { nota: el.value });
+                if (/^(dia|ini|fim)$/.test(tf)) {
+                    var lin = el.closest && el.closest(".linha-tarefa"), val = function (k) { var x = lin && lin.querySelector('[data-tf="' + k + '"]'); return x ? x.value : tt[k]; };
+                    var nd = val("dia"), ni = val("ini"), nf = val("fim");
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(nd || "")) return redesenharTarefas();
+                    if (tf === "ini" && minutos(ni) != null && minutos(tt.ini) != null && minutos(tt.fim) != null) nf = hhmm(Math.min(minutos(ni) + Math.max(minutos(tt.fim) - minutos(tt.ini), 15), 23 * 60 + 59));
+                    return piscinaNaAgenda(tt, "mover", { dia: nd, ini: ni || tt.ini, fim: nf || "" });
+                }
+                return redesenharTarefas();
+            }
             if (tf === "feito") {
                 if (el.checked) {
                     tt.feito = true; delete tt.naoFez; if (ehOperador()) tt.feitoPor = EU.uid; else delete tt.feitoPor;
@@ -8172,6 +8269,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             case "tempo-concluir":
                 var tCo = tarefa(ev, alvo.getAttribute("data-id"));
                 if (!tCo) break;
+                if (tCo.pis) { piscinaNaAgenda(tCo, "feito", { feito: true }); break; }
                 var xCo = tempoDe(ev, tCo.id);
                 if (xCo && xCo.rodando) {   // cronômetro ligado: para e anota antes de concluir
                     xCo = Object.assign({}, xCo);
@@ -8207,6 +8305,27 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 if (obsAberta[idObs]) { var ta = painel.querySelector('textarea[data-obs][data-id="' + idObs + '"]'); if (ta) ta.focus(); }
                 break;
 
+            case "pis-passos-editar":
+                pisEditando[alvo.getAttribute("data-id")] = true; infoAberta[alvo.getAttribute("data-id")] = true; redesenharTarefas();
+                var tae = painel.querySelector('[data-pised="' + alvo.getAttribute("data-id") + '"]'); if (tae) tae.focus();
+                break;
+            case "pis-passos-cancelar":
+                delete pisEditando[alvo.getAttribute("data-id")]; redesenharTarefas();
+                break;
+            case "pis-passos-salvar":
+            case "pis-passos-padrao": {
+                var tps = tarefa(ev, alvo.getAttribute("data-id")), taS = painel.querySelector('[data-pised="' + alvo.getAttribute("data-id") + '"]');
+                if (!tps || !tps.pis) break;
+                var lps = alvo.getAttribute("data-acao") === "pis-passos-padrao" || !taS ? [] : taS.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+                var ppA = passosPiscina(tps);
+                if (ppA && lps.length && lps.join("\n") === (ppA.x.tarefas || []).join("\n")) lps = [];     // igual ao plano: não guarda cópia
+                /* mantém o ✓ dos passos que continuam com o mesmo texto */
+                var fMant = [];
+                if (ppA) lps.forEach(function (x, i) { var k = ppA.passos.indexOf(x); if (k >= 0 && ppA.f.indexOf(k) >= 0) fMant.push(i); });
+                delete pisEditando[tps.id];
+                piscinaNaAgenda(tps, "passos", { passos: lps, f: fMant });
+                break;
+            }
             case "info-abrir":
                 var idInfo = alvo.getAttribute("data-id");
                 if (infoAberta[idInfo]) delete infoAberta[idInfo]; else infoAberta[idInfo] = true;
@@ -8681,6 +8800,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
             case "tarefa-naofiz":
                 var tnf = ev && tarefa(ev, alvo.getAttribute("data-id"));
+                if (tnf && tnf.pis) { fecharPop(); piscinaNaAgenda(tnf, "feito", { feito: true, naoFez: true }); break; }
                 if (tnf) {
                     tnf.feito = true; tnf.naoFez = true;
                     if (ehOperador()) tnf.feitoPor = EU.uid; else delete tnf.feitoPor;

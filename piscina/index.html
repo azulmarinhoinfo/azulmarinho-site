@@ -966,7 +966,7 @@ document.querySelectorAll('.tabs button').forEach(function(btn){
 </script>
 <script type="module">
 /* Calendário: dias de trabalho do plano (piscina/agenda.js) + configuração dos avisos */
-import { tarefasDoDia, hojeBrasilia, INICIO_PADRAO } from '/piscina/agenda.js';
+import { tarefasDoDia, hojeBrasilia, INICIO_PADRAO, passosDoDia } from '/piscina/agenda.js';
 var MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 var SEM=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 var CLS={0:'t-dom',1:'t-seg',3:'t-qua',5:'t-sex'};
@@ -1025,7 +1025,7 @@ function mostrar(d){
     if(o.ini) info.push('às '+o.ini);
     if(o.naoFez) info.push('✖ Não fiz'); else if(o.feito) info.push('✓ Feito');
     if(info.length) painel.appendChild(el('p',null,info.join(' · ')+'.'));
-    var ul=el('ul');t.tarefas.forEach(function(s,i){ul.appendChild(el('li',null,((o.f||[]).indexOf(i)>=0?'✓ ':'')+s));});painel.appendChild(ul);
+    var ul=el('ul');passosDoDia(t,o).forEach(function(s,i){ul.appendChild(el('li',null,((o.f||[]).indexOf(i)>=0?'✓ ':'')+s));});painel.appendChild(ul);
     if(o.nota) painel.appendChild(el('p',null,'📝 '+o.nota));
   }
   if(cfg.logado){var a=el('a',null,'📅 Mudar dia, horário ou marcar feito na agenda');a.href='/agenda/';painel.appendChild(a);}

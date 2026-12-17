@@ -12,7 +12,7 @@
 
 import { conferirAcesso, json } from "../../../lib/acesso.js";
 import { lerConfig, topico } from "../../../lib/piscina.js";
-import { tarefasDoDia, hojeBrasilia, inicioUTC, INICIO_PADRAO } from "../../../piscina/agenda.js";
+import { tarefasDoDia, hojeBrasilia, inicioUTC, INICIO_PADRAO, passosDoDia } from "../../../piscina/agenda.js";
 
 function fmtData(iso) { var p = iso.split("-"); return p[2] + "/" + p[1]; }
 
@@ -73,6 +73,7 @@ export async function onRequest(context) {
         });
     }
     if (t && /^([01]\d|2[0-3]):[0-5]\d$/.test(oh.ini || "")) t.hora = oh.ini;
+    if (t) t.tarefas = passosDoDia(t, oh);          // passos editados só para aquele dia (pelo evento ou pela agenda)
 
     if (url.searchParams.get("teste")) {
         if (request.method !== "POST") return json({ erro: "Use POST." }, 405);
