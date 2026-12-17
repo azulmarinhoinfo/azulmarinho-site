@@ -565,7 +565,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="campo">Grupo<select id="tf-lista"></select></label>
       <label class="campo" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
     </div>
-    <label class="campo">📍 Cômodo ou local <small style="font-weight:400;color:var(--muted)">(opcional)</small><input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
+    <label class="campo" id="tf-local-l">📍 Cômodo ou local <small style="font-weight:400;color:var(--muted)">(opcional)</small><input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
     <datalist id="dl-local"></datalist>
     <div class="novo-in" id="tf-novo" hidden>
       <b id="tf-novo-tit"></b>
@@ -1428,6 +1428,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function privVis() {
     var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
     $("tf-priv-l").hidden = !ehAdmin() || respSel === "ambos" || !!(l && l.particular);
+    $("tf-local-l").hidden = !(l && normal(l.nome).indexOf("casa") >= 0);     /* 📍 Cômodo só no grupo Casa (17/dez) */
     if (respSel === "ambos") $("tf-priv").checked = false;
   }
   $("tf-lista").addEventListener("change", privVis);
