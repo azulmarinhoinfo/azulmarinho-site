@@ -16,7 +16,7 @@
    A Manutenção da casa (/manutencao/) virou tarefas em 17/dez/2026: o endereço leva para /agenda/ (grupo Casa).
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/) só abre para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/) e o 💰 Financeiro (/financeiro/) só abrem para o ADMINISTRADOR (Farley).
    ========================================================= */
 
 import { conferirAcesso } from "../lib/acesso.js";
@@ -50,6 +50,11 @@ export async function onRequest(context) {
         var acessoA = await conferirAcesso(context.request, context.env);
         if (acessoA.erro) return paginaSenha(acessoA.codigo === "sem-login", { titulo: "Minhas assinaturas", icone: "📺", aberto: "" });
         if (acessoA.papel === "operador") return paginaSenha(false, { titulo: "Minhas assinaturas", icone: "📺", aberto: "", soAdmin: true });
+    }
+    if (caminho === "/financeiro" || caminho.indexOf("/financeiro/") === 0) {
+        var acessoF = await conferirAcesso(context.request, context.env);
+        if (acessoF.erro) return paginaSenha(acessoF.codigo === "sem-login", { titulo: "Financeiro", icone: "💰", aberto: "" });
+        if (acessoF.papel === "operador") return paginaSenha(false, { titulo: "Financeiro", icone: "💰", aberto: "", soAdmin: true });
     }
     if (m && raiz) {
         return context.env.ASSETS.fetch(new Request(new URL("/" + m[1] + "/" + url.search, url), context.request));

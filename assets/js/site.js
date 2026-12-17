@@ -1,7 +1,7 @@
 /* =========================================================
    AZUL MARINHO — topo, menu, rodapé e WhatsApp, iguais em todas as páginas.
    Cada página só coloca <div id="topo"></div> e <div id="rodape"></div>
-   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|manutencao|assinaturas|atendimentos|agenda">.
+   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|manutencao|assinaturas|atendimentos|agenda|financeiro">.
 
    A página da Informática é divulgada para clientes, então ela é "fechada":
    sem links para o Início nem para Eventos, só para a Sports.
@@ -116,6 +116,10 @@ window.ICONES = {
                     var la = document.createElement("li");
                     la.innerHTML = '<a href="/assinaturas/" class="menu-manut" title="Minhas assinaturas" aria-label="Minhas assinaturas"' + ativo("assinaturas") + '>📺<span> Assinaturas</span></a>';
                     be.parentNode.parentNode.insertBefore(la, be.parentNode);
+                    /* ...e o 💰 Financeiro (bancos, cartões, caixas das empresas, metas) */
+                    var lf = document.createElement("li");
+                    lf.innerHTML = '<a href="/financeiro/" class="menu-manut" title="Financeiro" aria-label="Financeiro"' + ativo("financeiro") + '>💰<span> Financeiro</span></a>';
+                    be.parentNode.parentNode.insertBefore(lf, la);
                 }
             })
             .catch(function () {});

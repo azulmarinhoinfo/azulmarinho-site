@@ -425,7 +425,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <button type="button" role="tab" data-aba="painel" aria-selected="true">📊 Painel<small id="aba-n-painel">–</small></button>
     <button type="button" role="tab" data-aba="tarefas" aria-selected="false">✅ Tarefas<small id="aba-n-tarefas">–</small></button>
     <button type="button" role="tab" data-aba="agenda" aria-selected="false">📅 Agenda<small id="aba-n-agenda">–</small></button>
-    <button type="button" role="tab" data-aba="caixa" aria-selected="false" id="aba-caixa" hidden>💰 Caixa<small id="aba-n-caixa">–</small></button>
+    <button type="button" role="tab" data-aba="caixa" aria-selected="false" id="aba-caixa" hidden>💰 Financeiro<small id="aba-n-caixa">–</small></button>
   </div>
 
   <div id="aviso"></div>
@@ -740,7 +740,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     atendimento: { nome: "Atendimentos", ic: "💻", cor: "#24376B" },
     piscina: { nome: "Piscina", ic: "🌊", cor: "#0891B2" },
     assinatura: { nome: "Assinaturas", ic: "📺", cor: "#7C3AED" },
-    sports: { nome: "Sports", ic: "👕", cor: "#EA580C" }
+    sports: { nome: "Sports", ic: "👕", cor: "#EA580C" },
+    financeiro: { nome: "Financeiro", ic: "💰", cor: "#16A34A" }
   };
   /* 💰 Áreas do caixa */
   var AREAS = { eventos: { ic: "🎉", n: "Eventos", cor: "#DB2777" }, camisas: { ic: "👕", n: "Camisas", cor: "#EA580C" }, assinaturas: { ic: "📺", n: "Assinaturas", cor: "#7C3AED" },
@@ -1119,7 +1120,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (t.resp !== "ambos" && (t.privada || lista(t.lista).particular)) meta.push("<span>🔒 particular</span>");
     if (t.origem && t.origem.tipo === "manutencao") meta.push("🔧 veio da Manutenção");
     if (t.origem && t.origem.tipo === "assinatura") meta.push('<a href="/assinaturas/">📺 das Assinaturas</a>');
-    if (t.origem && t.origem.tipo === "pagamentos" && ehAdmin()) meta.push('<a href="#caixa" data-ir-caixa>💰 ver o Caixa</a>');
+    if (t.origem && t.origem.tipo === "pagamentos" && ehAdmin()) meta.push('<a href="/financeiro/#lanc">💰 ver no Financeiro</a>');
     var pend = 0, rec = 0;
     var partes = (t.sub || []).filter(function (s) { return s.v > 0; });
     if (partes.length) partes.forEach(function (s) { if (s.pg) rec += s.v; else pend += s.v; });
@@ -1604,6 +1605,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   });
   $("tf-lista").addEventListener("change", function () { if (!numBR($("tf-pag-v").value)) $("tf-pag-area").value = areaDoGrupo(this.value); });
 
+  /* ---------------- 💰 Caixa (aba) ----------------
+     Desde 17/dez/2026 o dinheiro fica todo na página 💰 Financeiro: a aba leva para lá. */
+  $("aba-caixa").addEventListener("click", function (e) { e.stopImmediatePropagation(); e.preventDefault(); location.href = "/financeiro/"; }, true);
   /* ---------------- 💰 Caixa (aba) ---------------- */
   var cxMes = "", CX = null;
   function nomeMes(m) { return ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"][+m.slice(5) - 1] + " de " + m.slice(0, 4); }
