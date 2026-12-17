@@ -1365,8 +1365,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("tf-quem").textContent = t ? "Criada por " + (t.autor || "Farley") + (t.criadoEm ? " em " + new Date(t.criadoEm).toLocaleDateString("pt-BR") : "") + (t.editadoPor ? " · mudada por " + t.editadoPor + " em " + new Date(t.editadoEm).toLocaleDateString("pt-BR") : "") + (ro ? " · 🔒 tarefa do Farley (só ele muda)" : "") : "";
     $("tf-msg").textContent = "";
     var evsL = D.eventos || [];
-    $("tf-ev-l").hidden = !ehAdmin() || !evsL.length || !!(t && t.origem);
-    $("tf-ev").innerHTML = '<option value="">Não colocar em evento</option>' + evsL.map(function (e) { return '<option value="' + esc(e.id) + '">🎉 ' + esc(e.titulo) + (e.data ? " · " + esc(diaCurto(e.data)) : "") + "</option>"; }).join("");
+    evVis();
+    $("tf-ev").innerHTML = '<option value="">Não colocar em evento</option>' + evsL.filter(function (e) { return !e.data || e.data >= hojeISO(); }).map(function (e) { return '<option value="' + esc(e.id) + '">🎉 ' + esc(e.titulo) + (e.data ? " · " + esc(diaCurto(e.data)) : "") + "</option>"; }).join("");
     $("tf-ev").value = ""; evInfo();
     cronDaTarefa(t);
     ocupTf();
@@ -1543,6 +1543,15 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     l.push("Os horários do dia e o que cruza aparecem logo abaixo.");
     el.className = "ev-info"; el.innerHTML = l.map(function (x) { return "<p style=\"margin:2px 0\">" + x + "</p>"; }).join("");
   }
+  /* Só aparece com a tarefa no grupo Eventos e com evento que ainda não aconteceu (Farley, 17/dez) */
+  function evVis() {
+    var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
+    var evsF = (D.eventos || []).filter(function (e) { return !e.data || e.data >= hojeISO(); });
+    var mostra = ehAdmin() && evsF.length > 0 && !(atual && atual.origem) && !!l && normal(l.nome).indexOf("evento") >= 0;
+    $("tf-ev-l").hidden = !mostra;
+    if (!mostra && $("tf-ev").value) { $("tf-ev").value = ""; evInfo(); }
+  }
+  $("tf-lista").addEventListener("change", evVis);
   $("tf-ev").addEventListener("change", function () {
     if (this.value && !$("tf-na-ag").checked) {
       var ev = (D.eventos || []).filter(function (e) { return e.id === $("tf-ev").value; })[0];

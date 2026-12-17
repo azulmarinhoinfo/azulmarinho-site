@@ -246,7 +246,7 @@ export async function onRequest(context) {
         var pix = null;
         if (ehAdmin) { try { var asx = await lerAssin(env); if (asx && asx.pix && asx.pix.chave) pix = asx.pix; } catch (e) {} }
         var eventosL = [];
-        if (ehAdmin) { var evsR = await ler(env, "eventos", []); eventosL = (Array.isArray(evsR) ? evsR : []).filter(function (e) { return e && e.id && (e.data || "9") >= somaDias(hoje, -30); })
+        if (ehAdmin) { var evsR = await ler(env, "eventos", []); eventosL = (Array.isArray(evsR) ? evsR : []).filter(function (e) { return e && e.id && (e.data || "9") >= hoje; })     // só os que ainda não aconteceram (Farley, 17/dez)
             .sort(function (a, b) { return String(a.data || "").localeCompare(String(b.data || "")); }).slice(0, 40).map(function (e) { return { id: e.id, titulo: String(e.titulo || e.id).slice(0, 80), data: e.data || "" }; }); }
         if (movEv.length) extra = Object.assign({}, extra, { movEv: movEv });
         return json(Object.assign({ pix: pix, eventos: eventosL, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
