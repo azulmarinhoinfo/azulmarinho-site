@@ -271,6 +271,35 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grade .bl.choque{outline:3px solid #dc2626;outline-offset:-1px}
 .grade .bl b{display:block;font-weight:700}
 .grade .agora{position:absolute;left:0;right:0;border-top:2px solid #dc2626;z-index:3}
+.grade.um{grid-template-columns:44px 1fr;min-width:0}
+.grade.um .bl{font-size:13px}
+.choq-av{padding:8px 12px;font-size:14px}
+.choq-av summary{cursor:pointer;list-style:none}
+.choq-av summary::-webkit-details-marker{display:none}
+.choq-av ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.choq-av[open] u{display:none}
+.mes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.mes .mcab{text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--line);text-transform:uppercase}
+.mes .mdia{min-height:92px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px;display:flex;flex-direction:column;gap:2px;cursor:pointer;overflow:hidden;min-width:0}
+.mes .mdia:nth-child(7n){border-right:0}
+.mes .mdia b{font-size:13px}
+.mes .mdia.hoje b{background:#0b7fb0;color:#fff;border-radius:999px;padding:0 6px;align-self:flex-start}
+.mes .mdia.fora{opacity:.4}
+.mes .mdia span{background:var(--cor);color:#fff;border-radius:5px;padding:0 4px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mes .mdia i{font-size:11px;color:var(--muted);font-style:normal}
+@media (max-width:700px){
+  .grade:not(.um){grid-template-columns:30px repeat(7,minmax(0,1fr));min-width:0}
+  .grade .cab{font-size:11px;padding:4px 0}
+  .grade .cab small{font-size:10px}
+  .grade .horas div{font-size:9.5px;right:2px}
+  .grade:not(.um) .td{font-size:9.5px;padding:1px;min-height:18px}
+  .grade:not(.um) .td span{padding:0 2px;border-radius:4px}
+  .grade:not(.um) .bl{font-size:9.5px;padding:1px 2px;border-radius:4px;line-height:1.15;word-break:break-word}
+  .grade:not(.um) .bl b{font-size:9.5px}
+  .mes .mdia{min-height:64px;padding:2px}
+  .mes .mdia span{font-size:9.5px;padding:0 2px;border-radius:3px}
+  .nav-sem b{font-size:16px;min-width:0}
+}
 .sync{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:14px 0}
 .sync summary{cursor:pointer;font-weight:700;padding:10px 0}
 .sync .lk{border-top:1px dashed var(--line);padding:10px 0}
@@ -436,14 +465,17 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button class="btn prim" id="b-novo-ag" type="button">➕ Novo compromisso</button>
       <div class="filtros" id="ag-pessoa" role="group" aria-label="Agenda de quem" style="margin:0"></div>
       <div class="filtros" id="ag-modo" role="group" aria-label="Jeito de ver" style="margin:0">
-        <button type="button" data-modo="lista">📃 Lista</button><button type="button" data-modo="semana">🗓️ Semana</button>
+        <button type="button" data-per="dia">☀️ Dia</button><button type="button" data-per="semana">Semana</button><button type="button" data-per="mes">Mês</button>
+      </div>
+      <div class="filtros" id="ag-form" role="group" aria-label="Formato" style="margin:0">
+        <button type="button" data-modo="lista">📃 Lista</button><button type="button" data-modo="grade">🗓️ Grade</button>
       </div>
     </div>
     <div class="nav-sem">
-      <button class="btn peq" type="button" data-sem="-1">◀ Anterior</button>
+      <button class="btn peq" type="button" data-sem="-1" aria-label="Anterior">◀</button>
       <button class="btn peq" type="button" data-sem="0">Hoje</button>
       <b id="sem-tit">–</b>
-      <button class="btn peq" type="button" data-sem="1">Próxima ▶</button>
+      <button class="btn peq" type="button" data-sem="1" aria-label="Próximo">▶</button>
     </div>
     <div class="busca-ag"><input type="search" id="ag-busca" placeholder="🔎 Procurar na agenda (eventos, piscina, tarefas...)" aria-label="Procurar na agenda"></div>
     <div class="fontes" id="fontes" role="group" aria-label="O que mostrar"></div>
@@ -692,10 +724,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* ---------------- Estado ---------------- */
   var D = { listas: [], ocultas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
   var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, subSel = "";
-  var pessoaTf = "eu", pessoaAg = "geral", pessoaPn = "eu", modo = window.innerWidth >= 900 ? "semana" : "lista";
+  var pessoaTf = "eu", pessoaAg = "geral", pessoaPn = "eu", modo = window.innerWidth >= 900 ? "grade" : "lista", per = window.innerWidth >= 900 ? "semana" : "dia";
   var semIni = "", fontesOff = {};
-  try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) modo = g.modo; if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; } catch (e) {}
-  function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: grupo, ordem: ordem, modo: modo, pessoaAg: pessoaAg, fontesOff: fontesOff })); } catch (e) {} }
+  try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; } catch (e) {}
+  function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff })); } catch (e) {} }
 
   var FONTES = {
     tarefa: { nome: "Tarefas", ic: "📋", cor: "#0b7fb0" },
@@ -726,6 +758,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   var CORES = ["#00ADEF", "#0b7fb0", "#0F1F47", "#7C3AED", "#DB2777", "#DC2626", "#EA580C", "#CA8A04", "#16A34A", "#0891B2", "#64748B"];
   var CORES_PESSOA = ["#0b7fb0", "#DB2777", "#16A34A", "#CA8A04"];
   var SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+  var MESES_L = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   var SEMANA_L = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
   var MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
@@ -1146,6 +1179,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if ((b = e.target.closest("[data-ag]"))) { abrirAg(acharTf(b.dataset.ag)); return; }
     if ((b = e.target.closest("[data-abrir]"))) { var ta = acharTf(b.dataset.abrir); if (ta && !ta.oculta) abrirTf(ta); return; }
     if ((b = e.target.closest("[data-item]"))) { if (Date.now() - fimArrasto > 400) abrirItem(b.dataset.item); return; }
+    if ((b = e.target.closest("[data-ir-dia]"))) { semIni = b.dataset.irDia; per = "dia"; guardarPref(); desenharAgenda(); window.scrollTo(0, $("sec-agenda").offsetTop); return; }
     if ((b = e.target.closest("[data-ir-grupo]"))) { grupo = b.dataset.irGrupo; trocarAba("tarefas"); return; }
     if ((b = e.target.closest("[data-fechar]"))) { b.closest("dialog").close(); return; }
   });
@@ -1836,44 +1870,79 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       (x.sub ? '<div class="sub">' + esc(x.sub) + "</div>" : "") +
       (D.pessoas.length > 1 || x.quem === "ambos" ? '<div class="sub">' + seloPessoa(x.quem) + "</div>" : "") + ch + "</div></div>";
   }
-  function semanaAtual() { if (!semIni) semIni = domingo(hojeISO()); return semIni; }
+  /* semIni guarda o dia de referência; o período (dia, semana, mês) sai dele */
+  function semanaAtual() { if (!semIni) semIni = hojeISO(); return semIni; }
+  function fimMes(d) { return mais(maisMes(d.slice(0, 7), 1) + "-01", -1); }
+  function faixaVisivel() {
+    var r = semanaAtual();
+    if (per === "dia") return [r, r];
+    if (per === "mes") return [r.slice(0, 7) + "-01", fimMes(r)];
+    var de = domingo(r); return [de, mais(de, 6)];
+  }
   function garantirFaixa() {
-    var de = semanaAtual(), ate = mais(de, 6);
+    var f = faixaVisivel(), de = f[0], ate = f[1];
+    if (per === "mes") { de = domingo(de); ate = mais(domingo(ate), 6); }
     if (D.de && de >= D.de && ate <= D.ate) return false;
-    api(null, [mais(de, -7), mais(de, 70)]).then(desenhar).catch(function (e) { if (e.message !== "login") toast("⚠️ " + e.message); });
+    var fim = mais(de, 70); if (fim < mais(ate, 7)) fim = mais(ate, 7);
+    api(null, [mais(de, -7), fim]).then(desenhar).catch(function (e) { if (e.message !== "login") toast("⚠️ " + e.message); });
     return true;
+  }
+  function tituloFaixa(de, ate) {
+    if (per === "dia") return (de === hojeISO() ? "Hoje · " : "") + diaLongo(de) + " " + de.slice(0, 4);
+    if (per === "mes") return MESES_L[+de.slice(5, 7) - 1] + " " + de.slice(0, 4);
+    return (+de.slice(8)) + " " + MESES[+de.slice(5, 7) - 1] + " a " + (+ate.slice(8)) + " " + MESES[+ate.slice(5, 7) - 1] + " " + ate.slice(0, 4);
   }
   function desenharAgenda() {
     filtrosPessoa($("ag-pessoa"), pessoaAg, true);
-    $("ag-modo").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.modo === modo); });
+    $("ag-modo").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.per === per); });
+    $("ag-form").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.modo === modo); });
     var ks = Object.keys(FONTES).filter(function (k) { return k !== "assinatura" || ehAdmin(); });
     $("fontes").innerHTML = ks.map(function (k) { return '<button type="button" data-fonte="' + k + '" style="--cor:' + FONTES[k].cor + '" aria-pressed="' + !fontesOff[k] + '">' + FONTES[k].ic + " " + FONTES[k].nome + "</button>"; }).join("");
-    var de = semanaAtual(), ate = mais(de, 6);
-    $("sem-tit").textContent = (+de.slice(8)) + " " + MESES[+de.slice(5, 7) - 1] + " a " + (+ate.slice(8)) + " " + MESES[+ate.slice(5, 7) - 1] + " " + ate.slice(0, 4);
+    var f = faixaVisivel(), de = f[0], ate = f[1];
+    $("sem-tit").textContent = tituloFaixa(de, ate);
     if (garantirFaixa()) { $("ag-corpo").innerHTML = '<div class="vazio">Carregando…</div>'; return; }
     var todos = todosItens(), ch = marcarChoques(todos);
-    var itens = todos.filter(function (x) { return x.dia >= de && x.dia <= ate && !fontesOff[x.fonte] && daPessoa(x.quem, pessoaAg); });
+    var vDe = de, vAte = ate;
+    if (per === "mes" && modo === "grade") { vDe = domingo(de); vAte = mais(domingo(ate), 6); }
+    var itens = todos.filter(function (x) { return x.dia >= vDe && x.dia <= vAte && !fontesOff[x.fonte] && daPessoa(x.quem, pessoaAg); });
     var chS = ch.filter(function (c) { return c.dia >= de && c.dia <= ate && (pessoaAg === "geral" || c.quem.indexOf(pessoaAg) >= 0); });
-    $("ag-choques").innerHTML = chS.length ? '<div class="aviso erro">⚠️ <b>' + chS.length + (chS.length > 1 ? " choques" : " choque") + " de horário nesta semana:</b> " + chS.slice(0, 4).map(function (c) { return esc(diaCurto(c.dia) + " " + c.a.ini + " " + c.a.t + " ✖ " + c.b.t); }).join(" · ") + "</div>" : "";
+    var onde = per === "dia" ? "neste dia" : per === "mes" ? "neste mês" : "nesta semana";
+    $("ag-choques").innerHTML = chS.length ? '<details class="aviso erro choq-av"><summary>⚠️ <b>' + chS.length + (chS.length > 1 ? " choques" : " choque") + "</b> de horário " + onde + " <u>ver</u></summary><ul>" + chS.slice(0, 12).map(function (c) { return "<li>" + esc(diaCurto(c.dia) + " " + c.a.ini + " " + c.a.t + " ✖ " + c.b.t) + "</li>"; }).join("") + (chS.length > 12 ? "<li>e mais " + (chS.length - 12) + "</li>" : "") + "</ul></details>" : "";
     var q = normal($("ag-busca").value);
-    if (q) desenharBusca(q, todos); else if (modo === "semana") desenharGrade(de, itens); else desenharLista(de, itens);
+    if (q) desenharBusca(q, todos);
+    else if (modo === "grade" && per === "mes") desenharMes(de, ate, itens);
+    else if (modo === "grade") desenharGrade(per === "dia" ? [de] : [0, 1, 2, 3, 4, 5, 6].map(function (i) { return mais(de, i); }), itens);
+    else desenharLista(de, ate, itens);
     desenharSync();
   }
-  function desenharLista(de, itens) {
+  function desenharLista(de, ate, itens) {
     var h = hojeISO(), html = "";
-    for (var i = 0; i < 7; i++) {
-      var d = mais(de, i), l = itens.filter(function (x) { return x.dia === d; });
+    for (var d = de; d <= ate; d = mais(d, 1)) {
+      var l = itens.filter(function (x) { return x.dia === d; });
+      if (per === "mes" && !l.length) continue;
       l.sort(function (a, b) { return !a.ini ? -1 : !b.ini ? 1 : ordHora(a, b); });
       html += '<p class="dia-tit' + (d === h ? " hoje" : "") + '"><span>' + esc((d === h ? "Hoje · " : "") + diaLongo(d)) + "</span><span>" + (l.length ? l.length : "") + "</span></p>" +
         (l.length ? l.map(function (x) { return cartaoAg(x); }).join("") : '<div class="vazio" style="padding:10px">Livre</div>');
     }
-    $("ag-corpo").innerHTML = html;
+    $("ag-corpo").innerHTML = html || '<div class="vazio">Nada neste mês</div>';
+  }
+  /* 🗓️ Mês em grade: um quadradinho por dia; tocar no dia abre o dia */
+  function desenharMes(de, ate, itens) {
+    var h = hojeISO(), ini = domingo(de), fim = mais(domingo(ate), 6), html = SEMANA.map(function (s) { return '<div class="mcab">' + s + "</div>"; }).join("");
+    for (var d = ini; d <= fim; d = mais(d, 1)) {
+      var l = itens.filter(function (x) { return x.dia === d; });
+      l.sort(function (a, b) { return !a.ini ? -1 : !b.ini ? 1 : ordHora(a, b); });
+      html += '<div class="mdia' + (d === h ? " hoje" : "") + (d < de || d > ate ? " fora" : "") + '" data-ir-dia="' + d + '"><b>' + (+d.slice(8)) + "</b>" +
+        l.slice(0, 3).map(function (x) { return '<span style="--cor:' + esc(x.cor) + '" title="' + esc((x.ini ? x.ini + " " : "") + x.t) + '">' + esc((x.ini ? x.ini + " " : "") + x.t) + "</span>"; }).join("") +
+        (l.length > 3 ? '<i>+' + (l.length - 3) + "</i>" : "") + "</div>";
+    }
+    $("ag-corpo").innerHTML = '<div class="mes">' + html + "</div>";
   }
   var H0 = 6, H1 = 24, PX = 48;
-  function desenharGrade(de, itens) {
-    var h = hojeISO(), dias = []; for (var i = 0; i < 7; i++) dias.push(mais(de, i));
+  function desenharGrade(dias, itens) {
+    var h = hojeISO();
     var alto = (H1 - H0) * PX;
-    var cab = '<div class="cab"></div>' + dias.map(function (d) { return '<div class="cab' + (d === h ? " hoje" : "") + '">' + SEMANA[dUTC(d).getUTCDay()] + "<small>" + d.slice(8) + "/" + d.slice(5, 7) + "</small></div>"; }).join("");
+    var cab = '<div class="cab"></div>' + dias.map(function (d) { return '<div class="cab' + (d === h ? " hoje" : "") + '"' + (dias.length > 1 ? ' data-ir-dia="' + d + '" style="cursor:pointer"' : "") + ">" + SEMANA[dUTC(d).getUTCDay()] + "<small>" + d.slice(8) + "/" + d.slice(5, 7) + "</small></div>"; }).join("");
     var todoDia = '<div class="td" style="font-size:10px;color:var(--muted)">dia todo</div>' + dias.map(function (d) {
       return '<div class="td">' + itens.filter(function (x) { return x.dia === d && (!x.ini || x.prazo); }).map(function (x) { return '<span style="--cor:' + esc(x.cor) + '" data-item="' + esc(x.id) + '" title="' + esc(x.t) + '">' + esc(x.t) + "</span>"; }).join("") + "</div>";
     }).join("");
@@ -1896,18 +1965,25 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var linhaAgora = d === h && agoraMin() > H0 * 60 ? '<div class="agora" style="top:' + (agoraMin() - H0 * 60) / 60 * PX + 'px"></div>' : "";
       return '<div class="col" data-dia="' + d + '" style="height:' + alto + 'px">' + bl + linhaAgora + "</div>";
     }).join("");
-    $("ag-corpo").innerHTML = '<div class="grade-sc"><div class="grade">' + cab + todoDia + horas + cols + "</div></div>";
+    $("ag-corpo").innerHTML = '<div class="grade-sc"><div class="grade' + (dias.length === 1 ? " um" : "") + '">' + cab + todoDia + horas + cols + "</div></div>";
     var sc = $("ag-corpo").querySelector(".grade-sc"); if (sc) sc.scrollTop = 0;
   }
   $("ag-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaAg = b.dataset.p; guardarPref(); desenharAgenda(); } });
-  $("ag-modo").addEventListener("click", function (e) { var b = e.target.closest("[data-modo]"); if (b) { modo = b.dataset.modo; guardarPref(); desenharAgenda(); } });
+  $("ag-modo").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-per]"); if (!b) return;
+    var f = faixaVisivel(), hj = hojeISO();
+    semIni = hj >= f[0] && hj <= f[1] ? hj : f[0]; per = b.dataset.per; guardarPref(); desenharAgenda();
+  });
+  $("ag-form").addEventListener("click", function (e) { var b = e.target.closest("[data-modo]"); if (b) { modo = b.dataset.modo; guardarPref(); desenharAgenda(); } });
   $("fontes").addEventListener("click", function (e) { var b = e.target.closest("[data-fonte]"); if (b) { var k = b.dataset.fonte; if (fontesOff[k]) delete fontesOff[k]; else fontesOff[k] = true; guardarPref(); desenharAgenda(); } });
   document.querySelector(".nav-sem").addEventListener("click", function (e) {
     var b = e.target.closest("[data-sem]"); if (!b) return;
-    var n = +b.dataset.sem; semIni = n === 0 ? domingo(hojeISO()) : mais(semanaAtual(), 7 * n); desenharAgenda();
+    var n = +b.dataset.sem, r = semanaAtual();
+    semIni = n === 0 ? hojeISO() : per === "dia" ? mais(r, n) : per === "mes" ? maisMes(r.slice(0, 7), n) + "-01" : mais(domingo(r), 7 * n);
+    desenharAgenda();
   });
   $("b-novo-ag").addEventListener("click", function () {
-    var d = semanaAtual() <= hojeISO() && mais(semanaAtual(), 6) >= hojeISO() ? hojeISO() : semanaAtual();
+    var fv = faixaVisivel(), d = fv[0] <= hojeISO() && fv[1] >= hojeISO() ? hojeISO() : fv[0];
     abrirTf(null, { ag: { dia: d, ini: "", fim: "" }, resp: pessoaAg !== "geral" && (ehAdmin() || pessoaAg === "ambos") ? pessoaAg : D.eu });
   });
   function abrirItem(id) {
