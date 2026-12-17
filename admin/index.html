@@ -4695,7 +4695,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<div class="pop-tarefa" role="dialog" aria-modal="true" aria-label="Tarefa">' +
                 '<div class="pop-cab"><b>' + iconeGrupo(t.g) + " " + esc(t.t) + '</b><button type="button" class="pop-x" data-acao="pop-fechar" aria-label="Fechar">×</button></div>' +
                 '<ul class="pop-lista">' + linhaTarefaHTML(ev, t, a, choques(cronograma(ev).itens), true) + '</ul>' +
-                '<div class="pop-acoes">' + (t.feito ? '' : '<button type="button" class="b" data-acao="tarefa-naofiz" data-id="' + t.id + '">✖ Não fiz</button>') +
+                '<div class="pop-acoes">' + (t.feito ? '<button type="button" class="b" data-acao="tarefa-desfazer" data-id="' + t.id + '">↶ Desfazer ' + (t.naoFez ? '"não fiz"' : '"feita"') + '</button>' : '<button type="button" class="b" data-acao="tarefa-naofiz" data-id="' + t.id + '">✖ Não fiz</button>') +
                     '<button type="button" class="b" data-acao="pop-lista">📋 Ver na lista</button>' +
                     '<button type="button" class="b cheio" data-acao="pop-fechar">Fechar</button></div>' +
             '</div>';
@@ -4838,7 +4838,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var desfazer = "";
         if (ultimaConcluida && filtroTarefas !== "concluidas" && filtroTarefas !== "todas") {
             var tu = tarefa(ev, ultimaConcluida);
-            if (tu && tu.feito) desfazer = '<div class="faixa-concluida">✅ <span><b>' + esc(tu.t) + '</b> foi para Concluídas.</span>' +
+            if (tu && tu.feito) desfazer = '<div class="faixa-concluida">' + (tu.naoFez ? '✖' : '✅') + ' <span><b>' + esc(tu.t) + '</b> ' + (tu.naoFez ? 'marcada como não fiz.' : 'foi para Concluídas.') + '</span>' +
                 '<button class="b pequeno" data-acao="tarefa-desfazer" data-id="' + tu.id + '">↶ Desfazer</button>' +
                 '<button class="b pequeno" data-acao="tarefas-filtro" data-f="concluidas">Ver concluídas</button></div>';
         }
@@ -8756,8 +8756,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
             case "tarefa-desfazer":
                 var td = tarefa(ev, alvo.getAttribute("data-id"));
-                if (td) { delete td.feito; delete td.feitoPor; delete td.naoFez; marcarSujo(); }
-                ultimaConcluida = null;
+                ultimaConcluida = null; fecharPop();
+                if (td && td.pis) { piscinaNaAgenda(td, "feito", { feito: false }); break; }
+                if (td) { delete td.feito; delete td.feitoPor; delete td.naoFez; marcarSujo(); mostrarBarra("↶ Desfeito: \"" + td.t + "\" voltou para as pendentes.", false, true); }
                 redesenharTarefas();
                 break;
 
@@ -8838,8 +8839,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 if (tnf) {
                     tnf.feito = true; tnf.naoFez = true;
                     if (ehOperador()) tnf.feitoPor = EU.uid; else delete tnf.feitoPor;
+                    ultimaConcluida = tnf.id; clearTimeout(timerConcluida);
+                    timerConcluida = setTimeout(function () { ultimaConcluida = null; var fc = painel.querySelector(".faixa-concluida"); if (fc) fc.remove(); }, 15000);
                     marcarSujo(); fecharPop(); redesenharTarefas();
-                    mostrarBarra("✖ Marcada como não fiz. Fica em Concluídas.", false, true);
+                    mostrarBarra("✖ Marcada como não fiz. Fica em Concluídas. Errou? Toque em ↶ Desfazer.", false, true);
                 }
                 break;
 

@@ -640,10 +640,18 @@ export async function onRequest(context) {
                 t.feito = true; t.feitoEm = agora; t.feitoPor = autor;
                 if (t.tempo && t.tempo.rodando) t.tempo = tempoMudar(t.tempo, "pausar", agora);
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
-                if (t.repete) { var px = proximaVez(t); if (px) dados.tarefas.push(px); }
+                if (t.repete) { var px = proximaVez(t); if (px) { dados.tarefas.push(px); t.proxId = px.id; } }
             } else if (marcar && t.feito) {
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
-            } else if (!marcar) { t.feito = false; delete t.feitoEm; delete t.feitoPor; delete t.naoFez; }
+            } else if (!marcar) {
+                t.feito = false; delete t.feitoEm; delete t.feitoPor; delete t.naoFez;
+                /* ↩ Desfazer: tira a próxima que a repetição criou, se ninguém mexeu nela ainda */
+                if (t.proxId) {
+                    var kp = achar(t.proxId), tp2 = kp >= 0 ? dados.tarefas[kp] : null;
+                    if (tp2 && !tp2.feito && !tp2.editadoEm && !tp2.tempo) dados.tarefas.splice(kp, 1);
+                    delete t.proxId;
+                }
+            }
         } else if (acao === "sub") {
             var s = (t.sub || [])[parseInt(corpo.i, 10)];
             if (!s) return json({ erro: "Esse passo não existe mais." }, 404);

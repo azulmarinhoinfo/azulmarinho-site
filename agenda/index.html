@@ -148,6 +148,8 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 #ics-link{width:100%;font:13px/1.4 ui-monospace,Consolas,monospace;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1}
+.toast.com-desf{pointer-events:auto;display:flex;gap:12px;align-items:center}
+.toast .desf{background:#fff;color:#0F1F47;border:0;border-radius:999px;padding:5px 12px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
 @media (max-width:560px){
   .abas{grid-template-columns:repeat(3,1fr)}
   .abas button{font-size:14px;padding:10px 4px}
@@ -630,6 +632,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <p class="msg" id="tf-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="tf-apagar">🗑️ Apagar</button>
+      <button class="btn" type="button" id="tf-desfazer" hidden>↩ Desfazer</button>
       <button class="btn" type="button" id="tf-naofiz" title="Sai da lista sem apagar, e conta como não feita">✖ Não fiz</button>
       <button class="btn" type="button" id="tf-concluir">✓ Concluir</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
@@ -841,7 +844,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   /* ---------------- API ---------------- */
   function aviso(t, erro) { $("aviso").innerHTML = t ? '<div class="aviso' + (erro ? " erro" : "") + '">' + esc(t) + "</div>" : ""; }
-  var tt; function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("on"); }, 2600); }
+  /* Com "desfazer": mostra o botão ↩ Desfazer por 8 segundos */
+  var tt; function toast(t, desfazer) {
+    var el = $("toast"); el.textContent = t; el.classList.toggle("com-desf", !!desfazer);
+    if (desfazer) { var b = document.createElement("button"); b.type = "button"; b.className = "desf"; b.textContent = "↩ Desfazer"; b.onclick = function () { el.classList.remove("on", "com-desf"); clearTimeout(tt); desfazer(); }; el.appendChild(b); }
+    el.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("on", "com-desf"); }, desfazer ? 8000 : 2600);
+  }
   function api(corpo, faixaDias) {
     var q = faixaDias ? "?de=" + faixaDias[0] + "&ate=" + faixaDias[1] : (D.de ? "?de=" + D.de + "&ate=" + D.ate : "");
     return fetch("/api/agenda" + q, { method: corpo ? "POST" : "GET", credentials: "same-origin", cache: "no-store",
@@ -854,8 +862,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
         return d;
       }); });
   }
-  function mandar(corpo, ok) {
-    return api(corpo).then(function (d) { if (ok) toast(ok); desenhar(); return d; }).catch(function (e) { if (e.message !== "login") { toast("⚠️ " + e.message); throw e; } });
+  function mandar(corpo, ok, desfazer) {
+    return api(corpo).then(function (d) { if (ok) toast(ok, desfazer); desenhar(); return d; }).catch(function (e) { if (e.message !== "login") { toast("⚠️ " + e.message); throw e; } });
   }
 
   /* ---------------- Permissões (as mesmas do servidor) ---------------- */
@@ -1227,7 +1235,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if ((b = e.target.closest("[data-feito]"))) {
       var t = acharTf(b.dataset.feito); if (!t || !podeEditar(t)) return;
       var f = !t.feito; t.feito = f; if (!f) delete t.naoFez; desenhar();
-      mandar({ acao: "feito", id: t.id, feito: f }, f ? (t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!") : "Desmarcada").catch(function () { carregar(); });
+      mandar({ acao: "feito", id: t.id, feito: f }, f ? (t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!") : "↩ Desmarcada", f ? oferecerDesf(t.id) : null).catch(function () { carregar(); });
       return;
     }
     if ((b = e.target.closest("[data-naofez]"))) {
@@ -1248,10 +1256,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if ((b = e.target.closest("[data-fechar]"))) { b.closest("dialog").close(); return; }
   });
   function acharTf(id) { return D.tarefas.filter(function (t) { return t.id === id; })[0]; }
+  /* ↩ Desfazer Concluir / Não fiz: volta para as pendentes (e tira a próxima que a repetição criou) */
+  function desfazerTf(id) { return mandar({ acao: "feito", id: id, feito: false }, "↩ Desfeito. A tarefa voltou para as pendentes"); }
+  function oferecerDesf(id) { return function () { desfazerTf(id); }; }
   /* ✖ Não fiz: sai da lista sem apagar (fica em Concluídas como "não fiz" e conta na efetividade) */
   function naoFiz(t) {
     t.feito = true; t.naoFez = true; desenhar();
-    return mandar({ acao: "feito", id: t.id, feito: true, naoFez: true }, t.repete ? "✖ Marcada como não feita. A próxima já está marcada 🔁" : "✖ Marcada como não feita").catch(function () { carregar(); });
+    return mandar({ acao: "feito", id: t.id, feito: true, naoFez: true }, t.repete ? "✖ Marcada como não feita. A próxima já está marcada 🔁" : "✖ Marcada como não feita", oferecerDesf(t.id)).catch(function () { carregar(); });
   }
 
   /* =========================================================
@@ -1362,6 +1373,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var ro = t && !podeEditar(t);
     $("tf-salvar").hidden = ro;
     $("tf-naofiz").hidden = $("tf-concluir").hidden = !t || ro || !!t.feito;
+    $("tf-desfazer").hidden = !t || ro || !t.feito;
+    $("tf-desfazer").textContent = t && t.naoFez ? "↩ Desfazer \"Não fiz\"" : "↩ Desfazer \"Concluída\"";
     $("tf-quem").textContent = t ? "Criada por " + (t.autor || "Farley") + (t.criadoEm ? " em " + new Date(t.criadoEm).toLocaleDateString("pt-BR") : "") + (t.editadoPor ? " · mudada por " + t.editadoPor + " em " + new Date(t.editadoEm).toLocaleDateString("pt-BR") : "") + (ro ? " · 🔒 tarefa do Farley (só ele muda)" : "") : "";
     $("tf-msg").textContent = "";
     var evsL = D.eventos || [];
@@ -1619,11 +1632,15 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var id = atual.id;
     $("tf-salvar").disabled = true;
     api({ acao: "editar", tarefa: t }).then(function () {
-      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez }, naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!");
+      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez }, naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!", oferecerDesf(id));
     }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-salvar").disabled = false; });
   }
   $("tf-concluir").addEventListener("click", function () { marcarDoForm(false); });
   $("tf-naofiz").addEventListener("click", function () { marcarDoForm(true); });
+  $("tf-desfazer").addEventListener("click", function () {
+    if (!atual) return; var id = atual.id;
+    desfazerTf(id).then(function () { $("dlg-tf").close(); });
+  });
   $("tf-apagar").addEventListener("click", function () {
     if (!atual || !confirm("Apagar a tarefa \"" + atual.t + "\"?")) return;
     mandar({ acao: "apagar", id: atual.id }, "Tarefa apagada").then(function () { $("dlg-tf").close(); });
@@ -2262,7 +2279,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("x-passos").innerHTML = (x.passos || []).map(function (s, i) {
       return '<label><input type="checkbox" data-xp="' + i + '"' + (s.f ? " checked" : "") + '><span' + (s.f ? ' class="ok"' : "") + ">" + esc(s.t) + "</span></label>";
     }).join("");
-    $("x-feito").textContent = x.feito ? "↩️ Desmarcar" : "✓ Concluir";
+    $("x-feito").textContent = x.feito ? (x.naoFez ? "↩️ Desfazer \"Não fiz\"" : "↩️ Desmarcar") : "✓ Concluir";
     $("x-naofiz").hidden = !!x.feito;
     $("x-ir").href = x.link || "#"; $("x-ir").hidden = !x.link; $("x-ir").textContent = "Abrir " + (f.nome || "");
     $("x-msg").textContent = pis && x.base !== x.dia ? "Era do dia " + diaCurto(x.base) + "." : "";
@@ -2342,15 +2359,16 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (!$("x-nota-l").hidden && $("x-nota").value.trim() !== String(x.nota || "").trim()) p = p.then(function () { return ext("nota", { nota: $("x-nota").value }); });
     return p;
   }
-  function fimX(msg) { return function () { $("dlg-x").close(); desenhar(); if (msg) toast(msg); }; }
+  function fimX(msg, desf) { return function () { $("dlg-x").close(); desenhar(); if (msg) toast(msg, desf); }; }
+  function desfX(id) { return function () { api({ acao: "ext", item: id, op: "feito", feito: false }).then(function () { desenhar(); toast("↩ Desfeito"); }).catch(function (e) { if (e.message !== "login") toast("⚠️ " + e.message); }); }; }
   function erroX(e) { if (e.message !== "login" && e.message !== "dia") $("x-msg").textContent = "⚠️ " + e.message; }
   $("x-salvar").addEventListener("click", function () { salvarX().then(fimX("Salvo ✓")).catch(erroX); });
   $("x-feito").addEventListener("click", function () {
     var vai = !xAtual.feito;
-    salvarX().then(function () { return ext("feito", { feito: vai }); }).then(fimX(vai ? "✓ Feito" : "↩️ Desmarcado")).catch(erroX);
+    salvarX().then(function () { return ext("feito", { feito: vai }); }).then(fimX(vai ? "✓ Feito" : "↩️ Desmarcado", vai ? desfX(xAtual.id) : null)).catch(erroX);
   });
   $("x-naofiz").addEventListener("click", function () {
-    salvarX().then(function () { return ext("feito", { feito: true, naoFez: true }); }).then(fimX("✖ Marcado como não fiz")).catch(erroX);
+    salvarX().then(function () { return ext("feito", { feito: true, naoFez: true }); }).then(fimX("✖ Marcado como não fiz", desfX(xAtual.id))).catch(erroX);
   });
   $("x-passos").addEventListener("change", function (e) {
     var c = e.target.closest("[data-xp]"); if (!c) return;
