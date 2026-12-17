@@ -103,14 +103,10 @@ window.ICONES = {
                 /* Links "Área do organizador" (classe so-logado) só aparecem para quem entrou */
                 document.documentElement.classList.add("logado");
                 be.textContent = "👤 " + (d.nome || "Minha área"); be.title = "Você entrou" + (d.papel === "operador" ? " (operador)" : " (administrador)");
-                /* Quem entrou vê também a Manutenção da casa (página particular) */
-                var li = document.createElement("li");
-                li.innerHTML = '<a href="/manutencao/" class="menu-manut" title="Manutenção da casa" aria-label="Manutenção da casa"' + ativo("manutencao") + '>🔧<span> Manutenção</span></a>';
-                be.parentNode.parentNode.insertBefore(li, be.parentNode);
-                /* ...e os Atendimentos da Informática (chamados, clientes, agenda) */
+                /* Quem entrou vê os Atendimentos da Informática (chamados, clientes, agenda) */
                 var lt = document.createElement("li");
                 lt.innerHTML = '<a href="/atendimentos/" class="menu-manut" title="Atendimentos da Informática" aria-label="Atendimentos da Informática"' + ativo("atendimentos") + '>💻<span> Atendimentos</span></a>';
-                be.parentNode.parentNode.insertBefore(lt, li);
+                be.parentNode.parentNode.insertBefore(lt, be.parentNode);
                 /* ...e 📋 Tarefas e agenda (a agenda geral de tudo do site) */
                 var lg = document.createElement("li");
                 lg.innerHTML = '<a href="/agenda/" class="menu-manut" title="Tarefas e agenda" aria-label="Tarefas e agenda"' + ativo("agenda") + '>📋<span> Tarefas e agenda</span></a>';

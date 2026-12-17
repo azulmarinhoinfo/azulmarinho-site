@@ -389,6 +389,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .subs-f{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .subs-f button{font:inherit;font-size:13.5px;font-weight:600;border:1px dashed var(--cor,var(--line));background:var(--card);color:var(--ink);padding:4px 11px;border-radius:999px;cursor:pointer}
 .subs-f button[aria-pressed="true"]{border-style:solid;background:var(--cor,var(--brand));color:#fff}
+.com-f button{border-color:var(--line)}
+.com-f button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink)}
 .subs-f button.add{border-style:dashed;color:var(--muted)}
 .novo-in{display:flex;gap:6px;align-items:center;margin:-4px 0 12px;padding:10px;border:1px dashed var(--ciano);border-radius:12px;background:var(--brand-soft);flex-wrap:wrap}
 .novo-in b{width:100%;font-size:14px}
@@ -455,6 +457,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label><input type="checkbox" id="ver-feitas"> Mostrar concluídas</label>
     </div>
     <div class="subs-f" id="subs-f" role="group" aria-label="Subcategorias" hidden></div>
+    <div class="subs-f com-f" id="com-f" role="group" aria-label="Cômodos" hidden></div>
     <div class="chips" id="tags" style="margin-bottom:10px"></div>
     <div id="lista-tf"><div class="vazio">Carregando…</div></div>
   </section>
@@ -540,6 +543,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="campo">Grupo<select id="tf-lista"></select></label>
       <label class="campo" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
     </div>
+    <label class="campo">📍 Cômodo ou local <small style="font-weight:400;color:var(--muted)">(opcional)</small><input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
+    <datalist id="dl-local"></datalist>
     <div class="novo-in" id="tf-novo" hidden>
       <b id="tf-novo-tit"></b>
       <input id="tf-novo-nome" maxlength="40" autocomplete="off">
@@ -723,7 +728,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   /* ---------------- Estado ---------------- */
   var D = { listas: [], ocultas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
-  var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, subSel = "";
+  var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, subSel = "", comSel = "";
   var pessoaTf = "eu", pessoaAg = "geral", pessoaPn = "eu", modo = window.innerWidth >= 900 ? "grade" : "lista", per = window.innerWidth >= 900 ? "semana" : "dia";
   var semIni = "", fontesOff = {};
   try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; } catch (e) {}
@@ -739,7 +744,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   };
   /* 💰 Áreas do caixa */
   var AREAS = { eventos: { ic: "🎉", n: "Eventos", cor: "#DB2777" }, camisas: { ic: "👕", n: "Camisas", cor: "#EA580C" }, assinaturas: { ic: "📺", n: "Assinaturas", cor: "#7C3AED" },
-    informatica: { ic: "💻", n: "Informática", cor: "#24376B" }, outro: { ic: "📥", n: "Outro", cor: "#64748B" } };
+    informatica: { ic: "💻", n: "Informática", cor: "#24376B" }, piscinas: { ic: "🌊", n: "Piscinas", cor: "#0891B2" }, outro: { ic: "📥", n: "Outro", cor: "#64748B" } };
   function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function numBR(v) { var n = Number(String(v == null ? "" : v).replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0; }
   function opsArea(sel) { return Object.keys(AREAS).map(function (k) { return '<option value="' + k + '"' + (k === sel ? " selected" : "") + ">" + AREAS[k].ic + " " + AREAS[k].n + "</option>"; }).join(""); }
@@ -1038,6 +1043,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       $("subs-f").innerHTML += '<button type="button" class="add" id="b-nova-sub">＋ Subcategoria</button>';
       $("subs-f").hidden = false;
     } else { $("subs-f").hidden = true; subSel = ""; }
+    /* Cômodos das tarefas do grupo aberto (filtro que soma com a subcategoria) */
+    var coms = {};
+    if (gAb) base.forEach(function (t) { if (!t.feito && t.local && emGrupo(t, gAb.id)) { var k = semAc(t.local); if (!coms[k]) coms[k] = { n: t.local, q: 0 }; coms[k].q++; } });
+    var cl = Object.keys(coms).sort();
+    if (comSel && !coms[comSel]) comSel = "";
+    $("com-f").innerHTML = cl.length ? '<button type="button" data-com="" aria-pressed="' + (!comSel) + '">📍 Todos os cômodos</button>' + cl.map(function (k) { return '<button type="button" data-com="' + esc(k) + '" aria-pressed="' + (comSel === k) + '">' + esc(coms[k].n) + " (" + coms[k].q + ")</button>"; }).join("") : "";
+    $("com-f").hidden = !cl.length;
     var p = pessoaTf;
     if (D.pessoas.length > 1) {
       $("tf-pessoa").innerHTML = [["eu", "👤 Minhas"]].concat(D.pessoas.filter(function (x) { return x.id !== D.eu; }).map(function (x) { return [x.id, "👤 " + x.nome]; })).concat([["todos", "👥 Todos"]])
@@ -1053,10 +1065,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var l = qb ? base.filter(function (t) {
       if (t.feito && !verFeitas) return false;
       var g = D.listas.filter(function (x) { return x.id === t.lista; })[0];
-      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
+      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
       return qb.split(" ").every(function (w) { return semAc(tudo).indexOf(w) >= 0; });
     }) : base.filter(function (t) {
       if (subSel && gAb && emGrupo(t, gAb.id)) { var sc = subDe(t, gAb.id), ok = subSel === "-" ? !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === subSel; if (!ok) return false; }
+      if (comSel && gAb && semAc(t.local || "") !== comSel) return false;
       return naVisao(t, grupo) && (!tag || (t.tags || []).indexOf(tag) >= 0);
     });
     l.sort(ordenar);
@@ -1091,6 +1104,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var sb = nomeSub(t);
     if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + (sb ? " › " + esc(sb) : "") + "</span>");
     else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
+    if (t.local) meta.push("<span>📍 " + esc(t.local) + "</span>");
     (t.outras || []).forEach(function (o) { if (o.lista === grupo) return; var lo = lista(o.lista), so = (lo.subs || []).filter(function (x) { return x.id === o.subcat; })[0]; meta.push('<span style="color:' + esc(lo.cor) + ';font-weight:600">＋ ' + esc(lo.icone + " " + lo.nome) + (so ? " › " + esc(so.nome) : "") + "</span>"); });
     if (t.prazo) meta.push('<span class="' + (!t.feito && t.prazo < h ? "atras" : t.prazo === h ? "hoje" : "") + '">⏰ ' + esc(quando(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
     if (t.repete) meta.push("<span>🔁 " + esc(textoRepete(t)) + "</span>");
@@ -1103,7 +1117,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (t.prio) meta.push("<span>" + PRIO[t.prio].e + " " + PRIO[t.prio].n + "</span>");
     (t.tags || []).forEach(function (x) { meta.push("<span>#" + esc(x) + "</span>"); });
     if (t.resp !== "ambos" && (t.privada || lista(t.lista).particular)) meta.push("<span>🔒 particular</span>");
-    if (t.origem && t.origem.tipo === "manutencao") meta.push('<a href="/manutencao/">🔧 da Manutenção</a>');
+    if (t.origem && t.origem.tipo === "manutencao") meta.push("🔧 veio da Manutenção");
     if (t.origem && t.origem.tipo === "assinatura") meta.push('<a href="/assinaturas/">📺 das Assinaturas</a>');
     if (t.origem && t.origem.tipo === "pagamentos" && ehAdmin()) meta.push('<a href="#caixa" data-ir-caixa>💰 ver o Caixa</a>');
     var pend = 0, rec = 0;
@@ -1140,6 +1154,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }
     var b = e.target.closest("[data-sub]"); if (b) { subSel = b.dataset.sub; desenharTarefas(); }
   });
+  $("com-f").addEventListener("click", function (e) { var b = e.target.closest("[data-com]"); if (b) { comSel = b.dataset.com; desenharTarefas(); } });
   $("tags").addEventListener("click", function (e) { var b = e.target.closest("[data-tag]"); if (b) { tag = tag === b.dataset.tag ? "" : b.dataset.tag; desenharTarefas(); } });
   $("ordem").addEventListener("change", function () { ordem = this.value; guardarPref(); desenharTarefas(); });
   $("ver-feitas").addEventListener("change", function () { verFeitas = this.checked; desenharTarefas(); });
@@ -1257,7 +1272,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     atual = t || null; pre = pre || {};
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
-    $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || "";
+    $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || "";
+    var lcs = {}; (D.tarefas || []).forEach(function (y) { if (y.local) lcs[y.local] = 1; });
+    $("dl-local").innerHTML = Object.keys(lcs).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join("");
     montarGrupos(x.lista);
     montarSubcat(x.lista, x.subcat || (!t && subSel !== "-" ? subSel : ""));
     fecharNovo();
@@ -1461,7 +1478,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
   function lerTf() {
     var rp = $("tf-repete").value;
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, repete: rp, repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), repete: rp, repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos",
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),
@@ -2148,7 +2165,14 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   trocarAba(aba);
   carregar().then(function () {
     /* Vindo de outra página (ex.: 📅 da Manutenção): /agenda/?nova=texto&lista=casa&origem=manutencao:id */
-    var q = new URLSearchParams(location.search), nova = q.get("nova");
+    var q = new URLSearchParams(location.search), nova = q.get("nova"), qg = q.get("grupo");
+    /* /agenda/?grupo=casa: abre as tarefas nesse grupo (o endereço antigo da Manutenção vem para cá) */
+    if (qg && !nova) {
+      var gq = D.listas.filter(function (l) { return l.id === qg || l.nome.toLowerCase() === qg; })[0];
+      try { history.replaceState(null, "", location.pathname + "#tarefas"); } catch (e) {}
+      if (gq) { grupo = gq.id; subSel = ""; }
+      trocarAba("tarefas"); return;
+    }
     if (!nova || !D.listas.length) return;
     var o = (q.get("origem") || "").split(":");
     preOrigem = o.length === 2 ? { tipo: o[0], id: o[1] } : null;

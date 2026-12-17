@@ -45,10 +45,11 @@
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { responsavel } from "../../lib/operador.js";
 import {
-    CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
+    CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
+import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 
@@ -111,6 +112,15 @@ export async function onRequest(context) {
         }
     }
 
+    /* Uma vez só (Farley, 17/dez/2026): a Manutenção da casa vira tarefas (Casa e Compras › Casa) */
+    if (!(dados.feitos || {}).manut) {
+        try {
+            var mServ = await lerListaManut(env), mComp = await lerComprasManut(env, mServ);
+            var mN = migrarManutencao(dados, mServ, mComp);
+            dados.feitos = Object.assign({}, dados.feitos, { manut: Date.now(), manutN: mN });
+            await salvar();
+        } catch (e) {}
+    }
     /* Uma vez só (Farley, 16/dez/2026): lembretes do ano das assinaturas viram tarefas anuais no grupo 📺 Assinaturas */
     if (ehAdmin && !(dados.feitos || {}).assinAnuais) {
         semearAssinaturas(dados, autor);

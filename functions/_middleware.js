@@ -13,7 +13,7 @@
    Fica aberto só o passo a passo (/piscina/passo-a-passo/) e as fotos
    dele: as da válvula e os recortes do equipamento (fotos/r-*.jpg).
 
-   A Manutenção da casa (/manutencao/) também só abre com o login do painel.
+   A Manutenção da casa (/manutencao/) virou tarefas em 17/dez/2026: o endereço leva para /agenda/ (grupo Casa).
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
    Minhas assinaturas (/assinaturas/) só abre para o ADMINISTRADOR (Farley).
@@ -34,9 +34,9 @@ export async function onRequest(context) {
         var acesso = await conferirAcesso(context.request, context.env);
         if (acesso.erro) return paginaSenha(acesso.codigo === "sem-login");
     }
+    /* 🔧 A Manutenção da casa virou tarefas (17/dez/2026): o endereço antigo abre o grupo 🏠 Casa */
     if (caminho === "/manutencao" || caminho.indexOf("/manutencao/") === 0) {
-        var acessoM = await conferirAcesso(context.request, context.env);
-        if (acessoM.erro) return paginaSenha(acessoM.codigo === "sem-login", { titulo: "Manutenção da casa", icone: "🔧", aberto: "" });
+        return Response.redirect(new URL("/agenda/?grupo=casa#tarefas", url).toString(), 302);
     }
     if (caminho === "/atendimentos" || caminho.indexOf("/atendimentos/") === 0) {
         var acessoT = await conferirAcesso(context.request, context.env);
