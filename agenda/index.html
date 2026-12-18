@@ -481,6 +481,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <div class="filtros" id="tf-pessoa" role="group" aria-label="De quem" style="margin:0"></div>
       <label>Ordem <select id="ordem"><option value="data">📅 Data</option><option value="prio">🚦 Prioridade</option><option value="nova">🆕 Mais novas</option><option value="nome">🔤 Nome</option></select></label>
       <label><input type="checkbox" id="ver-feitas"> Mostrar concluídas</label>
+      <div class="filtros" role="group" aria-label="Tarefas Não fiz" style="margin:0"><button type="button" id="b-naofiz" aria-pressed="true" title="Mostra ou esconde as tarefas marcadas como ✖ Não fiz">✖ Não fiz</button></div>
     </div>
     <div class="subs-f" id="subs-f" role="group" aria-label="Subcategorias" hidden></div>
     <div class="subs-f com-f" id="com-f" role="group" aria-label="Cômodos" hidden></div>
@@ -795,11 +796,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   /* ---------------- Estado ---------------- */
   var D = { listas: [], ocultas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
-  var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, subSel = "", comSel = "";
+  var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, verNaoFiz = true, subSel = "", comSel = "";
   var pessoaTf = "eu", pessoaAg = "geral", pessoaPn = "eu", modo = window.innerWidth >= 900 ? "grade" : "lista", per = window.innerWidth >= 900 ? "semana" : "dia";
   var semIni = "", fontesOff = {};
-  try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; } catch (e) {}
-  function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff })); } catch (e) {} }
+  try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; if (g.verNaoFiz === false) verNaoFiz = false; } catch (e) {}
+  function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff, verNaoFiz: verNaoFiz })); } catch (e) {} }
 
   var FONTES = {
     tarefa: { nome: "Tarefas", ic: "📋", cor: "#0b7fb0" },
@@ -1064,6 +1065,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function dataTf(t) { return t.ag ? t.ag.dia : t.prazo || ""; }
   function naVisao(t, v) {
     var h = hojeISO(), d = dataTf(t);
+    if (t.naoFez && !verNaoFiz) return false;   // ✖ Não fiz escondidas pelo botão (Farley, 18/dez/2026)
     if (v === "concluidas") return t.feito;
     if (t.feito && !verFeitas) return false;
     if (v === "hoje") return d && d <= h && !t.feito || (t.feito && d === h);
@@ -1098,7 +1100,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var base = tarefasVisiveis();
     var conta = function (v) { return base.filter(function (t) { return !t.feito && naVisao(t, v); }).length; };
     $("grupos").innerHTML = VISOES.map(function (v) {
-      var n = v[0] === "concluidas" ? base.filter(function (t) { return t.feito; }).length : conta(v[0]);
+      var n = v[0] === "concluidas" ? base.filter(function (t) { return t.feito && (verNaoFiz || !t.naoFez); }).length : conta(v[0]);
       return '<button type="button" data-g="' + v[0] + '" aria-pressed="' + (grupo === v[0]) + '">' + v[1] + " " + v[2] + (n ? " <i>" + n + "</i>" : "") + "</button>";
     }).join("") + '<span class="sep"></span><button type="button" id="b-grs">⚙️ Grupos' + ((D.ocultas || []).length ? " <i>🙈 " + D.ocultas.length + "</i>" : "") + "</button>" + D.listas.filter(function (l) { return !escondido(l.id) || l.id === grupo; }).map(function (l) {
       var n = conta(l.id);
@@ -1130,6 +1132,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
         .map(function (o) { return '<button type="button" data-p="' + esc(o[0]) + '" aria-pressed="' + (o[0] === p) + '">' + esc(o[1]) + "</button>"; }).join("");
     } else $("tf-pessoa").innerHTML = "";
     $("ordem").value = ordem; $("ver-feitas").checked = verFeitas;
+    var nNf = base.filter(function (t) { return t.naoFez; }).length;
+    $("b-naofiz").setAttribute("aria-pressed", verNaoFiz);
+    $("b-naofiz").innerHTML = (verNaoFiz ? "✖ Não fiz: mostrando" : "🙈 Não fiz: escondidas") + (nNf ? " (" + nNf + ")" : "");
     /* Etiquetas */
     var tags = {}; base.forEach(function (t) { if (!t.feito) (t.tags || []).forEach(function (x) { tags[x] = (tags[x] || 0) + 1; }); });
     var tl = Object.keys(tags).sort();
@@ -1138,6 +1143,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var qb = semAc($("busca-tf").value);
     var l = qb ? base.filter(function (t) {
       if (t.feito && !verFeitas) return false;
+      if (t.naoFez && !verNaoFiz) return false;
       var g = D.listas.filter(function (x) { return x.id === t.lista; })[0];
       var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
       return qb.split(" ").every(function (w) { return semAc(tudo).indexOf(w) >= 0; });
@@ -1232,6 +1238,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("tags").addEventListener("click", function (e) { var b = e.target.closest("[data-tag]"); if (b) { tag = tag === b.dataset.tag ? "" : b.dataset.tag; desenharTarefas(); } });
   $("ordem").addEventListener("change", function () { ordem = this.value; guardarPref(); desenharTarefas(); });
   $("ver-feitas").addEventListener("change", function () { verFeitas = this.checked; desenharTarefas(); });
+  /* ✖ Não fiz: botão que mostra ou esconde as tarefas marcadas como não fiz (a escolha fica guardada no aparelho; não muda a efetividade) */
+  $("b-naofiz").addEventListener("click", function () { verNaoFiz = !verNaoFiz; guardarPref(); desenharTarefas(); });
   /* ➕ Nova tarefa: abre o formulário completo, já no grupo aberto; em "Hoje" com prazo hoje; em "Importantes" com ⭐; em "Prioridade alta" com 🔴 */
   function preNova() {
     var pre = { lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : "geral", resp: pessoaTf !== "eu" && pessoaTf !== "todos" && ehAdmin() ? pessoaTf : D.eu };
