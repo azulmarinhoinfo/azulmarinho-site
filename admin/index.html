@@ -638,6 +638,9 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .lista-conferir .ver-obs.obs-do-item{ margin:0; flex:0 0 auto; padding:2px 9px; font-size:12.5px; }
 .lista-conferir small.obs-item{ color:#92400E; font-size:13px; margin-top:3px; white-space:pre-wrap; }
 .obs-item-caixa{ flex:1 1 100%; margin:6px 0 2px; }
+.rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+.rc-botoes .rc-add{ margin:0; }
+.rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
 .lista-conferir label.cf-item{ display:flex; gap:8px; align-items:flex-start; cursor:pointer; }
 .lista-conferir label.cf-item input{ width:20px; height:20px; margin:0; flex-shrink:0; accent-color:#16A34A; cursor:pointer; }
 .lista-conferir li.marcado .cf-txt{ text-decoration:line-through; color:var(--texto-claro); }
@@ -3411,11 +3414,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         (endX ? botaoMapa(endX) : '') +
                         (meu ? '<button class="remover" data-acao="rc-remover" data-id="' + x.id + '" title="Apagar esta compra" aria-label="Apagar esta compra">×</button>' : '') + '</li>';
                 }).join("") + '</ul>' : '') +
-                '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '">➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra') + '</button>' +
+                (function () {
+                    var ultF = rc.length ? rc[rc.length - 1].forn : "";
+                    return '<div class="rc-botoes">' + (ultF ? '<button class="b pequeno rc-add rc-mesmo" data-acao="rc-add" data-mesmo="1" data-k="' + esc(it.k) + '">➕ Mais um item de ' + esc(ultF) + '</button>' : '') +
+                        '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '">➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra') + '</button></div>';
+                })() +
             '</div>';
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
-            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou de mais de um fornecedor? Registre uma compra para cada. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
+            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
             '<div class="rc-box">' + html + '</div>' +
             (totT ? '<p class="rc-total">💰 Gasto nesta tarefa: <b>' + reais(totT) + '</b> · ' + nOk + ' de ' + its.length + ' ✓</p>' : '');
     }
@@ -9465,8 +9472,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 if (!itA) break;
                 var ondeA = ondeDe(ev, kA, itA.cat).nome, ultA = comprasDoItem(ev, kA).slice(-1)[0];
                 var xA = { id: "x" + novoCodigo().slice(0, 8), cat: itA.cat, k: kA, d: "", v: "" };
-                if (ultA && ultA.prod) xA.prod = ultA.prod;
-                if (!ultA && ondeA) xA.forn = ondeA;
+                var mesmoA = alvo.getAttribute("data-mesmo") === "1" && ultA && ultA.forn;
+                if (mesmoA) {            /* ➕ Mais um item do mesmo fornecedor (19/dez): mesma loja, mesma forma de pagamento; só falta o quê, quanto e o preço */
+                    xA.forn = ultA.forn;
+                    if (ultA.pg) xA.pg = copia(ultA.pg);
+                    if (ultA.pago) xA.pago = true;
+                } else {
+                    if (ultA && ultA.prod) xA.prod = ultA.prod;
+                    if (!ultA && ondeA) xA.forn = ondeA;
+                }
                 if (ehOperador()) xA.por = EU.uid;
                 xA.d = descCompra(xA, itA.nome, itA.un);
                 caixaDe(ev).itens.push(xA);
