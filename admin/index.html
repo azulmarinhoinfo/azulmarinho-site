@@ -6458,7 +6458,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         else if (/lembrete|lembrar/.test(k)) {
             var conf = lista.filter(function (p) { return p.confirmado; });
             botao = "💬 Ver lembrete"; resumo = "Lembrete pronto • " + plural(conf.length, "confirmado", "confirmados");
-            partes.push('<p class="nota-info">Mensagem de lembrete com o horário, o local e o link do mapa. Copie para o grupo ou mande para cada confirmado (com o nome dele).</p>' +
+            var nLem = filaLembrete(ev, t.dia || diaLembrete(ev)).length;
+            partes.push('<p class="nota-info">Mensagem de lembrete com o horário, o local e o link do mapa. <b>Lembrete em sequência</b> abre o WhatsApp de cada confirmado, um por vez, com o nome dele. Para o grupo, copie o texto.</p>' +
+                '<div class="acoes-info">' + (nLem ? '<button class="b verde" data-acao="sequencia-lembrete">' + I.whats + 'Lembrete em sequência (' + nLem + ')</button>' : '<span class="nota-info">' + (conf.length ? 'Todos os confirmados com WhatsApp já receberam o lembrete. 👏' : 'Ninguém confirmou ainda.') + '</span>') + '</div>' +
                 textoPronto("lembrete") + irAba("convidados", "👥 Abrir Convidados") + '</div>' +
                 '<div class="subtitulo-info">Confirmados (' + conf.length + ')</div>' +
                 (conf.length ? '<ul class="pessoas-info">' + conf.map(function (p) {
@@ -7489,6 +7491,16 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         '<button class="b pequeno nao" data-acao="resp-rapida" data-i="' + i + '" data-v="nao">❌ Não vai</button></span></li>';
                 }).join("") + '</ul></div>';
     }
+    /* 📲 Envios em sequência (19/dez, Farley: "em todos os lugares"): os mesmos botões das tarefas, juntos na aba Convidados */
+    function enviosSequenciaHTML(ev, semConvite) {
+        var b = [], nE = semConvite ? 0 : filaEnvio(ev).length, nC = filaCobrar(ev).length, nL = filaLembrete(ev).length, nA = filaAgradecer(ev).length;
+        var passou = ev.data && ev.data < agora().dia, temConf = convidados(ev.id).some(function (p) { return p.confirmado; });
+        if (nE) b.push('<button class="b verde pequeno" data-acao="sequencia">' + I.whats + '💌 Convite (' + nE + ')</button>');
+        if (nC) b.push('<button class="b verde pequeno" data-acao="sequencia-cobrar">' + I.whats + '⏳ Pedir confirmação (' + nC + ')</button>');
+        if (nL && !passou) b.push('<button class="b verde pequeno" data-acao="sequencia-lembrete">' + I.whats + '🔔 Lembrete (' + nL + ')</button>');
+        if (nA && (passou || temConf)) b.push('<button class="b verde pequeno" data-acao="sequencia-agradecer">' + I.whats + '💙 Agradecimento (' + nA + ')</button>');
+        return b.length ? '<div class="seq-inicio envios-seq"><span><b>📲 Enviar em sequência</b><small>Abre o WhatsApp de um por um, já com a mensagem e o nome. Você só toca em Enviar.</small></span><div class="acoes-info">' + b.join(" ") + '</div></div>' : '';
+    }
     function convidadosHTML(ev) {
         var lista = convidados(ev.id);
         var enviados = lista.filter(function (p) { return p.enviado; }).length;
@@ -7498,7 +7510,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 (p[campo] === v ? ' class="ativa" aria-pressed="true"' : ' aria-pressed="false"') + '>' + texto + '</button>';
         }
         var selec = ev.data && tarefaAntes(ev, { t: "Enviar o convite" });
-        if (selec) return respostasResumoHTML(ev) + painelConvHTML(ev, lista) + '<div class="seq-inicio parado"><span><b>👥 Primeiro: selecionar os convidados</b><small>Monte a lista de quem vai ser convidado (abaixo). ' +
+        if (selec) return respostasResumoHTML(ev) + painelConvHTML(ev, lista) + enviosSequenciaHTML(ev, true) + '<div class="seq-inicio parado"><span><b>👥 Primeiro: selecionar os convidados</b><small>Monte a lista de quem vai ser convidado (abaixo). ' +
                 'Quando terminar, marque a tarefa <b>Selecionar os convidados</b> lá em cima: aí aparecem o <b>Enviar o convite</b> e o <b>Enviar em sequência</b>.</small></span></div>' +
             convidadosLista(ev, lista, enviados, opcao);
         var cobertos = {};   // sem WhatsApp, mas vão no convite de alguém da família
@@ -7516,7 +7528,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         : 'Nenhum convidado tem WhatsApp cadastrado. Coloque o número com DDD ao lado do nome.') +
                     '</small></span></div>'
                 : "") +
-            naoResponderamHTML(ev) + convidadosLista(ev, lista, enviados, opcao);
+            enviosSequenciaHTML(ev) + naoResponderamHTML(ev) + convidadosLista(ev, lista, enviados, opcao);
     }
     /* ---- Família na aba Convidados: botão em cada convidado e a caixa para vincular ---- */
     var famAberta = null;   // código do convidado com a caixa "Família" aberta
@@ -7701,14 +7713,28 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         });
         return fila;
     }
+    /* 🔔 Lembrete (19/dez): quem confirmou, tem WhatsApp e ainda não recebeu o lembrete desta vez (dia da tarefa de lembrete) */
+    function diaLembrete(ev) {
+        var t = cronograma(ev).itens.filter(function (x) { return /lembrete|lembrar/.test(chaveNome(x.t)); })[0];
+        return (t && t.dia) || "";
+    }
+    function filaLembrete(ev, dia) {
+        dia = dia || diaLembrete(ev);
+        var fila = [];
+        convidados(ev.id).forEach(function (p, i) {
+            if (String(p.nome || "").trim() && p.confirmado && numero(p.whats) && !(p.lembrado && p.lembrado >= dia)) fila.push(i);
+        });
+        return fila;
+    }
     function linkConvite(ev, p) {
         var m = seq && seq.modo;
-        return linkZap(numero(p.whats), m === "cobrar" ? textoCobranca(ev, p) : m === "agradecer" ? textoAgradecer(ev, p) : textoConvite(ev, p));
+        return linkZap(numero(p.whats), m === "cobrar" ? textoCobranca(ev, p) : m === "agradecer" ? textoAgradecer(ev, p) : m === "lembrete" ? textoLembrete(ev, p, seq.dia) : textoConvite(ev, p));
     }
 
     function abrirSequencia(ev, modo) {
         convidados(ev.id).forEach(function (p) { if (!p.c) { p.c = novoCodigo(); p._codigoNovo = true; } });
-        seq = { ev: ev, modo: modo || "convite", fila: modo === "cobrar" ? filaCobrar(ev) : modo === "agradecer" ? filaAgradecer(ev) : filaEnvio(ev), pos: 0, pulados: 0, ultimo: null };
+        var diaL = modo === "lembrete" ? diaLembrete(ev) : "";
+        seq = { ev: ev, modo: modo || "convite", dia: diaL, fila: modo === "cobrar" ? filaCobrar(ev) : modo === "agradecer" ? filaAgradecer(ev) : modo === "lembrete" ? filaLembrete(ev, diaL) : filaEnvio(ev), pos: 0, pulados: 0, ultimo: null };
         var d = document.getElementById("seq");
         if (!d) {
             d = document.createElement("div");
@@ -7734,30 +7760,31 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (!d || !seq) return;
         var ev = seq.ev, lista = convidados(ev.id);
         var comWhats = lista.filter(function (p) { return String(p.nome || "").trim() && numero(p.whats); });
-        var cob = seq.modo === "cobrar", agr = seq.modo === "agradecer";
+        var cob = seq.modo === "cobrar", agr = seq.modo === "agradecer", lem = seq.modo === "lembrete";
         var feitos = comWhats.filter(function (p) { return p.enviado; }).length, total = comWhats.length;
         if (cob) { feitos = seq.pos - seq.pulados; total = seq.fila.length; }
         if (agr) { var cw = comWhats.filter(function (x) { return x.confirmado; }); feitos = cw.filter(function (x) { return x.agradecido; }).length; total = cw.length; }
+        if (lem) { var cl = comWhats.filter(function (x) { return x.confirmado; }); feitos = cl.filter(function (x) { return x.lembrado && x.lembrado >= seq.dia; }).length; total = cl.length; }
         var p = seq.pos < seq.fila.length ? lista[seq.fila[seq.pos]] : null;
         var u = seq.ultimo != null ? lista[seq.ultimo] : null;
         var primeiro = function (x) { return esc(String(x.nome).trim().split(" ")[0]); };
 
         d.innerHTML = '<div class="seq-caixa">' +
-            '<div class="seq-topo"><div><b>' + (agr ? "Agradecer em sequência" : cob ? "Pedir confirmação" : "Enviar em sequência") + '</b><small>' + esc(ev.titulo) + '</small></div>' +
+            '<div class="seq-topo"><div><b>' + (lem ? "Lembrete em sequência" : agr ? "Agradecer em sequência" : cob ? "Pedir confirmação" : "Enviar em sequência") + '</b><small>' + esc(ev.titulo) + '</small></div>' +
                 '<button class="b pequeno" data-seq="fechar">Fechar</button></div>' +
             '<div class="seq-prog"><i style="width:' + (total ? Math.round(feitos * 100 / total) : 0) + '%"></i></div>' +
-            '<div class="seq-conta"><span><b>' + feitos + ' de ' + total + '</b> ' + (agr ? "já agradecidos" : cob ? "pedidos abertos" : "já convidados") + '</span><span>' +
+            '<div class="seq-conta"><span><b>' + feitos + ' de ' + total + '</b> ' + (lem ? "já lembrados" : agr ? "já agradecidos" : cob ? "pedidos abertos" : "já convidados") + '</span><span>' +
                 (p ? (seq.fila.length - seq.pos) + (seq.fila.length - seq.pos === 1 ? " falta" : " faltam") : "") + '</span></div>' +
             (p
-                ? '<div class="seq-pessoa"><small>' + (agr ? "Próximo agradecimento" : cob ? "Ainda não respondeu" : "Próximo convite") + '</small><strong>' + esc(p.nome) + '</strong><span>' + esc(p.whats) + '</span></div>' +
-                  '<a class="seq-enviar" data-seq="enviar" href="' + linkConvite(ev, p) + '" target="whats-convite">' + I.whats + (agr ? 'Agradecer ' : cob ? 'Pedir confirmação de ' : 'Abrir convite de ') + primeiro(p) + '</a>' +
+                ? '<div class="seq-pessoa"><small>' + (lem ? "Próximo lembrete" : agr ? "Próximo agradecimento" : cob ? "Ainda não respondeu" : "Próximo convite") + '</small><strong>' + esc(p.nome) + '</strong><span>' + esc(p.whats) + '</span></div>' +
+                  '<a class="seq-enviar" data-seq="enviar" href="' + linkConvite(ev, p) + '" target="whats-convite">' + I.whats + (lem ? 'Mandar lembrete para ' : agr ? 'Agradecer ' : cob ? 'Pedir confirmação de ' : 'Abrir convite de ') + primeiro(p) + '</a>' +
                   '<div class="seq-acoes">' + (seq.modo === "convite" && fotoConvite(ev) && ehCelular() ? '<a class="b pequeno" data-seq="enviar" data-anexo="1" href="' + linkConvite(ev, p) + '" target="whats-convite">📎 Mandar com a foto anexada</a>' : '') +
                     '<button class="b pequeno" data-seq="pular">Pular ' + primeiro(p) + '</button></div>'
                 : '<div class="seq-fim"><span class="e">🎉</span><strong>Fila concluída!</strong>' +
-                  (seq.pulados ? '<p>' + seq.pulados + (seq.pulados === 1 ? ' pessoa foi pulada e continua' : ' pessoas foram puladas e continuam') + (agr ? ' sem o agradecimento.' : cob ? ' sem o pedido.' : ' sem convite.') + '</p>' : '<p>' + (agr ? 'Todos os agradecimentos foram abertos. Obrigado pela festa! 💙' : cob ? 'Todos os pedidos de confirmação foram abertos. As respostas entram sozinhas pelo link.' : 'Todos os convites desta lista foram abertos.') + '</p>') +
+                  (seq.pulados ? '<p>' + seq.pulados + (seq.pulados === 1 ? ' pessoa foi pulada e continua' : ' pessoas foram puladas e continuam') + (lem ? ' sem o lembrete.' : agr ? ' sem o agradecimento.' : cob ? ' sem o pedido.' : ' sem convite.') + '</p>' : '<p>' + (lem ? 'Todos os lembretes foram abertos. 🔔' : agr ? 'Todos os agradecimentos foram abertos. Obrigado pela festa! 💙' : cob ? 'Todos os pedidos de confirmação foram abertos. As respostas entram sozinhas pelo link.' : 'Todos os convites desta lista foram abertos.') + '</p>') +
                   '</div><div class="seq-acoes"><button class="b cheio" data-seq="fechar">Voltar para a lista</button></div>') +
             (u
-                ? '<div class="seq-ultimo">✓ <b>' + esc(u.nome) + '</b> ' + (agr ? "recebeu o agradecimento. " : cob ? "recebeu o pedido de confirmação. " : "marcado(a) como convidado(a). ") +
+                ? '<div class="seq-ultimo">✓ <b>' + esc(u.nome) + '</b> ' + (lem ? "recebeu o lembrete. " : agr ? "recebeu o agradecimento. " : cob ? "recebeu o pedido de confirmação. " : "marcado(a) como convidado(a). ") +
                   '<a href="' + linkConvite(ev, u) + '" target="whats-convite">Abrir de novo</a> · ' +
                   '<button data-seq="desfazer">Não consegui enviar</button></div>'
                 : "") +
@@ -7777,6 +7804,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (acao === "enviar") {
             /* O link abre o WhatsApp normalmente; aqui só marca e avança */
             var i = seq.fila[seq.pos], p = lista[i];
+            if (seq.modo === "lembrete") {
+                p.lembrado = agora().dia;
+                seq.ultimo = i; seq.pos++;
+                salvar("Lembrete de " + String(p.nome).trim().split(" ")[0] + " aberto ✓");
+                setTimeout(desenharSequencia, 0);
+                return;
+            }
             if (seq.modo === "agradecer") {
                 p.agradecido = agora().dia;
                 seq.ultimo = i; seq.pos++;
@@ -7807,6 +7841,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         if (acao === "desfazer" && seq.ultimo != null) {
             var pu = lista[seq.ultimo];
+            if (seq.modo === "lembrete") {
+                delete pu.lembrado;
+                seq.pos--; seq.fila[seq.pos] = seq.ultimo; seq.ultimo = null;
+                salvar("Lembrete desmarcado");
+                return desenharSequencia();
+            }
             if (seq.modo === "agradecer") {
                 delete pu.agradecido;
                 seq.pos--; seq.fila[seq.pos] = seq.ultimo; seq.ultimo = null;
@@ -8753,6 +8793,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
             case "sequencia-agradecer":
                 abrirSequencia(ev, "agradecer");
+                break;
+
+            case "sequencia-lembrete":
+                abrirSequencia(ev, "lembrete");
                 break;
 
             case "ajuste-medido": {
