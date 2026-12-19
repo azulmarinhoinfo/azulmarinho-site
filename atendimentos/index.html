@@ -803,7 +803,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     if (b.id === "ver-imprimir") imprimir(c);
     if (b.id === "ver-receber") abrirReceber(c);
     if (b.id === "ver-apagar") {
-      if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar o Nº " + n4(c.num); return; }
+      if (!confirm("⚠️ Tem certeza?\n\nO chamado Nº " + n4(c.num) + " é apagado de vez (serviço, anotações e pagamentos dele). Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
       api({ acao: "apagarChamado", id: c.id }).then(function () { $("dlg-ver").close(); toast("Chamado apagado"); desenhar(); }).catch(function (er) { $("ver-msg").textContent = er.message; });
     }
   };
@@ -992,7 +992,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     if (a === "chamado") { $("dlg-vercl").close(); abrirFormCh(null, c.id); }
     if (a === "agendar") { $("dlg-vercl").close(); abrirFormAg(null, { clienteId: c.id }); }
     if (a === "apagar") {
-      if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+      if (!confirm("⚠️ Tem certeza?\n\nO cadastro de " + (c.nome || "este cliente") + " é apagado de vez. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
       api({ acao: "apagarCliente", id: c.id }).then(function () { $("dlg-vercl").close(); toast("Cliente apagado"); desenhar(); }).catch(function (er) { $("vercl-msg").textContent = er.message; });
     }
   };
@@ -1153,7 +1153,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   };
   $("fag-apagar").onclick = function () {
     var b = this;
-    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+    if (!confirm("⚠️ Tem certeza?\n\nEste atendimento sai da agenda de vez. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
     api({ acao: "apagarAgenda", id: editAg }).then(function () { $("dlg-ag").close(); toast("Atendimento apagado"); desenhar(); }).catch(function (e) { $("fag-msg").textContent = e.message; });
   };
 
@@ -1168,7 +1168,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   $("ics-copiar").onclick = function () { $("ics-link").select(); try { navigator.clipboard.writeText($("ics-link").value).then(function () { toast("Link copiado"); }); } catch (e) { document.execCommand("copy"); toast("Link copiado"); } };
   $("ics-trocar").onclick = function () {
     var b = this;
-    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🔄 Clique de novo (o link antigo para de funcionar)"; return; }
+    if (!confirm("⚠️ Tem certeza?\n\nUm link novo da agenda é criado. O link antigo para de funcionar: quem colocou no calendário do celular vai ter que colocar o novo.\n\nOK = trocar · Cancelar = não mudar nada.")) return;
     api({ acao: "icsNovo" }).then(function () { b.removeAttribute("data-certeza"); b.textContent = "🔄 Trocar o link"; mostrarIcs(); toast("Link novo criado. Coloque de novo no calendário."); });
   };
 
@@ -1252,7 +1252,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   };
   $("fest-apagar").onclick = function () {
     var b = this;
-    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+    if (!confirm("⚠️ Tem certeza?\n\nEste item sai do estoque de vez, com as entradas e saídas dele. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
     api({ acao: "apagarEstoque", id: editEst }).then(function () { $("dlg-est").close(); toast("Item apagado"); desenhar(); }).catch(function (e) { $("fest-msg").textContent = e.message; });
   };
   function abrirMov(id, tipo) {
@@ -1390,7 +1390,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   };
   $("flanc-apagar").onclick = function () {
     var b = this;
-    if (b.getAttribute("data-certeza") !== "1") { b.setAttribute("data-certeza", "1"); b.textContent = "🗑 Clique de novo para apagar"; return; }
+    if (!confirm("⚠️ Tem certeza?\n\nEste lançamento sai do caixa da Informática de vez. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
     api({ acao: "apagarLanc", id: editLanc }).then(function () { $("dlg-lanc").close(); toast("Lançamento apagado"); desenhar(); }).catch(function (e) { $("flanc-msg").textContent = e.message; });
   };
   $("b-saldo").onclick = function () {
