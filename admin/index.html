@@ -638,6 +638,8 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .lista-conferir .ver-obs.obs-do-item{ margin:0; flex:0 0 auto; padding:2px 9px; font-size:12.5px; }
 .lista-conferir small.obs-item{ color:#92400E; font-size:13px; margin-top:3px; white-space:pre-wrap; }
 .obs-item-caixa{ flex:1 1 100%; margin:6px 0 2px; }
+.rc-cab .rc-tirar{ order:9; margin-left:auto; color:#B91C1C; font-size:12.5px; padding:2px 8px; }
+.rc-tirados{ color:#64748B; } .rc-tirados .b{ margin-left:4px; }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
 .rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
@@ -942,7 +944,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 .rc-linha select[data-rc=forn]{ flex:1 1 170px; max-width:260px; } .rc-linha input[data-rc=prod]{ flex:2 1 170px; min-width:140px; }
 .rc-conta{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; max-width:100%; }
 .rc-box .rc-linha input[type=text], .rc-box .rc-linha select{ width:auto; font-size:15px; padding:7px 8px; border-radius:8px; }
-.rc-box .rc-linha input.rc-q{ width:60px; } .rc-box .rc-linha input.rc-pu{ width:84px; } .rc-box .rc-linha input.rc-v{ width:100px; font-weight:700; }
+.rc-box .rc-linha input.rc-q{ width:60px; } .rc-box .rc-linha select.rc-emb{ width:auto; padding:6px 4px; font-size:13px; } .rc-box .rc-linha input.rc-pu{ width:84px; } .rc-box .rc-linha input.rc-v{ width:100px; font-weight:700; }
 .rc-box .rc-linha input[data-rc=prod]{ flex:2 1 160px; min-width:130px; } .rc-box .rc-linha select[data-rc=forn]{ flex:1 1 160px; max-width:240px; }
 .rc-box .rc-ok input[type=checkbox], .rc-box .rc-linha input[type=checkbox]{ width:auto; }
 .rc-linha .remover{ position:absolute; top:6px; right:6px; }
@@ -2107,6 +2109,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (x.e) o.e = true;
             if (String(x.forn || "").trim()) o.forn = String(x.forn).trim();
             if (x.por) o.por = String(x.por);
+            if (+x.pac > 1) o.pac = Math.min(10000, Math.round(+x.pac));      // 📦 comprou em pacotes de N (19/dez)
             ["k", "q", "pu", "prod"].forEach(function (c) { if (String(x[c] || "").trim()) o[c] = String(x[c]).trim(); });     // 🧾 compra registrada na tarefa (19/dez)
             if (ehObjeto(x.opv)) o.opv = copia(x.opv);
             if (x.pg && x.pg.f) o.pg = copia(x.pg);
@@ -3333,7 +3336,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
        o item da 🛒 Lista de mercado passa a usar a soma das compras (valor, quanto comprou e pago). */
     function comprasDoItem(ev, k) { return caixaLer(ev).itens.filter(function (x) { return !x.e && x.k === k; }); }
     function somaCompras(l) {
-        return l.reduce(function (s, x) { s.q += numBR(x.q); s.v += ehDoacao(x.pg) ? 0 : valorReais(x.v); s.pago = s.pago && !!x.pago; return s; }, { q: 0, v: 0, pago: true });
+        return l.reduce(function (s, x) { s.q += numBR(x.q) * (+x.pac > 1 ? +x.pac : 1); s.v += ehDoacao(x.pg) ? 0 : valorReais(x.v); s.pago = s.pago && !!x.pago; return s; }, { q: 0, v: 0, pago: true });
     }
     function valorMercado(ev, it) {
         var rc = comprasDoItem(ev, it.k);
@@ -3370,7 +3373,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* O texto que aparece no 💰 Caixa: o que comprou e quanto */
     function descCompra(x, nomeItem, un) {
         var n = String(x.prod || "").trim() || String(nomeItem || "").replace(/^\S+\s/, "");
-        return n + (numBR(x.q) ? " · " + fmt(numBR(x.q)) + " " + (un || "") : "");
+        return n + (numBR(x.q) ? " · " + (+x.pac > 1 ? plural(numBR(x.q), "pacote", "pacotes") + " de " + x.pac : fmt(numBR(x.q)) + " " + (un || "")) : "");
     }
     /* Depois de mexer numa compra: quanto já comprou e ✓ na lista de mercado, valor do fornecedor */
     function compraMudou(ev, k, precisa) {
@@ -3397,9 +3400,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
     /* A parte "🧾 Registrar a compra" dentro da tarefa */
     function registrarCompraHTML(ev, k, t) {
-        var its = itensDaTarefaCompra(ev, k).filter(function (it) { return !fora(ev, it.k) && it.un !== "aluguel"; });
-        if (!its.length) return "";
+        var itsT = itensDaTarefaCompra(ev, k).filter(function (it) { return it.un !== "aluguel"; });
+        var its = itsT.filter(function (it) { return !fora(ev, it.k); }), tirados = itsT.filter(function (it) { return fora(ev, it.k); });
+        if (!its.length && !tirados.length) return "";
         var todos = {}, op = ehOperador();
+        /* Último fornecedor usado nesta tarefa: o próximo item já vem com ele (comprou tudo no mesmo lugar) */
+        var ultT = null; caixaLer(ev).itens.forEach(function (x) { if (x.forn && !x.e && itsT.some(function (it) { return it.k === x.k; })) ultT = x; });
         itensDaTarefaCompra(ev, k, "todos").forEach(function (it) { todos[it.k] = it.qtd; });
         var totT = 0, nOk = 0;
         var html = its.map(function (it) {
@@ -3409,6 +3415,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var precisa = fmt(it.qtd) + ' ' + it.un + (todos[it.k] != null && todos[it.k] !== it.qtd ? ' <small>(até ' + fmt(todos[it.k]) + ' com quem não respondeu)</small>' : '');
             return '<div class="rc-item' + (ok ? ' rc-feito' : '') + '">' +
                 '<div class="rc-cab"><label class="rc-ok" title="Já comprei tudo deste item"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (ok ? ' checked' : '') + '> <b>' + esc(it.nome) + '</b></label>' +
+                    (op ? '' : '<button class="b pequeno sem-borda rc-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vou comprar este item neste evento: sai da lista de mercado e do caixa">🚫 Não vou comprar</button>') +
                     '<span class="rc-precisa">Precisa: <b>' + precisa + '</b>' + (it.pac ? ' (' + esc(it.pac) + ')' : '') + '</span>' +
                     (s.q ? '<span class="rc-ja">Comprado: <b>' + fmt(Math.round(s.q * 100) / 100) + ' ' + it.un + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
                     (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
@@ -3418,7 +3425,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     return '<li class="rc-linha' + (x.pago ? ' pago' : '') + '">' +
                         '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
                         '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || "") + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou">' +
-                        '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' + esc(it.un) +
+                        '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
+                            (pacN(it) ? '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option><option value="pac"' + (+x.pac > 1 ? ' selected' : '') + '>pacotes de ' + pacN(it) + '</option></select>' : esc(it.un)) +
                             ' × <input type="text" inputmode="decimal" class="rc-pu" data-rc="pu" data-id="' + x.id + '" value="' + esc(x.pu || "") + '" placeholder="R$ cada" aria-label="Preço de cada"> = ' +
                             '<input type="text" inputmode="decimal" class="rc-v" data-rc="v" data-id="' + x.id + '" value="' + esc(x.v || "") + '" placeholder="R$ total" aria-label="Valor total"></span>' +
                         '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
@@ -3429,15 +3437,25 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 (function () {
                     var ultF = rc.length ? rc[rc.length - 1].forn : "";
                     return '<div class="rc-botoes">' + (ultF ? '<button class="b pequeno rc-add rc-mesmo" data-acao="rc-add" data-mesmo="1" data-k="' + esc(it.k) + '">➕ Mais um item de ' + esc(ultF) + '</button>' : '') +
-                        '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '">➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra') + '</button></div>';
+                        '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '"' + (!rc.length && ultT ? ' data-de="' + esc(ultT.id) + '"' : '') + '>➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra' + (ultT ? ' (' + esc(ultT.forn) + ')' : '')) + '</button></div>';
                 })() +
             '</div>';
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
             '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
             '<div class="rc-box">' + html + '</div>' +
-            (totT ? '<p class="rc-total">💰 Gasto nesta tarefa: <b>' + reais(totT) + '</b> · ' + nOk + ' de ' + its.length + ' ✓</p>' : '');
+            (function () {      /* ✓ Paguei tudo de um fornecedor (várias linhas da mesma compra) */
+                var porF = {};
+                its.forEach(function (it) { comprasDoItem(ev, it.k).forEach(function (x) { if (x.forn && !x.pago && valorReais(x.v)) { var f = porF[chaveNome(x.forn)] = porF[chaveNome(x.forn)] || { nome: x.forn, v: 0, n: 0 }; f.v += valorReais(x.v); f.n++; } }); });
+                var l = Object.keys(porF).map(function (k2) { return porF[k2]; }).filter(function (f) { return f.n > 1; });
+                return l.length ? '<p class="acoes-info rc-pagar">' + l.map(function (f) { return '<button class="b pequeno" data-acao="rc-pagar-forn" data-forn="' + esc(f.nome) + '" data-ks="' + esc(its.map(function (it) { return it.k; }).join("|")) + '">✓ Paguei tudo de ' + esc(f.nome) + ' (' + reais(f.v) + ')</button>'; }).join(" ") + '</p>' : '';
+            })() +
+            (tirados.length ? '<p class="nota-info rc-tirados">🚫 <b>Não vai comprar neste evento:</b> ' + tirados.map(function (it) {
+                return esc(it.nome) + (op ? '' : ' <button class="b pequeno sem-borda" data-acao="mk-volta" data-k="' + esc(it.k) + '">↩ Vai comprar</button>'); }).join(" · ") + '</p>' : '') +
+            (totT ? '<p class="rc-total">💰 Gasto nesta tarefa: <b>' + reais(totT) + '</b> · ' + nOk + ' de ' + its.length + ' ✓' + (its.length && nOk === its.length ? ' — tudo comprado! Pode marcar a tarefa como feita ✅' : '') + '</p>' : '');
     }
+    /* Quantas unidades vêm no pacote (ex.: "1 pacote de 50" -> 50); 0 se o item não é de pacote */
+    function pacN(it) { var m = /pacotes? de (\d+)/.exec(it && it.pac || ""); return m ? +m[1] : 0; }
     function exemploProd(it) {
         if (it.k === "refri") return "Coca-Cola 2 L";
         if (it.fonte === "sb") return it.nome.replace(/^\S+\s/, "").replace(" (para o suco)", "");
@@ -3449,6 +3467,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var x = caixaDe(ev).itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0], c = el.getAttribute("data-rc");
         if (!x || (ehOperador() && !permitido(el))) return;
         if (c === "pago") { if (el.checked) x.pago = true; else delete x.pago; }
+        else if (c === "emb") { if (el.value === "pac" && +el.getAttribute("data-n") > 1) x.pac = +el.getAttribute("data-n"); else delete x.pac; }
         else if (c === "forn") {
             var n = el.value;
             if (n === "__novo") {
@@ -3470,11 +3489,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         x.d = descCompra(x, it ? it.nome : x.d, it ? it.un : "");
         compraMudou(ev, x.k, it ? it.qtd : 0);
         marcarSujo();
-        if (fim || c === "pago" || c === "forn") {
+        if (fim || c === "pago" || c === "forn" || c === "emb") {
             /* Só redesenha quando sair da compra: se foi para outro campo dela (quantidade, preço...), espera (senão o campo some do dedo) */
             setTimeout(function () {
                 var f = document.activeElement;
-                if (c !== "pago" && c !== "forn" && f && f !== el && f.type !== "checkbox" && f.hasAttribute && (f.hasAttribute("data-rc") || f.hasAttribute("data-pg"))) return;
+                if (c !== "pago" && c !== "forn" && c !== "emb" && f && f !== el && f.type !== "checkbox" && f.hasAttribute && (f.hasAttribute("data-rc") || f.hasAttribute("data-pg"))) return;
                 var y = window.scrollY; redesenharTarefas(); window.scrollTo(0, y);
             }, 0);
         }
@@ -6400,6 +6419,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div class="acoes-info">' + linkPagina(ev, "⛅ Abrir a previsão", "#clima") + '</div>');
         }
 
+        var qIdx = null;
         /* ---- Quantidades da aba Compras: duas contas, só confirmados e com quem não respondeu ---- */
         var lc = /convite|lembrete|lembrar|presenc|\btema\b/.test(k) ? null : linhasCompra(k, contaCompras(ev, "vai"));
         if (lc) {
@@ -6410,6 +6430,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var txt = "🛒 " + t.t + " — " + ev.titulo + "\n" +
                 "(confirmados: " + cv.n + " • com quem não respondeu: " + ct.n + ")\n" +
                 lc.map(function (x, i) { return "☐ " + x[0].replace(/^\S+ /, "") + ": " + x[1] + " | com quem não respondeu: " + lt[i][1]; }).join("\n");
+            qIdx = partes.length;
             partes.push('<div class="subtitulo-info">Quantidades (da aba Compras)</div>' +
                 (lc.length ? '<table class="qtd-dupla"><thead><tr><th></th><th>✅ Só confirmados<small>' + plural(cv.n, "pessoa", "pessoas") + '</small></th>' +
                         '<th>✅ + ⏳ Não responderam<small>' + plural(ct.n, "pessoa", "pessoas") + '</small></th></tr></thead><tbody>' +
@@ -6425,6 +6446,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if ((/compr|carvao|copos, pratos e talheres/.test(k) || RE_MERCADO.test(k)) && !/definir as compras|escolher o que vai ter/.test(k)) {
             var rcH = registrarCompraHTML(ev, k, t);
             if (rcH) {
+                /* O 🧾 Registrar já mostra quanto precisa de cada item (só o que vai comprar): a tabela de quantidades sai para não repetir */
+                if (qIdx != null) {
+                    var itsCp = itensDaTarefaCompra(ev, k).filter(function (it) { return !fora(ev, it.k) && it.un !== "aluguel"; });
+                    partes[qIdx] = itsCp.length ? '<div class="acoes-info">' + copiar("🛒 " + t.t + " — " + ev.titulo + "\n" + itsCp.map(function (it) { return "☐ " + it.nome.replace(/^\S+ /, "") + ": " + fmt(it.qtd) + " " + it.un + (it.pac ? " (" + it.pac + ")" : ""); }).join("\n"), "📋 Copiar a lista de compras") + irAba("compras", "🛒 Abrir Compras") + '</div>' : '';
+                }
                 partes.push(rcH);
                 rcForns = {};          // fornecedores escolhidos nas compras desta tarefa
                 itensDaTarefaCompra(ev, k).forEach(function (it) { comprasDoItem(ev, it.k).forEach(function (x) { if (String(x.forn || "").trim()) rcForns[chaveNome(x.forn)] = 1; }); });
@@ -6450,6 +6476,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 var fsTodos = fs;
                 if (!fornMaisAberto[t.id]) fs = fs.filter(function (f) { return rcForns[chaveNome(f.nome)]; });
                 fsEscondidos = fsTodos.length - fs.length;
+                /* Escolhido na compra mas não está entre os fornecedores deste tipo no evento (ex.: Tyrone vendeu os descartáveis): mostra pela agenda */
+                Object.keys(rcForns).forEach(function (kn) {
+                    if (fs.some(function (f) { return chaveNome(f.nome) === kn; })) return;
+                    var ag = estado.agenda.filter(function (x) { return chaveNome(x.nome) === kn; })[0];
+                    if (ag) fs.push({ nome: ag.nome, tipo: tipos[0], whats: ag.whats || "", end: ag.end || "" });
+                });
                 rcSemForn = !Object.keys(rcForns).length;
             }
             if (!botao) botao = "📞 Ver fornecedores";
@@ -9446,7 +9478,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 var cpF = compradoEv(ev), kF = alvo.getAttribute("data-k"), mF = cpF[kF] = cpF[kF] || {};
                 if (alvo.getAttribute("data-acao") === "mk-fora") {
                     if (/^ex-/.test(kF)) { if (!confirm("Tirar da lista?")) break; var lEx = listaEv(ev, "extras"); for (var iE = lEx.length - 1; iE >= 0; iE--) if ("ex-" + lEx[iE].id === kF) lEx.splice(iE, 1); delete cpF[kF]; }
-                    else mF.fora = true;
+                    else {
+                        var rcF = comprasDoItem(ev, kF);
+                        if (rcF.length && !confirm("Este item já tem " + plural(rcF.length, "compra registrada", "compras registradas") + ". Tirar o item deste evento apaga " + (rcF.length === 1 ? "essa compra" : "essas compras") + " do 💰 Caixa. Continuar?")) break;
+                        if (rcF.length) { var cxF = caixaDe(ev); cxF.itens = cxF.itens.filter(function (y) { return rcF.indexOf(y) < 0; }); delete mF.q; delete mF.ok; }
+                        mF.fora = true;
+                        if (!ehOperador()) (estado.fornecedores[ev.id] || []).forEach(function (f) { sincronizarForn(ev, f); });
+                    }
                 } else { delete mF.fora; if (!Object.keys(mF).length) delete cpF[kF]; }
                 marcarSujo(); var yF = window.scrollY; desenhar(); window.scrollTo(0, yF);
                 break;
@@ -9513,7 +9551,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     if (ultA.pago) xA.pago = true;
                 } else {
                     if (ultA && ultA.prod) xA.prod = ultA.prod;
-                    if (!ultA && ondeA) xA.forn = ondeA;
+                    var deA = !ultA && alvo.getAttribute("data-de") && caixaDe(ev).itens.filter(function (y) { return y.id === alvo.getAttribute("data-de"); })[0];
+                    if (deA && deA.forn) { xA.forn = deA.forn; if (deA.pg) xA.pg = copia(deA.pg); if (deA.pago) xA.pago = true; }
+                    else if (!ultA && ondeA) xA.forn = ondeA;
                 }
                 if (ehOperador()) xA.por = EU.uid;
                 xA.d = descCompra(xA, itA.nome, itA.un);
@@ -9521,6 +9561,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 compraMudou(ev, kA, itA.qtd);
                 marcarSujo(); var yA = window.scrollY; redesenharTarefas(); window.scrollTo(0, yA);
                 var inA = painel.querySelector('[data-rc="' + (xA.forn ? "prod" : "forn") + '"][data-id="' + xA.id + '"]'); if (inA) inA.focus({ preventScroll: true });
+                break;
+            }
+            case "rc-pagar-forn": {
+                var fP = chaveNome(alvo.getAttribute("data-forn")), ksP = (alvo.getAttribute("data-ks") || "").split("|");
+                caixaDe(ev).itens.forEach(function (y) { if (!y.e && ksP.indexOf(y.k) >= 0 && chaveNome(y.forn) === fP && valorReais(y.v)) y.pago = true; });
+                if (!ehOperador()) (estado.fornecedores[ev.id] || []).forEach(function (f) { sincronizarForn(ev, f); });
+                marcarSujo(); var yP = window.scrollY; redesenharTarefas(); window.scrollTo(0, yP);
                 break;
             }
             case "rc-remover": {
@@ -9598,7 +9645,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar|forn-mais)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar|forn-mais|rc-pagar-forn)$/;
     var CAMPOS_LIVRES = /^(busca-tarefas|cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento|nf-nome|nf-whats|nf-end|nf-site|nf-login|nf-obs-ag|nf-obs|nf-sem-end|nf-site-on|nf-pad|mk-d|mk-cat|mk-onde|mk-q)$/;
 
     /* ---- Regra geral (14/dez): ela EDITA e CRIA, mas nunca EXCLUI. O que o Farley já preencheu fica;
