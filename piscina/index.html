@@ -759,6 +759,7 @@ document.querySelectorAll('.tabs button').forEach(function(btn){
       li.appendChild(cb);
     });
     document.querySelector('[data-reset="'+pid+'"]').addEventListener('click',function(){
+      if(!confirm('⚠️ Tem certeza?\n\nTodas as tarefas marcadas como feitas nesta lista voltam a ficar sem marcar (a contagem volta para 0).\n\nOK = limpar · Cancelar = não mudar nada.'))return;
       document.querySelectorAll('#'+pid+' .steps > li').forEach(function(li,i){
         var cb=li.querySelector('.chk'); cb.checked=false; li.classList.remove('done'); delete state[pid+'-'+i];
       });
@@ -907,8 +908,7 @@ document.querySelectorAll('.tabs button').forEach(function(btn){
       }
       var del=el('button','btn-sm danger','Excluir');del.type='button';var armado=false,tm;
       del.onclick=async function(){
-        if(!armado){armado=true;del.textContent='Confirmar exclusão';tm=setTimeout(function(){armado=false;del.textContent='Excluir';},4000);return;}
-        clearTimeout(tm);del.disabled=true;
+        if(!confirm('⚠️ Tem certeza?\n\nEste registro do diário da piscina (fotos, medições e análise) é apagado de vez e não dá para desfazer.\n\nOK = excluir · Cancelar = não mudar nada.'))return;del.disabled=true;
         var r=await api('/api/piscina/diario?id='+encodeURIComponent(d.id),{method:'DELETE'});
         if(r.ok){DOCS=DOCS.filter(function(x){return x.id!==d.id;});render();}
         else{del.disabled=false;del.textContent='Não foi possível excluir';}

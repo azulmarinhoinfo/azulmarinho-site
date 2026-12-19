@@ -540,7 +540,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   });
   $("dlg-x").addEventListener("click", function () { $("dlg").close(); });
   $("dlg-apagar").addEventListener("click", function () {
-    if (!dlgApagar || !confirm("Apagar mesmo?")) return;
+    if (!dlgApagar || !confirm("⚠️ Tem certeza?\n\nApagar \"" + $("dlg-tit").textContent.replace(/^✏️\s*/, "") + "\"? Ele sai do 💰 Financeiro e não dá para desfazer. Os lançamentos já feitos continuam no histórico.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
     Promise.resolve().then(dlgApagar).then(function () { $("dlg").close(); toast("Apagado"); }).catch(function (er) { $("msg-f").textContent = er.message; });
   });
   function val(id) { var el = $(id); return el ? el.value : ""; }
