@@ -7512,7 +7512,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var selec = ev.data && tarefaAntes(ev, { t: "Enviar o convite" });
         if (selec) return respostasResumoHTML(ev) + painelConvHTML(ev, lista) + enviosSequenciaHTML(ev, true) + '<div class="seq-inicio parado"><span><b>👥 Primeiro: selecionar os convidados</b><small>Monte a lista de quem vai ser convidado (abaixo). ' +
                 'Quando terminar, marque a tarefa <b>Selecionar os convidados</b> lá em cima: aí aparecem o <b>Enviar o convite</b> e o <b>Enviar em sequência</b>.</small></span></div>' +
-            convidadosLista(ev, lista, enviados, opcao);
+            convidadosLista(ev, lista, enviados, opcao) + sairamHTML(ev);
         var cobertos = {};   // sem WhatsApp, mas vão no convite de alguém da família
         lista.forEach(function (p) { if (numero(p.whats)) familiaDe(lista, p).forEach(function (f) { cobertos[f.p.c] = true; }); });
         var faltam = filaEnvio(ev).length, semWhats = lista.filter(function (p) { return !p.enviado && String(p.nome || "").trim() && !numero(p.whats) && !cobertos[p.c]; }).length;
@@ -7528,7 +7528,56 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         : 'Nenhum convidado tem WhatsApp cadastrado. Coloque o número com DDD ao lado do nome.') +
                     '</small></span></div>'
                 : "") +
-            enviosSequenciaHTML(ev) + naoResponderamHTML(ev) + convidadosLista(ev, lista, enviados, opcao);
+            enviosSequenciaHTML(ev) + naoResponderamHTML(ev) + convidadosLista(ev, lista, enviados, opcao) + sairamHTML(ev);
+    }
+    /* 🕑 Quem saiu da lista (19/dez): o registro de quem tirou e as cópias de segurança (uma a cada 10 minutos, 90 dias) */
+    var SAIRAM = null;     // { ev, log, achados: [ { p, visto, depois } ], buscando, dias, msg }
+    function sairamHTML(ev) {
+        if (ehOperador()) return '';
+        var S = SAIRAM && SAIRAM.ev === ev.id ? SAIRAM : null;
+        var corpo = '<p class="nota-info">Alguém sumiu da lista? Aqui aparecem os convidados que estavam numa <b>cópia de segurança</b> (o site guarda uma a cada 10 minutos) e não estão mais. Toque em <b>↩ Pôr de volta</b>.</p>' +
+            (S && S.log && S.log.length ? '<div class="subtitulo-info">📜 Quem tirou (registro)</div><ul class="pessoas-info">' + S.log.slice().reverse().map(function (x) {
+                return '<li><span>' + esc(new Date(x.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) + ' · <b>' + esc(x.quem || x.papel) + '</b> tirou ' + esc(x.nomes.join(", ")) + '</span></li>'; }).join("") + '</ul>' : '') +
+            (S && S.achados.length ? '<div class="subtitulo-info">Estavam e saíram</div><ul class="pessoas-info">' + S.achados.map(function (a, j) {
+                return '<li><span><b>' + esc(a.p.nome) + '</b>' + (a.p.confirmado ? ' ✅ confirmado' : a.p.naoVai ? ' ❌ não vai' : '') + (a.p.whats ? ' <small>' + esc(a.p.whats) + '</small>' : '') +
+                    ' <small>· saiu ' + esc(a.quando) + '</small></span><button class="b verde pequeno" data-acao="saiu-volta" data-j="' + j + '">↩ Pôr de volta</button></li>'; }).join("") + '</ul>' : '') +
+            (S && S.msg ? '<p class="nota-info">' + S.msg + '</p>' : '') +
+            '<div class="acoes-info"><button class="b" data-acao="saiu-buscar"' + (S && S.buscando ? ' disabled' : '') + '>🔎 ' + (S && S.dias ? 'Procurar mais para trás (' + (S.dias + 3) + ' dias)' : 'Procurar nas cópias de segurança') + '</button></div>';
+        return detalhar("sairam|" + ev.id, '<b>🕑 Convidados que saíram da lista</b> <small>registro e cópias de segurança</small>', corpo, !!S);
+    }
+    function horaBackup(k) { var m = /backup:(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d)/.exec(k); if (!m) return k; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5] * 10)); return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+    function buscarSairam(ev) {
+        var dias = (SAIRAM && SAIRAM.ev === ev.id ? SAIRAM.dias : 0) + 3;
+        var S = SAIRAM = { ev: ev.id, log: SAIRAM && SAIRAM.ev === ev.id ? SAIRAM.log : [], achados: [], buscando: true, dias: dias, msg: "Procurando…" };
+        var ids = [ev.id].concat(ev._idAntigo ? [ev._idAntigo] : []).join(",");
+        function api(q) { return fetch("/api/admin/backups?" + q, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }); }
+        function redesenha() { if (SAIRAM === S && atual === ev.id) { var y = window.scrollY; desenhar(); window.scrollTo(0, y); } }
+        var hoje = new Date(), diasL = [];
+        for (var i = 0; i < dias; i++) { var d = new Date(hoje.getTime() - i * 86400000); diasL.push(d.toISOString().slice(0, 10)); }
+        redesenha();
+        api("log=1&ev=" + encodeURIComponent(ev.id)).then(function (r) { S.log = r.log || []; }).catch(function () {})
+        .then(function () { return Promise.all(diasL.map(function (d) { return api("dia=" + d).then(function (r) { return r.chaves || []; }).catch(function () { return []; }); })); })
+        .then(function (ls) {
+            var chaves = [].concat.apply([], ls).sort().reverse(), visto = {}, n = 0;
+            var tem = {}; convidados(ev.id).forEach(function (p) { if (p.c) tem["c:" + p.c] = 1; tem["n:" + chaveNome(p.nome)] = 1; });
+            var depoisDe = null;      // a cópia mais nova já olhada (a pessoa saiu depois da cópia em que aparece por último)
+            function proxima() {
+                if (SAIRAM !== S) return;
+                if (n >= chaves.length) { S.buscando = false; S.msg = (S.achados.length ? "" : "Ninguém saiu da lista nos últimos " + dias + " dias (" + chaves.length + " cópias olhadas).") ; redesenha(); return; }
+                var k = chaves[n++]; S.msg = "Olhando a cópia de " + horaBackup(k) + " (" + n + " de " + chaves.length + ")…"; if (n % 5 === 1) redesenha();
+                return api("chave=" + encodeURIComponent(k) + "&ev=" + encodeURIComponent(ids)).then(function (r) {
+                    (r.convidados || []).forEach(function (p) {
+                        if (!p || !String(p.nome || "").trim()) return;
+                        var kc = p.c ? "c:" + p.c : "", kn = "n:" + chaveNome(p.nome);
+                        if ((kc && tem[kc]) || tem[kn] || visto[kn]) return;
+                        visto[kn] = 1;
+                        S.achados.push({ p: p, quando: depoisDe ? "entre " + horaBackup(k) + " e " + horaBackup(depoisDe) : "depois de " + horaBackup(k) });
+                    });
+                    depoisDe = k;
+                }).catch(function () {}).then(proxima);
+            }
+            return proxima();
+        });
     }
     /* ---- Família na aba Convidados: botão em cada convidado e a caixa para vincular ---- */
     var famAberta = null;   // código do convidado com a caixa "Família" aberta
@@ -8683,7 +8732,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var nomesEv = ct.eventos.map(function (id) { var o = evento(id); return "• " + (o ? o.titulo : id); }).join("\n");
             if (confirm("Tirar " + ct.nome + " de todos os eventos?\n\n" + nomesEv + "")) {
                 Object.keys(estado.convidados).forEach(function (id) {
-                    estado.convidados[id].forEach(function (p) { if (chaveNome(p.nome) === k) soltarFamilia(estado.convidados[id], p); });
+                    estado.convidados[id].forEach(function (p) { if (chaveNome(p.nome) === k) { tiradoDeVerdade(p); soltarFamilia(estado.convidados[id], p); } });
                     estado.convidados[id] = estado.convidados[id].filter(function (p) { return chaveNome(p.nome) !== k; });
                 });
                 marcarSujo(); desenhar();
@@ -8695,7 +8744,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (alvo.hasAttribute("data-remover")) {
             var i = +alvo.getAttribute("data-remover"), lista = convidados(ev.id);
             if (confirm("Remover " + lista[i].nome + " da lista?")) {
-                soltarFamilia(lista, lista[i]); lista.splice(i, 1); marcarSujo(); desenhar();
+                tiradoDeVerdade(lista[i]); soltarFamilia(lista, lista[i]); lista.splice(i, 1); marcarSujo(); desenhar();
             }
             return;
         }
@@ -8795,6 +8844,17 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 abrirSequencia(ev, "agradecer");
                 break;
 
+            case "saiu-buscar": buscarSairam(ev); break;
+            case "saiu-volta": {
+                var aV = SAIRAM && SAIRAM.achados[+alvo.getAttribute("data-j")];
+                if (!aV) break;
+                var pV = copia(aV.p); delete pV.parc; delete pV.resp;      // família volta a ser ligada à mão (os outros podem ter mudado)
+                convidados(ev.id).push(pV);
+                SAIRAM.achados.splice(+alvo.getAttribute("data-j"), 1);
+                marcarSujo(); salvar(String(pV.nome).trim() + " voltou para a lista ✓");
+                var yV = window.scrollY; desenhar(); window.scrollTo(0, yV);
+                break;
+            }
             case "sequencia-lembrete":
                 abrirSequencia(ev, "lembrete");
                 break;
@@ -10125,6 +10185,27 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
     var salvando = false, salvarDeNovo = null, timerAuto = null, mudancas = 0;
     var baseSalva = null;              // como os dados estavam no servidor na última vez que carregou ou salvou
+    /* 🛡️ 19/dez (Cíntia e Mônica sumiram): convidado (com código) só sai da lista se alguém tocou em × ou "tirar de todos os eventos".
+       Se sumir de outro jeito (junção entre aparelhos, erro), volta sozinho antes de salvar. */
+    var TIRADOS = {};
+    function tiradoDeVerdade(p) { if (p && p.c) TIRADOS[p.c] = true; }
+    function protegerConvidados() {
+        var voltaram = [];
+        if (!baseSalva || !baseSalva.convidados) return voltaram;
+        estado.eventos.forEach(function (ev) {
+            var antes = baseSalva.convidados[ev.id];
+            if (!Array.isArray(antes) || !antes.length) return;
+            var lista = convidados(ev.id), tem = {};
+            lista.forEach(function (p) { if (p.c) tem[p.c] = true; });
+            antes.forEach(function (p) {
+                if (!p || !p.c || tem[p.c] || TIRADOS[p.c] || !String(p.nome || "").trim()) return;
+                if (lista.some(function (q) { return chaveNome(q.nome) === chaveNome(p.nome); })) return;     // mesmo nome com outro código: é a mesma pessoa
+                lista.push(copia(p)); tem[p.c] = true; voltaram.push(String(p.nome).trim());
+                if (window.console) console.warn("Convidado voltou (sumiu sem ser tirado):", ev.id, p.nome);
+            });
+        });
+        return voltaram;
+    }
     var redesenharPendente = false;    // juntou com outro aparelho enquanto você escrevia: redesenha quando sair do campo
     var AUTO = { auto: true };
 
@@ -10362,6 +10443,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return;
         }
 
+        var voltaram = protegerConvidados();
+        if (voltaram.length) mostrarBarra("⚠️ " + juntarNomes(voltaram) + (voltaram.length > 1 ? " tinham sumido da lista sem você tirar: voltaram." : " tinha sumido da lista sem você tirar: voltou."), true);
         var enviado = montarDados(fonteEstado()), mudouAte = mudancas;
         if (ehOperador()) marcarNovosOp(enviado, baseSalva || {});
         salvando = true;
