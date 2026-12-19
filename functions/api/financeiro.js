@@ -6,15 +6,18 @@
      POST { acao: "guardar", id, v, dia, obs }   cofrinho/meta: guarda (v > 0) ou tira (v < 0) dinheiro
      POST { acao: "desguardar", id, h }           apaga um registro do cofrinho/meta
      POST { acao: "editarLanc", lanc }            muda um lançamento à mão do caixa geral (valor, dia, conta, categoria...)
+     POST { acao: "transferir", item: { de, para, v, dia, obs } }   ⇄ dinheiro que muda de conta (para um cartão = pagar a fatura)
+     POST { acao: "apagarTransf", id }
+     POST { acao: "lancarParcelas", lanc, n }     compra em n vezes: um lançamento por mês, "(1/n)", "(2/n)"...
    Lançar, marcar pago e apagar lançamentos continuam em /api/agenda (lancar, pagoLanc, apagarLanc),
    que também cuida das tarefas ligadas a eles. Responde sempre o mês inteiro de novo.
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, hojeBrasilia } from "../../lib/agenda.js";
-import { lerCaixa, gravarCaixa, valor, AREAS } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir } from "../../lib/financeiro.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, painel, valorF } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, painel, valorF } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas" };
@@ -72,6 +75,34 @@ export async function onRequest(context) {
             mt.hist = mt.hist.slice(-600);
         }
         await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "transferir") {
+        var t = limparTransf(c.item, cfg);
+        if (t.erro) return json({ erro: t.erro }, 400);
+        cfg.transf.push(t); cfg.transf = cfg.transf.slice(-3000);
+        await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "apagarTransf") {
+        var nt = cfg.transf.length;
+        cfg.transf = cfg.transf.filter(function (x) { return x.id !== c.id; });
+        if (cfg.transf.length === nt) return json({ erro: "Essa transferência não existe mais." }, 404);
+        await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "lancarParcelas") {
+        var n = Math.min(48, Math.max(2, parseInt(c.n, 10) || 2)), base = c.lanc || {}, tot = valor(base.v);
+        if (!tot) return json({ erro: "Escreva o valor." }, 400);
+        if (!String(base.desc || base.cli || "").trim()) return json({ erro: "Escreva o que foi." }, 400);
+        var d0 = DIA_OK.test(base.dia || "") ? base.dia : hoje, parte = Math.floor(tot / n * 100) / 100, cxp = await lerCaixa(env);
+        for (var i = 0; i < n; i++) {
+            var dt = new Date(Date.UTC(+d0.slice(0, 4), +d0.slice(5, 7) - 1 + i, 1)), fim = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate();
+            var di = dt.toISOString().slice(0, 8) + String(Math.min(+d0.slice(8, 10), fim)).padStart(2, "0");
+            var vi = i === 0 ? Math.round((tot - parte * (n - 1)) * 100) / 100 : parte;
+            cxp.lanc.push(novoLanc(Object.assign({}, base, { v: vi, dia: di, desc: String(base.desc || "").slice(0, 110) + " (" + (i + 1) + "/" + n + ")" }), acesso.nome || "Farley"));
+        }
+        await gravarCaixa(env, cxp);
         return tudo(mes);
     }
     if (c.acao === "editarLanc") {
