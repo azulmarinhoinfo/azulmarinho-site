@@ -439,7 +439,7 @@ body.seq-aberto{ overflow:hidden; }
     display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
 .vistas-tarefas{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:space-between; margin:20px 0 4px; }
 .vistas-tarefas .opcoes button{ padding:7px 14px; font-size:14px; }
-.aviso-cel{ border:1px solid #7DD3FC; background:#F0F9FF; border-radius:12px; padding:10px 14px; margin:14px 0 4px; font-size:14px; color:var(--marinho); }
+.aviso-cel{ border:1px solid #7DD3FC; background:#F0F9FF; border-radius:12px; padding:6px 12px; margin:14px 0 4px; font-size:14px; color:var(--marinho); }
 .aviso-cel .linha{ display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
 .aviso-cel ol{ margin:10px 0 8px 20px; padding:0; line-height:1.6; }
 .aviso-cel code{ display:inline-block; background:#fff; border:1px solid #BAE6FD; border-radius:6px; padding:2px 6px; font-size:13px; word-break:break-all; }
@@ -1082,6 +1082,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 </div>
 
 <script src="/assets/js/busca.js?v=20261219"></script>
+<script src="/assets/js/resumir.js?v=20261219"></script>
 <script src="/assets/js/site.js"></script>
 <script src="/assets/js/eventos-comum.js?v=20261103a"></script>
 <!-- Eventos do arquivo do site: usados só na primeira vez, para começar o painel -->
@@ -4623,7 +4624,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function avisoCelHTML() {
         if (!AVISO_CEL) return "";
         var on = AVISO_CEL.avisos, tp = AVISO_CEL.topico;
-        var html = '<div class="aviso-cel" id="aviso-cel"><div class="linha"><span>🔔 <b>Aviso no celular na hora de cada tarefa:</b> ' + (on ? "ligado" : "desligado") + '</span>' +
+        var html = '<div class="aviso-cel" id="aviso-cel"><div class="linha"><span>🔔 <b>Aviso no celular:</b> ' + (on ? "ligado ✓" : "desligado") + '</span>' +
             '<button class="b pequeno" data-acao="aviso-cel-abrir">' + (avisoCelAberto ? "Fechar" : "Como receber") + '</button></div>';
         if (avisoCelAberto) html += '<ol>' +
                 '<li>Instale o app gratuito <b>ntfy</b> no celular (Play Store ou App Store). Não precisa criar conta.</li>' +
@@ -5186,7 +5187,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var nomes = {};
         l.forEach(function (m) { nomes[nomePor(m.quem)] = 1; });
         var dia = ehSabado(ev) ? "sábado" : "domingo";
-        return '<details class="mud-op"><summary>✏️ <b>' + esc(Object.keys(nomes).join(" e ")) + '</b> mudou ' + plural(l.length, "tarefa", "tarefas") + ' que ' + (l.length === 1 ? 'está diferente' : 'estão diferentes') + ' do padrão. Toque para ver.</summary>' +
+        return '<details class="mud-op"><summary>✏️ <b>' + esc(Object.keys(nomes).join(" e ")) + '</b> mudou ' + plural(l.length, "tarefa", "tarefas") + ' <small>(diferente do padrão)</small></summary>' +
             '<ul>' + l.map(function (m) {
                 return '<li><span><b>' + esc(m.t.t) + '</b> <small>' + (m.nova ? 'tarefa nova (não está no padrão) · ' + diaCurto(m.t.dia) + (m.t.ini ? ', ' + esc(m.t.ini) : '') : esc(m.o.join(" · ") || "mudou")) + ' · por ' + esc(nomePor(m.quem)) + '</small></span>' +
                     '<button class="b-padrao" data-acao="tarefa-padrao" data-id="' + m.t.id + '">' + (m.nova ? '⭐ Pôr no padrão' : '⭐ Atualizar no padrão') + '</button></li>';
