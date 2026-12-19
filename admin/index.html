@@ -647,6 +647,9 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .rc-linha.rc-solta{ list-style:none; } .rc-rotulo{ flex:1 1 100%; font-size:14px; color:var(--marinho); }
 .forn-contato{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 10px; font-size:14px; } .forn-contato .obs-ag-mini{ flex:1 1 100%; display:block; color:#92400E; }
 .rc-ideal{ color:#0369A1; } .rc-carnes{ background:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:8px 12px; font-size:14px; } .rc-carnes .ok, .rc-ja .ok{ color:#15803D; font-weight:600; } .rc-carnes .falta{ color:#B45309; font-weight:600; }
+.cmp{ display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin:6px 0; flex-basis:100%; width:100%; }
+.cmp-c{ display:flex; flex-direction:column; background:#F1F5F9; border-radius:8px; padding:3px 10px; line-height:1.25; min-width:84px; } .cmp-c small{ font-size:11px; color:var(--texto-claro); } .cmp-c b{ font-size:14px; } .cmp-c.ideal{ background:#E0F2FE; }
+.cmp-st{ flex:0 1 auto; min-width:max-content; max-width:100%; align-self:center; font-size:13px; font-weight:600; padding:3px 10px; border-radius:999px; } .cmp-st.ok{ background:#DCFCE7; color:#15803D; } .cmp-st.falta{ background:#FEF3C7; color:#B45309; } .cmp-st.neutro{ background:#F1F5F9; color:var(--texto-claro); }
 .rc-ideal-linha{ display:block; font-size:13px; color:var(--texto-claro); font-weight:400; } .rc-ideal-linha .ok{ color:#15803D; font-weight:600; } .rc-ideal-linha .falta{ color:#B45309; font-weight:600; }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
@@ -3002,6 +3005,26 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var somaKg = Math.round(itens.reduce(function (s, i) { return s + i.kg; }, 0) * 100) / 100;
         return { g: gF, pessoas: familia().length, kg: kg, itens: itens, somaKg: somaKg, valor: itens.reduce(function (s, i) { return s + i.valor; }, 0) };
     }
+    /* 🥩 Churrasco americano (19/dez): DOIS cálculos sempre — só a sua família (com o pouquinho para partilhar) e todo mundo —
+       comparados com o que comprou. Sem americano, a conta é sempre de todo mundo (item 🥩 Carne). O MESMO quadro na tarefa,
+       na aba Compras (card 🍖) e na 🛒 Lista de mercado. */
+    function carnesComparaHTML(ev) {
+        if (!itensCompras(ev).almoco || !itensCompras(ev).churrasco) return "";
+        var cn = contaCarnes(ev), g = gruposCompras(pessoasCompras(ev, baseMercado(ev))), todos = calcularCompras(g, itensCompras(ev)).carneKg;
+        var comp = 0, outras = 0;
+        cn.itens.forEach(function (i) { var k = "cn-" + i.x.id, rc = comprasDoItem(ev, k), sm = somaCompras(rc); comp += rc.length ? sm.q : numBR((compradoLer(ev)[k] || {}).q) || 0; outras += Object.keys(sm.outras).length; });
+        comp = Math.round(comp * 100) / 100;
+        function cel(rot, val, cls) { return '<span class="cmp-c' + (cls ? ' ' + cls : '') + '"><small>' + rot + '</small><b>' + val + '</b></span>'; }
+        function st(alvo, quem) {
+            var d = Math.round(Math.abs(alvo - comp) * 100) / 100;
+            return comp + 1e-9 >= alvo ? '<span class="cmp-st ok">✓ dá para ' + quem + '</span>' : '<span class="cmp-st falta">' + (comp ? 'faltam ' + fmt(d) + ' kg para ' + quem : 'ainda não comprou') + '</span>';
+        }
+        return '<div class="rc-carnes"><b>🥩 Carne do churrasco americano</b> <small>(cada um traz a sua; veja se comprou só para vocês ou para todo mundo)</small>' +
+            '<div class="cmp">' + cel('👨‍👩‍👧 Ideal da sua família', fmt(cn.kg) + ' kg', 'ideal') + cel('👥 Ideal para todo mundo', fmt(todos) + ' kg', 'ideal') +
+                (cn.itens.length && Math.abs(cn.somaKg - cn.kg) > 0.01 ? cel('✏️ Você definiu', fmt(cn.somaKg) + ' kg') : '') +
+                cel('🛒 Comprou', fmt(comp) + ' kg' + (outras ? ' +' : '')) + '</div>' +
+            '<div class="cmp">' + st(cn.kg, 'a sua família') + (comp ? st(todos, 'todo mundo') : '') + '</div></div>';
+    }
     function mesasDoEvento(ev) {
         var c = estado.tarefas[ev.id];
         if (c && Array.isArray(c.mesas)) return c.mesas;
@@ -3064,7 +3087,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             }).map(function (s) { return '<button type="button" class="chip-add" data-acao="cn-sug" data-nome="' + esc(s) + '">+ ' + esc(s) + '</button>'; }).join("") +
             '<button class="b pequeno" data-acao="cn-novo">+ Outra carne</button></div>' +
             '<p>' + botaoPadraoLista(ev, "carnes") + '</p>' +
-            (cn.valor ? '<p class="sab-total">💰 Carnes da sua família: <b>' + reais(cn.valor) + '</b></p>' : '') +
+            (cn.valor ? '<p class="sab-total">💰 Carnes da sua família: <b>' + reais(cn.valor) + '</b></p>' : '') + carnesComparaHTML(ev) +
             '<details class="sab-medias"><summary>⚙️ Quem vai com você e quanto a mais para partilhar</summary><table><thead><tr><th>Nome</th><th>Adulto/Criança</th><th>Idade</th><th></th></tr></thead><tbody>' +
                 familia().map(function (f, i) {
                     return '<tr><td><input type="text" data-fam="' + i + '" data-campo="nome" value="' + esc(f.nome) + '" style="width:110px"></td>' +
@@ -3322,7 +3345,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         /* Descartáveis: com as quantidades e os cancelados/novos deste evento (13/dez) */
         descItens(ev, c, tem).forEach(function (x) { if (!x.fora) add(x.k, x.nome, x.q, x.un, "Descartáveis", "cp", Object.assign(x.pac ? { pac: pacotes(x.q, x.pac) } : {}, x.mudouQ ? { ideal: x.calc, manual: true } : {})); });
-        add("gelo", "🧊 Gelo (sacos de 5 kg)", c.geloSacos, "sacos", "Carvão e gelo");
+        var gC = geloCfg(); add("gelo", "🧊 Gelo (sacos de 5 kg)", c.geloSacos, "sacos", "Carvão e gelo", "cp", gC.mao && c.geloSacos ? { ideal: gC.conta, manual: true } : {});
         /* Gás: entra se na conferência de carvão e gás marcou que precisa comprar */
         var cf = (estado.tarefas[ev.id] || {}).conferir || {};
         if (tem.churrasco && cf.gas === "comprar") add("gas", "🔥 Gás (botijão)", 1, "botijão", "Gás");
@@ -3438,28 +3461,19 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (outrasT) falta = 0;
             totT += s.v; if (ok) nOk++;
             var onde = ondeDe(ev, it.k, it.cat).nome, a = onde ? agendaDe(onde) : null, end = onde ? enderecoDe(ev, onde) : "";
-            var precisa = fmt(it.qtd) + ' ' + it.un + (it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? ' <small>(você definiu)</small> · <span class="rc-ideal">ideal: <b>' + fmt(it.ideal) + ' ' + it.un + '</b></span>' : '') +
-                (todos[it.k] != null && todos[it.k] !== it.qtd ? ' <small>(até ' + fmt(todos[it.k]) + ' com quem não respondeu)</small>' : '');
+            var extraP = todos[it.k] != null && todos[it.k] !== it.qtd ? 'até ' + fmt(todos[it.k]) + ' ' + esc(it.un) + ' com quem não respondeu' : '';
             return '<div class="rc-item' + (ok ? ' rc-feito' : '') + '">' +
                 '<div class="rc-cab"><label class="rc-ok" title="Já comprei tudo deste item"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (ok ? ' checked' : '') + '> <b>' + esc(it.nome) + '</b></label>' +
                     (op ? '' : '<button class="b pequeno sem-borda rc-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vou comprar este item neste evento: sai da lista de mercado e do caixa">🚫 Não vou comprar</button>') +
-                    '<span class="rc-precisa">Precisa: <b>' + precisa + '</b>' + (it.pac ? ' (' + esc(it.pac) + ')' : '') + '</span>' +
-                    (s.q || outrasT ? '<span class="rc-ja">Comprado: <b>' + [s.q ? fmt(Math.round(s.q * 100) / 100) + ' ' + it.un : '', outrasT].filter(Boolean).join(" + ") + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + (it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? ' do que definiu' : '') + '</span>' : ' ✓') +
-                        (s.q && !outrasT && it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? (s.q + 1e-9 >= it.ideal ? ' <small class="ok">· acima do ideal ✓</small>' : ' <small class="falta">· abaixo do ideal (faltam ' + fmt(Math.round((it.ideal - s.q) * 100) / 100) + ' ' + it.un + ')</small>') : '') + '</span>' : '') +
-                    (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
+                    (it.pac || extraP ? '<span class="rc-precisa"><small>' + [it.pac ? esc(it.pac) : '', extraP].filter(Boolean).join(' · ') + '</small></span>' : '') +
+                    (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' + comparaHTML(ev, it) +
                 (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
                 rcComprasHTML(ev, it, rc, ultT) +
             '</div>';
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
             '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Comprou por unidade e não por quilo (ex.: abacaxi)? Troque <b>kg</b> por <b>unidades</b> ao lado da quantidade. Promoção (ex.: 3 por R$ 10)? Ponha a quantidade e o total, que o preço de cada sai sozinho. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
-            (function () {      /* 🥩 Carnes: total da família (ideal calculado × o que você definiu × comprado) */
-                if (!its.some(function (it) { return it.fonte === "cn"; })) return '';
-                var cn = contaCarnes(ev), comp = its.filter(function (it) { return it.fonte === "cn"; }).reduce(function (sv, it) { return sv + somaCompras(comprasDoItem(ev, it.k)).q; }, 0);
-                comp = Math.round(comp * 100) / 100;
-                return '<p class="rc-carnes">🥩 Carne da sua família: ideal <b>' + fmt(cn.kg) + ' kg</b> (pela conta) · você definiu <b>' + fmt(cn.somaKg) + ' kg</b>' +
-                    (comp ? ' · comprou <b>' + fmt(comp) + ' kg</b> ' + (comp + 1e-9 >= cn.kg ? '<span class="ok">✓ chega no ideal</span>' : '<span class="falta">faltam ' + fmt(Math.round((cn.kg - comp) * 100) / 100) + ' kg para o ideal</span>') : '') + '</p>';
-            })() +
+            (its.some(function (it) { return it.fonte === "cn"; }) ? carnesComparaHTML(ev) : '') +
             '<div class="rc-box">' + html + '</div>' +
             (function () {      /* ✓ Paguei tudo de um fornecedor (várias linhas da mesma compra) */
                 var porF = {};
@@ -3477,22 +3491,34 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var it = contaMercado(ev).filter(function (y) { return y.k === x.k; })[0];
         return it || { k: x.k, nome: x.d || "Item", un: "unidades", cat: x.cat || "Outros", qtd: 0 };
     }
-    /* Precisa × ideal × comprado de um item, numa linha (Caixa, fornecedor e Lista de mercado) */
-    function idealCompradoHTML(ev, it) {
-        if (!it || !it.qtd) return "";
-        var s = somaCompras(comprasDoItem(ev, it.k)), def = it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9, q = Math.round(s.q * 100) / 100;
-        var r = 'Precisa: <b>' + fmt(it.qtd) + ' ' + esc(it.un) + '</b>' + (def ? ' (você definiu) · <span class="rc-ideal">ideal <b>' + fmt(it.ideal) + '</b></span>' : '');
-        if (q) {
-            r += ' · comprou <b>' + fmt(q) + '</b>';
-            if (def) r += q + 1e-9 >= it.ideal ? ' <span class="ok">✓ ideal</span>' : ' <span class="falta">abaixo do ideal (faltam ' + fmt(Math.round((it.ideal - q) * 100) / 100) + ')</span>';
-            else if (q + 1e-9 < it.qtd) r += ' <span class="falta">falta ' + fmt(Math.round((it.qtd - q) * 100) / 100) + '</span>';
-        }
-        return '<small class="rc-ideal-linha">' + r + '</small>';
+    /* 📊 Ideal × você definiu × comprou × falta/sobra de UM item (19/dez: "essa comparação em todos os itens").
+       O MESMO quadro na tarefa, na 🛒 Lista de mercado, no fornecedor e no 💰 Caixa. */
+    function comparaHTML(ev, it) {
+        if (!it || !it.qtd || it.un === "aluguel") return "";
+        var rc = comprasDoItem(ev, it.k), s = somaCompras(rc), m = compradoLer(ev)[it.k] || {}, un = esc(it.un);
+        var q = rc.length ? s.q : numBR(m.q) || 0; q = Math.round(q * 100) / 100;
+        var outras = Object.keys(s.outras).map(function (u) { return fmt(s.outras[u]) + " " + esc(u); }).join(" + ");
+        var def = it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9;
+        function cel(rot, val, cls) { return '<span class="cmp-c' + (cls ? ' ' + cls : '') + '"><small>' + rot + '</small><b>' + val + '</b></span>'; }
+        function dif(alvo) { return Math.round(Math.abs(alvo - q) * 100) / 100; }
+        var st, cls;
+        if (outras && !q) { st = 'comprou em outra unidade: confira'; cls = 'neutro'; }
+        else if (!q && m.ok) { st = '✓ marcado como comprado'; cls = 'ok'; }
+        else if (!q) { st = 'ainda não comprou'; cls = 'falta'; }
+        else if (q + 1e-9 < it.qtd) { st = 'falta ' + fmt(dif(it.qtd)) + ' ' + un; cls = 'falta'; }
+        else if (q - 1e-9 > it.qtd) { st = '✓ ' + fmt(dif(it.qtd)) + ' ' + un + ' a mais'; cls = 'ok'; }
+        else { st = '✓ certinho'; cls = 'ok'; }
+        if (def && q) st += q + 1e-9 >= it.ideal ? ' · chega no ideal' : ' · faltam ' + fmt(dif(it.ideal)) + ' ' + un + ' para o ideal';
+        return '<div class="cmp" title="Ideal = o que a conta do site manda comprar' + (def ? '; você definiu outro valor' : '') + '">' +
+            cel(it.extra ? 'Precisa' : '🎯 Ideal', fmt(def ? it.ideal : it.qtd) + ' ' + un, 'ideal') +
+            (def ? cel('✏️ Você definiu', fmt(it.qtd) + ' ' + un) : '') +
+            cel('🛒 Comprou', (q || !outras ? fmt(q) + ' ' + un : '') + (outras ? (q ? ' + ' : '') + outras : '')) +
+            '<span class="cmp-st ' + cls + '">' + st + '</span></div>';
     }
     function rcLinhaHTML(ev, x, it, rotulo) {
         var op = ehOperador(), meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
         return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
-            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + idealCompradoHTML(ev, it) + '</span>' : '') +
+            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + '</span>' + comparaHTML(ev, it) : '') +
             '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
             '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || nomeDoItem(it)) + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou (já vem com o nome do item; mude só se quiser detalhar)" title="Já vem com o nome do item. Mude só se quiser detalhar (ex.: marca)">' +
             '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
@@ -3619,6 +3645,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<p class="nota-compras">Antes de sair, confira <b>onde comprar</b> cada coisa (vem do fornecedor que você definiu; dá para trocar). A lista fica separada por lugar. Na hora, marque <b>✓</b>, escreva o <b>valor</b> e, se comprou em outro lugar, troque o lugar. O pagamento é um só para a compra toda em cada lugar (dá para pôr uma forma diferente num item).</p>' +
             (comEnd.length ? '<div class="acoes-info"><button class="b cheio" data-acao="mk-rota">🗺️ Rota das compras (' + plural(comEnd.length, "lugar", "lugares") + ')</button>' +
                 (comEnd.length < ordem.filter(Boolean).length ? '<small class="cinza">Lugares sem endereço ficam fora da rota (coloque o endereço no cadastro do fornecedor).</small>' : '') + '</div>' : '');
+        if (its.some(function (it) { return it.fonte === "cn"; })) html += carnesComparaHTML(ev);
         html += ordem.map(function (ch) {
             var gr = grupos[ch], end = ch ? enderecoDe(ev, gr.nome) : "", fEv = ch ? (estado.fornecedores[ev.id] || []).filter(function (f) { return chaveNome(f.nome) === ch; })[0] : null;
             var resumo = '<span class="cxf-nome">' + (ch ? '🏪 <b>' + esc(gr.nome) + '</b>' : '📌 <b>Ainda sem lugar</b>') + ' <small>' + plural(gr.its.length, "item", "itens") + ' · ' + gr.ok + ' ✓</small></span>' +
@@ -3635,11 +3662,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         : '<input type="text" inputmode="decimal" class="mk-v" data-mk="v" data-k="' + esc(it.k) + '" value="' + esc(m.v || "") + '" placeholder="R$ pago" aria-label="Valor pago">';
                     return '<li class="mk' + (m.ok ? ' ok' : '') + '">' +
                         '<label class="mk-check"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (m.ok ? ' checked' : '') + '> <span><b>' + esc(it.nome) + '</b>' +
-                            (it.un !== "aluguel" ? '<small>Precisa: <b>' + fmt(it.qtd) + ' ' + it.un + '</b>' + (it.pac ? ' (' + it.pac + ')' : '') + (it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? ' (você definiu) · <span class="rc-ideal">ideal: <b>' + fmt(it.ideal) + ' ' + it.un + '</b></span>' : '') + '</small>' : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' +
+                            (it.un !== "aluguel" ? (it.pac ? '<small>(' + it.pac + ')</small>' : '') : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' + comparaHTML(ev, it) +
                         '<button class="b pequeno sem-borda mk-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vai ter neste evento (tira da lista e a tarefa de comprar some)">🚫 Não vou comprar</button>' +
                         ((rcM.length || !(m.v || m.q || (it.fonte === "sb" && (saboresEvento(ev)[it.sid] || {}).valor))) && it.un !== "aluguel" ?
                             (rcM.length ? '' : '<div class="mk-campos mk-rc-campos">' + ondeSelectHTML(ev, it, o.onde, lugares) + (it.fonte === "jt" || it.fonte === "cn" ? (rcM.length ? '' : '<small class="cinza">preço estimado: </small>' + campoV) : '') + '</div>') +
-                            '<div class="rc-box rc-mk">' + (rcM.length ? idealCompradoHTML(ev, it) : '') + rcComprasHTML(ev, it, rcM) + '</div></li>' : (
+                            '<div class="rc-box rc-mk">' + rcComprasHTML(ev, it, rcM) + '</div></li>' : (
                         '<div class="mk-campos">' +
                             (it.un !== "aluguel" ? '<label class="mk-q">Já comprei <input type="text" inputmode="decimal" data-cp-q="' + esc(it.k) + '" data-cp-total="' + it.qtd + '" value="' + esc(m.q != null ? m.q : "") + '" placeholder="quanto"> ' + it.un + '</label>' : '') +
                             campoV + ondeSelectHTML(ev, it, o.onde, lugares) +
