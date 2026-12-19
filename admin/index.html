@@ -1081,6 +1081,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     </div>
 </div>
 
+<script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/site.js"></script>
 <script src="/assets/js/eventos-comum.js?v=20261103a"></script>
 <!-- Eventos do arquivo do site: usados só na primeira vez, para começar o painel -->
@@ -3523,7 +3524,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
             (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + '</span>' + comparaHTML(ev, it) + (extra || '') : '') +
             (x.forn && !rcFornAberto[x.id] ? '<span class="rc-forn-tag">🏪 ' + esc(x.forn) + (meu ? ' <button class="b pequeno sem-borda" data-acao="rc-forn-trocar" data-id="' + x.id + '" title="Este item foi de outro fornecedor">trocar</button>' : '') + '</span>'
-                : '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>') +
+                : '<select data-rc="forn" data-id="' + x.id + '" data-busca="🔎 Procurar fornecedor" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>') +
             '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || nomeDoItem(it)) + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou (já vem com o nome do item; mude só se quiser detalhar)" title="Já vem com o nome do item. Mude só se quiser detalhar (ex.: marca)">' +
             '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
                 '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option>' +
@@ -5269,7 +5270,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var qB = normalBusca(buscaTarefas);
         c.itens.slice().sort(ordemTarefa).forEach(function (t) {
             if (!passaFiltro(t, a, filtroTarefas)) return;
-            if (qB && normalBusca(t.t + " " + (t.g || "") + " " + (t.nota || "")).indexOf(qB) < 0) return;
+            if (qB && !Busca.bate(t.t + " " + (t.g || "") + " " + (t.nota || "") + " " + (t.resp || ""), buscaTarefas)) return;      // 🔎 pesquisa inteligente (meio do texto, sem acento, palavras em qualquer ordem)
             if (!porDia[t.dia]) { porDia[t.dia] = []; dias.push(t.dia); }
             porDia[t.dia].push(t);
         });
@@ -7034,7 +7035,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var q = normalBusca(buscaTarefas);
         painel.querySelectorAll(".dia-tarefas").forEach(function (d) {
             var algum = false;
-            d.querySelectorAll("li.linha-tarefa").forEach(function (li) { var ok = !q || (li.getAttribute("data-busca") || "").indexOf(q) >= 0; li.hidden = !ok; if (ok) algum = true; });
+            d.querySelectorAll("li.linha-tarefa").forEach(function (li) { var ok = !q || Busca.bate(li.getAttribute("data-busca") || "", buscaTarefas); li.hidden = !ok; if (ok) algum = true; });
             d.hidden = !algum;
         });
     }
@@ -7393,8 +7394,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var comConv = estado.eventos.filter(function (o) { return o.id !== ev.id && (estado.convidados[o.id] || []).length; });
         return '<details class="varios-box"' + (lista.length ? "" : " open") + '><summary>Escolher dos contatos já salvos (' + cs.length + ')</summary>' +
             '<div class="contatos"><div class="filtros">' +
-                '<input id="busca-contatos" placeholder="🔎 Buscar nome" autocomplete="off">' +
-                '<select id="filtro-evento"><option value="">Todos os eventos</option>' + comConv.map(function (o) {
+                '<input id="busca-contatos" type="search" placeholder="🔎 Buscar nome ou telefone" autocomplete="off">' +
+                '<select id="filtro-evento" data-busca="🔎 Procurar evento"><option value="">Todos os eventos</option>' + comConv.map(function (o) {
                     return '<option value="' + esc(o.id) + '">Quem foi em: ' + esc(o.titulo) + '</option>';
                 }).join("") + '</select></div>' +
                 '<ul class="lista-contatos" id="lista-contatos">' + cs.map(function (c, i) {
@@ -7852,10 +7853,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
 
     function filtrarContatos() {
-        var busca = chaveNome((document.getElementById("busca-contatos") || {}).value);
+        var busca = (document.getElementById("busca-contatos") || {}).value || "";
         var filtro = (document.getElementById("filtro-evento") || {}).value || "";
         painel.querySelectorAll("#lista-contatos li").forEach(function (li) {
-            var ok = (!busca || li.getAttribute("data-k").indexOf(busca) >= 0) &&
+            var ok = (!busca.trim() || Busca.bate(li.getAttribute("data-k") + " " + li.textContent, busca)) &&
                 (!filtro || (" " + li.getAttribute("data-ev") + " ").indexOf(" " + filtro + " ") >= 0);
             li.style.display = ok ? "" : "none";
         });
@@ -9864,6 +9865,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function permitido(el) {
         if (!ehOperador()) return true;
         var ev = atual && evento(atual);
+        if (el.hasAttribute("data-busca-de")) return true;      // 🔎 campo de procurar da lista (busca.js)
         if (el.hasAttribute("data-abrir") || el.hasAttribute("data-aba") || el.hasAttribute("data-filtro") || el.hasAttribute("data-base") || el.hasAttribute("data-contato")) return true;
         if (CAMPOS_LIVRES.test(el.id || "") || el.hasAttribute("data-tempo") || el.hasAttribute("data-nf-tipo")) return true;   // cronômetro do modo tempo; formulário de fornecedor novo
         if (el.classList.contains("nf-it-d") || el.classList.contains("nf-it-v")) return true;

@@ -515,6 +515,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 </dialog>
 
 <div class="toast" id="toast" role="status"></div>
+<script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assinaturas/precos.js"></script>
 <script>
 (function () {
@@ -867,8 +868,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
   /* Busca da aba 👥 Pessoas: filtra quem está nas assinaturas e sugere contatos dos eventos (só ao digitar) */
   function semAcento(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function bateBusca(q, nome, tel, email) {
-    var qd = q.replace(/\D/g, ""), t = semAcento(nome + " " + (email || ""));
-    return t.indexOf(q) >= 0 || (qd.length >= 3 && String(tel || "").replace(/\D/g, "").indexOf(qd) >= 0);
+    return Busca.bate([nome, email || "", tel || ""].join(" "), q);      // 🔎 pesquisa inteligente do site (busca.js): meio do nome, sem acento, telefone com ou sem traço
   }
   function opcoesServ() { return servicosDoAno().map(function (s) { return '<option value="' + s.id + '">' + esc((s.icone || "") + " " + s.nome) + "</option>"; }).join(""); }
   function sugestoesContatos(q) {

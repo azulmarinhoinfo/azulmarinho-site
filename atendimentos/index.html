@@ -562,6 +562,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 <datalist id="dl-estoque"></datalist>
 <datalist id="dl-contatos"></datalist>
 <div class="toast" id="toast" role="status"></div>
+<script src="/assets/js/busca.js?v=20261219"></script>
 <script>
 (function () {
   var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
@@ -682,8 +683,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     var l = D.chamados.filter(function (c) {
       if (q) {
         var cl = cliente(c.clienteId) || {};
-        var alvo = semAcento([n4(c.num), c.num, cl.nome, cl.tel, equipTxt(c), c.equip && c.equip.serie, c.defeito].join(" "));
-        return alvo.indexOf(q) >= 0;
+        return Busca.bate([n4(c.num), c.num, cl.nome, cl.tel, equipTxt(c), c.equip && c.equip.serie, c.defeito, c.obs, c.status].join(" "), q);      // 🔎 pesquisa inteligente (busca.js)
       }
       return filtroCh === "todos" || (filtroCh === "abertos" ? !FECHADO[c.status] : c.status === filtroCh);
     }).sort(function (a, b) { return b.num - a.num; });
@@ -941,7 +941,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   /* ---------------- Clientes ---------------- */
   function desenharClientes() {
     var q = semAcento($("busca-cl").value.trim());
-    var l = D.clientes.filter(function (c) { return !q || semAcento([c.nome, c.contato, c.tel, c.tel2, c.cidade, c.bairro, c.doc, c.email].join(" ")).indexOf(q) >= 0; })
+    var l = D.clientes.filter(function (c) { return !q || Busca.bate([c.nome, c.contato, c.tel, c.tel2, c.cidade, c.bairro, c.doc, c.email].join(" "), q); })
       .sort(function (a, b) { return semAcento(a.nome).localeCompare(semAcento(b.nome)); });
     if (!D.clientes.length) { $("lista-cl").innerHTML = '<div class="vazio">Nenhum cliente ainda. Clique em <b>➕ Novo cliente</b> (ou cadastre na hora de abrir um chamado).</div>'; return; }
     if (!l.length) { $("lista-cl").innerHTML = '<div class="vazio">Nenhum cliente com essa busca.</div>'; return; }
@@ -1205,7 +1205,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     var l = D.estoque.filter(function (e) {
       if (filtroEst === "baixo" && !baixo(e)) return false;
       if (filtroEst.indexOf("cat:") === 0 && semAcento(e.cat) !== semAcento(filtroEst.slice(4))) return false;
-      return !q || semAcento([e.nome, e.cat, e.local, e.obs].join(" ")).indexOf(q) >= 0;
+      return !q || Busca.bate([e.nome, e.cat, e.local, e.obs].join(" "), q);
     }).sort(function (a, b) { return (baixo(b) ? 1 : 0) - (baixo(a) ? 1 : 0) || semAcento(a.nome).localeCompare(semAcento(b.nome)); });
     if (!D.estoque.length) { $("lista-est").innerHTML = '<div class="vazio">Nenhuma peça cadastrada ainda. Clique em <b>➕ Nova peça / produto</b>.</div>'; return; }
     if (!l.length) { $("lista-est").innerHTML = '<div class="vazio">Nada com esse filtro.</div>'; return; }
