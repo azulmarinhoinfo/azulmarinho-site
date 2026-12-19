@@ -377,6 +377,11 @@ body.seq-aberto{ overflow:hidden; }
 .chip-add{ border:1.5px dashed var(--ciano); border-radius:999px; padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; background:var(--branco); color:var(--marinho); }
 .sab-total.falta{ color:#B45309; }
 .gelo-caixa{ margin:8px 0 0; font-size:14px; }
+.apoio-lista{ list-style:none; padding:0; margin:6px 0 8px; display:grid; gap:4px; font-size:14px; }
+.apoio-lista li{ display:block; text-align:left; padding:4px 8px; border-radius:8px; background:#F8FAFC; }
+.apoio-lista li.falta{ color:#B45309; } .apoio-lista li small{ color:var(--texto-claro); }
+.inv-uso{ padding:6px 8px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:14px; }
+.inv-ncad{ display:inline-flex; align-items:center; gap:4px; }
 .gelo-caixas{ list-style:none; padding:0; margin:6px 0; display:grid; gap:6px; }
 .gelo-caixas li{ display:flex; align-items:center; gap:6px; background:#F8FAFC; border-radius:10px; padding:6px 10px; font-size:14px; }
 .gelo-caixas input{ width:70px; padding:4px 6px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
@@ -3049,7 +3054,26 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
        Inventário do que vocês têm: mesas (lugares à mesa; "já vem com cadeiras" conta assento), cadeiras, cadeirinhas infantis
        (para as crianças até 5 anos), sofá e bancos (lugares). ajustes.inventario = o último usado (o próximo evento começa com ele);
        tarefas[ev].inventario = o deste evento. Toda criança tem cadeira (não fica no colo). */
-    var TIPOS_INV = [["mesa", "🍽️ Mesa"], ["cadeira", "🪑 Cadeiras"], ["cadeirinha", "🧒 Cadeirinhas infantis"], ["sofa", "🛋️ Sofá"], ["banco", "🪵 Banco"]];
+    /* 19/dez: para que serve cada mesa (uso). Só "lugares" conta lugar de gente; as outras são mesas de apoio (bolo, comida...).
+       "Já vem com cadeiras" tem a quantidade de cadeiras (nCad; vazio = o número de lugares). */
+    var USOS_MESA = [["lugares", "🪑 Para sentar"], ["bolo", "🎂 Bolo"], ["bolofoto", "🎂📸 Bolo e painel de foto"], ["comida", "🍽️ Comida"], ["doces", "🍬 Doces"],
+        ["bebidas", "🥤 Bebidas e copos"], ["foto", "📸 Painel de foto"], ["presentes", "🎁 Presentes e lembrancinhas"], ["outro", "📌 Outra coisa"]];
+    var COBRE_USO = { bolo: ["bolo"], bolofoto: ["bolo", "foto"], comida: ["comida"], doces: ["doces"], bebidas: ["bebidas"], foto: ["foto"], presentes: ["presentes"], outro: [] };
+    /* Mesas de apoio de toda festa: as que precisa (conforme o que vai ter) e as sugeridas */
+    function mesasApoio(tem, inv) {
+        var cobre = {};
+        inv.forEach(function (x) { if (x.tipo === "mesa" && numBR(x.qtd) > 0) (COBRE_USO[x.uso] || []).forEach(function (u) { cobre[u] = (cobre[u] || []).concat([x.nome || "Mesa"]); }); });
+        var l = [];
+        function add(u, rot, precisa, dica) { l.push({ u: u, rot: rot, precisa: precisa, dica: dica, tem: cobre[u] || [] }); }
+        add("bolo", "🎂 Mesa do bolo", !!tem.bolo, "bolo, topo e decoração");
+        add("comida", "🍽️ Mesa da comida", !!(tem.salgados || tem.almoco || tem.churrasco), "salgados" + (tem.almoco ? ", " + (tem.jantar ? "jantar" : "almoço") : "") + (tem.churrasco ? ", carne" : ""));
+        add("doces", "🍬 Mesa dos doces", false, "pode ser a mesma do bolo");
+        add("bebidas", "🥤 Mesa das bebidas e copos", false, "copos, refri, suco e gelo perto");
+        add("foto", "📸 Painel de foto", false, "pode ser junto com o bolo");
+        add("presentes", "🎁 Presentes e lembrancinhas", false, "onde os convidados deixam os presentes");
+        return l;
+    }
+    var TIPOS_INV = [["mesa", "🍽️ Mesa"], ["cadeira", "🪑 Cadeiras"], ["cadeirinha", "🧒 Mesinha infantil com cadeirinhas"], ["sofa", "🛋️ Sofá"], ["banco", "🪵 Banco"]];
     function inventarioPadrao() {
         var a = estado.ajustes || {};
         if (Array.isArray(a.inventario)) return a.inventario;
@@ -3061,15 +3085,21 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         l.push({ id: "inv-plastico", tipo: "mesa", nome: "Mesinha de plástico", lug: "4", qtd: "1" });
         return l;
     }
-    function inventarioDoEvento(ev) { var c = estado.tarefas[ev.id]; return c && Array.isArray(c.inventario) ? c.inventario : inventarioPadrao(); }
+    /* 19/dez: "cadeirinha" é a mesinha infantil com cadeirinhas: qtd = mesinhas, lug = cadeirinhas em cada uma.
+       O que já estava cadastrado (só a quantidade de cadeirinhas) vira 1 mesinha com essas cadeirinhas. */
+    function invNormal(l) { (l || []).forEach(function (x) { if (x && x.tipo === "cadeirinha" && (x.lug == null || x.lug === "")) { x.lug = String(numBR(x.qtd) || 4); x.qtd = "1"; if (/^cadeirinhas infantis$/i.test(String(x.nome || ""))) x.nome = "Mesinha infantil"; } }); return l; }
+    function inventarioDoEvento(ev) { var c = estado.tarefas[ev.id]; return invNormal(c && Array.isArray(c.inventario) ? c.inventario : inventarioPadrao()); }
     function inventarioEv(ev) { var c = cronograma(ev); if (!Array.isArray(c.inventario)) c.inventario = copia(inventarioDoEvento(ev)); return c.inventario; }
     function contaLugares(ev, c, g, tem) {
         var inv = inventarioDoEvento(ev), r = { pessoas: c.cadeiras, cadeiras: 0, cadeirinhas: 0, sofa: 0, mesaCad: 0, mesaLug: 0, mesas: 0, buscar: [] };
         inv.forEach(function (x) {
             var q = numBR(x.qtd), lug = numBR(x.lug) || (x.tipo === "mesa" ? 4 : 1);
-            if (x.tipo === "mesa") { r.mesas += q; r.mesaLug += q * lug; if (x.comCad) r.mesaCad += q * lug; }
+            if (x.tipo === "mesa") {
+                if (x.uso && x.uso !== "lugares") { r.apoio = (r.apoio || 0) + q; return; }      // mesa de apoio (bolo, comida...): não é lugar de gente
+                r.mesas += q; r.mesaLug += q * lug; if (x.comCad) r.mesaCad += q * (x.nCad != null && x.nCad !== "" ? numBR(x.nCad) : lug);
+            }
             else if (x.tipo === "cadeira") r.cadeiras += q;
-            else if (x.tipo === "cadeirinha") r.cadeirinhas += q;
+            else if (x.tipo === "cadeirinha") r.cadeirinhas += q * (numBR(x.lug) || 4);
             else r.sofa += q * lug;
             if (String(x.buscar || "").trim() && q > 0) r.buscar.push(x);
         });
@@ -3082,22 +3112,28 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         r.precisaMesa = r.refeicao ? Math.max(0, g.adulto + g.grande + g.pequena) : 0;
         r.faltaMesaLug = Math.max(0, r.precisaMesa - r.mesaLug);
         r.tem = inv.length > 0;
+        r.apoioLista = mesasApoio(tem || {}, inv);
+        r.faltaApoio = r.apoioLista.filter(function (a) { return a.precisa && !a.tem.length; });
         return r;
     }
     function mesasHTML(ev, c, R, g) {
         var tem = itensCompras(ev), L = contaLugares(ev, c, g, tem), inv = inventarioDoEvento(ev), al = precisaAlugar(ev, c);
-        var ok = !L.faltaAssento && !L.faltaMesaLug;
+        var ok = !L.faltaAssento && !L.faltaMesaLug && !L.faltaApoio.length;
         var resumo = '<b>🪑 ' + plural(L.assentos, "assento", "assentos") + '</b> para ' + plural(L.pessoas, "pessoa", "pessoas") + ' ' + (L.faltaAssento ? '<span class="falta">⚠️ faltam ' + L.faltaAssento + '</span>' : '<span class="ok">✅</span>') +
             ' · <b>🍽️ ' + plural(L.mesaLug, "lugar", "lugares") + ' à mesa</b> (' + plural(L.mesas, "mesa", "mesas") + ')' + (L.faltaMesaLug ? ' <span class="falta">⚠️ faltam ' + L.faltaMesaLug + '</span>' : '') +
+            (L.faltaApoio.length ? ' · <span class="falta">⚠️ falta mesa para ' + L.faltaApoio.map(function (a) { return a.u === "bolo" ? "o bolo" : "a comida"; }).join(" e ") + '</span>' : '') +
             (L.buscar.length ? ' · 🚗 buscar: ' + L.buscar.map(function (x) { return esc(x.nome) + ' (' + esc(x.buscar) + ')'; }).join(", ") : '');
         var linhas = inv.map(function (x) {
-            var id = esc(x.id), mesa = x.tipo === "mesa", lugares = mesa || x.tipo === "sofa" || x.tipo === "banco";
+            var id = esc(x.id), mesa = x.tipo === "mesa", lugares = mesa || x.tipo === "sofa" || x.tipo === "banco", mesinha = x.tipo === "cadeirinha";
             return '<li class="inv-' + x.tipo + '"><div class="lj-campos">' +
                 '<select data-inv="' + id + '" data-campo="tipo" aria-label="O que é">' + TIPOS_INV.map(function (t) { return '<option value="' + t[0] + '"' + (x.tipo === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join("") + '</select>' +
                 '<input type="text" class="lj-nome" data-inv="' + id + '" data-campo="nome" value="' + esc(x.nome || "") + '" placeholder="Estilo (ex.: plástico branca)" aria-label="Estilo">' +
-                '<input type="number" min="0" class="lj-q" data-inv="' + id + '" data-campo="qtd" value="' + esc(x.qtd != null ? x.qtd : "") + '" aria-label="Quantas"><span class="lj-un">' + (mesa ? 'mesa(s)' : x.tipo === "sofa" ? 'sofá(s)' : x.tipo === "banco" ? 'banco(s)' : 'un.') + '</span>' +
+                '<input type="number" min="0" class="lj-q" data-inv="' + id + '" data-campo="qtd" value="' + esc(x.qtd != null ? x.qtd : "") + '" aria-label="Quantas"><span class="lj-un">' + (mesa || mesinha ? (mesinha ? 'mesinha(s)' : 'mesa(s)') : x.tipo === "sofa" ? 'sofá(s)' : x.tipo === "banco" ? 'banco(s)' : 'un.') + '</span>' +
+                (mesinha ? '<span class="lj-un">com</span><input type="number" min="1" class="lj-q" data-inv="' + id + '" data-campo="lug" value="' + esc(x.lug || "") + '" aria-label="Cadeirinhas em cada mesinha"><span class="lj-un">cadeirinhas cada</span>' : '') +
                 (lugares ? '<span class="lj-un">de</span><input type="number" min="1" class="lj-q" data-inv="' + id + '" data-campo="lug" value="' + esc(x.lug || "") + '" aria-label="Lugares"><span class="lj-un">lugares</span>' : '') +
-                (mesa ? '<label class="marca"><input type="checkbox" data-inv="' + id + '" data-campo="comCad"' + (x.comCad ? ' checked' : '') + '> já vem com cadeiras</label>' : '') +
+                (mesa ? '<select class="inv-uso" data-inv="' + id + '" data-campo="uso" aria-label="Para que serve a mesa">' + USOS_MESA.map(function (u) { return '<option value="' + u[0] + '"' + ((x.uso || "lugares") === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join("") + '</select>' : '') +
+                (mesa && (x.uso || "lugares") === "lugares" ? '<label class="marca"><input type="checkbox" data-inv="' + id + '" data-campo="comCad"' + (x.comCad ? ' checked' : '') + '> já vem com cadeiras</label>' +
+                    (x.comCad ? '<span class="inv-ncad"><input type="number" min="0" class="lj-q" data-inv="' + id + '" data-campo="nCad" value="' + esc(x.nCad != null && x.nCad !== "" ? x.nCad : (x.lug || "4")) + '" aria-label="Quantas cadeiras vêm com a mesa"><span class="lj-un">cadeiras por mesa</span></span>' : '') : '') +
                 '<button type="button" class="b pequeno sem-borda" data-acao="inv-tirar" data-id="' + id + '" title="Tirar">✕</button></div>' +
                 '<div class="lj-res"><input type="text" class="inv-buscar" data-inv="' + id + '" data-campo="buscar" value="' + esc(x.buscar || "") + '" placeholder="🚗 Buscar com... (se for emprestado)" aria-label="Buscar com"></div></li>';
         }).join("");
@@ -3106,16 +3142,22 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div><b>' + L.sofa + '</b><span>lugares no sofá/bancos</span></div><div><b>' + L.mesaCad + '</b><span>cadeiras que vêm com mesa</span></div>' +
                 '<div><b>' + L.mesaLug + '</b><span>lugares à mesa</span></div></div>' +
             '<p class="sab-total ' + (ok ? 'ok' : 'falta') + '">' + (al.cadeiras || al.mesas ? '⚠️ Precisa alugar <b>' + [al.cadeiras ? plural(al.cadeiras, "cadeira", "cadeiras") : "", al.mesas ? plural(al.mesas, "mesa", "mesas") + ' de ' + R.cadeirasPorMesa : ""].filter(Boolean).join(" e ") + '</b>. O valor do aluguel vai na <b>② 🛒 Lista de mercado</b>.' : '✅ O que vocês têm dá para todo mundo.') + '</p>' +
+            '<div class="subtit-card">Mesas de apoio da festa (não contam como lugar de gente)</div>' +
+            '<ul class="apoio-lista">' + L.apoioLista.map(function (a) {
+                return '<li class="' + (a.tem.length ? 'ok' : a.precisa ? 'falta' : 'sug') + '">' + (a.tem.length ? '✅' : a.precisa ? '⚠️' : '💡') + ' <b>' + a.rot + '</b> ' +
+                    (a.tem.length ? '<small>' + a.tem.map(esc).join(", ") + '</small>' : '<small>' + (a.precisa ? 'precisa: ' : 'sugestão: ') + esc(a.dica) + '</small>') + '</li>';
+            }).join("") + '</ul>' +
+            '<p class="conta">Em cada mesa, escolha <b>para que serve</b>: 🪑 Para sentar conta lugares; bolo, comida, doces, bebidas, painel de foto e presentes são mesas de apoio. ⚠️ = precisa nesta festa; 💡 = sugestão.</p>' +
             '<div class="subtit-card">O que vocês têm (mesas sem cadeira, cadeiras sem mesa, sofá...)</div>' +
             (inv.length ? '<ul class="lista-jantar inv">' + linhas + '</ul>' : '<p class="conta">Nada cadastrado ainda.</p>') +
             '<p class="sabores">' + TIPOS_INV.map(function (t) { return '<button class="b pequeno" data-acao="inv-novo" data-tipo="' + t[0] + '">＋ ' + t[1] + '</button>'; }).join("") + '</p>' +
-            '<p class="conta">Toda criança conta uma cadeira (não fica no colo). As cadeirinhas infantis servem para as crianças até 5 anos. Mesa só faz falta com almoço ou jantar. O que você mudar aqui já vem pronto no próximo evento.</p>';
+            '<p class="conta">Toda criança conta uma cadeira (não fica no colo). As cadeirinhas da mesinha infantil servem para as crianças até 5 anos. Mesa só faz falta com almoço ou jantar. O que você mudar aqui já vem pronto no próximo evento.</p>';
         return detalhar("mesas|" + ev.id, resumo, corpo, false);
     }
     function precisaAlugar(ev, c) {
         var tem = itensCompras(ev), g = gruposCompras(pessoasCompras(ev)), L = contaLugares(ev, c, g, tem);
         if (!L.tem) return { cadeiras: 0, mesas: 0, temC: 0, lug: 0 };
-        return { cadeiras: L.faltaAssento, mesas: L.faltaMesaLug ? Math.ceil(L.faltaMesaLug / (REGRAS.cadeirasPorMesa || 4)) : 0, temC: L.cadeiras, lug: L.mesaLug };
+        return { cadeiras: L.faltaAssento, mesas: (L.faltaMesaLug ? Math.ceil(L.faltaMesaLug / (REGRAS.cadeirasPorMesa || 4)) : 0) + L.faltaApoio.length, temC: L.cadeiras, lug: L.mesaLug, apoio: L.faltaApoio.length };
     }
 
     /* ---------------- 🍽️ Descartáveis editáveis (13/dez) ----------------
@@ -8030,7 +8072,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var ajC = estado.ajustes = estado.ajustes || {}, redes = true;
             if (el.hasAttribute("data-inv")) {
                 var lInv = inventarioEv(ev), xInv = lInv.filter(function (y) { return y.id === el.getAttribute("data-inv"); })[0], cInv = el.getAttribute("data-campo");
-                if (xInv) { if (el.type === "checkbox") { if (el.checked) xInv[cInv] = true; else delete xInv[cInv]; } else { var vInv = el.value.trim(); if (vInv === "" && cInv !== "nome") delete xInv[cInv]; else xInv[cInv] = vInv; } }
+                if (xInv) { if (el.type === "checkbox") { if (el.checked) { xInv[cInv] = true; if (cInv === "comCad" && (xInv.nCad == null || xInv.nCad === "")) xInv.nCad = String(xInv.lug || "4"); } else { delete xInv[cInv]; if (cInv === "comCad") delete xInv.nCad; } } else if (cInv === "uso" && el.value === "lugares") delete xInv.uso; else { var vInv = el.value.trim(); if (vInv === "" && cInv !== "nome") delete xInv[cInv]; else xInv[cInv] = vInv; } }
                 ajC.inventario = copia(lInv);
             } else if (el.hasAttribute("data-desc-q")) {
                 var kQ = el.getAttribute("data-desc-q"), dQ = descEv(ev);
@@ -9244,8 +9286,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
             /* ---- Compras (13/dez) ---- */
             case "inv-novo": {
-                var tpI = alvo.getAttribute("data-tipo"), nmI = { mesa: "Mesa", cadeira: "Cadeiras", cadeirinha: "Cadeirinhas infantis", sofa: "Sofá", banco: "Banco" }[tpI] || "Item";
-                var nI = { id: novoIdLista(), tipo: tpI, nome: nmI, qtd: "1" }; if (tpI === "mesa") nI.lug = "4"; if (tpI === "sofa") nI.lug = "3"; if (tpI === "banco") nI.lug = "2";
+                var tpI = alvo.getAttribute("data-tipo"), nmI = { mesa: "Mesa", cadeira: "Cadeiras", cadeirinha: "Mesinha infantil", sofa: "Sofá", banco: "Banco" }[tpI] || "Item";
+                var nI = { id: novoIdLista(), tipo: tpI, nome: nmI, qtd: "1" }; if (tpI === "mesa") nI.lug = "4"; if (tpI === "sofa") nI.lug = "3"; if (tpI === "banco") nI.lug = "2"; if (tpI === "cadeirinha") nI.lug = "4";
                 inventarioEv(ev).unshift(nI);
                 (estado.ajustes = estado.ajustes || {}).inventario = copia(inventarioEv(ev));
                 abertoDet["mesas|" + ev.id] = true;
