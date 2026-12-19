@@ -648,6 +648,7 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .forn-contato{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 10px; font-size:14px; } .forn-contato .obs-ag-mini{ flex:1 1 100%; display:block; color:#92400E; }
 .rc-ideal{ color:#0369A1; } .rc-carnes{ background:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:8px 12px; font-size:14px; } .rc-carnes .ok, .rc-ja .ok{ color:#15803D; font-weight:600; } .rc-carnes .falta{ color:#B45309; font-weight:600; }
 li.rc-linha > .rc-carnes{ flex-basis:100%; width:100%; box-sizing:border-box; margin:4px 0; }
+.rc-linha small.ok{ white-space:nowrap; } .rc-forn-tag{ align-self:center; font-weight:600; white-space:nowrap; } .rc-compra{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:8px 12px; margin:8px 0; } .rc-compra-pg{ display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .cmp{ display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin:6px 0; flex-basis:100%; width:100%; }
 .cmp-c{ display:flex; flex-direction:column; background:#F1F5F9; border-radius:8px; padding:3px 10px; line-height:1.25; min-width:84px; } .cmp-c small{ font-size:11px; color:var(--texto-claro); } .cmp-c b{ font-size:14px; } .cmp-c.ideal{ background:#E0F2FE; }
 .cmp-st{ flex:0 1 auto; min-width:max-content; max-width:100%; align-self:center; font-size:13px; font-weight:600; padding:3px 10px; border-radius:999px; } .cmp-st.ok{ background:#DCFCE7; color:#15803D; } .cmp-st.falta{ background:#FEF3C7; color:#B45309; } .cmp-st.neutro{ background:#F1F5F9; color:var(--texto-claro); }
@@ -2083,8 +2084,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (valorJaPago(vTot, pg, false) >= vTot - 0.004) a.o.pago = true; else delete a.o.pago;
         }
         var tipo = el.getAttribute("data-pg").split(":")[0];
-        if (tipo === "lj") { var kl = el.getAttribute("data-pg").slice(3), lj = lojasEv(ev); if (lj[kl] && !Object.keys(lj[kl]).length) delete lj[kl]; fornecedores(ev.id).forEach(function (f) { if (chaveNome(f.nome) === kl && f !== a.o && a.o.pg) f.pg = copia(a.o.pg); }); }
-        if (tipo === "fo") { var f = a.o; itensDoForn(caixaLer(ev), f).forEach(function (x) { if (!x.pg) x.pg = JSON.parse(JSON.stringify(f.pg || {})); }); pagoNasTarefas(ev, f.tipo); }
+        if (tipo === "lj") { var kl = el.getAttribute("data-pg").slice(3), lj = lojasEv(ev); if (lj[kl] && !Object.keys(lj[kl]).length) delete lj[kl]; fornecedores(ev.id).forEach(function (f) { if (chaveNome(f.nome) === kl && f !== a.o && a.o.pg) f.pg = copia(a.o.pg); }); rcPgDaCompra(ev, kl, a.o.pg); }
+        if (tipo === "fo") { var f = a.o; itensDoForn(caixaLer(ev), f).forEach(function (x) { if (!x.pg) x.pg = JSON.parse(JSON.stringify(f.pg || {})); }); rcPgDaCompra(ev, chaveNome(f.nome), f.pg); pagoNasTarefas(ev, f.tipo); }
         if (tipo === "cx" && a.o.forn) (estado.fornecedores[ev.id] || []).forEach(function (f) { if (chaveNome(f.nome) === chaveNome(a.o.forn) && f.tipo === a.o.cat) sincronizarForn(ev, f); });
         marcarSujo();
         var y = window.scrollY; if (aba === "tarefas") redesenharTarefas(); else desenhar(); window.scrollTo(0, y);
@@ -2121,7 +2122,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (x.e) o.e = true;
             if (String(x.forn || "").trim()) o.forn = String(x.forn).trim();
             if (x.por) o.por = String(x.por);
-            if (+x.pac > 1) o.pac = Math.min(10000, Math.round(+x.pac));      // 📦 comprou em pacotes de N (19/dez)
+            if (+x.pac > 1) o.pac = Math.min(10000, Math.round(+x.pac));
+            if (x.pgSep) o.pgSep = 1;          // 💳 este item tem pagamento próprio (não segue o da compra)      // 📦 comprou em pacotes de N (19/dez)
             ["k", "q", "pu", "prod", "un"].forEach(function (c) { if (String(x[c] || "").trim()) o[c] = String(x[c]).trim(); });     // 🧾 compra registrada na tarefa (19/dez)
             if (ehObjeto(x.opv)) o.opv = copia(x.opv);
             if (x.pg && x.pg.f) o.pg = copia(x.pg);
@@ -2406,7 +2408,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var resumo = '<span class="cxf-nome">' + (g.nome ? '🏪 <b>' + esc(g.nome) + '</b>' : '📌 <b>Sem fornecedor definido</b>') + ' <small>' + g.tipos.map(function (t) { return emojiTipo(t); }).join(" ") + ' · ' + plural(nItens, "item", "itens") + '</small></span>' +
                 '<span class="cxf-tot"><b>' + reais(g.total) + '</b>' + (g.total - g.pago > 0.004 ? ' <small class="falta">falta ' + reais(g.total - g.pago) + '</small>' : g.total ? ' <small class="ok">pago ✓</small>' : ' <small class="cinza">nada comprado ainda</small>') + '</span>';
             var corpo = fornContatoHTML(ev, g.nome) + '<div class="cx-cat cx-dentro"><ul class="cx-lista">' + linhas + '</ul></div>' +
-                (g.nome && !op ? '<div class="cx-pag-forn">💳 Pagamento da compra toda: ' + pagHTML(fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch, pgG, g.total) + '</div>' : '') +
+                (g.nome ? rcCompraHTML(ev, g.nome) : '') +
                 (op ? '' : '<p><button class="b pequeno" data-acao="cx-item-forn" data-forn="' + esc(g.nome) + '" data-cat="' + esc(g.tipos[0] || "Outros") + '">➕ Item' + (g.nome ? ' em ' + esc(g.nome) : '') + '</button></p>');
             return detalhar("cx|" + ev.id + "|" + ch, resumo, corpo, false);
         }).join("");
@@ -3474,14 +3476,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '</div>';
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
-            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Comprou por unidade e não por quilo (ex.: abacaxi)? Troque <b>kg</b> por <b>unidades</b> ao lado da quantidade. Promoção (ex.: 3 por R$ 10)? Ponha a quantidade e o total, que o preço de cada sai sozinho. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
+            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e ponha <b>quanto</b> e o <b>preço</b> (o total sai sozinho). O fornecedor e a forma de pagamento você escolhe <b>uma vez</b>, no quadro <b>🛒 Compra em...</b> embaixo: todos os itens comprados lá seguem. Comprou um item em outro lugar? <b>🏪 Outro fornecedor</b>. Pagou só um item de outro jeito? <b>💳 Outro pagamento</b> nele. Comprou por unidade e não por quilo (ex.: abacaxi)? Troque <b>kg</b> por <b>unidades</b>. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
             (its.some(function (it) { return it.fonte === "cn"; }) ? carnesComparaHTML(ev) : '') +
             '<div class="rc-box">' + html + '</div>' +
-            (function () {      /* ✓ Paguei tudo de um fornecedor (várias linhas da mesma compra) */
-                var porF = {};
-                its.forEach(function (it) { comprasDoItem(ev, it.k).forEach(function (x) { if (x.forn && !x.pago && valorReais(x.v)) { var f = porF[chaveNome(x.forn)] = porF[chaveNome(x.forn)] || { nome: x.forn, v: 0, n: 0 }; f.v += valorReais(x.v); f.n++; } }); });
-                var l = Object.keys(porF).map(function (k2) { return porF[k2]; }).filter(function (f) { return f.n > 1; });
-                return l.length ? '<p class="acoes-info rc-pagar">' + l.map(function (f) { return '<button class="b pequeno" data-acao="rc-pagar-forn" data-forn="' + esc(f.nome) + '" data-ks="' + esc(its.map(function (it) { return it.k; }).join("|")) + '">✓ Paguei tudo de ' + esc(f.nome) + ' (' + reais(f.v) + ')</button>'; }).join(" ") + '</p>' : '';
+            (function () {      /* 🛒 Cada compra (fornecedor) desta tarefa: pagamento e ✓ Pago UMA vez */
+                var vistos = {}, ns = [];
+                its.forEach(function (it) { comprasDoItem(ev, it.k).forEach(function (x) { var c2 = chaveNome(x.forn); if (x.forn && !vistos[c2]) { vistos[c2] = 1; ns.push(x.forn); } }); });
+                return ns.map(function (n) { return rcCompraHTML(ev, n); }).join("");
             })() +
             (tirados.length ? '<p class="nota-info rc-tirados">🚫 <b>Não vai comprar neste evento:</b> ' + tirados.map(function (it) {
                 return esc(it.nome) + (op ? '' : ' <button class="b pequeno sem-borda" data-acao="mk-volta" data-k="' + esc(it.k) + '">↩ Vai comprar</button>'); }).join(" · ") + '</p>' : '') +
@@ -3521,7 +3522,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var op = ehOperador(), meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
         return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
             (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + '</span>' + comparaHTML(ev, it) + (extra || '') : '') +
-            '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
+            (x.forn && !rcFornAberto[x.id] ? '<span class="rc-forn-tag">🏪 ' + esc(x.forn) + (meu ? ' <button class="b pequeno sem-borda" data-acao="rc-forn-trocar" data-id="' + x.id + '" title="Este item foi de outro fornecedor">trocar</button>' : '') + '</span>'
+                : '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>') +
             '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || nomeDoItem(it)) + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou (já vem com o nome do item; mude só se quiser detalhar)" title="Já vem com o nome do item. Mude só se quiser detalhar (ex.: marca)">' +
             '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
                 '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option>' +
@@ -3529,20 +3531,49 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     (pacN(it) ? '<option value="pac"' + (+x.pac > 1 && !x.un ? ' selected' : '') + '>pacotes de ' + pacN(it) + '</option>' : '') + '</select>' +
                 ' × <input type="text" inputmode="decimal" class="rc-pu" data-rc="pu" data-id="' + x.id + '" value="' + esc(x.pu || "") + '" placeholder="R$ cada" aria-label="Preço de cada"> = ' +
                 '<input type="text" inputmode="decimal" class="rc-v" data-rc="v" data-id="' + x.id + '" value="' + esc(x.v || "") + '" placeholder="R$ total" aria-label="Valor total"></span>' +
-            '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
-            pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) +
+            (!x.forn || x.pgSep ? '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
+                pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) + (x.pgSep ? ' <button class="b pequeno sem-borda" data-acao="rc-pg-junto" data-id="' + x.id + '" title="Volta a seguir o pagamento da compra">↩ Pagamento da compra</button>' : '')
+                : '<button class="b pequeno sem-borda rc-pg-sep" data-acao="rc-pg-sep" data-id="' + x.id + '" title="Só este item foi pago de outro jeito">💳 Outro pagamento</button>' + (x.pago ? ' <small class="ok">pago ✓</small>' : '')) +
             (endX ? botaoMapa(endX) : '') +
             (x.forn && obsAgendaHTML(x.forn) ? '<span class="rc-obs">' + obsAgendaHTML(x.forn) + '</span>' : '') +
             (rotulo && x.por ? '<small class="selo-por">lançado por ' + esc(nomePor(x.por)) + '</small>' : '') +
             (meu ? '<button class="remover" data-acao="rc-remover" data-id="' + x.id + '" title="Apagar esta compra" aria-label="Apagar esta compra">×</button>' : '') + '</li>';
     }
-    /* As compras de um item + os botões (➕ Registrar / Mais um item de X / Outra compra) */
+    /* 🛒 A COMPRA num fornecedor (19/dez, Farley: "não precisa ficar escolhendo pagamento todos os lançamentos"):
+       fornecedor e pagamento UMA vez; todos os itens comprados lá seguem. Só se quiser: 💳 Outro pagamento (x.pgSep) ou 🏪 Outro fornecedor. */
+    var rcFornAberto = {};
+    function rcLinhasDaCompra(ev, nome) { var k = chaveNome(nome); return caixaDe(ev).itens.filter(function (x) { return x.k && !x.e && x.forn && chaveNome(x.forn) === k; }); }
+    function rcPgDaCompra(ev, k, pg) {
+        caixaDe(ev).itens.forEach(function (x) { if (x.k && !x.e && !x.pgSep && x.forn && chaveNome(x.forn) === k) { if (pg && pg.f) x.pg = copia(pg); else delete x.pg; } });
+    }
+    /* Pagamento atual da compra em um lugar: o do fornecedor contratado / da loja; senão o de um item dela */
+    function rcPgCompra(ev, nome) {
+        var pg = pgLoja(ev, nome); if (pg) return pg;
+        var x = rcLinhasDaCompra(ev, nome).filter(function (y) { return !y.pgSep && y.pg && y.pg.f; })[0];
+        return x ? x.pg : undefined;
+    }
+    /* A compra em andamento: a do último item registrado no evento */
+    function rcCompraAtual(ev) { var u = null; caixaLer(ev).itens.forEach(function (x) { if (x.k && !x.e && x.forn) u = x; }); return u; }
+    /* 💳 Rodapé da compra: total, forma de pagamento e ✓ Pago da compra toda (o MESMO na tarefa, Lista de mercado, fornecedor e Caixa) */
+    function rcCompraHTML(ev, nome, ref) {
+        if (!nome) return "";
+        var ch = chaveNome(nome), fEv = fornecedores(ev.id).filter(function (f) { return chaveNome(f.nome) === ch; })[0];
+        ref = ref || (fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch);
+        var ls = rcLinhasDaCompra(ev, nome), seg = ls.filter(function (x) { return !x.pgSep; }), tot = ls.reduce(function (sv, x) { return sv + (ehDoacao(x.pg) ? 0 : valorReais(x.v)); }, 0);
+        var pago = seg.length && seg.every(function (x) { return x.pago; }), op = ehOperador();
+        return '<div class="cx-pag-forn rc-compra">🛒 <b>Compra em ' + esc(nome) + '</b>' + (ls.length ? ' <small>' + plural(ls.length, "item", "itens") + (tot ? ' · <b>' + reais(tot) + '</b>' : '') + '</small>' : '') +
+            '<span class="rc-compra-pg">💳 ' + (op ? (rcPgCompra(ev, nome) ? esc(nomeForma(rcPgCompra(ev, nome))) : '<small class="cinza">forma de pagamento: o Farley escolhe</small>') : pagHTML(ref, fEv ? fEv.pg : rcPgCompra(ev, nome), tot)) +
+            (seg.length ? ' <label class="marca conf"><input type="checkbox" data-rc-compra-pago="' + esc(nome) + '"' + (pago ? ' checked' : '') + '> Paguei a compra</label>' : '') + '</span>' +
+            (ls.length > seg.length ? '<small class="cinza"> · ' + plural(ls.length - seg.length, "item com pagamento próprio", "itens com pagamento próprio") + '</small>' : '') + '</div>';
+    }
+    function nomeForma(pg) { var f = PAG_FORMAS.filter(function (x) { return x[0] === (pg && pg.f); })[0]; return f ? f[1] : ""; }
+    /* As compras de um item + os botões (➕ Registrar / Outro fornecedor) */
     function rcComprasHTML(ev, it, rc, ultT) {
         rc = rc || comprasDoItem(ev, it.k);
-        var ultF = rc.length ? rc[rc.length - 1].forn : "";
+        var at = rcCompraAtual(ev), fA = at ? at.forn : (ultT ? ultT.forn : "");
         return (rc.length ? '<ul class="rc-lista">' + rc.map(function (x) { return rcLinhaHTML(ev, x, it); }).join("") + '</ul>' : '') +
-            '<div class="rc-botoes">' + (ultF ? '<button class="b pequeno rc-add rc-mesmo" data-acao="rc-add" data-mesmo="1" data-k="' + esc(it.k) + '">➕ Mais um item de ' + esc(ultF) + '</button>' : '') +
-                '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '"' + (!rc.length && ultT ? ' data-de="' + esc(ultT.id) + '"' : '') + '>➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra' + (ultT ? ' (' + esc(ultT.forn) + ')' : '')) + '</button></div>';
+            '<div class="rc-botoes"><button class="b pequeno rc-add' + (fA ? ' rc-mesmo' : '') + '" data-acao="rc-add" data-k="' + esc(it.k) + '">➕ Registrar compra' + (fA ? ' em ' + esc(fA) : '') + '</button>' +
+                (fA ? '<button class="b pequeno sem-borda rc-add" data-acao="rc-add" data-outro="1" data-k="' + esc(it.k) + '">🏪 Outro fornecedor</button>' : '') + '</div>';
     }
     /* Quantas unidades vêm no pacote (ex.: "1 pacote de 50" -> 50); 0 se o item não é de pacote */
     function pacN(it) { var m = /pacotes? de (\d+)/.exec(it && it.pac || ""); return m ? +m[1] : 0; }
@@ -3675,7 +3706,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                             (rcM.length ? '' : pg && pg.f ? pagHTML(ref, pg, v) : '<button class="b pequeno sem-borda" data-acao="mk-pg-item" data-ref="' + esc(ref) + '" title="Pagar este item de outro jeito">💳 forma própria</button>') +
                         '</div></li>'));
                 }).join("") + '</ul>' +
-                (ch ? '<div class="cx-pag-forn">💳 Pagamento da compra toda em ' + esc(gr.nome) + ': ' + pagHTML(fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch, fEv ? fEv.pg : pgLoja(ev, gr.nome), gr.tot) + '</div>' : '');
+                (ch ? rcCompraHTML(ev, gr.nome) : '');
             return detalhar("mk|" + ev.id + "|" + ch, resumo, corpo, !ch || gr.ok < gr.its.length);
         }).join("");
         /* Item novo (ex.: roupinhas) com tipo e lugar */
@@ -6835,7 +6866,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             }).join("") + '</ul><p class="lf-total">Total: <b>' + reais(v) + '</b></p>'
                 : '<div class="lf-um"><input class="valor" data-fo="valor" data-i="' + i + '" value="' + esc(f.valor || "") + '" placeholder="Valor total (R$)" inputmode="decimal" aria-label="Valor"><label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + i + '"' + (f.pago ? " checked" : "") + '>Pago</label></div>') +
             '<p><button class="b pequeno" data-acao="cx-detalhar" data-i="' + i + '">➕ ' + (its.length ? 'Outro item' : 'Detalhar em itens') + '</button></p>' +
-            '<div class="lf-pag">💳 Pagamento (do fornecedor todo): ' + pagHTML("fo:" + i, f.pg, v) + (its.length ? '' : '') + '</div>' +
+            (its.some(function (x) { return x.k; }) ? rcCompraHTML(ev, f.nome, "fo:" + i) : '<div class="lf-pag">💳 Pagamento (do fornecedor todo): ' + pagHTML("fo:" + i, f.pg, v) + '</div>') +
             (f.tipo === "Personalizados e lembrancinhas" ? '<label class="marca faz-topo"><input type="checkbox" data-fo="topo" data-i="' + i + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo do bolo</label>' : '') +
             '<div class="acoes-info"><button class="b pequeno perigo" data-acao="fornecedor-remover" data-i="' + i + '">× Não vai ter neste evento</button></div>';
         return '<li class="linha-forn2">' + detalhar("fo|" + ev.id + "|" + chaveForn(f), resumo, corpo, false) + '</li>';
@@ -8224,6 +8255,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return;
         }
         if (el.hasAttribute("data-pg")) { mudouPag(ev, el); return; }
+        if (el.hasAttribute("data-rc-compra-pago")) {          /* ✓ Paguei a compra toda num lugar (os itens com pagamento próprio ficam como estão) */
+            var nCp = el.getAttribute("data-rc-compra-pago");
+            rcLinhasDaCompra(ev, nCp).forEach(function (y) { if (!y.pgSep && (!ehOperador() || y.por === EU.uid || !y.pago)) { if (el.checked) y.pago = true; else if (!ehOperador()) delete y.pago; } });
+            (estado.fornecedores[ev.id] || []).forEach(function (f) { sincronizarForn(ev, f); });
+            marcarSujo(); var yCp = window.scrollY; redesenharTarefas(); window.scrollTo(0, yCp); return;
+        }
         if (el.hasAttribute("data-rc")) { mudouCompra(ev, el, true); return; }
         if (el.getAttribute("data-ag") === "nome") { renomearFornecedor(el.getAttribute("data-k"), el.value); return; }
         if (el.getAttribute("data-ag") === "site" || el.getAttribute("data-ag") === "end") { var yAs = window.scrollY; desenhar(); window.scrollTo(0, yAs); return; }
@@ -9666,23 +9703,29 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 if (!itA) break;
                 var ondeA = ondeDe(ev, kA, itA.cat).nome, ultA = comprasDoItem(ev, kA).slice(-1)[0];
                 var xA = { id: "x" + novoCodigo().slice(0, 8), cat: itA.cat, k: kA, d: "", v: "", prod: nomeDoItem(itA) };      // o quê já vem com o nome do item (Farley 19/dez)
-                var mesmoA = alvo.getAttribute("data-mesmo") === "1" && ultA && ultA.forn;
-                if (mesmoA) {            /* ➕ Mais um item do mesmo fornecedor (19/dez): mesma loja, mesma forma de pagamento; só falta o quê, quanto e o preço */
-                    xA.forn = ultA.forn;
-                    if (ultA.pg) xA.pg = copia(ultA.pg);
-                    if (ultA.pago) xA.pago = true;
-                } else {
-                    if (ultA && ultA.prod) xA.prod = ultA.prod;
-                    var deA = !ultA && alvo.getAttribute("data-de") && caixaDe(ev).itens.filter(function (y) { return y.id === alvo.getAttribute("data-de"); })[0];
-                    if (deA && deA.forn) { xA.forn = deA.forn; if (deA.pg) xA.pg = copia(deA.pg); if (deA.pago) xA.pago = true; }
-                    else if (!ultA && ondeA) xA.forn = ondeA;
+                var outroA = alvo.getAttribute("data-outro") === "1", atA = rcCompraAtual(ev), mesmoA = false;
+                if (!outroA) {           /* 🛒 mesma compra (19/dez): mesmo fornecedor e mesmo pagamento, sem perguntar */
+                    var fA = atA ? atA.forn : ondeA;
+                    if (fA) { xA.forn = fA; mesmoA = !!atA; var pgA = rcPgCompra(ev, fA); if (pgA) xA.pg = copia(pgA); var segA = rcLinhasDaCompra(ev, fA).filter(function (y) { return !y.pgSep; }); if (segA.length && segA.every(function (y) { return y.pago; })) xA.pago = true; }
                 }
+                if (ultA && ultA.prod && !mesmoA) xA.prod = ultA.prod;
                 if (ehOperador()) xA.por = EU.uid;
                 xA.d = descCompra(xA, itA.nome, itA.un);
                 caixaDe(ev).itens.push(xA);
                 compraMudou(ev, kA, itA.qtd);
                 marcarSujo(); var yA = window.scrollY; redesenharTarefas(); window.scrollTo(0, yA);
-                var inA = painel.querySelector('[data-rc="' + (!xA.forn ? "forn" : mesmoA ? "prod" : "q") + '"][data-id="' + xA.id + '"]'); if (inA) { inA.focus({ preventScroll: true }); if (mesmoA && inA.select) inA.select(); }      // mesmo fornecedor: outro produto (o nome já vem selecionado para trocar)
+                var inA = painel.querySelector('[data-rc="' + (!xA.forn ? "forn" : "q") + '"][data-id="' + xA.id + '"]'); if (inA) inA.focus({ preventScroll: true });      // mesmo fornecedor: outro produto (o nome já vem selecionado para trocar)
+                break;
+            }
+            case "rc-forn-trocar": { rcFornAberto[alvo.getAttribute("data-id")] = true; var yT = window.scrollY; redesenharTarefas(); window.scrollTo(0, yT);
+                var sT = painel.querySelector('[data-rc="forn"][data-id="' + alvo.getAttribute("data-id") + '"]'); if (sT) sT.focus({ preventScroll: true }); break; }
+            case "rc-pg-sep": case "rc-pg-junto": {
+                var xS = caixaDe(ev).itens.filter(function (y) { return y.id === alvo.getAttribute("data-id"); })[0];
+                if (!xS) break;
+                if (alvo.getAttribute("data-acao") === "rc-pg-sep") { xS.pgSep = 1; delete xS.pago; }
+                else { delete xS.pgSep; var pgJ = xS.forn ? rcPgCompra(ev, xS.forn) : null; if (pgJ) xS.pg = copia(pgJ); else delete xS.pg; var sgJ = xS.forn ? rcLinhasDaCompra(ev, xS.forn).filter(function (y) { return y !== xS && !y.pgSep; }) : []; if (sgJ.length && sgJ.every(function (y) { return y.pago; })) xS.pago = true; else delete xS.pago; }
+                (estado.fornecedores[ev.id] || []).forEach(function (f) { sincronizarForn(ev, f); });
+                marcarSujo(); var yS = window.scrollY; redesenharTarefas(); window.scrollTo(0, yS);
                 break;
             }
             case "rc-pagar-forn": {
@@ -9833,6 +9876,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         if (acao === "tarefa-pegar") return true;
         if (acao === "rc-add") return true;
+        if (acao === "rc-forn-trocar" || acao === "rc-pg-sep" || acao === "rc-pg-junto") { var sF = ev && salvoPorId((salvoCrono(ev).caixa || {}).itens, el.getAttribute("data-id")); return !sF || sF.por === EU.uid; }
+        if (el.hasAttribute("data-rc-compra-pago")) return true;      // ela marca pago (não desmarca o do Farley)
         if (el.hasAttribute("data-cf-item")) return true;      // ✔ marcar item do "Ver o que conferir": os dois marcam
         if (acao === "rc-remover") { var sRc = ev && salvoPorId((salvoCrono(ev).caixa || {}).itens, el.getAttribute("data-id")); return !sRc || sRc.por === EU.uid; }
         if (acao === "tarefa-naofiz") { var tn0 = ev && tarefa(ev, el.getAttribute("data-id")); return !!tn0 && !tn0.feito; }
