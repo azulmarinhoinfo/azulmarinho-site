@@ -644,6 +644,7 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .lf-obs{ flex:1 1 100%; text-align:left; }
 .rc-mk{ flex:1 1 100%; margin-top:6px; } .rc-mk .rc-lista{ margin:0; }
 .rc-linha.rc-solta{ list-style:none; } .rc-rotulo{ flex:1 1 100%; font-size:14px; color:var(--marinho); }
+.forn-contato{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 10px; font-size:14px; } .forn-contato .obs-ag-mini{ flex:1 1 100%; display:block; color:#92400E; }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
 .rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
@@ -2396,7 +2397,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var pgG = fEv ? fEv.pg : pgLoja(ev, g.nome);
             var resumo = '<span class="cxf-nome">' + (g.nome ? '🏪 <b>' + esc(g.nome) + '</b>' : '📌 <b>Sem fornecedor definido</b>') + ' <small>' + g.tipos.map(function (t) { return emojiTipo(t); }).join(" ") + ' · ' + plural(nItens, "item", "itens") + '</small></span>' +
                 '<span class="cxf-tot"><b>' + reais(g.total) + '</b>' + (g.total - g.pago > 0.004 ? ' <small class="falta">falta ' + reais(g.total - g.pago) + '</small>' : g.total ? ' <small class="ok">pago ✓</small>' : ' <small class="cinza">nada comprado ainda</small>') + '</span>';
-            var corpo = '<div class="cx-cat cx-dentro"><ul class="cx-lista">' + linhas + '</ul></div>' +
+            var corpo = fornContatoHTML(ev, g.nome) + '<div class="cx-cat cx-dentro"><ul class="cx-lista">' + linhas + '</ul></div>' +
                 (g.nome && !op ? '<div class="cx-pag-forn">💳 Pagamento da compra toda: ' + pagHTML(fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch, pgG, g.total) + '</div>' : '') +
                 (op ? '' : '<p><button class="b pequeno" data-acao="cx-item-forn" data-forn="' + esc(g.nome) + '" data-cat="' + esc(g.tipos[0] || "Outros") + '">➕ Item' + (g.nome ? ' em ' + esc(g.nome) : '') + '</button></p>');
             return detalhar("cx|" + ev.id + "|" + ch, resumo, corpo, false);
@@ -3405,6 +3406,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
     /* 📒 Anotação do cadastro do fornecedor (vale para todos os eventos): aparece onde ele aparece no evento (19/dez) */
     function obsAgendaHTML(nome) { var a = agendaDe(nome); return a && String(a.obs || "").trim() ? '<small class="obs obs-ag-mini">📒 ' + esc(a.obs).replace(/\n/g, "<br>") + '</small>' : ''; }
+    /* Contato do fornecedor numa linha (📞 Chamar, 📍 endereço + Mapa, 📒 anotação): o mesmo no Caixa, na Lista de mercado e nas tarefas */
+    function fornContatoHTML(ev, nome) {
+        if (!nome) return "";
+        var a = agendaDe(nome), f = (estado.fornecedores[ev.id] || []).filter(function (x) { return chaveNome(x.nome) === chaveNome(nome); })[0] || {};
+        var z = numero(f.whats || (a && a.whats)), end = enderecoDe(ev, nome);
+        if (!z && !end && !(a && a.obs)) return "";
+        return '<p class="forn-contato">' + (end ? '📍 ' + esc(end) + ' ' + botaoMapa(end) : '') +
+            (z ? ' <a class="convite" href="https://wa.me/' + z + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(nome) + '</p>';
+    }
     function botaoMapa(end) {
         return end ? '<a class="b pequeno mapa-forn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end) + '" target="_blank" rel="noopener">🗺️ Mapa</a>' : '';
     }
@@ -3587,7 +3597,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var gr = grupos[ch], end = ch ? enderecoDe(ev, gr.nome) : "", fEv = ch ? (estado.fornecedores[ev.id] || []).filter(function (f) { return chaveNome(f.nome) === ch; })[0] : null;
             var resumo = '<span class="cxf-nome">' + (ch ? '🏪 <b>' + esc(gr.nome) + '</b>' : '📌 <b>Ainda sem lugar</b>') + ' <small>' + plural(gr.its.length, "item", "itens") + ' · ' + gr.ok + ' ✓</small></span>' +
                 '<span class="cxf-tot">' + (gr.tot ? '<b>' + reais(gr.tot) + '</b>' : '') + (gr.ok === gr.its.length ? ' <small class="ok">tudo comprado ✓</small>' : '') + '</span>';
-            var corpo = (end ? '<p class="mk-end">📍 ' + esc(end) + ' <a class="b pequeno" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end) + '" target="_blank" rel="noopener">🗺️ Mapa</a></p>' : '') +
+            var corpo = fornContatoHTML(ev, gr.nome) +
                 (!ch ? '<p class="conta">Escolha em cada item onde vai comprar (ou defina o fornecedor na aba Fornecedores): assim você sai de casa sabendo aonde ir.</p>' : '') +
                 '<ul class="lista-mercado">' + gr.its.map(function (o) {
                     var it = o.it, m = cp[it.k] || {}, ref = it.fonte === "sb" ? "sb:" + it.sid : "cp:" + it.k, v = valorMercado(ev, it);
@@ -6201,6 +6211,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             botao = "✅ Ver o que falta"; resumo = nOk === fd.length ? "Tudo preenchido ✓" : "Falta " + plural(fd.length - nOk, "item", "itens");
             partes.push('<p class="nota-info">Confira os detalhes antes de convidar. <b>Enquanto esta tarefa não estiver feita, o evento não sai do rascunho</b> e a tarefa <b>Enviar o convite</b> fica esperando.</p>' +
                 '<ul class="pessoas-info lista-conferir">' + fd.map(function (x) { return '<li>' + (x.ok ? '✅ ' : '⬜ ') + esc(x.txt) + (x.ok ? '' : ' ' + irAba(x.aba, "Abrir →")) + '</li>'; }).join("") + '</ul>' +
+                (function () {      /* o que falta e é só escrever: preenche aqui mesmo (os mesmos campos da aba Detalhes) */
+                    var cs = [];
+                    if (!String(ev.titulo || "").trim()) cs.push(campo("titulo", "Título", ev.titulo || "", { cls: "m3" }));
+                    if (!ev.data) cs.push(campo("data", "Data *", ev.data || "", { tipo: "date", cls: "m2" }));
+                    if (!ev.hora) cs.push(campo("hora", "Horário", ev.hora || "", { cls: "m2", ph: "15:00 ou 15:00 às 21:00" }));
+                    if (!String(ev.local || "").trim()) { cs.push(campo("local", "Nome do lugar", ev.local || "", { cls: "m3", ph: "Ex.: Chácara Feliz" })); cs.push(campo("endereco", "Endereço completo", ev.endereco || "", { cls: "m3", ph: "Rua, número, bairro, cidade - UF" })); }
+                    if (!String(ev.descricao || "").trim()) cs.push(campo("descricao", "Descrição (aparece na página do evento)", ev.descricao || "", { tipo: "area" }));
+                    return cs.length ? '<div class="subtitulo-info">✏️ Preencher aqui mesmo</div>' + campos(cs) : '';
+                })() +
                 (ev.rascunho ? '<p class="conta">Quando marcar esta tarefa como feita, desmarque <b>Rascunho</b> na aba Detalhes para o evento aparecer no site.</p>' : ''));
         }
         else if (/definir as compras/.test(k)) {
@@ -6383,7 +6402,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div class="subtitulo-info">Quem ainda não respondeu</div>' +
                 (sem.length ? '<ul class="pessoas-info">' + sem.map(function (p) {
                     return '<li><span>' + esc(p.nome) + (!p.enviado ? ' <small>(convite ainda não enviado)</small>' : p.cobrado ? ' <small>(confirmação pedida em ' + diaCurto(p.cobrado) + ')</small>' : '') + '</span>' +
-                        (p.enviado ? zap(p, textoCobranca(ev, p), "Pedir confirmação", "cobrado", !!p.cobrado) : zap(p, textoConvite(ev, p), "Enviar convite", "enviado", false)) + '</li>';
+                        (p.enviado ? zap(p, textoCobranca(ev, p), "Pedir confirmação", "cobrado", !!p.cobrado) : zap(p, textoConvite(ev, p), "Enviar convite", "enviado", false)) +
+                        '<span class="resp-botoes"><button class="b pequeno sim" data-acao="resp-rapida" data-i="' + convidados(ev.id).indexOf(p) + '" data-v="vai">✅ Vai</button>' +
+                        '<button class="b pequeno nao" data-acao="resp-rapida" data-i="' + convidados(ev.id).indexOf(p) + '" data-v="nao">❌ Não vai</button></span></li>';
                 }).join("") + '</ul>' : '<p class="nota-info">Todo mundo já respondeu. 👏</p>') +
                 '<div class="acoes-info">' + copiar("Ainda não responderam (" + ev.titulo + "):\n" + sem.map(function (p) { return "• " + p.nome; }).join("\n"), "📋 Copiar a lista") + irAba("respostas", "📊 Abrir Respostas") + '</div>');
         }
@@ -6535,7 +6556,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var outrosTopo = marcadoTopo ? fs.filter(function (f) { return !f.topo; }) : [];
             partes.push('<div class="subtitulo-info">' + (ehTopo ? 'Quem faz o topo do bolo' : rcForns && !fornMaisAberto[t.id] ? 'Fornecedor desta compra' : 'Fornecedores (' + tipos.join(", ") + ')') + '</div>' +
                 (ehTopo && fs.length && !marcadoTopo ? '<p class="nota-info">Marque <b>🎂 Faz o topo</b> em quem faz o topo do bolo. Assim só essa pessoa aparece aqui e o <b>Pago</b> fica só para ela.</p>' : '') +
-                (fs.length ? '<ul class="pessoas-info">' + listaF.map(function (f) {
+                (fs.length ? '<ol class="linhas-forn linhas-forn-tarefa">' + listaF.filter(function (f) { return todosF.indexOf(f) >= 0; }).map(function (f) { return fornLinhaHTML(ev, f, todosF.indexOf(f)); }).join("") + '</ol>' : '') +
+                (fs.length ? '<ul class="pessoas-info">' + listaF.filter(function (f) { return todosF.indexOf(f) < 0; }).map(function (f) {
                     return '<li><span>' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (f.whats ? ' <small>' + esc(f.whats) + '</small>' : '') +
                         (f.obs ? '<small class="obs">📝 ' + esc(f.obs) + '</small>' : '') + obsAgendaHTML(f.nome) +
                         ((f.end || enderecoDe(ev, f.nome)) ? '<small class="obs">📍 ' + esc(f.end || enderecoDe(ev, f.nome)) + '</small>' : '') +
@@ -6732,6 +6754,36 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<label class="marca"><input type="checkbox" id="nf-pad"> ⭐ Vem marcado em todo evento novo</label>' +
             '<div class="acoes-info"><button class="b cheio" data-acao="fornecedor-add">Adicionar</button><button class="b pequeno sem-borda" data-acao="forn-escolher" data-tipo="">Fechar</button></div></div>';
     }
+    /* 📞 Um fornecedor do evento (resumo + 🔎 Detalhar): o MESMO bloco na aba Fornecedores e nas tarefas (19/dez: integrar tudo) */
+    function fornLinhaHTML(ev, f, i, cx) {
+        cx = cx || caixaLer(ev);
+        var a = agendaDe(f.nome), its = itensDoForn(cx, f), v = its.length ? its.reduce(function (s2, x) { return s2 + valorReais(x.v); }, 0) : valorReais(f.valor);
+        var pg = its.length ? its.length && its.every(function (x) { return x.pago; }) : !!f.pago, doa = f.pg && f.pg.f === "doacao";
+        var nz = numero(f.whats || (a && a.whats));
+        var resumo = '<span class="lf-nome">' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (a && Array.isArray(a.pad) && a.pad.indexOf(f.tipo) >= 0 ? ' <small title="Vem em todo evento">⭐</small>' : '') + '</span>' +
+            '<span class="lf-valor">' + (doa ? '🎁 doação' : v ? reais(v) + (its.length > 1 ? ' <small>(' + its.length + ' itens)</small>' : '') : '<small class="cinza">sem valor</small>') +
+            (v && !doa ? (pg ? ' <small class="ok">pago ✓</small>' : ' <small class="falta">falta pagar</small>') : '') + '</span>' +
+            (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) +
+            (a && String(a.obs || "").trim() ? '<span class="lf-obs">' + obsAgendaHTML(f.nome) + '</span>' : '') + (String(f.obs || "").trim() ? '<span class="lf-obs"><small class="obs">📝 ' + esc(f.obs) + '</small></span>' : '');
+        var corpo = '<div class="lf-cadastro">' + (cadastroResumo(a, f) || '<span class="cinza">Sem contato cadastrado.</span>') +
+                ' <button class="b pequeno" data-acao="ag-editar" data-k="' + esc(chaveNome(f.nome)) + '">✏️ Editar cadastro</button></div>' +
+            (a && agEditando === chaveNome(a.nome) ? cadastroHTML(a) : (a && a.obs ? '<div class="obs-ag"><b>📒 Do fornecedor:</b> ' + esc(a.obs).replace(/\n/g, "<br>") + '</div>' : '')) +
+            '<label class="ff-larga">📝 Observação deste evento<textarea class="obs-forn" data-fo="obs" data-i="' + i + '" placeholder="O que pediu, sabor, quantidade, dia de buscar...">' + esc(f.obs || "") + '</textarea></label>' +
+            '<div class="ff-sub">Itens e valores</div>' +
+            (its.length ? '<ul class="lf-itens">' + its.map(function (x) {
+                if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true);
+                return '<li><input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="Item" aria-label="Item">' +
+                    '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor">' +
+                    '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
+                    '<button class="remover" data-acao="cx-remover" data-id="' + x.id + '" title="Apagar item" aria-label="Apagar ' + esc(x.d) + '">×</button></li>';
+            }).join("") + '</ul><p class="lf-total">Total: <b>' + reais(v) + '</b></p>'
+                : '<div class="lf-um"><input class="valor" data-fo="valor" data-i="' + i + '" value="' + esc(f.valor || "") + '" placeholder="Valor total (R$)" inputmode="decimal" aria-label="Valor"><label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + i + '"' + (f.pago ? " checked" : "") + '>Pago</label></div>') +
+            '<p><button class="b pequeno" data-acao="cx-detalhar" data-i="' + i + '">➕ ' + (its.length ? 'Outro item' : 'Detalhar em itens') + '</button></p>' +
+            '<div class="lf-pag">💳 Pagamento (do fornecedor todo): ' + pagHTML("fo:" + i, f.pg, v) + (its.length ? '' : '') + '</div>' +
+            (f.tipo === "Personalizados e lembrancinhas" ? '<label class="marca faz-topo"><input type="checkbox" data-fo="topo" data-i="' + i + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo do bolo</label>' : '') +
+            '<div class="acoes-info"><button class="b pequeno perigo" data-acao="fornecedor-remover" data-i="' + i + '">× Não vai ter neste evento</button></div>';
+        return '<li class="linha-forn2">' + detalhar("fo|" + ev.id + "|" + chaveForn(f), resumo, corpo, false) + '</li>';
+    }
     function fornecedoresHTML(ev) {
         if (trazerPadrao(ev)) setTimeout(function () { mostrarBarra("⭐ Trouxe para este evento os fornecedores padrão. Se algum não vai ter, toque no × dele.", false); }, 0);
         var lista = fornecedores(ev.id), tem = itensCompras(ev), cx = caixaLer(ev), nt = naoTera(ev);
@@ -6745,34 +6797,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var i = outros.indexOf(a);
             return '<button class="b pequeno chip-ag" data-acao="fornecedor-reusar" data-k="' + i + '" data-tipo="' + esc(tp) + '"' + (a.whats ? ' title="' + esc(a.whats) + '"' : '') + '>＋ ' + esc(a.nome) + '</button>';
         }
-        function linhaForn(f, i) {
-            var a = agendaDe(f.nome), its = itensDoForn(cx, f), v = its.length ? its.reduce(function (s2, x) { return s2 + valorReais(x.v); }, 0) : valorReais(f.valor);
-            var pg = its.length ? its.length && its.every(function (x) { return x.pago; }) : !!f.pago, doa = f.pg && f.pg.f === "doacao";
-            var nz = numero(f.whats || (a && a.whats));
-            var resumo = '<span class="lf-nome">' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (a && Array.isArray(a.pad) && a.pad.indexOf(f.tipo) >= 0 ? ' <small title="Vem em todo evento">⭐</small>' : '') + '</span>' +
-                '<span class="lf-valor">' + (doa ? '🎁 doação' : v ? reais(v) + (its.length > 1 ? ' <small>(' + its.length + ' itens)</small>' : '') : '<small class="cinza">sem valor</small>') +
-                (v && !doa ? (pg ? ' <small class="ok">pago ✓</small>' : ' <small class="falta">falta pagar</small>') : '') + '</span>' +
-                (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) +
-                (a && String(a.obs || "").trim() ? '<span class="lf-obs">' + obsAgendaHTML(f.nome) + '</span>' : '') + (String(f.obs || "").trim() ? '<span class="lf-obs"><small class="obs">📝 ' + esc(f.obs) + '</small></span>' : '');
-            var corpo = '<div class="lf-cadastro">' + (cadastroResumo(a, f) || '<span class="cinza">Sem contato cadastrado.</span>') +
-                    ' <button class="b pequeno" data-acao="ag-editar" data-k="' + esc(chaveNome(f.nome)) + '">✏️ Editar cadastro</button></div>' +
-                (a && agEditando === chaveNome(a.nome) ? cadastroHTML(a) : (a && a.obs ? '<div class="obs-ag"><b>📒 Do fornecedor:</b> ' + esc(a.obs).replace(/\n/g, "<br>") + '</div>' : '')) +
-                '<label class="ff-larga">📝 Observação deste evento<textarea class="obs-forn" data-fo="obs" data-i="' + i + '" placeholder="O que pediu, sabor, quantidade, dia de buscar...">' + esc(f.obs || "") + '</textarea></label>' +
-                '<div class="ff-sub">Itens e valores</div>' +
-                (its.length ? '<ul class="lf-itens">' + its.map(function (x) {
-                    if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true);
-                    return '<li><input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="Item" aria-label="Item">' +
-                        '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor">' +
-                        '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
-                        '<button class="remover" data-acao="cx-remover" data-id="' + x.id + '" title="Apagar item" aria-label="Apagar ' + esc(x.d) + '">×</button></li>';
-                }).join("") + '</ul><p class="lf-total">Total: <b>' + reais(v) + '</b></p>'
-                    : '<div class="lf-um"><input class="valor" data-fo="valor" data-i="' + i + '" value="' + esc(f.valor || "") + '" placeholder="Valor total (R$)" inputmode="decimal" aria-label="Valor"><label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + i + '"' + (f.pago ? " checked" : "") + '>Pago</label></div>') +
-                '<p><button class="b pequeno" data-acao="cx-detalhar" data-i="' + i + '">➕ ' + (its.length ? 'Outro item' : 'Detalhar em itens') + '</button></p>' +
-                '<div class="lf-pag">💳 Pagamento (do fornecedor todo): ' + pagHTML("fo:" + i, f.pg, v) + (its.length ? '' : '') + '</div>' +
-                (f.tipo === "Personalizados e lembrancinhas" ? '<label class="marca faz-topo"><input type="checkbox" data-fo="topo" data-i="' + i + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo do bolo</label>' : '') +
-                '<div class="acoes-info"><button class="b pequeno perigo" data-acao="fornecedor-remover" data-i="' + i + '">× Não vai ter neste evento</button></div>';
-            return '<li class="linha-forn2">' + detalhar("fo|" + ev.id + "|" + chaveForn(f), resumo, corpo, false) + '</li>';
-        }
+        function linhaForn(f, i) { return fornLinhaHTML(ev, f, i, cx); }
         function escolherHTML(tp) {
             var ag = outros.filter(function (a) { return tiposDe(a).indexOf(tp) >= 0 && !jaTem[chaveNome(a.nome) + "|" + tp]; });
             var resto = outros.filter(function (a) { return tiposDe(a).indexOf(tp) < 0 && !jaTem[chaveNome(a.nome) + "|" + tp]; });
@@ -8205,7 +8230,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         if (aba === "tarefas" && /^(pago|topo)$/.test(el.getAttribute("data-fo") || "")) { redesenharTarefas(); return; }
         if (el.getAttribute("data-fo") === "topo") { var yt = window.scrollY; desenhar(); window.scrollTo(0, yt); return; }
-        if (aba === "fornecedores" && el.getAttribute("data-fo") === "pago") { var yp = window.scrollY; desenhar(); window.scrollTo(0, yp); return; }
+        if ((aba === "fornecedores" || aba === "tarefas") && el.getAttribute("data-fo") === "pago") { var yp = window.scrollY; desenhar(); window.scrollTo(0, yp); return; }
         if (el.hasAttribute("data-fo") && /^(nome|whats|tipo|end)$/.test(el.getAttribute("data-fo"))) guardarNaAgenda(fornecedores(ev.id)[+el.getAttribute("data-i")]);
         if (el.hasAttribute("data-fo") && el.getAttribute("data-fo") === "tipo") { var yf = window.scrollY; desenhar(); window.scrollTo(0, yf); return; }
         if (el.getAttribute("data-c") === "data") {
@@ -9440,7 +9465,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 cxD.itens.push(itD);
                 sincronizarForn(ev, fD);
                 marcarSujo();
-                if (aba === "fornecedores") { abertoDet["fo|" + ev.id + "|" + chaveForn(fD)] = true; var yDf = window.scrollY; desenhar(); window.scrollTo(0, yDf); }
+                if (aba === "fornecedores" || aba === "tarefas") { abertoDet["fo|" + ev.id + "|" + chaveForn(fD)] = true; var yDf = window.scrollY; desenhar(); window.scrollTo(0, yDf); }
                 else if (aba !== "caixa") { aba = "caixa"; filtroCaixa = "todos"; desenhar(); } else redesenharCaixa();      // veio de uma tarefa: abre o Caixa no item novo
                 var inD = painel.querySelector('[data-cx="d"][data-id="' + itD.id + '"]'); if (inD) { inD.scrollIntoView({ block: "center" }); inD.focus({ preventScroll: true }); }
                 break;
