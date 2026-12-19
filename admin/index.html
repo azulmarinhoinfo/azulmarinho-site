@@ -268,6 +268,7 @@ body.seq-aberto{ overflow:hidden; }
 .filtro-t:hover{ border-color:var(--ciano); }
 .filtro-t.ativa{ background:var(--marinho); border-color:var(--marinho); color:var(--branco); font-weight:600; }
 .filtro-t.ativa b{ background:rgba(255,255,255,.2); }
+[data-acao="tarefas-filtro"].total{ cursor:pointer; }
 .filtro-t.f-atrasadas:not(.ativa) b{ background:#FFE4E6; color:#BE123C; }
 .faixa-concluida{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0 0; padding:10px 14px; border-radius:12px; background:#ECFDF5; border:1px solid #A7F3D0; font-size:14px; }
 .faixa-concluida span{ flex:1 1 200px; }
@@ -3932,7 +3933,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     var MESES_T = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
     var vistaTarefas = "lista", calModo = "semana", calRef = null, focarTarefa = null;
     /* Filtro da lista: a tela principal mostra só o que ainda não foi feito; as outras ficam nos botões. */
-    var FILTROS_TAREFA = [["pendentes", "⏳ Pendentes"], ["atrasadas", "🔴 Atrasadas"], ["concluidas", "✅ Concluídas"], ["todas", "📋 Todas"]];
+    /* Farley 19/dez: "pendentes é tudo" -> A fazer (no prazo + atrasadas), No prazo, Atrasadas */
+    var FILTROS_TAREFA = [["pendentes", "📋 A fazer (todas)"], ["noprazo", "⏳ No prazo"], ["atrasadas", "🔴 Atrasadas"], ["concluidas", "✅ Concluídas"], ["todas", "🗂️ Tudo"]];
     var filtroTarefas = "pendentes", ultimaConcluida = null, timerConcluida = null;
     /* Modo tempo: /admin/?aba=tarefas&tempo=1#evento (botão "⏱️ Tempo das tarefas").
        Os minutos ficam na chave "tempos" (/api/admin/tempos), separados do evento. */
@@ -3951,6 +3953,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (!passaPessoa(t)) return false;
         if (f === "pendentes") return !t.feito;
         if (f === "atrasadas") return situacaoTarefa(t, a) === "atrasada";
+        if (f === "noprazo") return !t.feito && situacaoTarefa(t, a) !== "atrasada";
         if (f === "concluidas") return !!t.feito;
         return true;
     }
@@ -5001,10 +5004,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         html += realocHTML(ev);
         html += '<div class="totais">' +
-                '<div class="total vai"><b>' + n.feita + '</b><span>✅ Feitas</span><small>' + pct + '% do cronograma</small></div>' +
-                '<div class="total pend"><b>' + (n.pendente + n.agora) + '</b><span>⏳ Pendentes</span><small>' + (n.agora ? n.agora + " para fazer agora" : "dentro do prazo") + '</small></div>' +
-                '<div class="total nao"><b>' + n.atrasada + '</b><span>🔴 Atrasadas</span><small>' + (n.atrasada ? "o horário já passou" : "nenhuma, tudo em dia") + '</small></div>' +
-                '<div class="total"><b>' + total + '</b><span>📋 Tarefas</span><small>' + EV.contagem(ev).toLowerCase() + '</small></div>' +
+                '<div class="total vai" data-acao="tarefas-filtro" data-f="concluidas" role="button" title="Ver as concluídas"><b>' + n.feita + '</b><span>✅ Feitas</span><small>' + pct + '% do cronograma</small></div>' +
+                '<div class="total pend" data-acao="tarefas-filtro" data-f="noprazo" role="button" title="Ver só as que estão no prazo"><b>' + (n.pendente + n.agora) + '</b><span>⏳ No prazo</span><small>' + (n.agora ? n.agora + " para fazer agora" : "dentro do prazo") + '</small></div>' +
+                '<div class="total nao" data-acao="tarefas-filtro" data-f="atrasadas" role="button" title="Ver só as atrasadas"><b>' + n.atrasada + '</b><span>🔴 Atrasadas</span><small>' + (n.atrasada ? "o horário já passou" : "nenhuma, tudo em dia") + '</small></div>' +
+                '<div class="total" data-acao="tarefas-filtro" data-f="pendentes" role="button" title="Ver tudo que falta fazer"><b>' + (n.pendente + n.agora + n.atrasada) + '</b><span>📋 A fazer</span><small>no prazo + atrasadas · ' + total + ' no total</small></div>' +
             '</div>' +
             '<div class="barra-resp" aria-hidden="true"><i style="width:' + (total ? n.feita * 100 / total : 0) + '%;background:#22C55E"></i>' +
                 '<i style="width:' + (total ? n.atrasada * 100 / total : 0) + '%;background:#F43F5E"></i></div>' +
@@ -5198,7 +5201,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<button class="b cheio" data-acao="tarefa-add">Adicionar</button></div>';
         if (!dias.length && qB) html += '<p style="margin-top:18px;color:var(--texto-claro)">Nenhuma tarefa com "' + esc(buscaTarefas) + '" neste filtro.</p>';
         else if (!dias.length) html += '<p style="margin-top:18px;color:var(--texto-claro)">' + (!c.itens.length ? 'Nenhuma tarefa. Adicione acima ou use <b>Recomeçar do padrão</b>.' :
-            filtroTarefas === "pendentes" ? '🎉 Nenhuma tarefa pendente. Tudo feito!' : filtroTarefas === "atrasadas" ? '👍 Nenhuma tarefa atrasada.' : 'Nenhuma tarefa concluída ainda.') + '</p>';
+            filtroTarefas === "pendentes" ? '🎉 Nenhuma tarefa pendente. Tudo feito!' : filtroTarefas === "atrasadas" ? '👍 Nenhuma tarefa atrasada.' : filtroTarefas === "noprazo" ? '👍 Nenhuma tarefa no prazo (veja as atrasadas).' : 'Nenhuma tarefa concluída ainda.') + '</p>';
         html += dias.map(function (dia) {
             return '<div class="dia-tarefas' + (dia === ev.data ? " festa" : "") + '"><h3>' + diaCurto(dia) + '<small>' + quandoRelativo(dia, ev) + '</small>' +
                 (dia === a.dia ? '<span class="hj">hoje</span>' : "") + '</h3><ul>' +
