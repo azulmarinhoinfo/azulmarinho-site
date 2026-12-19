@@ -646,6 +646,7 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .rc-mk{ flex:1 1 100%; margin-top:6px; } .rc-mk .rc-lista{ margin:0; }
 .rc-linha.rc-solta{ list-style:none; } .rc-rotulo{ flex:1 1 100%; font-size:14px; color:var(--marinho); }
 .forn-contato{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 10px; font-size:14px; } .forn-contato .obs-ag-mini{ flex:1 1 100%; display:block; color:#92400E; }
+.rc-ideal{ color:#0369A1; } .rc-carnes{ background:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:8px 12px; font-size:14px; } .rc-carnes .ok, .rc-ja .ok{ color:#15803D; font-weight:600; } .rc-carnes .falta{ color:#B45309; font-weight:600; }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
 .rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
@@ -3054,7 +3055,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     '<span class="lj-un">kg</span>' +
                     '<input type="text" inputmode="decimal" class="lj-preco" data-cn="' + id + '" data-campo="preco" value="' + esc(i.x.preco || "") + '" placeholder="R$ por kg" aria-label="Preço por kg">' +
                     '<button type="button" class="b pequeno sem-borda" data-acao="cn-tirar" data-id="' + id + '" title="Tirar da lista">✕</button></div>' +
-                    '<div class="lj-res"><b>' + fmt(i.kg) + ' kg</b>' + (i.auto ? ' <small>(dividido igual)</small>' : '') + (i.valor ? ' · ' + reais(i.valor) : '') + cpHTML(ev, "cn-" + i.x.id, i.kg) + '</div></li>';
+                    '<div class="lj-res"><b>' + fmt(i.kg) + ' kg</b>' + (i.auto ? ' <small>(dividido igual)</small>' : ' <small>(você definiu · ideal ' + fmt(Math.round(cn.kg / cn.itens.length * 10) / 10) + ' kg)</small>') + (i.valor ? ' · ' + reais(i.valor) : '') + cpHTML(ev, "cn-" + i.x.id, i.kg) + '</div></li>';
             }).join("") + '</ul>' : '<p class="conta">Escolha as carnes abaixo. Os ' + fmt(cn.kg) + ' kg são divididos igual entre elas; se quiser uma quantidade certa de alguma, escreva os kg dela.</p>') +
             (cn.itens.length && Math.abs(cn.somaKg - cn.kg) > 0.01 ? '<p class="conta">Somando as carnes dá ' + fmt(cn.somaKg) + ' kg (a conta pede ' + fmt(cn.kg) + ' kg).</p>' : '') +
             '<div class="sabores"><span class="rotulo">Adicionar:</span>' + CARNES_SUGESTOES.filter(function (s) {
@@ -3315,10 +3316,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (tem.churrasco && (!cf0.carvao || cf0.carvao === "comprar")) add("carvao", "🔥 Carvão", c.carvaoKg, "kg", "Carvão e gelo");      // com almoço também (13/dez); se já tem, não entra
         if (alm) {
             contaJantar(ev, g).forEach(function (q) { add("jt-" + q.it.id, "🍛 " + (q.it.nome || "Comida"), q.tot, q.un === "kg" ? "kg" : "unidades", "Comida e buffet", "jt", { it: q.it, valor: q.valor }); });
-            if (tem.churrasco) contaCarnes(ev).itens.forEach(function (i) { add("cn-" + i.x.id, "🥩 " + (i.x.nome || "Carne") + " (sua família)", i.kg, "kg", "Açougue (carne)", "cn", { it: i.x, valor: i.valor }); });
+            if (tem.churrasco) { var cnI = contaCarnes(ev), idI = cnI.itens.length ? Math.round(cnI.kg / cnI.itens.length * 10) / 10 : 0;
+                cnI.itens.forEach(function (i) { add("cn-" + i.x.id, "🥩 " + (i.x.nome || "Carne") + " (sua família)", i.kg, "kg", "Açougue (carne)", "cn", { it: i.x, valor: i.valor, ideal: idI, manual: !i.auto }); }); }
         }
         /* Descartáveis: com as quantidades e os cancelados/novos deste evento (13/dez) */
-        descItens(ev, c, tem).forEach(function (x) { if (!x.fora) add(x.k, x.nome, x.q, x.un, "Descartáveis", "cp", x.pac ? { pac: pacotes(x.q, x.pac) } : null); });
+        descItens(ev, c, tem).forEach(function (x) { if (!x.fora) add(x.k, x.nome, x.q, x.un, "Descartáveis", "cp", Object.assign(x.pac ? { pac: pacotes(x.q, x.pac) } : {}, x.mudouQ ? { ideal: x.calc, manual: true } : {})); });
         add("gelo", "🧊 Gelo (sacos de 5 kg)", c.geloSacos, "sacos", "Carvão e gelo");
         /* Gás: entra se na conferência de carvão e gás marcou que precisa comprar */
         var cf = (estado.tarefas[ev.id] || {}).conferir || {};
@@ -3435,12 +3437,14 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (outrasT) falta = 0;
             totT += s.v; if (ok) nOk++;
             var onde = ondeDe(ev, it.k, it.cat).nome, a = onde ? agendaDe(onde) : null, end = onde ? enderecoDe(ev, onde) : "";
-            var precisa = fmt(it.qtd) + ' ' + it.un + (todos[it.k] != null && todos[it.k] !== it.qtd ? ' <small>(até ' + fmt(todos[it.k]) + ' com quem não respondeu)</small>' : '');
+            var precisa = fmt(it.qtd) + ' ' + it.un + (it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? ' <small>(você definiu)</small> · <span class="rc-ideal">ideal: <b>' + fmt(it.ideal) + ' ' + it.un + '</b></span>' : '') +
+                (todos[it.k] != null && todos[it.k] !== it.qtd ? ' <small>(até ' + fmt(todos[it.k]) + ' com quem não respondeu)</small>' : '');
             return '<div class="rc-item' + (ok ? ' rc-feito' : '') + '">' +
                 '<div class="rc-cab"><label class="rc-ok" title="Já comprei tudo deste item"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (ok ? ' checked' : '') + '> <b>' + esc(it.nome) + '</b></label>' +
                     (op ? '' : '<button class="b pequeno sem-borda rc-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vou comprar este item neste evento: sai da lista de mercado e do caixa">🚫 Não vou comprar</button>') +
                     '<span class="rc-precisa">Precisa: <b>' + precisa + '</b>' + (it.pac ? ' (' + esc(it.pac) + ')' : '') + '</span>' +
-                    (s.q || outrasT ? '<span class="rc-ja">Comprado: <b>' + [s.q ? fmt(Math.round(s.q * 100) / 100) + ' ' + it.un : '', outrasT].filter(Boolean).join(" + ") + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
+                    (s.q || outrasT ? '<span class="rc-ja">Comprado: <b>' + [s.q ? fmt(Math.round(s.q * 100) / 100) + ' ' + it.un : '', outrasT].filter(Boolean).join(" + ") + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + (it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? ' do que definiu' : '') + '</span>' : ' ✓') +
+                        (s.q && !outrasT && it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? (s.q + 1e-9 >= it.ideal ? ' <small class="ok">· acima do ideal ✓</small>' : ' <small class="falta">· abaixo do ideal (faltam ' + fmt(Math.round((it.ideal - s.q) * 100) / 100) + ' ' + it.un + ')</small>') : '') + '</span>' : '') +
                     (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
                 (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
                 rcComprasHTML(ev, it, rc, ultT) +
@@ -3448,6 +3452,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
             '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Comprou por unidade e não por quilo (ex.: abacaxi)? Troque <b>kg</b> por <b>unidades</b> ao lado da quantidade. Promoção (ex.: 3 por R$ 10)? Ponha a quantidade e o total, que o preço de cada sai sozinho. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
+            (function () {      /* 🥩 Carnes: total da família (ideal calculado × o que você definiu × comprado) */
+                if (!its.some(function (it) { return it.fonte === "cn"; })) return '';
+                var cn = contaCarnes(ev), comp = its.filter(function (it) { return it.fonte === "cn"; }).reduce(function (sv, it) { return sv + somaCompras(comprasDoItem(ev, it.k)).q; }, 0);
+                comp = Math.round(comp * 100) / 100;
+                return '<p class="rc-carnes">🥩 Carne da sua família: ideal <b>' + fmt(cn.kg) + ' kg</b> (pela conta) · você definiu <b>' + fmt(cn.somaKg) + ' kg</b>' +
+                    (comp ? ' · comprou <b>' + fmt(comp) + ' kg</b> ' + (comp + 1e-9 >= cn.kg ? '<span class="ok">✓ chega no ideal</span>' : '<span class="falta">faltam ' + fmt(Math.round((cn.kg - comp) * 100) / 100) + ' kg para o ideal</span>') : '') + '</p>';
+            })() +
             '<div class="rc-box">' + html + '</div>' +
             (function () {      /* ✓ Paguei tudo de um fornecedor (várias linhas da mesma compra) */
                 var porF = {};
@@ -3611,7 +3622,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         : '<input type="text" inputmode="decimal" class="mk-v" data-mk="v" data-k="' + esc(it.k) + '" value="' + esc(m.v || "") + '" placeholder="R$ pago" aria-label="Valor pago">';
                     return '<li class="mk' + (m.ok ? ' ok' : '') + '">' +
                         '<label class="mk-check"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (m.ok ? ' checked' : '') + '> <span><b>' + esc(it.nome) + '</b>' +
-                            (it.un !== "aluguel" ? '<small>Precisa: <b>' + fmt(it.qtd) + ' ' + it.un + '</b>' + (it.pac ? ' (' + it.pac + ')' : '') + '</small>' : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' +
+                            (it.un !== "aluguel" ? '<small>Precisa: <b>' + fmt(it.qtd) + ' ' + it.un + '</b>' + (it.pac ? ' (' + it.pac + ')' : '') + (it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9 ? ' (você definiu) · <span class="rc-ideal">ideal: <b>' + fmt(it.ideal) + ' ' + it.un + '</b></span>' : '') + '</small>' : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' +
                         '<button class="b pequeno sem-borda mk-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vai ter neste evento (tira da lista e a tarefa de comprar some)">🚫 Não vou comprar</button>' +
                         ((rcM.length || !(m.v || m.q || (it.fonte === "sb" && (saboresEvento(ev)[it.sid] || {}).valor))) && it.un !== "aluguel" ?
                             (rcM.length ? '' : '<div class="mk-campos mk-rc-campos">' + ondeSelectHTML(ev, it, o.onde, lugares) + (it.fonte === "jt" || it.fonte === "cn" ? (rcM.length ? '' : '<small class="cinza">preço estimado: </small>' + campoV) : '') + '</div>') +
