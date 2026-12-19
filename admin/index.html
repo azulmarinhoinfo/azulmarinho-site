@@ -987,6 +987,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 .cx-pag-forn{ margin:8px 0; font-size:14px; }
 /* 📒 Fornecedores (13/dez) */
 .forn-vazios{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:12px 0; padding:10px 12px; border:1.5px dashed var(--borda); border-radius:14px; }
+.forn-vazios .fv-par{ display:inline-flex; gap:2px; align-items:center; border:1px solid var(--borda); border-radius:999px; padding:2px 4px 2px 2px; background:var(--branco); }
+.forn-vazios .fv-nao{ font-size:12px; color:var(--texto-claro); }
 .forn-vazios .rotulo{ font:700 13px "Montserrat",sans-serif; color:var(--texto-claro); margin-right:4px; }
 .forn-topo{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:10px; }
 .forn-topo .nota-info{ flex:1 1 300px; }
@@ -4011,7 +4013,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         ok(String(ev.capa || "").trim(), "Foto de capa", "detalhes");
         ok(String(ev.descricao || "").trim(), "Descrição (aparece na página do evento)", "detalhes");
         ok(Object.keys(tem).some(function (k) { return tem[k] && k !== "almoco"; }), "O que vai ter na festa (Compras ①)", "compras");
-        ok((estado.fornecedores[ev.id] || []).some(function (f) { return String(f.nome || "").trim(); }), "Fornecedores (pelo menos um)", "fornecedores");
+        ok((estado.fornecedores[ev.id] || []).some(function (f) { return String(f.nome || "").trim(); }) || Object.keys(semFornLer(ev)).length > 0, "Fornecedores (pelo menos um, ou 🚫 Não vai ter neste evento)", "fornecedores");
         return l;
     }
     /* 13/dez: tarefas novas nos PADRÕES guardados (vale para os próximos eventos), uma vez só:
@@ -6327,6 +6329,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         /* ---- Fornecedores do tipo certo ---- */
         var tipos = tiposDaTarefa(k);
         if (/convite|lembrete|lembrar|presenc|\btema\b|playlist|agradec/.test(k)) tipos = [];
+        tipos = tipos.filter(function (tp) { return !semFornTipo(ev, tp); });       // 🚫 sem fornecedor neste evento
         if (tipos.length) {
             var todosF = fornecedores(ev.id);
             var ehTopo = /topo/.test(k);
@@ -6422,6 +6425,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         return nome;
     }
     /* Fornecedores padrão (⭐): vêm marcados em todo evento novo; o "×" no evento diz que neste não vai ter (não volta sozinho) */
+    /* 🚫 Tipo de fornecedor que este evento não vai contratar (19/dez): ex. festa menor, sem churrasqueiro nem buffet, só compras.
+       tarefas[ev].semForn = { "Churrasqueiro": true, ... }. Some de "Ainda sem fornecedor", das tarefas e da conferência dos detalhes. */
+    function semFornLer(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.semForn) ? c.semForn : {}; }
+    function semFornTipo(ev, tp) { return !!semFornLer(ev)[tp] && !(estado.fornecedores[ev.id] || []).some(function (f) { return f.tipo === tp && String(f.nome || "").trim(); }); }
     function naoTera(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.naoTera) ? c.naoTera : {}; }
     function trazerPadrao(ev) {
         if (ehOperador() || !ev.data) return false;
@@ -6592,11 +6599,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         });
         var foraIdx = [];
         lista.forEach(function (f, i) { if (fornFora(f, tem)) foraIdx.push(i); });
-        var vazios = [];
+        var vazios = [], semF = [];
         var cards = tiposCard.map(function (tp) {
             var idx = [];
             lista.forEach(function (f, i) { if (f.tipo === tp && !fornFora(f, tem)) idx.push(i); });
-            if (!idx.length && fornEscolher !== tp) { vazios.push(tp); return ""; }      // sem ninguém: vai para a linha "Ainda sem fornecedor"
+            if (!idx.length && fornEscolher !== tp) { if (semFornTipo(ev, tp)) semF.push(tp); else vazios.push(tp); return ""; }      // sem ninguém: vai para a linha "Ainda sem fornecedor"
             idx.sort(function (x, y) { return (+lista[y].cad || 0) - (+lista[x].cad || 0); });     // os novos em cima
             var soma = idx.reduce(function (s2, i) { var f = lista[i], its = itensDoForn(cx, f); return s2 + (its.length ? its.reduce(function (s3, x) { return s3 + valorReais(x.v); }, 0) : valorReais(f.valor)); }, 0), aberto = fornEscolher === tp;
             return '<div class="forn-tipo' + (idx.length ? '' : ' vazio') + '"><h3><span>' + emojiTipo(tp) + ' ' + esc(nomeCat(tp)) +
@@ -6619,7 +6626,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             (lista.length ? '<div class="resumo-conv"><span id="resumo-forn">' + resumoForn(total, pago) + '</span></div>' : '') +
             (cards || (vazios.length ? '' : '<p class="nota-info">Marque o que vai ter na festa na aba <b>Compras</b> e os cartões aparecem aqui.</p>')) +
             (vazios.length ? '<div class="forn-vazios"><span class="rotulo">Ainda sem fornecedor:</span>' + vazios.map(function (tp) {
-                return '<button class="b pequeno" data-acao="forn-escolher" data-tipo="' + esc(tp) + '">＋ ' + emojiTipo(tp) + ' ' + esc(nomeCat(tp)) + '</button>'; }).join("") + '</div>' : '') +
+                return '<span class="fv-par"><button class="b pequeno" data-acao="forn-escolher" data-tipo="' + esc(tp) + '">＋ ' + emojiTipo(tp) + ' ' + esc(nomeCat(tp)) + '</button>' +
+                    '<button class="b pequeno sem-borda fv-nao" data-acao="sem-forn" data-tipo="' + esc(tp) + '" title="Este evento não vai contratar ' + esc(nomeCat(tp)) + ': sai daqui e das tarefas">🚫 Não vai ter neste evento</button></span>'; }).join("") + '</div>' : '') +
+            (semF.length ? '<details class="forn-fora"><summary>🚫 Sem fornecedor neste evento (' + semF.length + ')</summary><p class="nota-info">Você não vai contratar ninguém para isso nesta festa (ex.: você mesmo faz as compras).</p><ul class="linhas-forn fora">' + semF.map(function (tp) {
+                return '<li class="linha-forn fora"><span>' + emojiTipo(tp) + ' <b>' + esc(nomeCat(tp)) + '</b></span><button class="b pequeno" data-acao="sem-forn-volta" data-tipo="' + esc(tp) + '">↩️ Vai ter fornecedor</button></li>';
+            }).join("") + '</ul></details>' : '') +
             (naoK.length ? '<details class="forn-fora"><summary>🚫 Não vão ter neste evento (' + naoK.length + ')</summary><ul class="linhas-forn fora">' + naoK.map(function (k) {
                 var p = k.split("|"), a = agendaDe(p[0]) || { nome: p[0] };
                 return '<li class="linha-forn fora"><span>' + emojiTipo(p[1]) + ' <b>' + esc(a.nome) + '</b> <small>' + esc(nomeCat(p[1] || "")) + '</small></span><button class="b pequeno" data-acao="forn-volta" data-k="' + esc(k) + '">↩️ Vai ter</button></li>';
@@ -8793,6 +8804,17 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 mostrarBarra(aX.nome + " saiu do cadastro.", false);
                 break;
             }
+            case "sem-forn": case "sem-forn-volta": {
+                var tSF = alvo.getAttribute("data-tipo"), cSF = cronograma(ev);
+                if (!ehObjeto(cSF.semForn)) cSF.semForn = {};
+                var aSF = alvo.getAttribute("data-acao");
+                if (aSF === "sem-forn") cSF.semForn[tSF] = true; else delete cSF.semForn[tSF];
+                if (!Object.keys(cSF.semForn).length) delete cSF.semForn;
+                if (fornEscolher === tSF) fornEscolher = null;
+                marcarSujo(); var ySF = window.scrollY; desenhar(); window.scrollTo(0, ySF);
+                mostrarBarra(aSF === "sem-forn" ? "🚫 " + nomeCat(tSF) + ": sem fornecedor neste evento (dá para voltar em \"🚫 Sem fornecedor neste evento\")" : "↩️ " + nomeCat(tSF) + " voltou para Ainda sem fornecedor", false);
+                break;
+            }
             case "forn-volta": {
                 var kV = alvo.getAttribute("data-k"), pV = kV.split("|"), aV = agendaDe(pV[0]);
                 delete naoTera(ev)[kV];
@@ -9765,7 +9787,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (ehObjeto(c.lojas) && Object.keys(c.lojas).length) tarefas[ev.id].lojas = copia(c.lojas);
             if (ehObjeto(c.conferir) && Object.keys(c.conferir).length) tarefas[ev.id].conferir = copia(c.conferir);     // 🔥 carvão e gás: tem / comprar (13/dez)      // 🏪 forma de pagamento por lugar de compra (13/dez)
             if (ehObjeto(c.caixa)) { var cxL = caixaLimpo(c.caixa); if (cxL) tarefas[ev.id].caixa = cxL; }     // 💰 Caixa do evento (12/dez)
-            if (ehObjeto(c.naoTera) && Object.keys(c.naoTera).length) tarefas[ev.id].naoTera = copia(c.naoTera);   // 🚫 fornecedor padrão que não vai ter neste evento
+            if (ehObjeto(c.naoTera) && Object.keys(c.naoTera).length) tarefas[ev.id].naoTera = copia(c.naoTera);
+            if (ehObjeto(c.semForn) && Object.keys(c.semForn).length) tarefas[ev.id].semForn = copia(c.semForn);   // 🚫 tipo de fornecedor que este evento não vai contratar (19/dez)   // 🚫 fornecedor padrão que não vai ter neste evento
             if (ehObjeto(c.comprado) && Object.keys(c.comprado).length) tarefas[ev.id].comprado = copia(c.comprado);           // ✓ já comprei    // o que comprou e o que sobrou (tarefa "Registrar sobras")
         });
 
