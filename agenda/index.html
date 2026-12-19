@@ -608,7 +608,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <label class="campo" id="tf-min-l">⏱ Quanto tempo leva <small>em minutos. Se os passos têm tempo, a soma é feita sozinha.</small><input type="number" id="tf-min" min="0" max="6000" inputmode="numeric" placeholder="Ex.: 30"></label>
     <p class="dica" id="tf-tempo" hidden></p>
     <h4>📅 Na agenda</h4>
-    <label class="campo" id="tf-ev-l" hidden>🎉 Colocar em um evento?<select id="tf-ev"></select></label>
+    <label class="campo" id="tf-ev-l" hidden>🎉 Colocar em um evento?<select id="tf-ev" data-busca="🔎 Procurar evento (qualquer parte do nome)"></select></label>
     <div id="tf-ev-info"></div>
     <label class="toggle"><input type="checkbox" id="tf-na-ag"> Reservar um horário na agenda para fazer</label>
     <div id="tf-ag" class="caixa-in" hidden>
@@ -792,6 +792,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
 <div class="toast" id="toast" role="status"></div>
 
+<script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/site.js"></script>
 <script>
 (function () {
@@ -1151,7 +1152,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       if (t.naoFez && !verNaoFiz) return false;
       var g = D.listas.filter(function (x) { return x.id === t.lista; })[0];
       var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
-      return qb.split(" ").every(function (w) { return semAc(tudo).indexOf(w) >= 0; });
+      return Busca.bate(tudo, $("busca-tf").value);      // 🔎 pesquisa inteligente do site (busca.js)
     }) : base.filter(function (t) {
       if (subSel && gAb && emGrupo(t, gAb.id)) { var sc = subDe(t, gAb.id), ok = subSel === "-" ? !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === subSel; if (!ok) return false; }
       if (comSel && gAb && semAc(t.local || "") !== comSel) return false;
@@ -2082,7 +2083,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var chS = ch.filter(function (c) { return c.dia >= de && c.dia <= ate && (pessoaAg === "geral" || c.quem.indexOf(pessoaAg) >= 0); });
     var onde = per === "dia" ? "neste dia" : per === "mes" ? "neste mês" : "nesta semana";
     $("ag-choques").innerHTML = chS.length ? '<details class="aviso erro choq-av"><summary>⚠️ <b>' + chS.length + (chS.length > 1 ? " choques" : " choque") + "</b> de horário " + onde + " <u>ver</u></summary><ul>" + chS.slice(0, 12).map(function (c) { return "<li>" + esc(diaCurto(c.dia) + " " + c.a.ini + " " + c.a.t + " ✖ " + c.b.t) + "</li>"; }).join("") + (chS.length > 12 ? "<li>e mais " + (chS.length - 12) + "</li>" : "") + "</ul></details>" : "";
-    var q = normal($("ag-busca").value);
+    var q = $("ag-busca").value.trim();
     if (q) desenharBusca(q, todos);
     else if (modo === "grade" && per === "mes") desenharMes(de, ate, itens);
     else if (modo === "grade") desenharGrade(per === "dia" ? [de] : [0, 1, 2, 3, 4, 5, 6].map(function (i) { return mais(de, i); }), itens);
@@ -2294,7 +2295,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* 🔎 Procurar em tudo que a agenda carregou (umas 10 semanas), não só nesta semana */
   function normal(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); }
   function desenharBusca(q, todos) {
-    var achados = todos.filter(function (x) { return !fontesOff[x.fonte] && verNaAg(x) && normal(x.t + " " + (x.sub || "") + " " + (x.nota || "")).indexOf(q) >= 0; })
+    var achados = todos.filter(function (x) { return !fontesOff[x.fonte] && verNaAg(x) && Busca.bate([x.t, x.sub, x.nota, x.quem, x.local, x.fonte, x.g].filter(Boolean).join(" "), q); })
       .sort(function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : ordHora(a, b); });
     $("ag-choques").innerHTML = "";
     $("ag-corpo").innerHTML = '<p class="dica">' + (achados.length ? achados.length + (achados.length > 1 ? " encontrados" : " encontrado") : "Nada encontrado") +

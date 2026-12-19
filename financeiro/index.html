@@ -280,6 +280,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 <dialog id="dlg"><form method="dialog" id="dlg-f"><h3 id="dlg-tit"></h3><div id="dlg-corpo"></div><p id="msg-f"></p>
   <div class="dlg-bts"><button class="btn perigo esq" type="button" id="dlg-apagar" hidden>🗑️ Apagar</button><button class="btn" type="button" id="dlg-x">Cancelar</button><button class="btn prim" type="submit" id="dlg-ok">Salvar</button></div></form></dialog>
 <div class="toast" id="toast" role="status"></div>
+<script src="/assets/js/busca.js?v=20261219"></script>
 <script>
 (function () {
   "use strict";
@@ -449,7 +450,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       if (fe && empDe(x) !== fe) return false;
       if (fc && (fc === "-" ? !!cat(x.cat) : x.cat !== fc)) return false;
       if (fk && x.conta !== fk) return false;
-      return !q || [x.desc, x.quem, nomeCat(x), x.forma].join(" ").toLowerCase().indexOf(q) >= 0;
+      return !q || Busca.bate([x.desc, x.quem, nomeCat(x), x.forma, x.obs, x.v].join(" "), q);      // 🔎 pesquisa inteligente (busca.js)
     });
     var ent = 0, sai = 0; l.forEach(function (x) { if (x.tipo === "saida") sai += x.v; else ent += x.v; });
     $("mv-tot").textContent = "entrou " + reais(ent) + " · saiu " + reais(sai);
