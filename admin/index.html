@@ -647,6 +647,7 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .rc-linha.rc-solta{ list-style:none; } .rc-rotulo{ flex:1 1 100%; font-size:14px; color:var(--marinho); }
 .forn-contato{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 10px; font-size:14px; } .forn-contato .obs-ag-mini{ flex:1 1 100%; display:block; color:#92400E; }
 .rc-ideal{ color:#0369A1; } .rc-carnes{ background:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:8px 12px; font-size:14px; } .rc-carnes .ok, .rc-ja .ok{ color:#15803D; font-weight:600; } .rc-carnes .falta{ color:#B45309; font-weight:600; }
+li.rc-linha > .rc-carnes{ flex-basis:100%; width:100%; box-sizing:border-box; margin:4px 0; }
 .cmp{ display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin:6px 0; flex-basis:100%; width:100%; }
 .cmp-c{ display:flex; flex-direction:column; background:#F1F5F9; border-radius:8px; padding:3px 10px; line-height:1.25; min-width:84px; } .cmp-c small{ font-size:11px; color:var(--texto-claro); } .cmp-c b{ font-size:14px; } .cmp-c.ideal{ background:#E0F2FE; }
 .cmp-st{ flex:0 1 auto; min-width:max-content; max-width:100%; align-self:center; font-size:13px; font-weight:600; padding:3px 10px; border-radius:999px; } .cmp-st.ok{ background:#DCFCE7; color:#15803D; } .cmp-st.falta{ background:#FEF3C7; color:#B45309; } .cmp-st.neutro{ background:#F1F5F9; color:var(--texto-claro); }
@@ -2320,8 +2321,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 return '<button type="button" class="filtro-t' + (filtroCaixa === f[0] ? ' ativa' : '') + '" data-acao="cx-filtro" data-f="' + f[0] + '">' + f[1] + '</button>';
             }).join("") + '<button class="b pequeno" data-acao="copiar-caixa">📋 Copiar o resumo</button></div>';
         function passa(pago) { return filtroCaixa === "todos" || (filtroCaixa === "pago" ? pago : !pago); }
+        var cnVisto = false;      /* 🥩 as duas contas da carne (família × todo mundo) aparecem uma vez, na 1ª carne */
         function linhaItem(x, dentro) {
-            if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true);      // 🧾 compra registrada: a mesma linha da tarefa (unidade, quantidade, preço...)
+            if (x.k && !x.e) { var cnA = /^cn-/.test(x.k) && !cnVisto; if (cnA) cnVisto = true; return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true, cnA ? carnesComparaHTML(ev) : ''); }      // 🧾 compra registrada: a mesma linha da tarefa (unidade, quantidade, preço...)
             var dis = '';     // operadora: cada campo é conferido em permitido() (14/dez: marca pago e preenche o vazio nos do Farley)
             return '<li class="cx-item' + (dentro ? ' dentro' : '') + (x.pago ? ' pago' : '') + '">' +
                 '<input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="O que foi" aria-label="Descrição"' + dis + '>' +
@@ -3515,10 +3517,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             cel('🛒 Comprou', (q || !outras ? fmt(q) + ' ' + un : '') + (outras ? (q ? ' + ' : '') + outras : '')) +
             '<span class="cmp-st ' + cls + '">' + st + '</span></div>';
     }
-    function rcLinhaHTML(ev, x, it, rotulo) {
+    function rcLinhaHTML(ev, x, it, rotulo, extra) {
         var op = ehOperador(), meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
         return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
-            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + '</span>' + comparaHTML(ev, it) : '') +
+            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + '</span>' + comparaHTML(ev, it) + (extra || '') : '') +
             '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
             '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || nomeDoItem(it)) + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou (já vem com o nome do item; mude só se quiser detalhar)" title="Já vem com o nome do item. Mude só se quiser detalhar (ex.: marca)">' +
             '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
@@ -6824,8 +6826,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             (a && agEditando === chaveNome(a.nome) ? cadastroHTML(a) : (a && a.obs ? '<div class="obs-ag"><b>📒 Do fornecedor:</b> ' + esc(a.obs).replace(/\n/g, "<br>") + '</div>' : '')) +
             '<label class="ff-larga">📝 Observação deste evento<textarea class="obs-forn" data-fo="obs" data-i="' + i + '" placeholder="O que pediu, sabor, quantidade, dia de buscar...">' + esc(f.obs || "") + '</textarea></label>' +
             '<div class="ff-sub">Itens e valores</div>' +
-            (its.length ? '<ul class="lf-itens">' + its.map(function (x) {
-                if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true);
+            (its.length ? '<ul class="lf-itens">' + its.map(function (x, j) {
+                if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true, /^cn-/.test(x.k) && !its.slice(0, j).some(function (y) { return /^cn-/.test(y.k || "") && !y.e; }) ? carnesComparaHTML(ev) : '');
                 return '<li><input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="Item" aria-label="Item">' +
                     '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor">' +
                     '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
