@@ -642,6 +642,8 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .rc-tirados{ color:#64748B; } .rc-tirados .b{ margin-left:4px; }
 .rc-obs{ flex:1 1 100%; } .rc-obs .obs-ag-mini, .lf-obs .obs, .rc-onde .obs-ag-mini{ display:block; color:#92400E; font-size:13px; white-space:normal; margin-top:2px; }
 .lf-obs{ flex:1 1 100%; text-align:left; }
+.rc-mk{ flex:1 1 100%; margin-top:6px; } .rc-mk .rc-lista{ margin:0; }
+.rc-linha.rc-solta{ list-style:none; } .rc-rotulo{ flex:1 1 100%; font-size:14px; color:var(--marinho); }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
 .rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
@@ -931,7 +933,7 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 /* 🧾 Registrar a compra dentro da tarefa (19/dez) */
 .rc-box{ display:grid; gap:10px; margin:8px 0 12px; min-width:0; }
 .rc-box > *{ min-width:0; } .rc-linha > *{ max-width:100%; }
-@media (max-width:600px){ .rc-box .rc-linha input.rc-q{ width:52px; } .rc-box .rc-linha input.rc-pu{ width:76px; } .rc-box .rc-linha input.rc-v{ width:92px; } .rc-item{ padding:8px; } .rc-linha{ padding:8px 30px 8px 6px; } }
+@media (max-width:600px){ li.rc-linha.rc-linha input.rc-q{ width:52px; } li.rc-linha.rc-linha input.rc-pu{ width:76px; } li.rc-linha.rc-linha input.rc-v{ width:92px; } .rc-item{ padding:8px; } .rc-linha{ padding:8px 30px 8px 6px; } }
 .rc-item{ border:1.5px solid var(--borda); border-radius:12px; padding:10px 12px; background:var(--branco); }
 .rc-item.rc-feito{ background:#F7FEF9; border-color:#86EFAC; }
 .rc-cab{ display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
@@ -945,10 +947,10 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 .rc-linha select, .rc-linha input[type=text]{ padding:7px 8px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:15px; background:#fff; }
 .rc-linha select[data-rc=forn]{ flex:1 1 170px; max-width:260px; } .rc-linha input[data-rc=prod]{ flex:2 1 170px; min-width:140px; }
 .rc-conta{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; max-width:100%; }
-.rc-box .rc-linha input[type=text], .rc-box .rc-linha select{ width:auto; font-size:15px; padding:7px 8px; border-radius:8px; }
-.rc-box .rc-linha input.rc-q{ width:60px; } .rc-box .rc-linha select.rc-emb{ width:auto; padding:6px 4px; font-size:13px; } .rc-box .rc-linha input.rc-pu{ width:84px; } .rc-box .rc-linha input.rc-v{ width:100px; font-weight:700; }
-.rc-box .rc-linha input[data-rc=prod]{ flex:2 1 160px; min-width:130px; } .rc-box .rc-linha select[data-rc=forn]{ flex:1 1 160px; max-width:240px; }
-.rc-box .rc-ok input[type=checkbox], .rc-box .rc-linha input[type=checkbox]{ width:auto; }
+li.rc-linha.rc-linha input[type=text], li.rc-linha.rc-linha select{ width:auto; font-size:15px; padding:7px 8px; border-radius:8px; }
+li.rc-linha.rc-linha input.rc-q{ width:60px; } li.rc-linha.rc-linha select.rc-emb{ width:auto; padding:6px 4px; font-size:13px; } li.rc-linha.rc-linha input.rc-pu{ width:84px; } li.rc-linha.rc-linha input.rc-v{ width:100px; font-weight:700; }
+li.rc-linha.rc-linha input[data-rc=prod]{ flex:2 1 160px; min-width:130px; } li.rc-linha.rc-linha select[data-rc=forn]{ flex:1 1 160px; max-width:240px; }
+.rc-box .rc-ok input[type=checkbox], li.rc-linha.rc-linha input[type=checkbox]{ width:auto; }
 .rc-linha .remover{ position:absolute; top:6px; right:6px; }
 .rc-add{ margin-top:4px; } .rc-total{ font-size:15px; margin:4px 0 10px; }
 .mk-rc{ font-size:14px; }
@@ -2312,6 +2314,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             }).join("") + '<button class="b pequeno" data-acao="copiar-caixa">📋 Copiar o resumo</button></div>';
         function passa(pago) { return filtroCaixa === "todos" || (filtroCaixa === "pago" ? pago : !pago); }
         function linhaItem(x, dentro) {
+            if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true);      // 🧾 compra registrada: a mesma linha da tarefa (unidade, quantidade, preço...)
             var dis = '';     // operadora: cada campo é conferido em permitido() (14/dez: marca pago e preenche o vazio nos do Farley)
             return '<li class="cx-item' + (dentro ? ' dentro' : '') + (x.pago ? ' pago' : '') + '">' +
                 '<input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="O que foi" aria-label="Descrição"' + dis + '>' +
@@ -3429,28 +3432,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     (s.q || outrasT ? '<span class="rc-ja">Comprado: <b>' + [s.q ? fmt(Math.round(s.q * 100) / 100) + ' ' + it.un : '', outrasT].filter(Boolean).join(" + ") + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
                     (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
                 (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
-                (rc.length ? '<ul class="rc-lista">' + rc.map(function (x) {
-                    var meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
-                    return '<li class="rc-linha' + (x.pago ? ' pago' : '') + '">' +
-                        '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
-                        '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || "") + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou">' +
-                        '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
-                            '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option>' +
-                                (it.un !== "unidades" ? '<option value="un"' + (x.un === "unidades" ? ' selected' : '') + '>unidades</option>' : '') +
-                                (pacN(it) ? '<option value="pac"' + (+x.pac > 1 && !x.un ? ' selected' : '') + '>pacotes de ' + pacN(it) + '</option>' : '') + '</select>' +
-                            ' × <input type="text" inputmode="decimal" class="rc-pu" data-rc="pu" data-id="' + x.id + '" value="' + esc(x.pu || "") + '" placeholder="R$ cada" aria-label="Preço de cada"> = ' +
-                            '<input type="text" inputmode="decimal" class="rc-v" data-rc="v" data-id="' + x.id + '" value="' + esc(x.v || "") + '" placeholder="R$ total" aria-label="Valor total"></span>' +
-                        '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
-                        pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) +
-                        (endX ? botaoMapa(endX) : '') +
-                        (x.forn && obsAgendaHTML(x.forn) ? '<span class="rc-obs">' + obsAgendaHTML(x.forn) + '</span>' : '') +
-                        (meu ? '<button class="remover" data-acao="rc-remover" data-id="' + x.id + '" title="Apagar esta compra" aria-label="Apagar esta compra">×</button>' : '') + '</li>';
-                }).join("") + '</ul>' : '') +
-                (function () {
-                    var ultF = rc.length ? rc[rc.length - 1].forn : "";
-                    return '<div class="rc-botoes">' + (ultF ? '<button class="b pequeno rc-add rc-mesmo" data-acao="rc-add" data-mesmo="1" data-k="' + esc(it.k) + '">➕ Mais um item de ' + esc(ultF) + '</button>' : '') +
-                        '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '"' + (!rc.length && ultT ? ' data-de="' + esc(ultT.id) + '"' : '') + '>➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra' + (ultT ? ' (' + esc(ultT.forn) + ')' : '')) + '</button></div>';
-                })() +
+                rcComprasHTML(ev, it, rc, ultT) +
             '</div>';
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
@@ -3465,6 +3447,39 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             (tirados.length ? '<p class="nota-info rc-tirados">🚫 <b>Não vai comprar neste evento:</b> ' + tirados.map(function (it) {
                 return esc(it.nome) + (op ? '' : ' <button class="b pequeno sem-borda" data-acao="mk-volta" data-k="' + esc(it.k) + '">↩ Vai comprar</button>'); }).join(" · ") + '</p>' : '') +
             (totT ? '<p class="rc-total">💰 Gasto nesta tarefa: <b>' + reais(totT) + '</b> · ' + nOk + ' de ' + its.length + ' ✓' + (its.length && nOk === its.length ? ' — tudo comprado! Pode marcar a tarefa como feita ✅' : '') + '</p>' : '');
+    }
+
+    /* ===== Uma compra registrada: a MESMA linha na tarefa, na 🛒 Lista de mercado, no fornecedor e no 💰 Caixa (19/dez: "deixa as mesmas opções em todos os lugares") ===== */
+    function itemDaCompra(ev, x) {
+        var it = contaMercado(ev).filter(function (y) { return y.k === x.k; })[0];
+        return it || { k: x.k, nome: x.d || "Item", un: "unidades", cat: x.cat || "Outros", qtd: 0 };
+    }
+    function rcLinhaHTML(ev, x, it, rotulo) {
+        var op = ehOperador(), meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
+        return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
+            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b></span>' : '') +
+            '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
+            '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || "") + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou">' +
+            '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
+                '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option>' +
+                    (it.un !== "unidades" ? '<option value="un"' + (x.un === "unidades" ? ' selected' : '') + '>unidades</option>' : '') +
+                    (pacN(it) ? '<option value="pac"' + (+x.pac > 1 && !x.un ? ' selected' : '') + '>pacotes de ' + pacN(it) + '</option>' : '') + '</select>' +
+                ' × <input type="text" inputmode="decimal" class="rc-pu" data-rc="pu" data-id="' + x.id + '" value="' + esc(x.pu || "") + '" placeholder="R$ cada" aria-label="Preço de cada"> = ' +
+                '<input type="text" inputmode="decimal" class="rc-v" data-rc="v" data-id="' + x.id + '" value="' + esc(x.v || "") + '" placeholder="R$ total" aria-label="Valor total"></span>' +
+            '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
+            pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) +
+            (endX ? botaoMapa(endX) : '') +
+            (x.forn && obsAgendaHTML(x.forn) ? '<span class="rc-obs">' + obsAgendaHTML(x.forn) + '</span>' : '') +
+            (rotulo && x.por ? '<small class="selo-por">lançado por ' + esc(nomePor(x.por)) + '</small>' : '') +
+            (meu ? '<button class="remover" data-acao="rc-remover" data-id="' + x.id + '" title="Apagar esta compra" aria-label="Apagar esta compra">×</button>' : '') + '</li>';
+    }
+    /* As compras de um item + os botões (➕ Registrar / Mais um item de X / Outra compra) */
+    function rcComprasHTML(ev, it, rc, ultT) {
+        rc = rc || comprasDoItem(ev, it.k);
+        var ultF = rc.length ? rc[rc.length - 1].forn : "";
+        return (rc.length ? '<ul class="rc-lista">' + rc.map(function (x) { return rcLinhaHTML(ev, x, it); }).join("") + '</ul>' : '') +
+            '<div class="rc-botoes">' + (ultF ? '<button class="b pequeno rc-add rc-mesmo" data-acao="rc-add" data-mesmo="1" data-k="' + esc(it.k) + '">➕ Mais um item de ' + esc(ultF) + '</button>' : '') +
+                '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '"' + (!rc.length && ultT ? ' data-de="' + esc(ultT.id) + '"' : '') + '>➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra' + (ultT ? ' (' + esc(ultT.forn) + ')' : '')) + '</button></div>';
     }
     /* Quantas unidades vêm no pacote (ex.: "1 pacote de 50" -> 50); 0 se o item não é de pacote */
     function pacN(it) { var m = /pacotes? de (\d+)/.exec(it && it.pac || ""); return m ? +m[1] : 0; }
@@ -3585,12 +3600,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     return '<li class="mk' + (m.ok ? ' ok' : '') + '">' +
                         '<label class="mk-check"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (m.ok ? ' checked' : '') + '> <span><b>' + esc(it.nome) + '</b>' +
                             (it.un !== "aluguel" ? '<small>Precisa: <b>' + fmt(it.qtd) + ' ' + it.un + '</b>' + (it.pac ? ' (' + it.pac + ')' : '') + '</small>' : '<small>a festa passa do que vocês têm em casa</small>') + '</span></label>' +
-                        '<button class="b pequeno sem-borda mk-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vai ter neste evento (tira da lista e a tarefa de comprar some)">✕</button>' +
+                        '<button class="b pequeno sem-borda mk-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vai ter neste evento (tira da lista e a tarefa de comprar some)">🚫 Não vou comprar</button>' +
+                        ((rcM.length || !(m.v || m.q || (it.fonte === "sb" && (saboresEvento(ev)[it.sid] || {}).valor))) && it.un !== "aluguel" ?
+                            (rcM.length ? '' : '<div class="mk-campos mk-rc-campos">' + ondeSelectHTML(ev, it, o.onde, lugares) + (it.fonte === "jt" || it.fonte === "cn" ? (rcM.length ? '' : '<small class="cinza">preço estimado: </small>' + campoV) : '') + '</div>') +
+                            '<div class="rc-box rc-mk">' + rcComprasHTML(ev, it, rcM) + '</div></li>' : (
                         '<div class="mk-campos">' +
                             (it.un !== "aluguel" ? '<label class="mk-q">Já comprei <input type="text" inputmode="decimal" data-cp-q="' + esc(it.k) + '" data-cp-total="' + it.qtd + '" value="' + esc(m.q != null ? m.q : "") + '" placeholder="quanto"> ' + it.un + '</label>' : '') +
                             campoV + ondeSelectHTML(ev, it, o.onde, lugares) +
                             (rcM.length ? '' : pg && pg.f ? pagHTML(ref, pg, v) : '<button class="b pequeno sem-borda" data-acao="mk-pg-item" data-ref="' + esc(ref) + '" title="Pagar este item de outro jeito">💳 forma própria</button>') +
-                        '</div></li>';
+                        '</div></li>'));
                 }).join("") + '</ul>' +
                 (ch ? '<div class="cx-pag-forn">💳 Pagamento da compra toda em ' + esc(gr.nome) + ': ' + pagHTML(fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch, fEv ? fEv.pg : pgLoja(ev, gr.nome), gr.tot) + '</div>' : '');
             return detalhar("mk|" + ev.id + "|" + ch, resumo, corpo, !ch || gr.ok < gr.its.length);
@@ -6742,6 +6760,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<label class="ff-larga">📝 Observação deste evento<textarea class="obs-forn" data-fo="obs" data-i="' + i + '" placeholder="O que pediu, sabor, quantidade, dia de buscar...">' + esc(f.obs || "") + '</textarea></label>' +
                 '<div class="ff-sub">Itens e valores</div>' +
                 (its.length ? '<ul class="lf-itens">' + its.map(function (x) {
+                    if (x.k && !x.e) return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true);
                     return '<li><input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="Item" aria-label="Item">' +
                         '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor">' +
                         '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
