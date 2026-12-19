@@ -640,6 +640,8 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .obs-item-caixa{ flex:1 1 100%; margin:6px 0 2px; }
 .rc-cab .rc-tirar{ order:9; margin-left:auto; color:#B91C1C; font-size:12.5px; padding:2px 8px; }
 .rc-tirados{ color:#64748B; } .rc-tirados .b{ margin-left:4px; }
+.rc-obs{ flex:1 1 100%; } .rc-obs .obs-ag-mini, .lf-obs .obs, .rc-onde .obs-ag-mini{ display:block; color:#92400E; font-size:13px; white-space:normal; margin-top:2px; }
+.lf-obs{ flex:1 1 100%; text-align:left; }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
 .rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
@@ -3395,6 +3397,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return '<option value="' + esc(n) + '"' + (chaveNome(n) === chaveNome(sel) ? ' selected' : '') + '>' + esc(n) + (deste ? ' (' + esc(nomeCat(cat)) + ')' : '') + '</option>';
         }).join("") + '<option value="__novo">＋ Outro fornecedor (novo)...</option>';
     }
+    /* 📒 Anotação do cadastro do fornecedor (vale para todos os eventos): aparece onde ele aparece no evento (19/dez) */
+    function obsAgendaHTML(nome) { var a = agendaDe(nome); return a && String(a.obs || "").trim() ? '<small class="obs obs-ag-mini">📒 ' + esc(a.obs).replace(/\n/g, "<br>") + '</small>' : ''; }
     function botaoMapa(end) {
         return end ? '<a class="b pequeno mapa-forn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end) + '" target="_blank" rel="noopener">🗺️ Mapa</a>' : '';
     }
@@ -3419,7 +3423,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     '<span class="rc-precisa">Precisa: <b>' + precisa + '</b>' + (it.pac ? ' (' + esc(it.pac) + ')' : '') + '</span>' +
                     (s.q ? '<span class="rc-ja">Comprado: <b>' + fmt(Math.round(s.q * 100) / 100) + ' ' + it.un + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
                     (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
-                (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + '</p>' : '') +
+                (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
                 (rc.length ? '<ul class="rc-lista">' + rc.map(function (x) {
                     var meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
                     return '<li class="rc-linha' + (x.pago ? ' pago' : '') + '">' +
@@ -3432,6 +3436,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
                         pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) +
                         (endX ? botaoMapa(endX) : '') +
+                        (x.forn && obsAgendaHTML(x.forn) ? '<span class="rc-obs">' + obsAgendaHTML(x.forn) + '</span>' : '') +
                         (meu ? '<button class="remover" data-acao="rc-remover" data-id="' + x.id + '" title="Apagar esta compra" aria-label="Apagar esta compra">×</button>' : '') + '</li>';
                 }).join("") + '</ul>' : '') +
                 (function () {
@@ -6453,7 +6458,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 }
                 partes.push(rcH);
                 rcForns = {};          // fornecedores escolhidos nas compras desta tarefa
-                itensDaTarefaCompra(ev, k).forEach(function (it) { comprasDoItem(ev, it.k).forEach(function (x) { if (String(x.forn || "").trim()) rcForns[chaveNome(x.forn)] = 1; }); });
+                itensDaTarefaCompra(ev, k).forEach(function (it) {
+                    if (fora(ev, it.k)) return;
+                    var rcI = comprasDoItem(ev, it.k);
+                    rcI.forEach(function (x) { if (String(x.forn || "").trim()) rcForns[chaveNome(x.forn)] = 1; });
+                    if (!rcI.length) { var oI = ondeDe(ev, it.k, it.cat).nome; if (oI) rcForns[chaveNome(oI)] = 1; }     // ainda sem compra: o "Onde comprar" já definido
+                });
                 if (!botao || /Ver quantidades|Lista de mercado/.test(botao)) botao = RE_MERCADO.test(k) ? "🧾 Ver e registrar as compras" : "🧾 Ver e registrar a compra";
                 var rcIts = itensDaTarefaCompra(ev, k).filter(function (it) { return !fora(ev, it.k) && it.un !== "aluguel"; }), rcOk = rcIts.filter(function (it) { return cpFeito(ev, it.k); }).length;
                 var rcV = rcIts.reduce(function (sv, it) { return sv + somaCompras(comprasDoItem(ev, it.k)).v; }, 0);
@@ -6498,7 +6508,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 (ehTopo && fs.length && !marcadoTopo ? '<p class="nota-info">Marque <b>🎂 Faz o topo</b> em quem faz o topo do bolo. Assim só essa pessoa aparece aqui e o <b>Pago</b> fica só para ela.</p>' : '') +
                 (fs.length ? '<ul class="pessoas-info">' + listaF.map(function (f) {
                     return '<li><span>' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (f.whats ? ' <small>' + esc(f.whats) + '</small>' : '') +
-                        (f.obs ? '<small class="obs">' + esc(f.obs) + '</small>' : '') +
+                        (f.obs ? '<small class="obs">📝 ' + esc(f.obs) + '</small>' : '') + obsAgendaHTML(f.nome) +
                         ((f.end || enderecoDe(ev, f.nome)) ? '<small class="obs">📍 ' + esc(f.end || enderecoDe(ev, f.nome)) + '</small>' : '') +
                         (custo ? '' : f.valor ? '<small class="obs">' + esc(f.valor) + (f.pago ? " • pago ✓" : " • falta pagar") + '</small>' : '') + '</span>' +
                         (custo ? custoFornHTML(ev, f, todosF.indexOf(f)) : '') +
@@ -6713,7 +6723,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var resumo = '<span class="lf-nome">' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (a && Array.isArray(a.pad) && a.pad.indexOf(f.tipo) >= 0 ? ' <small title="Vem em todo evento">⭐</small>' : '') + '</span>' +
                 '<span class="lf-valor">' + (doa ? '🎁 doação' : v ? reais(v) + (its.length > 1 ? ' <small>(' + its.length + ' itens)</small>' : '') : '<small class="cinza">sem valor</small>') +
                 (v && !doa ? (pg ? ' <small class="ok">pago ✓</small>' : ' <small class="falta">falta pagar</small>') : '') + '</span>' +
-                (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome));
+                (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) +
+                (a && String(a.obs || "").trim() ? '<span class="lf-obs">' + obsAgendaHTML(f.nome) + '</span>' : '') + (String(f.obs || "").trim() ? '<span class="lf-obs"><small class="obs">📝 ' + esc(f.obs) + '</small></span>' : '');
             var corpo = '<div class="lf-cadastro">' + (cadastroResumo(a, f) || '<span class="cinza">Sem contato cadastrado.</span>') +
                     ' <button class="b pequeno" data-acao="ag-editar" data-k="' + esc(chaveNome(f.nome)) + '">✏️ Editar cadastro</button></div>' +
                 (a && agEditando === chaveNome(a.nome) ? cadastroHTML(a) : (a && a.obs ? '<div class="obs-ag"><b>📒 Do fornecedor:</b> ' + esc(a.obs).replace(/\n/g, "<br>") + '</div>' : '')) +
