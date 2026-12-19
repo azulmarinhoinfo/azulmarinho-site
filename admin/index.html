@@ -2112,7 +2112,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (String(x.forn || "").trim()) o.forn = String(x.forn).trim();
             if (x.por) o.por = String(x.por);
             if (+x.pac > 1) o.pac = Math.min(10000, Math.round(+x.pac));      // 📦 comprou em pacotes de N (19/dez)
-            ["k", "q", "pu", "prod"].forEach(function (c) { if (String(x[c] || "").trim()) o[c] = String(x[c]).trim(); });     // 🧾 compra registrada na tarefa (19/dez)
+            ["k", "q", "pu", "prod", "un"].forEach(function (c) { if (String(x[c] || "").trim()) o[c] = String(x[c]).trim(); });     // 🧾 compra registrada na tarefa (19/dez)
             if (ehObjeto(x.opv)) o.opv = copia(x.opv);
             if (x.pg && x.pg.f) o.pg = copia(x.pg);
             return o;
@@ -3338,7 +3338,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
        o item da 🛒 Lista de mercado passa a usar a soma das compras (valor, quanto comprou e pago). */
     function comprasDoItem(ev, k) { return caixaLer(ev).itens.filter(function (x) { return !x.e && x.k === k; }); }
     function somaCompras(l) {
-        return l.reduce(function (s, x) { s.q += numBR(x.q) * (+x.pac > 1 ? +x.pac : 1); s.v += ehDoacao(x.pg) ? 0 : valorReais(x.v); s.pago = s.pago && !!x.pago; return s; }, { q: 0, v: 0, pago: true });
+        return l.reduce(function (s, x) {
+            if (x.un) { if (numBR(x.q)) s.outras[x.un] = (s.outras[x.un] || 0) + numBR(x.q); }      // comprou em outra unidade (ex.: abacaxi por unidade e não por kg): não soma no kg
+            else s.q += numBR(x.q) * (+x.pac > 1 ? +x.pac : 1); s.v += ehDoacao(x.pg) ? 0 : valorReais(x.v); s.pago = s.pago && !!x.pago; return s; }, { q: 0, v: 0, pago: true, outras: {} });
     }
     function valorMercado(ev, it) {
         var rc = comprasDoItem(ev, it.k);
@@ -3375,7 +3377,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* O texto que aparece no 💰 Caixa: o que comprou e quanto */
     function descCompra(x, nomeItem, un) {
         var n = String(x.prod || "").trim() || String(nomeItem || "").replace(/^\S+\s/, "");
-        return n + (numBR(x.q) ? " · " + (+x.pac > 1 ? plural(numBR(x.q), "pacote", "pacotes") + " de " + x.pac : fmt(numBR(x.q)) + " " + (un || "")) : "");
+        return n + (numBR(x.q) ? " · " + (x.un ? fmt(numBR(x.q)) + " " + x.un : +x.pac > 1 ? plural(numBR(x.q), "pacote", "pacotes") + " de " + x.pac : fmt(numBR(x.q)) + " " + (un || "")) : "");
     }
     /* Depois de mexer numa compra: quanto já comprou e ✓ na lista de mercado, valor do fornecedor */
     function compraMudou(ev, k, precisa) {
@@ -3384,6 +3386,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var s = somaCompras(rc), lojas = rc.map(function (x) { return chaveNome(x.forn); }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
             if (s.q) m.q = String(Math.round(s.q * 100) / 100).replace(".", ","); else delete m.q;
             if (precisa && s.q >= precisa - 1e-9) m.ok = true;
+            if (!s.q && Object.keys(s.outras).length) m.ok = true;      // só comprou em outra unidade: não dá para comparar, conta como comprado (pode desmarcar)
             if (lojas.length === 1) m.onde = rc.filter(function (x) { return x.forn; })[0].forn;
         }
         if (!Object.keys(m).length) delete cp[k];
@@ -3414,6 +3417,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var totT = 0, nOk = 0;
         var html = its.map(function (it) {
             var rc = comprasDoItem(ev, it.k), s = somaCompras(rc), ok = cpFeito(ev, it.k), falta = Math.round((it.qtd - s.q) * 100) / 100;
+            var outrasT = Object.keys(s.outras).map(function (u) { return fmt(s.outras[u]) + " " + u; }).join(" + ");
+            if (outrasT) falta = 0;
             totT += s.v; if (ok) nOk++;
             var onde = ondeDe(ev, it.k, it.cat).nome, a = onde ? agendaDe(onde) : null, end = onde ? enderecoDe(ev, onde) : "";
             var precisa = fmt(it.qtd) + ' ' + it.un + (todos[it.k] != null && todos[it.k] !== it.qtd ? ' <small>(até ' + fmt(todos[it.k]) + ' com quem não respondeu)</small>' : '');
@@ -3421,7 +3426,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div class="rc-cab"><label class="rc-ok" title="Já comprei tudo deste item"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (ok ? ' checked' : '') + '> <b>' + esc(it.nome) + '</b></label>' +
                     (op ? '' : '<button class="b pequeno sem-borda rc-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vou comprar este item neste evento: sai da lista de mercado e do caixa">🚫 Não vou comprar</button>') +
                     '<span class="rc-precisa">Precisa: <b>' + precisa + '</b>' + (it.pac ? ' (' + esc(it.pac) + ')' : '') + '</span>' +
-                    (s.q ? '<span class="rc-ja">Comprado: <b>' + fmt(Math.round(s.q * 100) / 100) + ' ' + it.un + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
+                    (s.q || outrasT ? '<span class="rc-ja">Comprado: <b>' + [s.q ? fmt(Math.round(s.q * 100) / 100) + ' ' + it.un : '', outrasT].filter(Boolean).join(" + ") + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
                     (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
                 (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
                 (rc.length ? '<ul class="rc-lista">' + rc.map(function (x) {
@@ -3430,7 +3435,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
                         '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || "") + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou">' +
                         '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
-                            (pacN(it) ? '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option><option value="pac"' + (+x.pac > 1 ? ' selected' : '') + '>pacotes de ' + pacN(it) + '</option></select>' : esc(it.un)) +
+                            '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option>' +
+                                (it.un !== "unidades" ? '<option value="un"' + (x.un === "unidades" ? ' selected' : '') + '>unidades</option>' : '') +
+                                (pacN(it) ? '<option value="pac"' + (+x.pac > 1 && !x.un ? ' selected' : '') + '>pacotes de ' + pacN(it) + '</option>' : '') + '</select>' +
                             ' × <input type="text" inputmode="decimal" class="rc-pu" data-rc="pu" data-id="' + x.id + '" value="' + esc(x.pu || "") + '" placeholder="R$ cada" aria-label="Preço de cada"> = ' +
                             '<input type="text" inputmode="decimal" class="rc-v" data-rc="v" data-id="' + x.id + '" value="' + esc(x.v || "") + '" placeholder="R$ total" aria-label="Valor total"></span>' +
                         '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
@@ -3447,7 +3454,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '</div>';
         }).join("");
         return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
-            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
+            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou mais de uma coisa no mesmo lugar (ex.: Coca e Guaraná)? Toque em <b>➕ Mais um item de...</b>. Comprou de outro fornecedor? <b>➕ Outra compra (outro fornecedor)</b>. Comprou por unidade e não por quilo (ex.: abacaxi)? Troque <b>kg</b> por <b>unidades</b> ao lado da quantidade. Promoção (ex.: 3 por R$ 10)? Ponha a quantidade e o total, que o preço de cada sai sozinho. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
             '<div class="rc-box">' + html + '</div>' +
             (function () {      /* ✓ Paguei tudo de um fornecedor (várias linhas da mesma compra) */
                 var porF = {};
@@ -3472,7 +3479,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var x = caixaDe(ev).itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0], c = el.getAttribute("data-rc");
         if (!x || (ehOperador() && !permitido(el))) return;
         if (c === "pago") { if (el.checked) x.pago = true; else delete x.pago; }
-        else if (c === "emb") { if (el.value === "pac" && +el.getAttribute("data-n") > 1) x.pac = +el.getAttribute("data-n"); else delete x.pac; }
+        else if (c === "emb") {
+            delete x.pac; delete x.un;
+            if (el.value === "pac" && +el.getAttribute("data-n") > 1) x.pac = +el.getAttribute("data-n");
+            else if (el.value === "un") x.un = "unidades";
+        }
         else if (c === "forn") {
             var n = el.value;
             if (n === "__novo") {
