@@ -3469,7 +3469,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
             (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b></span>' : '') +
             '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
-            '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || "") + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou">' +
+            '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || nomeDoItem(it)) + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou (já vem com o nome do item; mude só se quiser detalhar)" title="Já vem com o nome do item. Mude só se quiser detalhar (ex.: marca)">' +
             '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
                 '<select class="rc-emb" data-rc="emb" data-id="' + x.id + '" data-n="' + pacN(it) + '" aria-label="Unidade"><option value="">' + esc(it.un) + '</option>' +
                     (it.un !== "unidades" ? '<option value="un"' + (x.un === "unidades" ? ' selected' : '') + '>unidades</option>' : '') +
@@ -3493,6 +3493,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
     /* Quantas unidades vêm no pacote (ex.: "1 pacote de 50" -> 50); 0 se o item não é de pacote */
     function pacN(it) { var m = /pacotes? de (\d+)/.exec(it && it.pac || ""); return m ? +m[1] : 0; }
+    function nomeDoItem(it) { return String(it.nome || "").replace(/^\S+\s/, ""); }      // o título do item sem o emoji (ex.: "Laranja (para o suco)")
     function exemploProd(it) {
         if (it.k === "refri") return "Coca-Cola 2 L";
         if (it.fonte === "sb") return it.nome.replace(/^\S+\s/, "").replace(" (para o suco)", "");
@@ -9609,7 +9610,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 var kA = alvo.getAttribute("data-k"), itA = contaMercado(ev).filter(function (y) { return y.k === kA; })[0];
                 if (!itA) break;
                 var ondeA = ondeDe(ev, kA, itA.cat).nome, ultA = comprasDoItem(ev, kA).slice(-1)[0];
-                var xA = { id: "x" + novoCodigo().slice(0, 8), cat: itA.cat, k: kA, d: "", v: "" };
+                var xA = { id: "x" + novoCodigo().slice(0, 8), cat: itA.cat, k: kA, d: "", v: "", prod: nomeDoItem(itA) };      // o quê já vem com o nome do item (Farley 19/dez)
                 var mesmoA = alvo.getAttribute("data-mesmo") === "1" && ultA && ultA.forn;
                 if (mesmoA) {            /* ➕ Mais um item do mesmo fornecedor (19/dez): mesma loja, mesma forma de pagamento; só falta o quê, quanto e o preço */
                     xA.forn = ultA.forn;
@@ -9626,7 +9627,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 caixaDe(ev).itens.push(xA);
                 compraMudou(ev, kA, itA.qtd);
                 marcarSujo(); var yA = window.scrollY; redesenharTarefas(); window.scrollTo(0, yA);
-                var inA = painel.querySelector('[data-rc="' + (xA.forn ? "prod" : "forn") + '"][data-id="' + xA.id + '"]'); if (inA) inA.focus({ preventScroll: true });
+                var inA = painel.querySelector('[data-rc="' + (!xA.forn ? "forn" : mesmoA ? "prod" : "q") + '"][data-id="' + xA.id + '"]'); if (inA) { inA.focus({ preventScroll: true }); if (mesmoA && inA.select) inA.select(); }      // mesmo fornecedor: outro produto (o nome já vem selecionado para trocar)
                 break;
             }
             case "rc-pagar-forn": {
