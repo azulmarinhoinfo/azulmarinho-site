@@ -5300,6 +5300,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* Anotação de cada item da lista "Ver o que conferir": mesma ideia da observação da tarefa,
        guardada pelo nome da tarefa + nome do item (estado.ajustes.obsItens) e aparece nos próximos eventos. */
     var obsItemAberto = {};
+    var fornMaisAberto = {};     // tarefa de compra com "👀 Ver mais fornecedores" aberto (19/dez)
     function chaveObsItem(t, item) { return chaveObs(t) + " › " + chaveNome(item); }
     function obsItemDe(t, item) { var o = estado.ajustes && estado.ajustes.obsItens; return (o && o[chaveObsItem(t, item)]) || ""; }
     /* ✔ Marcar cada item do "Ver o que conferir" (19/dez): tarefas[ev].marcados = { idTarefa: { item: 1 } }. Vale só neste evento. */
@@ -6404,11 +6405,14 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div class="acoes-info">' + (lc.length ? copiar(txt, "📋 Copiar a lista") : "") + irAba("compras", "🛒 Abrir Compras") + '</div>');
         }
 
+        var rcForns = null;
         /* ---- 🧾 Registrar a compra ali mesmo (19/dez): de quem, o quê, quanto, preço e total ---- */
         if ((/compr|carvao|copos, pratos e talheres/.test(k) || RE_MERCADO.test(k)) && !/definir as compras|escolher o que vai ter/.test(k)) {
             var rcH = registrarCompraHTML(ev, k, t);
             if (rcH) {
                 partes.push(rcH);
+                rcForns = {};          // fornecedores escolhidos nas compras desta tarefa
+                itensDaTarefaCompra(ev, k).forEach(function (it) { comprasDoItem(ev, it.k).forEach(function (x) { if (String(x.forn || "").trim()) rcForns[chaveNome(x.forn)] = 1; }); });
                 if (!botao || /Ver quantidades|Lista de mercado/.test(botao)) botao = RE_MERCADO.test(k) ? "🧾 Ver e registrar as compras" : "🧾 Ver e registrar a compra";
                 var rcIts = itensDaTarefaCompra(ev, k).filter(function (it) { return !fora(ev, it.k) && it.un !== "aluguel"; }), rcOk = rcIts.filter(function (it) { return cpFeito(ev, it.k); }).length;
                 var rcV = rcIts.reduce(function (sv, it) { return sv + somaCompras(comprasDoItem(ev, it.k)).v; }, 0);
@@ -6418,6 +6422,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 
         /* ---- Fornecedores do tipo certo ---- */
         var tipos = tiposDaTarefa(k);
+        /* Tarefa com 🧾 Registrar a compra (19/dez): só aparece o fornecedor escolhido nas compras; os outros só com "Mostrar mais fornecedores" */
         if (/convite|lembrete|lembrar|presenc|\btema\b|playlist|agradec/.test(k)) tipos = [];
         tipos = tipos.filter(function (tp) { return !semFornTipo(ev, tp); });       // 🚫 sem fornecedor neste evento
         if (tipos.length) {
@@ -6425,6 +6430,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var ehTopo = /topo/.test(k);
             var fs = ehTopo ? todosF.filter(function (f) { return tipos.indexOf(f.tipo) >= 0 && String(f.nome || "").trim(); }) : fornDaTarefa(todosF, k);
             var marcadoTopo = ehTopo && fs.some(function (f) { return f.topo; });
+            var fsEscondidos = 0, rcSemForn = false;
+            if (rcForns && !ehTopo) {
+                var fsTodos = fs;
+                if (!fornMaisAberto[t.id]) fs = fs.filter(function (f) { return rcForns[chaveNome(f.nome)]; });
+                fsEscondidos = fsTodos.length - fs.length;
+                rcSemForn = !Object.keys(rcForns).length;
+            }
             if (!botao) botao = "📞 Ver fornecedores";
             if (marcadoTopo) {
                 var fsTopo = fs.filter(function (f) { return f.topo; });
@@ -6435,7 +6447,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var listaF = marcadoTopo ? fs.filter(function (f) { return f.topo; }) : fs;
             var custo = /pagar|buscar|encomend/.test(k);
             var outrosTopo = marcadoTopo ? fs.filter(function (f) { return !f.topo; }) : [];
-            partes.push('<div class="subtitulo-info">' + (ehTopo ? 'Quem faz o topo do bolo' : 'Fornecedores (' + tipos.join(", ") + ')') + '</div>' +
+            partes.push('<div class="subtitulo-info">' + (ehTopo ? 'Quem faz o topo do bolo' : rcForns && !fornMaisAberto[t.id] ? 'Fornecedor desta compra' : 'Fornecedores (' + tipos.join(", ") + ')') + '</div>' +
                 (ehTopo && fs.length && !marcadoTopo ? '<p class="nota-info">Marque <b>🎂 Faz o topo</b> em quem faz o topo do bolo. Assim só essa pessoa aparece aqui e o <b>Pago</b> fica só para ela.</p>' : '') +
                 (fs.length ? '<ul class="pessoas-info">' + listaF.map(function (f) {
                     return '<li><span>' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (f.whats ? ' <small>' + esc(f.whats) + '</small>' : '') +
@@ -6447,8 +6459,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         (numero(f.whats) ? '<a class="convite" href="https://wa.me/' + numero(f.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) + '</span></li>';
                 }).join("") + '</ul>' + (outrosTopo.length ? '<p class="nota-info">Também em Personalizados e lembrancinhas, mas não fazem o topo: ' + outrosTopo.map(function (f) {
                     return '<label class="marca"><input type="checkbox" data-fo="topo" data-i="' + todosF.indexOf(f) + '">' + esc(f.nome) + '</label>'; }).join(" ") + '</p>' : '')
+                    : rcForns ? '<p class="nota-info rc-escolha">' + (rcSemForn ? '👉 Escolha o fornecedor desta compra: toque em <b>➕ Registrar compra</b> e escolha em <b>🏪 De quem comprou?</b>' : 'Nenhum fornecedor escolhido nas compras desta tarefa.') + '</p>'
                     : '<p class="nota-info">Nenhum fornecedor de ' + tipos.join(" ou ") + ' cadastrado neste evento.' + (ehTopo ? ' Na aba <b>Fornecedores</b>, cadastre quem faz o topo (ex.: a Michele) com o tipo <b>🎁 Personalizados e lembrancinhas</b>.' : '') + '</p>') +
-                '<div class="acoes-info">' + '<button class="b pequeno" data-acao="forn-escolher-ir" data-tipo="' + esc(tipos[0]) + '">＋ ' + (fs.length ? 'Outro fornecedor' : 'Adicionar fornecedor') + '</button>' + irAba("fornecedores", "📞 Abrir Fornecedores") + '</div>');
+                '<div class="acoes-info">' + (rcForns && (fsEscondidos || fornMaisAberto[t.id]) ? '<button class="b pequeno" data-acao="forn-mais" data-id="' + t.id + '">' + (fornMaisAberto[t.id] ? '▴ Só os escolhidos' : '👀 Ver mais fornecedores (' + fsEscondidos + ')') + '</button>' : '') +
+                    '<button class="b pequeno" data-acao="forn-escolher-ir" data-tipo="' + esc(tipos[0]) + '">＋ ' + (fs.length || rcForns ? 'Outro fornecedor' : 'Adicionar fornecedor') + '</button>' + irAba("fornecedores", "📞 Abrir Fornecedores") + '</div>');
         }
 
         if (!partes.length) return null;
@@ -8638,6 +8652,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 if (card) { card.classList.add("saindo"); setTimeout(redesenharTarefas, 350); } else redesenharTarefas();
                 break;
 
+            case "forn-mais":
+                var idFm = alvo.getAttribute("data-id");
+                if (fornMaisAberto[idFm]) delete fornMaisAberto[idFm]; else fornMaisAberto[idFm] = true;
+                var yFm = window.scrollY; redesenharTarefas(); window.scrollTo(0, yFm);
+                break;
             case "obs-item":
                 var kOi = alvo.getAttribute("data-id") + "|" + alvo.getAttribute("data-i");
                 if (obsItemAberto[kOi]) delete obsItemAberto[kOi]; else obsItemAberto[kOi] = true;
@@ -9564,7 +9583,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar|forn-mais)$/;
     var CAMPOS_LIVRES = /^(busca-tarefas|cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento|nf-nome|nf-whats|nf-end|nf-site|nf-login|nf-obs-ag|nf-obs|nf-sem-end|nf-site-on|nf-pad|mk-d|mk-cat|mk-onde|mk-q)$/;
 
     /* ---- Regra geral (14/dez): ela EDITA e CRIA, mas nunca EXCLUI. O que o Farley já preencheu fica;
