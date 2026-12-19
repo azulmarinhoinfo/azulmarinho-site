@@ -17,6 +17,7 @@ import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, hojeBrasilia } from "../../lib/agenda.js";
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir } from "../../lib/financeiro.js";
+import { puxarSeVelho } from "../../lib/bancos.js";
 import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, painel, valorF } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -36,7 +37,11 @@ export async function onRequest(context) {
         var r = resumir(j, mes, hoje);
         return json(Object.assign(r, { cfg: cfg, painel: painel(cfg, j.todos, mes, hoje), hoje: hoje, areasTodas: AREAS }));
     }
-    if (request.method === "GET") return tudo(url.searchParams.get("mes"));
+    if (request.method === "GET") {
+        /* 🏦 Bancos (lib/bancos.js): puxa os movimentos de novo por trás se o último puxão tem mais de 6 horas */
+        if (context.waitUntil) context.waitUntil(puxarSeVelho(env));
+        return tudo(url.searchParams.get("mes"));
+    }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
 
     var c = {};

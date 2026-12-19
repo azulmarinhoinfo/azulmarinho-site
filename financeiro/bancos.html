@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Bancos | Financeiro | Azul Marinho</title>
+<style>
+:root{--bg:#F4F7FC;--card:#fff;--ink:#0F1F47;--muted:#5b6b82;--line:#dbe4ee;--ciano:#00ADEF;--brand-soft:#E6F7FE;
+  --ok:#e3f4e6;--ok-ink:#1e6b33;--warn:#fff6d6;--warn-ink:#7a5a00;--bad:#fde3e3;--bad-ink:#9b1c1c}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark;--bg:#08122E;--card:#0F1F47;--ink:#e7eef7;--muted:#9aabc0;--line:#24376B;--brand-soft:#1A2C5A;
+  --ok:#173a24;--ok-ink:#8fe0a6;--warn:#3a3214;--warn-ink:#f2d67a;--bad:#3d1717;--bad-ink:#f3a3a3}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:0 16px 64px}
+header{background:linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding:28px 0 36px}
+header h1{margin:0 0 4px;font-size:28px}header p{margin:0;opacity:.9;font-size:15px}header a{color:#9fe3ff}
+.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0}
+.bloco h2{font-size:17px;margin:0 0 10px}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer}
+.btn.prim{background:var(--ciano);border-color:var(--ciano);color:#08122E}.btn.peq{font-size:13.5px;padding:5px 10px;border-radius:10px}.btn.perigo{color:var(--bad-ink)}
+.btn:disabled{opacity:.6;cursor:wait}
+.campo{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;font-size:14px;font-weight:600}
+.campo small{font-weight:400;color:var(--muted)}
+input,select{font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.linha{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.linha:first-child{border-top:0}.linha small{color:var(--muted);display:block}
+.aviso{background:var(--warn);color:var(--warn-ink);border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.aviso.erro{background:var(--bad);color:var(--bad-ink)}.aviso.ok{background:var(--ok);color:var(--ok-ink)}
+.vazio{color:var(--muted);font-size:14.5px}.ent{color:var(--ok-ink);font-weight:700}.sai{color:var(--bad-ink);font-weight:700}
+ol{padding-left:20px;margin:6px 0}li{margin:4px 0}details summary{cursor:pointer;font-weight:700}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🏦 Bancos</h1>
+  <p>Os movimentos das suas contas e cartões entram sozinhos no <a href="/financeiro/">💰 Financeiro</a>, pelo Open Finance (Meu Pluggy). Só leitura: nada aqui mexe no seu dinheiro.</p>
+</div></header>
+<main class="wrap">
+  <div id="erro" class="aviso erro" hidden></div>
+
+  <section class="bloco" id="b-sit">
+    <h2>🔄 Situação</h2>
+    <div id="sit" class="vazio">Carregando…</div>
+    <p><button class="btn prim" id="puxar" type="button">🔄 Puxar agora</button></p>
+    <small class="vazio">O site também puxa sozinho quando você abre o Financeiro (no máximo a cada 6 horas).</small>
+  </section>
+
+  <section class="bloco">
+    <details id="como"><summary>📋 Como ligar os bancos (uma vez só)</summary>
+      <ol>
+        <li>Entre em <b>meu.pluggy.ai</b>, crie a conta e ligue cada banco (o banco abre no celular para você autorizar).</li>
+        <li>Entre em <b>dashboard.pluggy.ai</b>, crie a conta, crie um aplicativo e coloque o <b>MeuPluggy</b> na lista de conectores dele. Os bancos só podem ser ligados nos 15 dias de teste.</li>
+        <li>Copie o <b>Client ID</b> e o <b>Client Secret</b> do aplicativo e cole aqui embaixo.</li>
+        <li>No painel do Pluggy, clique em <b>Ir para Demo</b>, entre com o Meu Pluggy e escolha um banco. Repita para cada banco.</li>
+        <li>No Demo, nos três pontinhos de cada banco, copie o <b>Item ID</b> e cole aqui embaixo, escolhendo de quem é o banco.</li>
+        <li>Bancos da Nayane: ela cria a conta dela no meu.pluggy.ai e autoriza os bancos no celular dela. Depois, no Demo, entre com o Meu Pluggy dela e copie os Item IDs.</li>
+      </ol>
+    </details>
+  </section>
+
+  <section class="bloco">
+    <h2>🔑 Chaves do Pluggy</h2>
+    <div id="ch-info" class="vazio"></div>
+    <div class="campo">Client ID<input id="cid" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+    <div class="campo">Client Secret<small>Fica guardado só no servidor do site; não volta para esta tela.</small><input id="sec" type="password" autocomplete="off" spellcheck="false"></div>
+    <button class="btn" id="salvar-ch" type="button">Guardar chaves</button>
+  </section>
+
+  <section class="bloco">
+    <h2>🏛️ Bancos ligados</h2>
+    <div id="itens"></div>
+    <div class="campo" style="margin-top:10px">De quem é o banco<select id="dono"><option>Farley</option><option>Nayane</option></select></div>
+    <div class="campo">Item ID de um banco<input id="item" autocomplete="off" spellcheck="false" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+    <button class="btn" id="add-item" type="button">＋ Ligar banco</button>
+  </section>
+
+  <section class="bloco">
+    <h2>💳 Contas e cartões encontrados</h2>
+    <div id="contas" class="vazio">Nenhuma ainda.</div>
+  </section>
+
+  <section class="bloco">
+    <h2>🧾 Últimos que vieram do banco</h2>
+    <small class="vazio">🔗 = já estava lançado no site e só foi ligado ao banco. 🗑 tira e não puxa mais aquele movimento.</small>
+    <div id="recentes" class="vazio">Nada ainda.</div>
+  </section>
+</main>
+<script>
+(function () {
+  var D = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function reais(v) { return (v < 0 ? "-" : "") + "R$ " + Math.abs(+v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function dataBR(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) : ""; }
+  function quando(ms) { if (!ms) return "nunca"; var d = new Date(ms); return d.toLocaleDateString("pt-BR") + " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
+  function erro(m) { $("erro").hidden = !m; $("erro").textContent = m || ""; }
+  function receber(d) { if (d.erro) throw new Error(d.erro); D = d; erro(""); desenhar(); }
+  function carregar() { return fetch("/api/bancos", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber).catch(function (e) { erro("Não consegui abrir: " + e.message); }); }
+  function post(corpo, btn) {
+    if (btn) btn.disabled = true;
+    return fetch("/api/bancos", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
+      .then(function (r) { return r.json(); }).then(receber).catch(function (e) { erro(e.message); })
+      .finally(function () { if (btn) btn.disabled = false; });
+  }
+  function nomeSite(id) { var c = D.contasSite.filter(function (x) { return x.id === id; })[0]; return c ? c.nome + (c.final4 ? " ••" + c.final4 : "") : ""; }
+
+  function desenhar() {
+    var b = D.b;
+    var s = "<b>Último puxão:</b> " + esc(quando(b.ultima));
+    if (b.res) s += "<br>" + b.res.novos + " novo(s), " + b.res.ligados + " ligado(s) ao que já estava lançado" + (b.res.transf ? ", " + b.res.transf + " transferência(s) ou fatura paga" : "") + (b.res.pulados ? ", " + b.res.pulados + " deixado(s) de fora (fatura paga de um banco que não está ligado)" : "") + ".";
+    if (b.erro) s += '<div class="aviso erro">' + esc(b.erro) + "</div>";
+    if (!b.temChaves || !b.itens.length) s += '<div class="aviso">Falta ' + (!b.temChaves ? "guardar as chaves do Pluggy" + (b.itens.length ? "" : " e ") : "") + (!b.itens.length ? "ligar pelo menos um banco" : "") + '. Veja "Como ligar os bancos".</div>';
+    $("sit").innerHTML = s; $("sit").className = "";
+    $("puxar").disabled = !b.temChaves || !b.itens.length;
+    if (!b.temChaves || !b.itens.length) $("como").open = true;
+    $("ch-info").innerHTML = b.temChaves ? '<div class="aviso ok">✓ Chaves guardadas' + (b.cid ? " (Client ID " + esc(b.cid) + ")" : "") + (b.chavesNoAmbiente ? ", no ambiente do Cloudflare" : "") + ". Para trocar, cole as novas.</div>" : "";
+    $("sec").placeholder = b.temChaves ? "guardado ✓ (deixe vazio para manter)" : "";
+    $("itens").innerHTML = b.itens.length ? b.itens.map(function (it) {
+      return '<div class="linha"><div><b>' + esc(it.nome || "Banco") + "</b> · " + esc(it.dono || "Farley") + "<small>" + esc(it.erro ? "⚠️ " + it.erro : (it.status ? "Situação no Pluggy: " + it.status : "Ainda não puxou")) + "</small></div>" +
+        '<button class="btn peq perigo" type="button" data-tirar="' + esc(it.id) + '">Desligar</button></div>';
+    }).join("") : '<div class="vazio">Nenhum banco ligado.</div>';
+    $("contas").innerHTML = b.contas.length ? b.contas.map(function (c) {
+      var tipo = c.tipo === "CREDIT" ? "cartao" : "banco";
+      var ops = '<option value="-"' + (c.liga === "-" ? " selected" : "") + ">🚫 Não puxar</option>" + D.contasSite.filter(function (x) { return x.tipo === tipo; }).map(function (x) {
+        return '<option value="' + esc(x.id) + '"' + (x.id === c.liga ? " selected" : "") + ">" + esc(nomeSite(x.id)) + "</option>";
+      }).join("");
+      return '<div class="linha"><div><b>' + (c.tipo === "CREDIT" ? "💳 " : "🏦 ") + esc(c.nome) + (c.final4 ? " ••" + esc(c.final4) : "") + "</b>" + (c.dono ? " · " + esc(c.dono) : "") + "<small>" +
+        (c.saldo != null ? (c.tipo === "CREDIT" ? "Fatura no banco: " : "Saldo no banco: ") + esc(reais(c.saldo)) : "") + "</small></div>" +
+        '<label style="min-width:220px;font-size:13px">Entra no Financeiro como<select data-ligar="' + esc(c.id) + '">' + ops + "</select></label></div>";
+    }).join("") : '<div class="vazio">Nenhuma ainda.</div>';
+    $("recentes").innerHTML = D.recentes.length ? D.recentes.map(function (l) {
+      return '<div class="linha"><div><b class="' + (l.tipo === "saida" ? "sai" : "ent") + '">' + (l.tipo === "saida" ? "−" : "+") + esc(reais(l.v)) + "</b> " + esc(l.desc) + (l.ligado ? " 🔗" : "") +
+        "<small>" + esc(dataBR(l.dia)) + " · " + esc(nomeSite(l.conta)) + (l.cli ? " · " + esc(l.cli) : "") + "</small></div>" +
+        '<button class="btn peq" type="button" data-ign="' + esc(l.id) + '" title="Tirar e não puxar mais">🗑</button></div>';
+    }).join("") : '<div class="vazio">Nada ainda.</div>';
+  }
+
+  $("puxar").addEventListener("click", function () { post({ acao: "puxar" }, this); });
+  $("salvar-ch").addEventListener("click", function () {
+    var btn = this; post({ acao: "chaves", cid: $("cid").value, sec: $("sec").value }, btn).then(function () { if (!$("erro").textContent) { $("sec").value = ""; $("cid").value = ""; } });
+  });
+  $("add-item").addEventListener("click", function () { var btn = this; post({ acao: "item", id: $("item").value, dono: $("dono").value }, btn).then(function () { if (!$("erro").textContent) $("item").value = ""; }); });
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-tirar]");
+    if (t && confirm("Desligar este banco? O que já veio dele continua no Financeiro.")) post({ acao: "tirarItem", id: t.dataset.tirar }, t);
+    var g = e.target.closest("[data-ign]");
+    if (g && confirm("Tirar este movimento do Financeiro e não puxar mais ele?")) post({ acao: "ignorar", id: g.dataset.ign }, g);
+  });
+  document.addEventListener("change", function (e) { var s = e.target.closest("[data-ligar]"); if (s) post({ acao: "ligar", conta: s.dataset.ligar, liga: s.value }); });
+  carregar();
+})();
+</script>
+</body>
+</html>
