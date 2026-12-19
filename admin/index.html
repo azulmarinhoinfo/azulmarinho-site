@@ -909,6 +909,30 @@ button.cx-barra-linha{ cursor:pointer; } button.cx-barra-linha:hover{ background
 .forn-tipo .forn-escolher{ padding:10px 14px; border-top:1px dashed var(--borda); background:#FFFDF5; display:grid; gap:8px; }
 .forn-escolher .add-forn{ margin:0; }
 .forn-end{ font-size:13px; }
+/* 🧾 Registrar a compra dentro da tarefa (19/dez) */
+.rc-box{ display:grid; gap:10px; margin:8px 0 12px; min-width:0; }
+.rc-box > *{ min-width:0; } .rc-linha > *{ max-width:100%; }
+@media (max-width:600px){ .rc-box .rc-linha input.rc-q{ width:52px; } .rc-box .rc-linha input.rc-pu{ width:76px; } .rc-box .rc-linha input.rc-v{ width:92px; } .rc-item{ padding:8px; } .rc-linha{ padding:8px 30px 8px 6px; } }
+.rc-item{ border:1.5px solid var(--borda); border-radius:12px; padding:10px 12px; background:var(--branco); }
+.rc-item.rc-feito{ background:#F7FEF9; border-color:#86EFAC; }
+.rc-cab{ display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; }
+.rc-cab .rc-ok{ display:flex; gap:8px; align-items:center; flex:1 1 220px; cursor:pointer; }
+.rc-cab .rc-ok input{ width:22px; height:22px; }
+.rc-precisa, .rc-ja, .rc-tot{ font-size:14px; color:var(--texto-claro); } .rc-ja .falta{ color:#B45309; font-weight:600; }
+.rc-onde{ margin:6px 0 0; } .rc-onde .b, .rc-onde .convite{ margin-left:4px; }
+.rc-lista{ list-style:none; padding:0; margin:8px 0; display:grid; gap:8px; }
+.rc-linha{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:8px; border-radius:10px; background:var(--fundo-suave); position:relative; padding-right:34px; }
+.rc-linha.pago{ background:#ECFDF3; }
+.rc-linha select, .rc-linha input[type=text]{ padding:7px 8px; border:1px solid var(--borda); border-radius:8px; font:inherit; font-size:15px; background:#fff; }
+.rc-linha select[data-rc=forn]{ flex:1 1 170px; max-width:260px; } .rc-linha input[data-rc=prod]{ flex:2 1 170px; min-width:140px; }
+.rc-conta{ display:flex; align-items:center; gap:4px; flex-wrap:wrap; max-width:100%; }
+.rc-box .rc-linha input[type=text], .rc-box .rc-linha select{ width:auto; font-size:15px; padding:7px 8px; border-radius:8px; }
+.rc-box .rc-linha input.rc-q{ width:60px; } .rc-box .rc-linha input.rc-pu{ width:84px; } .rc-box .rc-linha input.rc-v{ width:100px; font-weight:700; }
+.rc-box .rc-linha input[data-rc=prod]{ flex:2 1 160px; min-width:130px; } .rc-box .rc-linha select[data-rc=forn]{ flex:1 1 160px; max-width:240px; }
+.rc-box .rc-ok input[type=checkbox], .rc-box .rc-linha input[type=checkbox]{ width:auto; }
+.rc-linha .remover{ position:absolute; top:6px; right:6px; }
+.rc-add{ margin-top:4px; } .rc-total{ font-size:15px; margin:4px 0 10px; }
+.mk-rc{ font-size:14px; }
 .custo-forn{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:6px 0; flex-basis:100%; }
 .custo-forn .valor{ width:110px; padding:5px 8px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
 .custo-itens{ flex-basis:100%; margin:2px 0 0 4px; padding-left:14px; font-size:13px; border-left:3px solid var(--ciano); list-style:none; }
@@ -2066,6 +2090,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (x.e) o.e = true;
             if (String(x.forn || "").trim()) o.forn = String(x.forn).trim();
             if (x.por) o.por = String(x.por);
+            ["k", "q", "pu", "prod"].forEach(function (c) { if (String(x[c] || "").trim()) o[c] = String(x[c]).trim(); });     // 🧾 compra registrada na tarefa (19/dez)
             if (ehObjeto(x.opv)) o.opv = copia(x.opv);
             if (x.pg && x.pg.f) o.pg = copia(x.pg);
             return o;
@@ -2152,23 +2177,24 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         });
         /* O que já tem valor na aba Compras */
         if (temTar) {
-            var g = gruposCompras(pessoasCompras(ev, "vai")), cc = calcularCompras(g, tem);
+            var g = gruposCompras(pessoasCompras(ev, baseMercado(ev))), cc = calcularCompras(g, tem);
+            var temRC = function (k) { return comprasDoItem(ev, k).length > 0; };     // com compra registrada, ela já está no caixa
             if (tem.suco) contaSabores(ev, cc).forEach(function (q) {
                 var v = valorReais(q.valor), ondeS = ondeDe(ev, "suco-" + q.s.id, "Sucos");
-                if (fora(ev, "suco-" + q.s.id)) return;
+                if (fora(ev, "suco-" + q.s.id) || temRC("suco-" + q.s.id)) return;
                 var pgS = (saboresEvento(ev)[q.s.id] || {}).pg || pgLoja(ev, ondeS.nome);
-                var c = cat("Sucos"); c.linhas.push({ k: "auto", d: q.s.emoji + " " + q.s.nome + " (frutas)", v: v, pago: q.pago, de: "Compras → 🛒 Lista de mercado", pg: pgS, loja: ondeS.nome }); somar(c, v, q.pago, pgS);
+                var c = cat("Sucos"); c.linhas.push({ k: "auto", d: q.s.emoji + " " + q.s.nome + " (frutas) · precisa " + fmt(q.kg || q.un || q.litros) + " " + (q.kg ? "kg" : q.un ? "unidades" : "L"), v: v, pago: q.pago, de: "Compras → 🛒 Lista de mercado", pg: pgS, loja: ondeS.nome }); somar(c, v, q.pago, pgS);
             });
             if (tem.almoco) {
                 contaJantar(ev, g).forEach(function (q) {
-                    if (fora(ev, "jt-" + q.it.id)) return;
+                    if (fora(ev, "jt-" + q.it.id) || temRC("jt-" + q.it.id)) return;
                     var ondeJ = ondeDe(ev, "jt-" + q.it.id, "Comida e buffet");
                     var pgJ = (compradoLer(ev)["jt-" + q.it.id] || {}).pg || pgLoja(ev, ondeJ.nome), pg = pagoMercado(ev, "jt-" + q.it.id), c = cat("Comida e buffet");
                     c.linhas.push({ k: "auto", d: (q.it.nome || "Comida") + " · " + fmt(q.tot) + " " + (q.un === "kg" ? "kg" : "un"), v: q.valor, pago: pg, de: "Compras → 🛒 Lista de mercado", pg: pgJ, loja: ondeJ.nome });
                     somar(c, q.valor, pg, pgJ);
                 });
                 if (tem.churrasco) contaCarnes(ev).itens.forEach(function (i) {
-                    if (fora(ev, "cn-" + i.x.id)) return;
+                    if (fora(ev, "cn-" + i.x.id) || temRC("cn-" + i.x.id)) return;
                     var ondeC = ondeDe(ev, "cn-" + i.x.id, "Açougue (carne)");
                     var pgC = (compradoLer(ev)["cn-" + i.x.id] || {}).pg || pgLoja(ev, ondeC.nome), pg = pagoMercado(ev, "cn-" + i.x.id), c = cat("Açougue (carne)");
                     c.linhas.push({ k: "auto", d: (i.x.nome || "Carne") + " · " + fmt(i.kg) + " kg (carne da família)", v: i.valor, pago: pg, de: "Compras → 🛒 Lista de mercado", pg: pgC, loja: ondeC.nome });
@@ -2177,7 +2203,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             }
             /* Lista de mercado: valor pago em cada item (refri, carvão, gelo, descartáveis...) */
             itensMercado(ev, g, tem, cc).forEach(function (it) {
-                if (it.fonte !== "cp" || fora(ev, it.k)) return;
+                if (it.fonte !== "cp" || fora(ev, it.k) || temRC(it.k)) return;
                 var m = compradoLer(ev)[it.k] || {}, v = valorReais(m.v), onde = ondeDe(ev, it.k, it.cat);
                 var pg = pagoMercado(ev, it.k), c = cat(it.cat), pgM = m.pg || pgLoja(ev, onde.nome);
                 c.linhas.push({ k: "auto", d: it.nome + (m.q ? " · " + m.q + " " + it.un : " · precisa " + fmt(it.qtd) + " " + it.un), v: v, pago: pg, de: "Compras → 🛒 Lista de mercado", pg: pgM, loja: onde.nome, mk: it.k });
@@ -2814,11 +2840,14 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
     function sucoHTML(ev, c) {
         var m = saboresEvento(ev), cat = saboresCatalogo(), qs = contaSabores(ev, c), tot = 0, pg = 0;
-        qs.forEach(function (q) { var v = valorReais(q.valor); tot += v; if (q.pago) pg += v; });
+        qs.forEach(function (q) { var rc = comprasDoItem(ev, "suco-" + q.s.id), sr = somaCompras(rc), v = rc.length ? sr.v : valorReais(q.valor); tot += v; if (rc.length ? sr.pago : q.pago) pg += v; });
         return '<div class="sabores"><span class="rotulo">Sabores:</span>' + cat.map(function (x) {
                 return '<label' + (m[x.id] ? ' class="on"' : '') + '><input type="checkbox" data-sabor="' + esc(x.id) + '"' + (m[x.id] ? ' checked' : '') + '> ' + x.emoji + ' ' + esc(x.nome) + '</label>';
             }).join("") + '<button class="b pequeno" data-acao="sabor-novo">+ Novo sabor</button></div>' +
             (qs.length ? '<ul class="lista-sabores">' + qs.map(function (q) {
+                var rcS = comprasDoItem(ev, "suco-" + q.s.id);
+                if (rcS.length) return '<li><span class="sab-conta">' + esc(textoSabor(q)) + '</span><span class="sab-valor">🧾 <b>' + reais(somaCompras(rcS).v) + '</b> <small>' +
+                    rcS.map(function (x) { return esc(x.forn || "?") + (numBR(x.q) ? " " + fmt(numBR(x.q)) : ""); }).join(", ") + ' (registrado na tarefa)</small></span></li>';
                 return '<li><span class="sab-conta">' + esc(textoSabor(q)) + '</span>' +
                     '<span class="sab-valor"><input type="text" inputmode="decimal" data-sabor-valor="' + esc(q.s.id) + '" value="' + esc(q.valor) + '" placeholder="R$ gasto" aria-label="Valor gasto com ' + esc(q.s.nome) + '">' +
                     '<label><input type="checkbox" data-sabor-pago="' + esc(q.s.id) + '"' + (q.pago ? ' checked' : '') + '> Pago</label></span>' + cpHTML(ev, "suco-" + q.s.id, q.kg || q.litros) + '</li>';
@@ -3206,14 +3235,164 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
     /* Pago? À vista: quando marcou ✓ comprei. Parcelado: quando todas as parcelas foram pagas. */
     function pagoMercado(ev, k) {
+        var rc = comprasDoItem(ev, k);
+        if (rc.length) return somaCompras(rc).pago;
         var m = compradoLer(ev)[k] || {};
         if (m.pg && parcelasDe(m.pg) > 1) return (+m.pg.pagas || 0) >= parcelasDe(m.pg);
         return !!m.ok;
     }
+    /* 🧾 Compras registradas (19/dez): na própria tarefa (ex.: Comprar refri), cada compra vira uma linha do 💰 Caixa
+       com o item da lista (k), de quem comprou (forn), o que comprou (prod, ex.: "Coca-Cola 2 L"), quanto (q, na unidade do item),
+       preço por unidade (pu) e total (v). Dá para comprar o mesmo item de vários fornecedores. Com compra registrada,
+       o item da 🛒 Lista de mercado passa a usar a soma das compras (valor, quanto comprou e pago). */
+    function comprasDoItem(ev, k) { return caixaLer(ev).itens.filter(function (x) { return !x.e && x.k === k; }); }
+    function somaCompras(l) {
+        return l.reduce(function (s, x) { s.q += numBR(x.q); s.v += ehDoacao(x.pg) ? 0 : valorReais(x.v); s.pago = s.pago && !!x.pago; return s; }, { q: 0, v: 0, pago: true });
+    }
     function valorMercado(ev, it) {
+        var rc = comprasDoItem(ev, it.k);
+        if (rc.length) return somaCompras(rc).v;
         if (it.fonte === "sb") return valorReais((saboresEvento(ev)[it.sid] || {}).valor);
         if (it.fonte === "jt" || it.fonte === "cn") return it.valor || 0;
         return valorReais((compradoLer(ev)[it.k] || {}).v);
+    }
+    /* Quem entra na conta da lista de mercado e do caixa: os confirmados; se ninguém confirmou ainda, todos da lista
+       (antes ficava tudo zerado até alguém confirmar). Na aba Compras, "✅ + ⏳ Não responderam" continua valendo. */
+    function baseMercado(ev) {
+        if (baseCompras === "todos") return "todos";
+        return pessoasCompras(ev, "vai").length ? "vai" : "todos";
+    }
+    function contaMercado(ev, base) {
+        var g = gruposCompras(pessoasCompras(ev, base || baseMercado(ev))), tem = itensCompras(ev);
+        return itensMercado(ev, g, tem, calcularCompras(g, tem));
+    }
+    /* Itens da lista de mercado de cada tarefa de compra (pelo nome da tarefa) */
+    function itensDaTarefaCompra(ev, k, base) {
+        var l = contaMercado(ev, base);
+        if (RE_MERCADO.test(k)) return l;
+        return l.filter(function (it) {
+            if (/refri/.test(k) && it.k === "refri") return true;
+            if (/\bsucos?\b/.test(k) && it.fonte === "sb") return true;
+            if (/\bgelo\b/.test(k) && /compr/.test(k) && it.k === "gelo") return true;
+            if (/carne/.test(k) && (it.k === "carne" || it.fonte === "cn")) return true;
+            if (/carvao/.test(k) && (it.k === "carvao" || it.k === "gas")) return true;
+            if (/descartave|guardanapo/.test(k) && it.cat === "Descartáveis") return true;
+            if (/supermercado/.test(k) && it.fonte === "jt") return true;
+            return false;
+        });
+    }
+    /* O texto que aparece no 💰 Caixa: o que comprou e quanto */
+    function descCompra(x, nomeItem, un) {
+        var n = String(x.prod || "").trim() || String(nomeItem || "").replace(/^\S+\s/, "");
+        return n + (numBR(x.q) ? " · " + fmt(numBR(x.q)) + " " + (un || "") : "");
+    }
+    /* Depois de mexer numa compra: quanto já comprou e ✓ na lista de mercado, valor do fornecedor */
+    function compraMudou(ev, k, precisa) {
+        var rc = comprasDoItem(ev, k), cp = compradoEv(ev), m = cp[k] = cp[k] || {};
+        if (rc.length) {
+            var s = somaCompras(rc), lojas = rc.map(function (x) { return chaveNome(x.forn); }).filter(function (n, i, l) { return n && l.indexOf(n) === i; });
+            if (s.q) m.q = String(Math.round(s.q * 100) / 100).replace(".", ","); else delete m.q;
+            if (precisa && s.q >= precisa - 1e-9) m.ok = true;
+            if (lojas.length === 1) m.onde = rc.filter(function (x) { return x.forn; })[0].forn;
+        }
+        if (!Object.keys(m).length) delete cp[k];
+        if (!ehOperador()) (estado.fornecedores[ev.id] || []).forEach(function (f) { sincronizarForn(ev, f); });
+    }
+    function lojaOpcoesHTML(ev, sel, cat) {
+        var l = lugaresDeCompra(ev), achou = !sel || l.some(function (n) { return chaveNome(n) === chaveNome(sel); });
+        if (!achou) l.unshift(sel);
+        return '<option value="">🏪 De quem comprou?</option>' + l.map(function (n) {
+            var a = agendaDe(n), deste = a && tiposDe(a).indexOf(cat) >= 0;
+            return '<option value="' + esc(n) + '"' + (chaveNome(n) === chaveNome(sel) ? ' selected' : '') + '>' + esc(n) + (deste ? ' (' + esc(nomeCat(cat)) + ')' : '') + '</option>';
+        }).join("") + '<option value="__novo">＋ Outro fornecedor (novo)...</option>';
+    }
+    function botaoMapa(end) {
+        return end ? '<a class="b pequeno mapa-forn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end) + '" target="_blank" rel="noopener">🗺️ Mapa</a>' : '';
+    }
+    /* A parte "🧾 Registrar a compra" dentro da tarefa */
+    function registrarCompraHTML(ev, k, t) {
+        var its = itensDaTarefaCompra(ev, k).filter(function (it) { return !fora(ev, it.k) && it.un !== "aluguel"; });
+        if (!its.length) return "";
+        var todos = {}, op = ehOperador();
+        itensDaTarefaCompra(ev, k, "todos").forEach(function (it) { todos[it.k] = it.qtd; });
+        var totT = 0, nOk = 0;
+        var html = its.map(function (it) {
+            var rc = comprasDoItem(ev, it.k), s = somaCompras(rc), ok = cpFeito(ev, it.k), falta = Math.round((it.qtd - s.q) * 100) / 100;
+            totT += s.v; if (ok) nOk++;
+            var onde = ondeDe(ev, it.k, it.cat).nome, a = onde ? agendaDe(onde) : null, end = onde ? enderecoDe(ev, onde) : "";
+            var precisa = fmt(it.qtd) + ' ' + it.un + (todos[it.k] != null && todos[it.k] !== it.qtd ? ' <small>(até ' + fmt(todos[it.k]) + ' com quem não respondeu)</small>' : '');
+            return '<div class="rc-item' + (ok ? ' rc-feito' : '') + '">' +
+                '<div class="rc-cab"><label class="rc-ok" title="Já comprei tudo deste item"><input type="checkbox" data-cp="' + esc(it.k) + '"' + (ok ? ' checked' : '') + '> <b>' + esc(it.nome) + '</b></label>' +
+                    '<span class="rc-precisa">Precisa: <b>' + precisa + '</b>' + (it.pac ? ' (' + esc(it.pac) + ')' : '') + '</span>' +
+                    (s.q ? '<span class="rc-ja">Comprado: <b>' + fmt(Math.round(s.q * 100) / 100) + ' ' + it.un + '</b>' + (falta > 0 ? ' · <span class="falta">falta ' + fmt(falta) + '</span>' : ' ✓') + '</span>' : '') +
+                    (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' +
+                (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + '</p>' : '') +
+                (rc.length ? '<ul class="rc-lista">' + rc.map(function (x) {
+                    var meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
+                    return '<li class="rc-linha' + (x.pago ? ' pago' : '') + '">' +
+                        '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
+                        '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || "") + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou">' +
+                        '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' + esc(it.un) +
+                            ' × <input type="text" inputmode="decimal" class="rc-pu" data-rc="pu" data-id="' + x.id + '" value="' + esc(x.pu || "") + '" placeholder="R$ cada" aria-label="Preço de cada"> = ' +
+                            '<input type="text" inputmode="decimal" class="rc-v" data-rc="v" data-id="' + x.id + '" value="' + esc(x.v || "") + '" placeholder="R$ total" aria-label="Valor total"></span>' +
+                        '<label class="marca conf"><input type="checkbox" data-rc="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + '> Pago</label>' +
+                        pagHTML("cx:" + x.id, x.pg, valorReais(x.v)) +
+                        (endX ? botaoMapa(endX) : '') +
+                        (meu ? '<button class="remover" data-acao="rc-remover" data-id="' + x.id + '" title="Apagar esta compra" aria-label="Apagar esta compra">×</button>' : '') + '</li>';
+                }).join("") + '</ul>' : '') +
+                '<button class="b pequeno rc-add" data-acao="rc-add" data-k="' + esc(it.k) + '">➕ ' + (rc.length ? 'Outra compra (outro fornecedor)' : 'Registrar compra') + '</button>' +
+            '</div>';
+        }).join("");
+        return '<div class="subtitulo-info">🧾 Registrar a compra</div>' +
+            '<p class="nota-info">Comprou? Toque em <b>➕ Registrar compra</b> e escolha <b>de quem</b> comprou, <b>o quê</b>, <b>quanto</b> e o <b>preço</b> (o total sai sozinho). Comprou de mais de um fornecedor? Registre uma compra para cada. Tudo vai sozinho para a 🛒 Lista de mercado, para o fornecedor e para o 💰 Caixa.</p>' +
+            '<div class="rc-box">' + html + '</div>' +
+            (totT ? '<p class="rc-total">💰 Gasto nesta tarefa: <b>' + reais(totT) + '</b> · ' + nOk + ' de ' + its.length + ' ✓</p>' : '');
+    }
+    function exemploProd(it) {
+        if (it.k === "refri") return "Coca-Cola 2 L";
+        if (it.fonte === "sb") return it.nome.replace(/^\S+\s/, "").replace(" (para o suco)", "");
+        if (it.k === "gelo") return "saco de 5 kg";
+        return it.nome.replace(/^\S+\s/, "").replace(/ \(.*\)$/, "");
+    }
+    /* Mudou um campo da compra */
+    function mudouCompra(ev, el, fim) {
+        var x = caixaDe(ev).itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0], c = el.getAttribute("data-rc");
+        if (!x || (ehOperador() && !permitido(el))) return;
+        if (c === "pago") { if (el.checked) x.pago = true; else delete x.pago; }
+        else if (c === "forn") {
+            var n = el.value;
+            if (n === "__novo") {
+                n = (prompt("Nome do fornecedor (ex.: Supermercado Garcia, Tyrone):") || "").trim();
+                if (!n) { el.value = x.forn || ""; return; }
+                var tel = (prompt("WhatsApp de " + n + " (opcional):") || "").trim(), end = (prompt("Endereço de " + n + " (opcional, para o mapa):") || "").trim();
+                var a = guardarNaAgenda({ nome: n, tipo: x.cat, whats: tel, end: end });
+                if (a && ehOperador()) a.por = a.por || EU.uid;
+            }
+            if (n) x.forn = n; else delete x.forn;
+        } else {
+            var v = el.value.trim();
+            if (v) x[c] = v; else delete x[c];
+            if (c === "q" || c === "pu") { var q = numBR(x.q), pu = valorReais(x.pu); if (q && pu) x.v = reais(Math.round(q * pu * 100) / 100); }
+            if (c === "v" && fim && valorReais(x.v)) x.v = reais(valorReais(x.v));
+            if (c === "v" && fim) { var q2 = numBR(x.q), v2 = valorReais(x.v); if (q2 && v2 && !x.pu) x.pu = reais(Math.round(v2 / q2 * 100) / 100); else if (x.pu && q2 && Math.abs(valorReais(x.pu) * q2 - v2) > 0.01) delete x.pu; }
+        }
+        var it = contaMercado(ev).filter(function (y) { return y.k === x.k; })[0];
+        x.d = descCompra(x, it ? it.nome : x.d, it ? it.un : "");
+        compraMudou(ev, x.k, it ? it.qtd : 0);
+        marcarSujo();
+        if (fim || c === "pago" || c === "forn") {
+            /* Só redesenha quando sair da compra: se foi para outro campo dela (quantidade, preço...), espera (senão o campo some do dedo) */
+            setTimeout(function () {
+                var f = document.activeElement;
+                if (c !== "pago" && c !== "forn" && f && f !== el && f.type !== "checkbox" && f.hasAttribute && (f.hasAttribute("data-rc") || f.hasAttribute("data-pg"))) return;
+                var y = window.scrollY; redesenharTarefas(); window.scrollTo(0, y);
+            }, 0);
+        }
+        else {
+            /* enquanto digita: só atualiza o total ao lado, sem redesenhar */
+            var vt = painel.querySelector('[data-rc="v"][data-id="' + x.id + '"]');
+            if (vt && vt !== el && (c === "q" || c === "pu")) vt.value = x.v || "";
+        }
     }
     /* 🛒 Lista de mercado por estabelecimento (13/dez): cada item vai para onde comprar (o fornecedor definido, ou o que escolher);
        a lista fica separada por lugar, com o endereço, a rota e uma forma de pagamento para a compra toda em cada lugar. */
@@ -3239,7 +3418,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<option value="__novo">＋ Outro lugar...</option></select>';
     }
     function mercadoHTML(ev) {
-        var lista = pessoasCompras(ev), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem);
+        var lista = pessoasCompras(ev, baseMercado(ev)), g = gruposCompras(lista), tem = itensCompras(ev), c = calcularCompras(g, tem);
         var todos = itensMercado(ev, g, tem, c), cp = compradoLer(ev), its = todos.filter(function (it) { return !fora(ev, it.k); }), tirados = todos.filter(function (it) { return fora(ev, it.k); });
         var tot = 0, feitos = 0, lugares = lugaresDeCompra(ev);
         its.forEach(function (it) { tot += ehDoacao((cp[it.k] || {}).pg) ? 0 : valorMercado(ev, it); if ((cp[it.k] || {}).ok) feitos++; });
@@ -3272,8 +3451,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 (!ch ? '<p class="conta">Escolha em cada item onde vai comprar (ou defina o fornecedor na aba Fornecedores): assim você sai de casa sabendo aonde ir.</p>' : '') +
                 '<ul class="lista-mercado">' + gr.its.map(function (o) {
                     var it = o.it, m = cp[it.k] || {}, ref = it.fonte === "sb" ? "sb:" + it.sid : "cp:" + it.k, v = valorMercado(ev, it);
-                    var pg = it.fonte === "sb" ? (saboresEvento(ev)[it.sid] || {}).pg : m.pg;
-                    var campoV = it.fonte === "sb" ? '<input type="text" inputmode="decimal" class="mk-v" data-sabor-valor="' + esc(it.sid) + '" value="' + esc((saboresEvento(ev)[it.sid] || {}).valor || "") + '" placeholder="R$ pago" aria-label="Valor pago">'
+                    var pg = it.fonte === "sb" ? (saboresEvento(ev)[it.sid] || {}).pg : m.pg, rcM = comprasDoItem(ev, it.k);
+                    var campoV = rcM.length ? '<span class="mk-rc">🧾 ' + plural(rcM.length, "compra registrada", "compras registradas") + ': <b>' + reais(v) + '</b> <small>(' + rcM.map(function (x) { return esc(x.forn || "?"); }).join(", ") + ')</small></span>'
+                        : it.fonte === "sb" ? '<input type="text" inputmode="decimal" class="mk-v" data-sabor-valor="' + esc(it.sid) + '" value="' + esc((saboresEvento(ev)[it.sid] || {}).valor || "") + '" placeholder="R$ pago" aria-label="Valor pago">'
                         : it.fonte === "jt" ? '<input type="text" inputmode="decimal" class="mk-v" data-jt="' + esc(it.it.id) + '" data-campo="preco" value="' + esc(it.it.preco || "") + '" placeholder="R$ por ' + (it.un === "kg" ? "kg" : "unid.") + '" aria-label="Preço">' + (v ? '<small> = ' + reais(v) + '</small>' : '')
                         : it.fonte === "cn" ? '<input type="text" inputmode="decimal" class="mk-v" data-cn="' + esc(it.it.id) + '" data-campo="preco" value="' + esc(it.it.preco || "") + '" placeholder="R$ por kg" aria-label="Preço por kg">' + (v ? '<small> = ' + reais(v) + '</small>' : '')
                         : '<input type="text" inputmode="decimal" class="mk-v" data-mk="v" data-k="' + esc(it.k) + '" value="' + esc(m.v || "") + '" placeholder="R$ pago" aria-label="Valor pago">';
@@ -3284,7 +3464,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         '<div class="mk-campos">' +
                             (it.un !== "aluguel" ? '<label class="mk-q">Já comprei <input type="text" inputmode="decimal" data-cp-q="' + esc(it.k) + '" data-cp-total="' + it.qtd + '" value="' + esc(m.q != null ? m.q : "") + '" placeholder="quanto"> ' + it.un + '</label>' : '') +
                             campoV + ondeSelectHTML(ev, it, o.onde, lugares) +
-                            (pg && pg.f ? pagHTML(ref, pg, v) : '<button class="b pequeno sem-borda" data-acao="mk-pg-item" data-ref="' + esc(ref) + '" title="Pagar este item de outro jeito">💳 forma própria</button>') +
+                            (rcM.length ? '' : pg && pg.f ? pagHTML(ref, pg, v) : '<button class="b pequeno sem-borda" data-acao="mk-pg-item" data-ref="' + esc(ref) + '" title="Pagar este item de outro jeito">💳 forma própria</button>') +
                         '</div></li>';
                 }).join("") + '</ul>' +
                 (ch ? '<div class="cx-pag-forn">💳 Pagamento da compra toda em ' + esc(gr.nome) + ': ' + pagHTML(fEv ? "fo:" + fornecedores(ev.id).indexOf(fEv) : "lj:" + ch, fEv ? fEv.pg : pgLoja(ev, gr.nome), gr.tot) + '</div>' : '');
@@ -6132,6 +6312,18 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div class="acoes-info">' + (lc.length ? copiar(txt, "📋 Copiar a lista") : "") + irAba("compras", "🛒 Abrir Compras") + '</div>');
         }
 
+        /* ---- 🧾 Registrar a compra ali mesmo (19/dez): de quem, o quê, quanto, preço e total ---- */
+        if ((/compr|carvao/.test(k) || RE_MERCADO.test(k)) && !/definir as compras|escolher o que vai ter/.test(k)) {
+            var rcH = registrarCompraHTML(ev, k, t);
+            if (rcH) {
+                partes.push(rcH);
+                if (!botao || /Ver quantidades|Lista de mercado/.test(botao)) botao = RE_MERCADO.test(k) ? "🧾 Ver e registrar as compras" : "🧾 Ver e registrar a compra";
+                var rcIts = itensDaTarefaCompra(ev, k).filter(function (it) { return !fora(ev, it.k) && it.un !== "aluguel"; }), rcOk = rcIts.filter(function (it) { return cpFeito(ev, it.k); }).length;
+                var rcV = rcIts.reduce(function (sv, it) { return sv + somaCompras(comprasDoItem(ev, it.k)).v; }, 0);
+                if (rcOk || rcV) resumo = "🧾 " + rcOk + " de " + rcIts.length + " comprado" + (rcIts.length === 1 ? "" : "s") + (rcV ? " · " + reais(rcV) : "") + (resumo ? " · " + resumo : "");
+            }
+        }
+
         /* ---- Fornecedores do tipo certo ---- */
         var tipos = tiposDaTarefa(k);
         if (/convite|lembrete|lembrar|presenc|\btema\b|playlist|agradec/.test(k)) tipos = [];
@@ -6155,11 +6347,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 (fs.length ? '<ul class="pessoas-info">' + listaF.map(function (f) {
                     return '<li><span>' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (f.whats ? ' <small>' + esc(f.whats) + '</small>' : '') +
                         (f.obs ? '<small class="obs">' + esc(f.obs) + '</small>' : '') +
-                        (f.end ? '<small class="obs">📍 ' + esc(f.end) + '</small>' : '') +
+                        ((f.end || enderecoDe(ev, f.nome)) ? '<small class="obs">📍 ' + esc(f.end || enderecoDe(ev, f.nome)) + '</small>' : '') +
                         (custo ? '' : f.valor ? '<small class="obs">' + esc(f.valor) + (f.pago ? " • pago ✓" : " • falta pagar") + '</small>' : '') + '</span>' +
                         (custo ? custoFornHTML(ev, f, todosF.indexOf(f)) : '') +
                         '<span class="forn-acoes">' + (ehTopo ? '<label class="marca"><input type="checkbox" data-fo="topo" data-i="' + todosF.indexOf(f) + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo</label>' : '') + (custo ? '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + todosF.indexOf(f) + '"' + (f.pago ? " checked" : "") + '>Pago</label>' : '') +
-                        (numero(f.whats) ? '<a class="convite" href="https://wa.me/' + numero(f.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + '</span></li>';
+                        (numero(f.whats) ? '<a class="convite" href="https://wa.me/' + numero(f.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) + '</span></li>';
                 }).join("") + '</ul>' + (outrosTopo.length ? '<p class="nota-info">Também em Personalizados e lembrancinhas, mas não fazem o topo: ' + outrosTopo.map(function (f) {
                     return '<label class="marca"><input type="checkbox" data-fo="topo" data-i="' + todosF.indexOf(f) + '">' + esc(f.nome) + '</label>'; }).join(" ") + '</p>' : '')
                     : '<p class="nota-info">Nenhum fornecedor de ' + tipos.join(" ou ") + ' cadastrado neste evento.' + (ehTopo ? ' Na aba <b>Fornecedores</b>, cadastre quem faz o topo (ex.: a Michele) com o tipo <b>🎁 Personalizados e lembrancinhas</b>.' : '') + '</p>') +
@@ -6363,7 +6555,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var resumo = '<span class="lf-nome">' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (a && Array.isArray(a.pad) && a.pad.indexOf(f.tipo) >= 0 ? ' <small title="Vem em todo evento">⭐</small>' : '') + '</span>' +
                 '<span class="lf-valor">' + (doa ? '🎁 doação' : v ? reais(v) + (its.length > 1 ? ' <small>(' + its.length + ' itens)</small>' : '') : '<small class="cinza">sem valor</small>') +
                 (v && !doa ? (pg ? ' <small class="ok">pago ✓</small>' : ' <small class="falta">falta pagar</small>') : '') + '</span>' +
-                (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '');
+                (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome));
             var corpo = '<div class="lf-cadastro">' + (cadastroResumo(a, f) || '<span class="cinza">Sem contato cadastrado.</span>') +
                     ' <button class="b pequeno" data-acao="ag-editar" data-k="' + esc(chaveNome(f.nome)) + '">✏️ Editar cadastro</button></div>' +
                 (a && agEditando === chaveNome(a.nome) ? cadastroHTML(a) : (a && a.obs ? '<div class="obs-ag"><b>📒 Do fornecedor:</b> ' + esc(a.obs).replace(/\n/g, "<br>") + '</div>' : '')) +
@@ -7416,6 +7608,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (el.id === "resp-varias-para" && respVarias) { respVarias.para = el.value; return; }
         /* 💰 Caixa */
         if (el.hasAttribute("data-cx") || el.id === "cx-meta") { mudouCaixa(ev, el); return; }
+        /* 🧾 Compra registrada na tarefa: enquanto digita */
+        if (el.hasAttribute("data-rc")) { if (el.type !== "checkbox" && el.tagName !== "SELECT") mudouCompra(ev, el, false); return; }
         if (el.hasAttribute("data-mk")) {
             var cpk = compradoEv(ev), kk = el.getAttribute("data-k"), mk = cpk[kk] = cpk[kk] || {}, campoK = el.getAttribute("data-mk"), vk = el.value.trim();
             if (vk) mk[campoK] = vk; else delete mk[campoK];
@@ -7737,6 +7931,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return;
         }
         if (el.hasAttribute("data-pg")) { mudouPag(ev, el); return; }
+        if (el.hasAttribute("data-rc")) { mudouCompra(ev, el, true); return; }
         if (el.getAttribute("data-ag") === "nome") { renomearFornecedor(el.getAttribute("data-k"), el.value); return; }
         if (el.getAttribute("data-ag") === "site" || el.getAttribute("data-ag") === "end") { var yAs = window.scrollY; desenhar(); window.scrollTo(0, yAs); return; }
         /* 🛒 Lista de mercado: valor pago e onde comprou (saiu do campo: atualiza os totais) */
@@ -9132,6 +9327,30 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 var inI = painel.querySelector('[data-cx="d"][data-id="' + itI.id + '"]'); if (inI) { inI.scrollIntoView({ block: "center" }); inI.focus({ preventScroll: true }); }
                 break;
             }
+            case "rc-add": {
+                var kA = alvo.getAttribute("data-k"), itA = contaMercado(ev).filter(function (y) { return y.k === kA; })[0];
+                if (!itA) break;
+                var ondeA = ondeDe(ev, kA, itA.cat).nome, ultA = comprasDoItem(ev, kA).slice(-1)[0];
+                var xA = { id: "x" + novoCodigo().slice(0, 8), cat: itA.cat, k: kA, d: "", v: "" };
+                if (ultA && ultA.prod) xA.prod = ultA.prod;
+                if (!ultA && ondeA) xA.forn = ondeA;
+                if (ehOperador()) xA.por = EU.uid;
+                xA.d = descCompra(xA, itA.nome, itA.un);
+                caixaDe(ev).itens.push(xA);
+                compraMudou(ev, kA, itA.qtd);
+                marcarSujo(); var yA = window.scrollY; redesenharTarefas(); window.scrollTo(0, yA);
+                var inA = painel.querySelector('[data-rc="' + (xA.forn ? "prod" : "forn") + '"][data-id="' + xA.id + '"]'); if (inA) inA.focus({ preventScroll: true });
+                break;
+            }
+            case "rc-remover": {
+                var cxRc = caixaDe(ev), xRc = cxRc.itens.filter(function (y) { return y.id === alvo.getAttribute("data-id"); })[0];
+                if (!xRc || !confirm("Apagar esta compra" + (xRc.forn ? " de " + xRc.forn : "") + (valorReais(xRc.v) ? " (" + reais(valorReais(xRc.v)) + ")" : "") + "?")) break;
+                cxRc.itens = cxRc.itens.filter(function (y) { return y !== xRc; });
+                var itRc = contaMercado(ev).filter(function (y) { return y.k === xRc.k; })[0];
+                compraMudou(ev, xRc.k, itRc ? itRc.qtd : 0);
+                marcarSujo(); var yRc = window.scrollY; redesenharTarefas(); window.scrollTo(0, yRc);
+                break;
+            }
             case "cx-remover": {
                 var cxR = caixaDe(ev), xR = cxR.itens.filter(function (y) { return y.id === alvo.getAttribute("data-id"); })[0];
                 if (!xR || !confirm("Apagar \"" + (xR.d || "este item") + "\" (" + reais(valorReais(xR.v)) + ")?")) break;
@@ -9263,6 +9482,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return !!fdt && (!sdt || sdt.por === EU.uid || !String(sdt.valor || "").trim() || itensDoForn(caixaLer(ev), fdt).length > 0);
         }
         if (acao === "tarefa-pegar") return true;
+        if (acao === "rc-add") return true;
+        if (acao === "rc-remover") { var sRc = ev && salvoPorId((salvoCrono(ev).caixa || {}).itens, el.getAttribute("data-id")); return !sRc || sRc.por === EU.uid; }
         if (acao === "tarefa-naofiz") { var tn0 = ev && tarefa(ev, el.getAttribute("data-id")); return !!tn0 && !tn0.feito; }
         if (acao) return ACOES_LIVRES.test(acao);
         if (!ev) return false;
@@ -9285,6 +9506,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (pp[0] === "fo") return podeCampo(salvoForn(ev, fornecedores(ev.id)[+kp]), "pg");
             if (pp[0] === "sb") return podeCampo((salvoCrono(ev).sucos || {})[kp], "pg");
             return false;
+        }
+        /* 🧾 Compra registrada na tarefa: a que ela registrou, por inteiro; na do Farley, preenche o vazio e marca pago */
+        if (el.hasAttribute("data-rc")) {
+            var sr = salvoPorId((salvoCrono(ev).caixa || {}).itens, el.getAttribute("data-id"));
+            return !sr || sr.por === EU.uid || podeCampo(sr, el.getAttribute("data-rc"));
         }
         /* 💰 Caixa: os gastos dela, por inteiro; nos do Farley marca pago e preenche o vazio (valor definido não muda) */
         if (el.hasAttribute("data-cx")) {
