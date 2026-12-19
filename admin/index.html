@@ -638,6 +638,9 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .lista-conferir .ver-obs.obs-do-item{ margin:0; flex:0 0 auto; padding:2px 9px; font-size:12.5px; }
 .lista-conferir small.obs-item{ color:#92400E; font-size:13px; margin-top:3px; white-space:pre-wrap; }
 .obs-item-caixa{ flex:1 1 100%; margin:6px 0 2px; }
+.lista-conferir label.cf-item{ display:flex; gap:8px; align-items:flex-start; cursor:pointer; }
+.lista-conferir label.cf-item input{ width:20px; height:20px; margin:0; flex-shrink:0; accent-color:#16A34A; cursor:pointer; }
+.lista-conferir li.marcado .cf-txt{ text-decoration:line-through; color:var(--texto-claro); }
 .info-tarefa{ grid-column:1 / -1; margin:6px 8px 4px 30px; background:var(--branco); border:1.5px solid #7DD3FC; border-radius:14px; padding:14px 16px; }
 .info-tarefa .campos-tarefa{ margin:6px 0 10px; gap:12px 14px; }
 .info-tarefa .campo textarea{ min-height:90px; }
@@ -3344,7 +3347,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (/\bgelo\b/.test(k) && /compr/.test(k) && it.k === "gelo") return true;
             if (/carne/.test(k) && (it.k === "carne" || it.fonte === "cn")) return true;
             if (/carvao/.test(k) && (it.k === "carvao" || it.k === "gas")) return true;
-            if (/descartave|guardanapo/.test(k) && it.cat === "Descartáveis") return true;
+            if (/descartave|guardanapo|copos, pratos e talheres/.test(k) && it.cat === "Descartáveis") return true;
             if (/supermercado/.test(k) && it.fonte === "jt") return true;
             return false;
         });
@@ -5292,10 +5295,23 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     var obsItemAberto = {};
     function chaveObsItem(t, item) { return chaveObs(t) + " › " + chaveNome(item); }
     function obsItemDe(t, item) { var o = estado.ajustes && estado.ajustes.obsItens; return (o && o[chaveObsItem(t, item)]) || ""; }
+    /* ✔ Marcar cada item do "Ver o que conferir" (19/dez): tarefas[ev].marcados = { idTarefa: { item: 1 } }. Vale só neste evento. */
+    function marcadosDe(ev, t) { var c = ev && estado.tarefas[ev.id], m = c && ehObjeto(c.marcados) && c.marcados[t.id]; return ehObjeto(m) ? m : {}; }
+    function itemMarcado(ev, t, item) { return !!marcadosDe(ev, t)[chaveNome(item)]; }
+    function marcarItem(ev, t, item, sim) {
+        var c = estado.tarefas[ev.id]; if (!c) return;
+        if (!ehObjeto(c.marcados)) c.marcados = {};
+        var m = ehObjeto(c.marcados[t.id]) ? c.marcados[t.id] : (c.marcados[t.id] = {}), k = chaveNome(item);
+        if (sim) m[k] = 1; else delete m[k];
+        if (!Object.keys(m).length) delete c.marcados[t.id];
+        if (!Object.keys(c.marcados).length) delete c.marcados;
+        marcarSujo();
+    }
     function itemConferirHTML(t, item, i) {
+        var evM = atual && evento(atual), mk = itemMarcado(evM, t, item);
         var o = ehOperador() ? "" : obsItemDe(t, item), ab = !ehOperador() && obsItemAberto[t.id + "|" + i];
         var bt = ehOperador() ? "" : '<button class="ver-obs obs-do-item' + (o ? ' tem' : '') + '" data-acao="obs-item" data-id="' + t.id + '" data-i="' + i + '" title="' + (o ? esc(o) : 'Anotar só sobre este item') + '">📝 ' + (o ? 'Anotação' + (ab ? ' ▴' : ' ▾') : 'Anotar') + '</button>';
-        return '<li class="item-conferir"><span>☐ ' + esc(item) + (o && !ab ? '<small class="obs obs-item">📝 ' + esc(o) + '</small>' : '') + '</span>' + bt +
+        return '<li class="item-conferir' + (mk ? ' marcado' : '') + '"><span><label class="cf-item"><input type="checkbox" data-cf-item data-id="' + t.id + '" data-i="' + i + '"' + (mk ? ' checked' : '') + '> <span class="cf-txt">' + esc(item) + '</span></label>' + (o && !ab ? '<small class="obs obs-item">📝 ' + esc(o) + '</small>' : '') + '</span>' + bt +
             (ab ? '<div class="obs-tarefa obs-item-caixa"><small>📝 Anotação só deste item. Fica guardada e aparece de novo neste item nos próximos eventos.</small>' +
                 '<textarea data-obs-item data-id="' + t.id + '" data-i="' + i + '" placeholder="Ex.: a tomada da piscina desarma se ligar junto com a bomba.">' + esc(o) + '</textarea></div>' : '') + '</li>';
     }
@@ -6347,8 +6363,9 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         else if (LISTAS_CONFERIR.some(function (x) { return x[0].test(k); })) {
             var lcf = LISTAS_CONFERIR.filter(function (x) { return x[0].test(k); })[0];
-            var txtC = "☑️ " + t.t + " — " + ev.titulo + "\n" + lcf[2].map(function (x) { var oi = ehOperador() ? "" : obsItemDe(t, x); return "☐ " + x + (oi ? "\n   📝 " + oi : ""); }).join("\n");
-            botao = "☑️ Ver o que conferir"; resumo = plural(lcf[2].length, "item", "itens") + " para conferir";
+            var txtC = "☑️ " + t.t + " — " + ev.titulo + "\n" + lcf[2].map(function (x) { var oi = ehOperador() ? "" : obsItemDe(t, x); return (itemMarcado(ev, t, x) ? "☑ " : "☐ ") + x + (oi ? "\n   📝 " + oi : ""); }).join("\n");
+            var nMk = lcf[2].filter(function (x) { return itemMarcado(ev, t, x); }).length;
+            botao = "☑️ Ver o que conferir"; resumo = nMk ? "☑ " + nMk + " de " + lcf[2].length + " conferidos" : plural(lcf[2].length, "item", "itens") + " para conferir";
             partes.push('<p class="nota-info">' + lcf[1] + '</p><ul class="pessoas-info lista-conferir">' + lcf[2].map(function (x, i) { return itemConferirHTML(t, x, i); }).join("") + '</ul>' +
                 '<div class="acoes-info">' + copiar(txtC, "📋 Copiar a lista") + '</div>' + (/carvao e gas/.test(k) ? carvaoGasHTML(ev) : ''));
             if (/carvao e gas/.test(k)) { var cfR = conferirEv(ev); resumo = ["carvao", "gas"].map(function (i) { return (i === "gas" ? "Gás" : "Carvão") + ": " + (cfR[i] === "tem" ? "tem ✓" : cfR[i] === "comprar" ? "comprar 🛒" : "?"); }).join(" · "); }
@@ -6381,7 +6398,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
 
         /* ---- 🧾 Registrar a compra ali mesmo (19/dez): de quem, o quê, quanto, preço e total ---- */
-        if ((/compr|carvao/.test(k) || RE_MERCADO.test(k)) && !/definir as compras|escolher o que vai ter/.test(k)) {
+        if ((/compr|carvao|copos, pratos e talheres/.test(k) || RE_MERCADO.test(k)) && !/definir as compras|escolher o que vai ter/.test(k)) {
             var rcH = registrarCompraHTML(ev, k, t);
             if (rcH) {
                 partes.push(rcH);
@@ -7895,6 +7912,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (!ev || !ev._ini || !e.target.hasAttribute || !e.target.hasAttribute("data-ini-meses")) return;
         ev._ini.meses = +e.target.value || null;
         preencherNovo(ev);
+    });
+    /* ✔ Marcou um item do "Ver o que conferir" */
+    painel.addEventListener("change", function (e) {
+        var el = e.target, ev = atual && evento(atual);
+        if (!ev || !el.hasAttribute || !el.hasAttribute("data-cf-item")) return;
+        var t = tarefa(ev, el.getAttribute("data-id")), it = t && itensConferir(t)[+el.getAttribute("data-i")];
+        if (!it) return;
+        marcarItem(ev, t, it, el.checked);
+        var li = el.closest("li"); if (li) li.classList.toggle("marcado", el.checked);
     });
     /* 💰 Caixa: trocou a categoria do lançamento (mostra os fornecedores dela) ou saiu de um valor (atualiza os totais) */
     painel.addEventListener("change", function (e) {
@@ -9590,6 +9616,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         if (acao === "tarefa-pegar") return true;
         if (acao === "rc-add") return true;
+        if (el.hasAttribute("data-cf-item")) return true;      // ✔ marcar item do "Ver o que conferir": os dois marcam
         if (acao === "rc-remover") { var sRc = ev && salvoPorId((salvoCrono(ev).caixa || {}).itens, el.getAttribute("data-id")); return !sRc || sRc.por === EU.uid; }
         if (acao === "tarefa-naofiz") { var tn0 = ev && tarefa(ev, el.getAttribute("data-id")); return !!tn0 && !tn0.feito; }
         if (acao) return ACOES_LIVRES.test(acao);
@@ -9873,6 +9900,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             if (ehObjeto(c.conferir) && Object.keys(c.conferir).length) tarefas[ev.id].conferir = copia(c.conferir);     // 🔥 carvão e gás: tem / comprar (13/dez)      // 🏪 forma de pagamento por lugar de compra (13/dez)
             if (ehObjeto(c.caixa)) { var cxL = caixaLimpo(c.caixa); if (cxL) tarefas[ev.id].caixa = cxL; }     // 💰 Caixa do evento (12/dez)
             if (ehObjeto(c.naoTera) && Object.keys(c.naoTera).length) tarefas[ev.id].naoTera = copia(c.naoTera);
+            if (ehObjeto(c.marcados) && Object.keys(c.marcados).length) tarefas[ev.id].marcados = copia(c.marcados);   // ✔ itens marcados no "Ver o que conferir" (19/dez)
             if (ehObjeto(c.semForn) && Object.keys(c.semForn).length) tarefas[ev.id].semForn = copia(c.semForn);   // 🚫 tipo de fornecedor que este evento não vai contratar (19/dez)   // 🚫 fornecedor padrão que não vai ter neste evento
             if (ehObjeto(c.comprado) && Object.keys(c.comprado).length) tarefas[ev.id].comprado = copia(c.comprado);           // ✓ já comprei    // o que comprou e o que sobrou (tarefa "Registrar sobras")
         });
