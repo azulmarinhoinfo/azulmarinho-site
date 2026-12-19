@@ -377,6 +377,10 @@ body.seq-aberto{ overflow:hidden; }
 .chip-add{ border:1.5px dashed var(--ciano); border-radius:999px; padding:4px 10px; font:inherit; font-size:13px; cursor:pointer; background:var(--branco); color:var(--marinho); }
 .sab-total.falta{ color:#B45309; }
 .gelo-caixa{ margin:8px 0 0; font-size:14px; }
+.gelo-caixas{ list-style:none; padding:0; margin:6px 0; display:grid; gap:6px; }
+.gelo-caixas li{ display:flex; align-items:center; gap:6px; background:#F8FAFC; border-radius:10px; padding:6px 10px; font-size:14px; }
+.gelo-caixas input{ width:70px; padding:4px 6px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
+.gelo-caixas .remover{ margin-left:auto; }
 .gelo-caixa input{ padding:4px 6px; border:1px solid var(--borda); border-radius:8px; }
 .inv-conta{ display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; margin:8px 0; }
 .inv-conta > div{ background:#F0F9FF; border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; }
@@ -2722,16 +2726,19 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
 
     /* Gelo só para a caixa térmica (pedido de 05/dez): kg fixos, que dá para mudar no card do gelo */
-    /* 13/dez: gelo só para UMA caixa térmica, sem passar do que cabe. Um saco de 5 kg ocupa mais que 5 litros (cubos com ar no meio)
-       e a caixa também leva as bebidas: cabem (litros da caixa − litros das bebidas) ÷ litros de um saco. Começa com 2 sacos.
-       ajustes.gelo = { sacos, caixaL, bebidasL, sacoL } (vale para os próximos eventos). */
-    var GELO_PADRAO = { sacos: 2, caixaL: 20, bebidasL: 4, sacoL: 8, kgSaco: 5 };
+    /* 🧊 Gelo (19/dez, regra do Farley): um saco de 5 kg dá para até 2 caixas térmicas (cooler).
+       1 ou 2 caixas = 1 saco; 3 ou 4 = 2 sacos... As outras bebidas ficam no congelador.
+       ajustes.gelo = { caixas: [20, ...] (litros de cada caixa; começa com a de 20 L), sacosMao: sacos escolhidos no −/＋ (vazio = pela conta) }.
+       Vale para os próximos eventos. */
+    var GELO_PADRAO = { caixas: [20], kgSaco: 5 };
     function geloCfg() {
-        var a = estado.ajustes || {}, g = ehObjeto(a.gelo) ? a.gelo : {}, r = {};
-        Object.keys(GELO_PADRAO).forEach(function (k) { var v = +g[k]; r[k] = g[k] != null && g[k] !== "" && isFinite(v) && v >= 0 ? v : GELO_PADRAO[k]; });
-        if (g.sacos == null && a.geloCaixa != null && isFinite(+a.geloCaixa)) r.sacos = Math.round(+a.geloCaixa / r.kgSaco);   // antes era em kg
-        r.max = r.sacoL > 0 ? Math.max(0, Math.floor((r.caixaL - r.bebidasL) / r.sacoL + 1e-9)) : 0;
-        r.sacos = Math.max(0, Math.min(Math.round(r.sacos), r.max));
+        var a = estado.ajustes || {}, g = ehObjeto(a.gelo) ? a.gelo : {}, r = { kgSaco: 5 };
+        var cx = Array.isArray(g.caixas) ? g.caixas.map(function (x) { return +x; }).filter(function (x) { return isFinite(x) && x > 0; }) : [];
+        if (!Array.isArray(g.caixas) && +g.caixaL > 0) cx = [+g.caixaL];          // antes era uma caixa só
+        r.caixas = Array.isArray(g.caixas) ? cx : (cx.length ? cx : GELO_PADRAO.caixas.slice());
+        r.conta = Math.ceil(r.caixas.length / 2);
+        r.mao = g.sacosMao != null && g.sacosMao !== "" && isFinite(+g.sacosMao) && +g.sacosMao >= 0;
+        r.sacos = r.mao ? Math.round(+g.sacosMao) : r.conta;
         return r;
     }
     function geloCaixa() { var g = geloCfg(); return g.sacos * g.kgSaco; }
@@ -3192,16 +3199,19 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         marcarSujo();
     }
 
-    /* 🧊 Gelo: cartão com o que cabe na caixa */
+    /* 🧊 Gelo: caixas térmicas e sacos (1 saco de 5 kg para cada 2 caixas) */
     function geloHTML(ev, c) {
-        var g = geloCfg();
-        var resumo = '<b>🧊 ' + plural(c.geloSacos, "saco", "sacos") + ' de gelo</b> (' + fmt(c.geloKg) + ' kg) <small>· cabem até ' + g.max + ' na caixa de ' + fmt(g.caixaL) + ' L com as bebidas</small>';
-        var corpo = '<p class="gelo-caixa">Sacos de gelo (5 kg): <button class="b pequeno sem-borda" data-acao="gelo-mais" data-d="-1">−</button> <b>' + g.sacos + '</b> <button class="b pequeno sem-borda" data-acao="gelo-mais" data-d="1"' + (g.sacos >= g.max ? ' disabled title="Não cabe mais na caixa"' : '') + '>＋</button>' +
-                (g.sacos >= g.max ? ' <small>⚠️ a caixa está no limite</small>' : '') + '</p>' +
-            '<div class="gelo-cfg"><label>Caixa térmica <input type="number" min="1" step="1" data-gelo="caixaL" value="' + g.caixaL + '"> litros</label>' +
-                '<label>Espaço das bebidas na caixa <input type="number" min="0" step="1" data-gelo="bebidasL" value="' + g.bebidasL + '"> litros</label>' +
-                '<label>Um saco de 5 kg ocupa <input type="number" min="1" step="0.5" data-gelo="sacoL" value="' + g.sacoL + '"> litros</label></div>' +
-            '<p class="conta">O gelo é só para UMA caixa térmica: não dá para pôr mais do que cabe. Um saco de 5 kg ocupa mais que 5 litros (os cubos deixam ar no meio) e a caixa também leva as bebidas. Conta: (' + fmt(g.caixaL) + ' − ' + fmt(g.bebidasL) + ') ÷ ' + fmt(g.sacoL) + ' = até ' + plural(g.max, "saco", "sacos") + '. Vale para os próximos eventos.</p>';
+        var g = geloCfg(), n = g.caixas.length;
+        var resumo = '<b>🧊 ' + plural(c.geloSacos, "saco", "sacos") + ' de gelo</b> (' + fmt(c.geloKg) + ' kg) <small>· ' + plural(n, "caixa térmica", "caixas térmicas") + (n ? ' (' + g.caixas.map(function (l) { return fmt(l) + ' L'; }).join(" + ") + ')' : '') + '</small>';
+        var corpo = '<div class="subtitulo-resp">Caixas térmicas (cooler) que você tem</div>' +
+            '<ul class="gelo-caixas">' + g.caixas.map(function (l, i) {
+                return '<li>🧊 Caixa ' + (i + 1) + ': <input type="number" min="1" step="1" inputmode="numeric" data-gelo-cx="' + i + '" value="' + fmt(l).replace(".", "") + '" aria-label="Litros da caixa ' + (i + 1) + '"> litros' +
+                    '<button class="remover" data-acao="gelo-cx-tirar" data-i="' + i + '" title="Tirar esta caixa" aria-label="Tirar a caixa ' + (i + 1) + '">×</button></li>';
+            }).join("") + '</ul>' +
+            '<p class="acoes-info"><button class="b pequeno" data-acao="gelo-cx-mais" data-l="20">＋ Outra caixa de 20 L</button> <button class="b pequeno" data-acao="gelo-cx-mais" data-l="">＋ Outra caixa (escolho os litros)</button></p>' +
+            '<p class="gelo-caixa">Sacos de gelo (5 kg): <button class="b pequeno sem-borda" data-acao="gelo-mais" data-d="-1">−</button> <b>' + g.sacos + '</b> <button class="b pequeno sem-borda" data-acao="gelo-mais" data-d="1">＋</button>' +
+                (g.mao && g.sacos !== g.conta ? ' <small>(pela conta seriam ' + g.conta + ')</small> <button class="b pequeno sem-borda" data-acao="gelo-conta">↺ Voltar para a conta</button>' : '') + '</p>' +
+            '<p class="conta">Um saco de 5 kg dá para até 2 caixas térmicas: 1 ou 2 caixas = 1 saco; 3 ou 4 caixas = 2 sacos. As outras bebidas ficam no congelador. Vale para os próximos eventos.</p>';
         return detalhar("gelo|" + ev.id, resumo, corpo, false);
     }
 
@@ -8016,7 +8026,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return;
         }
         /* Compras (13/dez): inventário de lugares, descartáveis, gelo e onde comprar */
-        if (el.hasAttribute("data-inv") || el.hasAttribute("data-desc-q") || el.hasAttribute("data-desc-nome") || el.hasAttribute("data-gelo") || el.hasAttribute("data-mk-onde") || el.id === "mk-cat" || el.id === "mk-onde") {
+        if (el.hasAttribute("data-inv") || el.hasAttribute("data-desc-q") || el.hasAttribute("data-desc-nome") || el.hasAttribute("data-gelo-cx") || el.hasAttribute("data-mk-onde") || el.id === "mk-cat" || el.id === "mk-onde") {
             var ajC = estado.ajustes = estado.ajustes || {}, redes = true;
             if (el.hasAttribute("data-inv")) {
                 var lInv = inventarioEv(ev), xInv = lInv.filter(function (y) { return y.id === el.getAttribute("data-inv"); })[0], cInv = el.getAttribute("data-campo");
@@ -8029,10 +8039,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     if (el.value.trim() === "" || (bQ && Math.abs(numBR(el.value) - bQ.calc) < 1e-9)) delete dQ.q[kQ]; else dQ.q[kQ] = String(numBR(el.value)); }
             } else if (el.hasAttribute("data-desc-nome")) {
                 var xNm = descEv(ev).extras.filter(function (y) { return y.id === el.getAttribute("data-desc-nome"); })[0]; if (xNm && el.value.trim()) xNm.nome = el.value.trim();
-            } else if (el.hasAttribute("data-gelo")) {
-                var gCf = ajC.gelo = Object.assign({}, ehObjeto(ajC.gelo) ? ajC.gelo : {}), vG = +String(el.value).replace(",", ".");
-                if (isFinite(vG) && vG >= 0) gCf[el.getAttribute("data-gelo")] = vG;
-                gCf.sacos = geloCfg().sacos;      // se a caixa ficou menor, os sacos descem até caber
+            } else if (el.hasAttribute("data-gelo-cx")) {
+                var gF = geloCfg(), vG = +String(el.value).replace(",", "."), iG = +el.getAttribute("data-gelo-cx");
+                if (isFinite(vG) && vG > 0) gF.caixas[iG] = vG;
+                ajC.gelo = { caixas: gF.caixas }; if (gF.mao) ajC.gelo.sacosMao = gF.sacos;
                 delete ajC.geloCaixa; aplicarFatores();
             } else if (el.hasAttribute("data-mk-onde") || el.id === "mk-onde") {
                 if (el.value === "__novo") {
@@ -9276,9 +9286,20 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 marcarSujo(); var yD = window.scrollY; desenhar(); window.scrollTo(0, yD);
                 break;
             }
-            case "gelo-mais": {
-                var gC = geloCfg(), ajG = estado.ajustes = estado.ajustes || {};
-                ajG.gelo = Object.assign({}, ehObjeto(ajG.gelo) ? ajG.gelo : {}, { sacos: Math.max(0, Math.min(gC.max, gC.sacos + (+alvo.getAttribute("data-d")))) });
+            case "gelo-mais": case "gelo-conta": case "gelo-cx-mais": case "gelo-cx-tirar": {
+                var gC = geloCfg(), ajG = estado.ajustes = estado.ajustes || {}, aG = alvo.getAttribute("data-acao");
+                var nG = { caixas: gC.caixas.slice() };
+                if (gC.mao) nG.sacosMao = gC.sacos;
+                if (aG === "gelo-mais") nG.sacosMao = Math.max(0, gC.sacos + (+alvo.getAttribute("data-d")));
+                if (aG === "gelo-conta") delete nG.sacosMao;
+                if (aG === "gelo-cx-mais") {
+                    var lG = alvo.getAttribute("data-l");
+                    if (!lG) { lG = (prompt("Quantos litros tem a outra caixa térmica?", "20") || "").trim().replace(",", "."); if (!(+lG > 0)) break; }
+                    nG.caixas.push(+lG); delete nG.sacosMao;
+                }
+                if (aG === "gelo-cx-tirar") { nG.caixas.splice(+alvo.getAttribute("data-i"), 1); delete nG.sacosMao; }
+                if (nG.sacosMao === Math.ceil(nG.caixas.length / 2)) delete nG.sacosMao;
+                ajG.gelo = nG; abertoDet["gelo|" + ev.id] = true;
                 delete ajG.geloCaixa; aplicarFatores();
                 marcarSujo(); var yG = window.scrollY; desenhar(); window.scrollTo(0, yG);
                 break;
