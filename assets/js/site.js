@@ -120,6 +120,10 @@ window.ICONES = {
                     var lf = document.createElement("li");
                     lf.innerHTML = '<a href="/financeiro/" class="menu-manut" title="Financeiro" aria-label="Financeiro"' + ativo("financeiro") + '>💰<span> Financeiro</span></a>';
                     be.parentNode.parentNode.insertBefore(lf, la);
+                    /* ...e a 🤖 Automação (acessos da VPS, Home Assistant, Portainer; senhas ficam no Kaspersky) */
+                    var lx = document.createElement("li");
+                    lx.innerHTML = '<a href="/automacao/" class="menu-manut" title="Automação" aria-label="Automação"' + ativo("automacao") + '>🤖<span> Automação</span></a>';
+                    be.parentNode.parentNode.insertBefore(lx, be.parentNode);
                 }
             })
             .catch(function () {});
