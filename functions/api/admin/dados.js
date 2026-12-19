@@ -240,6 +240,22 @@ export async function onRequestPut(context) {
         }
     }
 
+    /* 🕑 Registro de quem tirou convidados (19/dez: Cíntia e Mônica sumiram e ninguém sabia como): só grava quando alguém sai */
+    if (mudou.convidados && antes.convidados) {
+        var saiu = [];
+        var ch = function (x) { return x && x.c ? "c:" + x.c : "n:" + String((x && x.nome) || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); };
+        Object.keys(antes.convidados).forEach(function (id) {
+            var agora = {}; ((mudou.convidados || {})[id] || []).forEach(function (x) { agora[ch(x)] = 1; });
+            var nomes = (antes.convidados[id] || []).filter(function (x) { return x && String(x.nome || "").trim() && !agora[ch(x)]; }).map(function (x) { return String(x.nome).trim() + (x.confirmado ? " (confirmado)" : ""); });
+            if (nomes.length && (mudou.convidados || {})[id]) saiu.push({ em: new Date().toISOString(), quem: p.acesso.nome || p.acesso.email || "", papel: p.acesso.papel || "admin", ev: id, nomes: nomes.slice(0, 50), ua: String(context.request.headers.get("user-agent") || "").slice(0, 120) });
+        });
+        if (saiu.length) {
+            var logC = await lerJSON(p.kv, "log:convidados", []);
+            if (!Array.isArray(logC)) logC = [];
+            await p.kv.put("log:convidados", JSON.stringify(logC.concat(saiu).slice(-300)));
+        }
+    }
+
     var versao = Date.now().toString(36);
     for (var i = 0; i < chaves.length; i++) {
         var k = chaves[i];
