@@ -50,7 +50,7 @@ export async function onRequest(context) {
         var id = String(c.id || "").trim();
         if (!idValido(id)) return json({ erro: "O Item ID tem esse formato: 8-4-4-4-12 letras e números (copie do Demo do Pluggy)." }, 400);
         if (b.itens.some(function (x) { return x.id === id; })) return json({ erro: "Esse banco já está ligado." }, 400);
-        if (b.itens.length >= 12) return json({ erro: "Chegou no máximo de bancos." }, 400);
+        if (b.itens.length >= 30) return json({ erro: "Chegou no máximo de bancos." }, 400);
         var dono = String(c.dono || "").replace(/[\u0000-\u001f<>]+/g, "").replace(/\s+/g, " ").trim().slice(0, 20) || "Farley";
         b.itens.push({ id: id, nome: "Banco", dono: dono, status: "", atualizado: "" });
         await gravarB(env, b);
