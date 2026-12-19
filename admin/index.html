@@ -647,6 +647,7 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .rc-linha.rc-solta{ list-style:none; } .rc-rotulo{ flex:1 1 100%; font-size:14px; color:var(--marinho); }
 .forn-contato{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 10px; font-size:14px; } .forn-contato .obs-ag-mini{ flex:1 1 100%; display:block; color:#92400E; }
 .rc-ideal{ color:#0369A1; } .rc-carnes{ background:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:8px 12px; font-size:14px; } .rc-carnes .ok, .rc-ja .ok{ color:#15803D; font-weight:600; } .rc-carnes .falta{ color:#B45309; font-weight:600; }
+.rc-ideal-linha{ display:block; font-size:13px; color:var(--texto-claro); font-weight:400; } .rc-ideal-linha .ok{ color:#15803D; font-weight:600; } .rc-ideal-linha .falta{ color:#B45309; font-weight:600; }
 .rc-botoes{ display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
 .rc-botoes .rc-add{ margin:0; }
 .rc-botoes .rc-mesmo{ background:#ECFDF5; border-color:#16A34A; color:#15803D; font-weight:600; }
@@ -3476,10 +3477,22 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var it = contaMercado(ev).filter(function (y) { return y.k === x.k; })[0];
         return it || { k: x.k, nome: x.d || "Item", un: "unidades", cat: x.cat || "Outros", qtd: 0 };
     }
+    /* Precisa × ideal × comprado de um item, numa linha (Caixa, fornecedor e Lista de mercado) */
+    function idealCompradoHTML(ev, it) {
+        if (!it || !it.qtd) return "";
+        var s = somaCompras(comprasDoItem(ev, it.k)), def = it.manual && it.ideal != null && Math.abs(it.ideal - it.qtd) > 1e-9, q = Math.round(s.q * 100) / 100;
+        var r = 'Precisa: <b>' + fmt(it.qtd) + ' ' + esc(it.un) + '</b>' + (def ? ' (você definiu) · <span class="rc-ideal">ideal <b>' + fmt(it.ideal) + '</b></span>' : '');
+        if (q) {
+            r += ' · comprou <b>' + fmt(q) + '</b>';
+            if (def) r += q + 1e-9 >= it.ideal ? ' <span class="ok">✓ ideal</span>' : ' <span class="falta">abaixo do ideal (faltam ' + fmt(Math.round((it.ideal - q) * 100) / 100) + ')</span>';
+            else if (q + 1e-9 < it.qtd) r += ' <span class="falta">falta ' + fmt(Math.round((it.qtd - q) * 100) / 100) + '</span>';
+        }
+        return '<small class="rc-ideal-linha">' + r + '</small>';
+    }
     function rcLinhaHTML(ev, x, it, rotulo) {
         var op = ehOperador(), meu = !op || x.por === EU.uid, endX = x.forn ? enderecoDe(ev, x.forn) : "";
         return '<li class="rc-linha' + (rotulo ? ' rc-solta' : '') + (x.pago ? ' pago' : '') + '">' +
-            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b></span>' : '') +
+            (rotulo ? '<span class="rc-rotulo">🧾 <b>' + esc(it.nome) + '</b> ' + idealCompradoHTML(ev, it) + '</span>' : '') +
             '<select data-rc="forn" data-id="' + x.id + '" aria-label="De quem comprou">' + lojaOpcoesHTML(ev, x.forn || "", it.cat) + '</select>' +
             '<input type="text" data-rc="prod" data-id="' + x.id + '" value="' + esc(x.prod || nomeDoItem(it)) + '" placeholder="O quê (ex.: ' + esc(exemploProd(it)) + ')" aria-label="O que comprou (já vem com o nome do item; mude só se quiser detalhar)" title="Já vem com o nome do item. Mude só se quiser detalhar (ex.: marca)">' +
             '<span class="rc-conta"><input type="text" inputmode="decimal" class="rc-q" data-rc="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="qtd" aria-label="Quantidade"> ' +
@@ -3626,7 +3639,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                         '<button class="b pequeno sem-borda mk-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vai ter neste evento (tira da lista e a tarefa de comprar some)">🚫 Não vou comprar</button>' +
                         ((rcM.length || !(m.v || m.q || (it.fonte === "sb" && (saboresEvento(ev)[it.sid] || {}).valor))) && it.un !== "aluguel" ?
                             (rcM.length ? '' : '<div class="mk-campos mk-rc-campos">' + ondeSelectHTML(ev, it, o.onde, lugares) + (it.fonte === "jt" || it.fonte === "cn" ? (rcM.length ? '' : '<small class="cinza">preço estimado: </small>' + campoV) : '') + '</div>') +
-                            '<div class="rc-box rc-mk">' + rcComprasHTML(ev, it, rcM) + '</div></li>' : (
+                            '<div class="rc-box rc-mk">' + (rcM.length ? idealCompradoHTML(ev, it) : '') + rcComprasHTML(ev, it, rcM) + '</div></li>' : (
                         '<div class="mk-campos">' +
                             (it.un !== "aluguel" ? '<label class="mk-q">Já comprei <input type="text" inputmode="decimal" data-cp-q="' + esc(it.k) + '" data-cp-total="' + it.qtd + '" value="' + esc(m.q != null ? m.q : "") + '" placeholder="quanto"> ' + it.un + '</label>' : '') +
                             campoV + ondeSelectHTML(ev, it, o.onde, lugares) +
