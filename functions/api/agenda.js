@@ -51,7 +51,7 @@ import {
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
-import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, recebidoSports } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -318,7 +318,7 @@ export async function onRequest(context) {
         dados.tarefas.forEach(function (t) {
             [t.pag].concat(t.sub || []).forEach(function (x, k) {
                 if (!x || x.lanc !== id) return;
-                delete x.pg; delete x.lanc; if (k > 0) x.f = false;
+                delete x.pg; delete x.lanc; if (/^sp-/.test(id)) delete x.desf; if (k > 0) x.f = false;
             });
         });
     }
@@ -359,7 +359,8 @@ export async function onRequest(context) {
         var dia = DIA_OK.test(corpo.dia || "") ? corpo.dia : hojeBrasilia();
         if (corpo.desfazer === true) {
             if (!it.pg) return resposta();
-            if (it.desf && !Array.isArray(it.desf) && it.desf.sp) await desfazerSports(env, it.desf);
+            if (it.desf && !Array.isArray(it.desf) && it.desf.spm) await desfazerCamisa(env, it.desf);
+            else if (it.desf && !Array.isArray(it.desf) && it.desf.sp) await desfazerSports(env, it.desf);
             else if (it.desf) {
                 var asD = await lerAssin(env);
                 if (asD) { desfazerAssin(asD, it.desf); await gravarAssin(env, asD); await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1)); }
@@ -393,6 +394,17 @@ export async function onRequest(context) {
             var fi = fonte ? itemPg(fonte, +mT[2]) : null;
             if (fi && fi.pg) { msg = "Já estava recebido na tarefa \"" + fonte.t + "\"."; }
             else {
+                /* 👕 Camisa: dá a baixa nas encomendas do cliente na loja Sports (o caixa soma de lá, sem lançar aqui) */
+                var areaR = it.area || (fi && fi.area) || (tr.pag && tr.pag.area) || "outro", paga0 = ((fonte || tr).pag || {}).tipo === "pagar";
+                var rc = areaR === "camisas" && !paga0 ? await receberCamisa(env, v, it.tel || (fi && fi.tel) || ((fonte || tr).pag || {}).tel || "",
+                    it.cli || (fi && fi.cli) || ((fonte || tr).pag || {}).cli || "", dia) : { nada: true };
+                if (!rc.nada) {
+                    var idSp = "sp-" + Date.now().toString(36);
+                    it.desf = rc.desf; it.lanc = idSp;
+                    if (fi) { fi.pg = dia; fi.lanc = idSp; fi.desf = rc.desf; if (+mT[2] >= 0) fi.f = true; }
+                    msg = "Baixa feita na loja Sports (encomenda nº " + rc.n.join(", nº ") + ").";
+                } else {
+                if (areaR === "camisas" && !paga0) msg = "Não achei encomenda em aberto desse cliente na loja Sports: lancei só no caixa.";
                 var desc = fonte ? fonte.t + (+mT[2] >= 0 ? " · " + fonte.sub[+mT[2]].t : "") : ir >= 0 ? tr.t + " · " + it.t : tr.t;
                 var paga = ((fonte || tr).pag || {}).tipo === "pagar";
                 lanc = novoLanc({ tipo: paga ? "saida" : "entrada", dia: dia, v: v, area: it.area || (fi && fi.area) || (tr.pag && tr.pag.area) || "outro",
@@ -400,6 +412,7 @@ export async function onRequest(context) {
                 cx.lanc.push(lanc); await gravarCaixa(env, cx);
                 it.lanc = lanc.id;
                 if (fi) { fi.pg = dia; fi.lanc = lanc.id; if (+mT[2] >= 0) fi.f = true; }
+                }
             }
         }
         it.pg = dia; if (ir >= 0) it.f = true;
