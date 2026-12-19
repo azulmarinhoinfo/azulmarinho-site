@@ -3059,6 +3059,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     var USOS_MESA = [["lugares", "🪑 Para sentar"], ["bolo", "🎂 Bolo"], ["bolofoto", "🎂📸 Bolo e painel de foto"], ["comida", "🍽️ Comida"], ["doces", "🍬 Doces"],
         ["bebidas", "🥤 Bebidas e copos"], ["foto", "📸 Painel de foto"], ["presentes", "🎁 Presentes e lembrancinhas"], ["outro", "📌 Outra coisa"]];
     var COBRE_USO = { bolo: ["bolo"], bolofoto: ["bolo", "foto"], comida: ["comida"], doces: ["doces"], bebidas: ["bebidas"], foto: ["foto"], presentes: ["presentes"], outro: [] };
+    /* Usos que o Farley cria (ex.: "Som e TV"): ajustes.usosMesa = [ { id, nome } ]; na mesa, uso = "u:<id>" */
+    function usosMesa() {
+        var a = estado.ajustes || {}, l = Array.isArray(a.usosMesa) ? a.usosMesa : [];
+        return USOS_MESA.slice(0, -1).concat(l.map(function (u) { return ["u:" + u.id, "📌 " + u.nome]; }), [USOS_MESA[USOS_MESA.length - 1]]);
+    }
+    function nomeUso(cod) { var u = usosMesa().filter(function (x) { return x[0] === cod; })[0]; return u ? u[1] : ""; }
     /* Mesas de apoio de toda festa: as que precisa (conforme o que vai ter) e as sugeridas */
     function mesasApoio(tem, inv) {
         var cobre = {};
@@ -3071,6 +3077,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         add("bebidas", "🥤 Mesa das bebidas e copos", false, "copos, refri, suco e gelo perto");
         add("foto", "📸 Painel de foto", false, "pode ser junto com o bolo");
         add("presentes", "🎁 Presentes e lembrancinhas", false, "onde os convidados deixam os presentes");
+        /* Usos criados por você (ex.: Som e TV): aparecem quando alguma mesa está com eles */
+        var vistos = {};
+        inv.forEach(function (x) { if (x.tipo === "mesa" && /^u:/.test(x.uso || "") && numBR(x.qtd) > 0 && nomeUso(x.uso)) { (vistos[x.uso] = vistos[x.uso] || []).push(x.nome || "Mesa"); } });
+        Object.keys(vistos).forEach(function (u) { l.push({ u: u, rot: nomeUso(u), precisa: false, dica: "", tem: vistos[u] }); });
         return l;
     }
     var TIPOS_INV = [["mesa", "🍽️ Mesa"], ["cadeira", "🪑 Cadeiras"], ["cadeirinha", "🧒 Mesinha infantil com cadeirinhas"], ["sofa", "🛋️ Sofá"], ["banco", "🪵 Banco"]];
@@ -3135,7 +3145,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     '<label class="marca"><input type="checkbox" data-inv="' + id + '" data-campo="comCad"' + (x.comCad ? ' checked' : '') + '> já vem com cadeirinhas</label>' +
                     (x.comCad ? '<span class="inv-ncad"><input type="number" min="0" class="lj-q" data-inv="' + id + '" data-campo="nCad" value="' + esc(x.nCad != null && x.nCad !== "" ? x.nCad : (x.lug || "4")) + '" aria-label="Quantas cadeirinhas vêm com a mesinha"><span class="lj-un">cadeirinhas por mesinha</span></span>' : '') : '') +
                 (lugares ? '<span class="lj-un">de</span><input type="number" min="1" class="lj-q" data-inv="' + id + '" data-campo="lug" value="' + esc(x.lug || "") + '" aria-label="Lugares"><span class="lj-un">lugares</span>' : '') +
-                (mesa ? '<select class="inv-uso" data-inv="' + id + '" data-campo="uso" aria-label="Para que serve a mesa">' + USOS_MESA.map(function (u) { return '<option value="' + u[0] + '"' + ((x.uso || "lugares") === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join("") + '</select>' : '') +
+                (mesa ? '<select class="inv-uso" data-inv="' + id + '" data-campo="uso" aria-label="Para que serve a mesa">' + usosMesa().map(function (u) { return '<option value="' + u[0] + '"' + ((x.uso || "lugares") === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join("") + '<option value="__novo">＋ Outro uso (escrevo o nome)...</option></select>' : '') +
                 (mesa && (x.uso || "lugares") === "lugares" ? '<label class="marca"><input type="checkbox" data-inv="' + id + '" data-campo="comCad"' + (x.comCad ? ' checked' : '') + '> já vem com cadeiras</label>' +
                     (x.comCad ? '<span class="inv-ncad"><input type="number" min="0" class="lj-q" data-inv="' + id + '" data-campo="nCad" value="' + esc(x.nCad != null && x.nCad !== "" ? x.nCad : (x.lug || "4")) + '" aria-label="Quantas cadeiras vêm com a mesa"><span class="lj-un">cadeiras por mesa</span></span>' : '') : '') +
                 '<button type="button" class="b pequeno sem-borda" data-acao="inv-tirar" data-id="' + id + '" title="Tirar">✕</button></div>' +
@@ -8076,7 +8086,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             var ajC = estado.ajustes = estado.ajustes || {}, redes = true;
             if (el.hasAttribute("data-inv")) {
                 var lInv = inventarioEv(ev), xInv = lInv.filter(function (y) { return y.id === el.getAttribute("data-inv"); })[0], cInv = el.getAttribute("data-campo");
-                if (xInv) { if (el.type === "checkbox") { if (el.checked) { xInv[cInv] = true; if (cInv === "comCad" && (xInv.nCad == null || xInv.nCad === "")) xInv.nCad = String(xInv.lug || "4"); } else { if (cInv === "comCad" && xInv.tipo === "cadeirinha") xInv.comCad = false; else delete xInv[cInv]; if (cInv === "comCad") delete xInv.nCad; } } else if (cInv === "uso" && el.value === "lugares") delete xInv.uso; else { var vInv = el.value.trim(); if (vInv === "" && cInv !== "nome") delete xInv[cInv]; else xInv[cInv] = vInv; } }
+                if (xInv) { if (el.type === "checkbox") { if (el.checked) { xInv[cInv] = true; if (cInv === "comCad" && (xInv.nCad == null || xInv.nCad === "")) xInv.nCad = String(xInv.lug || "4"); } else { if (cInv === "comCad" && xInv.tipo === "cadeirinha") xInv.comCad = false; else delete xInv[cInv]; if (cInv === "comCad") delete xInv.nCad; } } else if (cInv === "uso" && el.value === "lugares") delete xInv.uso;
+                    else if (cInv === "uso" && el.value === "__novo") {
+                        var nU = (prompt("Para que serve esta mesa? (ex.: Som e TV)") || "").trim();
+                        if (nU) {
+                            var lU = ajC.usosMesa = Array.isArray(ajC.usosMesa) ? ajC.usosMesa : [], jaU = lU.filter(function (u) { return chaveNome(u.nome) === chaveNome(nU); })[0];
+                            if (!jaU) { jaU = { id: novoIdLista(), nome: nU }; lU.push(jaU); }
+                            xInv.uso = "u:" + jaU.id;
+                        }
+                    } else { var vInv = el.value.trim(); if (vInv === "" && cInv !== "nome") delete xInv[cInv]; else xInv[cInv] = vInv; } }
                 ajC.inventario = copia(lInv);
             } else if (el.hasAttribute("data-desc-q")) {
                 var kQ = el.getAttribute("data-desc-q"), dQ = descEv(ev);
