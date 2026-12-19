@@ -649,6 +649,10 @@ textarea.pis-editar{ width:100%; font:inherit; padding:8px; border-radius:8px; b
 .rc-ideal{ color:#0369A1; } .rc-carnes{ background:#FFF7ED; border:1px solid #FED7AA; border-radius:10px; padding:8px 12px; font-size:14px; } .rc-carnes .ok, .rc-ja .ok{ color:#15803D; font-weight:600; } .rc-carnes .falta{ color:#B45309; font-weight:600; }
 li.rc-linha > .rc-carnes{ flex-basis:100%; width:100%; box-sizing:border-box; margin:4px 0; }
 .rc-linha small.ok{ white-space:nowrap; } .rc-forn-tag{ align-self:center; font-weight:600; white-space:nowrap; } .rc-compra{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:10px; padding:8px 12px; margin:8px 0; } .rc-compra-pg{ display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; }
+        [data-busca-esc] { display: none !important; }
+.busca-aba{ margin:0 0 12px; } .busca-aba input{ width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:10px 12px; border:1.5px solid var(--borda); border-radius:10px; background:#fff; }
+.cx-filtro{ margin:10px 0; display:flex; flex-direction:column; gap:6px; } .cx-filtro input[type=search]{ width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:10px 12px; border:1.5px solid var(--borda); border-radius:10px; }
+.cx-filtro-sel{ display:flex; flex-wrap:wrap; gap:6px; } .cx-filtro-sel select{ font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--borda); border-radius:8px; max-width:100%; } .cx-filtro.ativo input[type=search], .cx-filtro.ativo select{ border-color:var(--ciano); }
 .cmp{ display:flex; flex-wrap:wrap; gap:6px; align-items:stretch; margin:6px 0; flex-basis:100%; width:100%; }
 .cmp-c{ display:flex; flex-direction:column; background:#F1F5F9; border-radius:8px; padding:3px 10px; line-height:1.25; min-width:84px; } .cmp-c small{ font-size:11px; color:var(--texto-claro); } .cmp-c b{ font-size:14px; } .cmp-c.ideal{ background:#E0F2FE; }
 .cmp-st{ flex:0 1 auto; min-width:max-content; max-width:100%; align-self:center; font-size:13px; font-weight:600; padding:3px 10px; border-radius:999px; } .cmp-st.ok{ background:#DCFCE7; color:#15803D; } .cmp-st.falta{ background:#FEF3C7; color:#B45309; } .cmp-st.neutro{ background:#F1F5F9; color:var(--texto-claro); }
@@ -1944,6 +1948,57 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         travarOperador();
         lembrarEndereco();
         if (aberto) { prepararFotoConvite(evento(atual)); prepararPreviaLink(evento(atual)); }
+        aplicarBuscaAba();
+    }
+    /* 🔎 19/dez (Farley: "colocar pesquisa em todas as abas"): Detalhes, Compras, Fornecedores e Convidados ganham um campo de procurar.
+       Esconde as linhas e os blocos que não batem (pesquisa inteligente do busca.js) e abre os blocos onde achou.
+       Tarefas e Caixa têm a pesquisa própria. */
+    var buscaAba = {};
+    function buscaAbaHTML() {
+        if (aba === "tarefas" || aba === "caixa") return "";
+        var ph = { detalhes: "🔎 Procurar nos detalhes", compras: "🔎 Procurar nas compras (ex.: gelo, Coca, Garcia)", fornecedores: "🔎 Procurar fornecedor (nome, tipo, telefone)", convidados: "🔎 Procurar convidado (nome, telefone, família)" }[aba] || "🔎 Procurar";
+        return '<div class="busca-aba"><input type="search" id="busca-aba" value="' + esc(buscaAba[aba] || "") + '" placeholder="' + ph + '" autocomplete="off" data-busca-de="1"></div>';
+    }
+    function textoDe(el) {
+        var t = el.textContent || "";
+        el.querySelectorAll("input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea").forEach(function (i) { if (i.value && i.value !== "on") t += " " + i.value; });
+        el.querySelectorAll("select").forEach(function (sl) { var o = sl.options[sl.selectedIndex]; if (o && o.value) t += " " + o.textContent; });
+        return t;
+    }
+    /* na aba, a busca é certinha: todas as palavras aparecem (sem acento, em qualquer ordem), sem tolerar letra errada */
+    function bateAba(texto, q) {
+        var t = Busca.norm(texto), d = String(q).replace(/\D/g, "");
+        return Busca.norm(q).split(/\s+/).filter(Boolean).every(function (w) { return t.indexOf(w) >= 0; }) || (d.length >= 4 && String(texto).replace(/\D/g, "").indexOf(d) >= 0);
+    }
+    function aplicarBuscaAba() {
+        var c = painel.querySelector(".conteudo-aba");
+        if (!c || aba === "tarefas" || aba === "caixa") return;
+        var q = String(buscaAba[aba] || "").trim();
+        c.querySelectorAll("[data-busca-esc]").forEach(function (el) { el.hidden = false; el.removeAttribute("data-busca-esc"); });
+        c.querySelectorAll("details[data-busca-abriu]").forEach(function (d) { d.open = false; d.removeAttribute("data-busca-abriu"); });
+        var aviso = c.querySelector(".busca-aba-nada"); if (aviso) aviso.remove();
+        if (!q) return;
+        var achou = 0;
+        /* linhas: itens de lista que não têm outras listas dentro */
+        c.querySelectorAll("li").forEach(function (li) {
+            if (li.closest(".busca-aba") || li.querySelector("li")) return;
+            if (bateAba(textoDe(li), q)) { achou++; li.setAttribute("data-busca-ok", "1"); }
+            else { li.hidden = true; li.setAttribute("data-busca-esc", "1"); }
+        });
+        /* campos dos Detalhes (rótulo + valor) */
+        c.querySelectorAll(".campo").forEach(function (f) {
+            if (f.querySelector("li") || f.closest("li")) return;
+            if (bateAba(textoDe(f), q)) achou++; else f.setAttribute("data-busca-esc", "1");
+        });
+        /* blocos (Detalhar, cartões) sem nada que bate somem; onde achou, abre */
+        c.querySelectorAll("details").forEach(function (d) {
+            var temLi = d.querySelector("li"), ok = temLi ? !!d.querySelector("li[data-busca-ok]") : bateAba(textoDe(d), q);
+            if (!temLi && ok) achou++;
+            if (ok) { if (!d.open) { d.open = true; d.setAttribute("data-busca-abriu", "1"); } }
+            else { d.hidden = true; d.setAttribute("data-busca-esc", "1"); }
+        });
+        c.querySelectorAll("li[data-busca-ok]").forEach(function (li) { li.removeAttribute("data-busca-ok"); });
+        if (!achou) { var p2 = document.createElement("p"); p2.className = "busca-aba-nada nota-info"; p2.textContent = "Nada com \"" + q + "\" nesta aba."; var b = c.querySelector(".busca-aba"); if (b) b.after(p2); }
     }
 
     /* App no celular: o endereço guarda o evento, a aba e a parte de Compras, para voltar na mesma tela (assets/js/site.js) */
@@ -2000,7 +2055,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<button data-aba="convidados" class="' + (aba === "convidados" ? "ativa" : "") + '">Convidados (' + qtd + ')</button>' +
                 '<button data-aba="tarefas" class="' + (aba === "tarefas" ? "ativa" : "") + '">Tarefas</button>' +
                 '<button data-aba="caixa" class="' + (aba === "caixa" ? "ativa" : "") + '">💰 Caixa</button></div>' +
-            '<div class="conteudo-aba">' + faixaTarefasHTML(ev) + (aba === "detalhes" ? detalhesHTML(ev) : aba === "compras" ? comprasHTML(ev) : aba === "caixa" ? caixaHTML(ev) : aba === "tarefas" ? tarefasHTML(ev) : aba === "fornecedores" ? fornecedoresHTML(ev) : convidadosHTML(ev)) + '</div>';
+            '<div class="conteudo-aba">' + buscaAbaHTML() + faixaTarefasHTML(ev) + (aba === "detalhes" ? detalhesHTML(ev) : aba === "compras" ? comprasHTML(ev) : aba === "caixa" ? caixaHTML(ev) : aba === "tarefas" ? tarefasHTML(ev) : aba === "fornecedores" ? fornecedoresHTML(ev) : convidadosHTML(ev)) + '</div>';
     }
 
     /* ---------------- 🔎 Visão resumida com "Detalhar" (13/dez) ----------------
@@ -2115,6 +2170,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
        Não lança nada duas vezes: o valor de cada fornecedor, os sucos, a lista do jantar e as carnes vêm sozinhos de onde já são lançados.
        Fornecedor detalhado em itens: o valor dele (aba Fornecedores) passa a ser a soma dos itens, e ele fica pago quando todos estiverem. */
     var filtroCaixa = "todos", cxCatAberta = {};
+    var cxF = { q: "", cat: "", forn: "", forma: "" };      /* 🔎 19/dez: procurar e filtrar no Caixa (ex.: só Gás, só bebidas, só Pix) e editar ali mesmo */
     function caixaLer(ev) { var c = estado.tarefas[ev.id]; return c && ehObjeto(c.caixa) && Array.isArray(c.caixa.itens) ? c.caixa : { itens: [], meta: c && ehObjeto(c.caixa) ? c.caixa.meta : undefined }; }
     function caixaDe(ev) { var c = cronograma(ev); if (!ehObjeto(c.caixa)) c.caixa = { itens: [] }; if (!Array.isArray(c.caixa.itens)) c.caixa.itens = []; return c.caixa; }
     function caixaLimpo(cx) {
@@ -2337,6 +2393,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 (x.por ? '<small class="selo-por">lançado por ' + esc(nomePor(x.por)) + '</small>' : '') +
                 (op ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="cx-remover" data-id="' + x.id + '" title="Apagar" aria-label="Apagar ' + esc(x.d) + '">×</button>') + '</li>';
         }
+        html += caixaFiltroHTML(ev, k, passa, linhaItem);
+        if (cxF.q.trim() || cxF.cat || cxF.forn || cxF.forma) {
+            if (k.entradas.length && !cxF.cat && !cxF.forn) { var entF = k.entradas.filter(function (x) { return !cxF.q.trim() || Busca.bate([x.d, "entrada"].join(" "), cxF.q); }); if (entF.length) html += '<div class="cx-cat entradas"><h3><span>➕ Entradas</span></h3><ul>' + entF.map(function (x) { return linhaItem(x, false); }).join("") + '</ul></div>'; }
+            return html;
+        }
         html += '<div class="filtros-tarefas" role="group" aria-label="Como agrupar"><span class="rotulo">Ver por:</span>' + [["forn", "🏪 Fornecedor"], ["cat", "🏷️ Categoria"]].map(function (f) {
                 return '<button type="button" class="filtro-t' + (caixaVista === f[0] ? ' ativa' : '') + '" data-acao="cx-vista" data-f="' + f[0] + '">' + f[1] + '</button>';
             }).join("") + '</div>';
@@ -2370,6 +2431,57 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         return html;
     }
     var cxUltimaCat = "", caixaVista = "forn";
+    /* 🔎 Procurar e filtrar no Caixa: categoria, fornecedor, forma de pagamento e texto. Com filtro, a lista vira só o que bate,
+       com os MESMOS campos para editar (valor, pago, forma, compra registrada) e o total do que está filtrado. */
+    var BEBIDAS = /refrigerante|suco|bebida|agua|cerveja|gelo/;
+    function caixaFiltroHTML(ev, k, passa, linhaItem) {
+        var cats = [], forns = {}, formas = {};
+        k.cats.forEach(function (c) {
+            if (c.linhas.length) cats.push(c.tipo);
+            c.linhas.forEach(function (l) {
+                if (l.loja) forns[chaveNome(l.loja)] = l.loja;
+                (l.itens || []).forEach(function (x) { if (x.forn) forns[chaveNome(x.forn)] = x.forn; formas[((x.pg || (l.f || {}).pg) || {}).f || "-"] = 1; });
+                if (l.k === "item" && l.x) { if (l.x.forn) forns[chaveNome(l.x.forn)] = l.x.forn; formas[(l.x.pg || {}).f || "-"] = 1; }
+                if (l.k !== "item" && !(l.itens || []).length) formas[(l.pg || {}).f || "-"] = 1;
+            });
+        });
+        var ativo = cxF.q.trim() || cxF.cat || cxF.forn || cxF.forma;
+        var sel = function (campo, rot, ops) { return '<select data-cxf="' + campo + '" aria-label="' + rot + '"><option value="">' + rot + '</option>' + ops.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (cxF[campo] === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>'; };
+        var html = '<div class="cx-filtro' + (ativo ? ' ativo' : '') + '"><input type="search" id="cx-busca" value="' + esc(cxF.q) + '" placeholder="🔎 Procurar no caixa (ex.: gás, Coca, Garcia, pix)" autocomplete="off">' +
+            '<div class="cx-filtro-sel">' + sel("cat", "🏷️ Todas as categorias", [["__beb", "🥤 Bebidas (refri, suco, gelo)"]].concat(cats.map(function (c) { return [c, emojiTipo(c) + " " + nomeCat(c)]; }))) +
+                sel("forn", "🏪 Todos os fornecedores", Object.keys(forns).sort().map(function (c) { return [c, forns[c]]; })) +
+                sel("forma", "💳 Todas as formas", Object.keys(formas).map(function (f) { return [f, f === "-" ? "Sem forma de pagamento" : nomeForma(f)]; })) +
+                (ativo ? '<button class="b pequeno" data-acao="cx-filtro-limpar">✕ Limpar filtros</button>' : '') + '</div></div>';
+        if (!ativo) return html;
+        /* o que bate com o filtro */
+        var res = [], tot = 0, pg = 0;
+        function bate(texto, cat, forn, forma) {
+            if (cxF.cat === "__beb" ? !(BEBIDAS.test(chaveNome(texto)) || cat === "Refrigerante" || cat === "Sucos") : cxF.cat && cat !== cxF.cat) return false;
+            if (cxF.forn && chaveNome(forn) !== cxF.forn) return false;
+            if (cxF.forma && (forma || "-") !== cxF.forma) return false;
+            return !cxF.q.trim() || Busca.bate([texto, nomeCat(cat), cat, forn, forma ? nomeForma(forma) : "", BEBIDAS.test(chaveNome(cat + " " + texto)) ? "bebida bebidas" : ""].join(" "), cxF.q);
+        }
+        k.cats.forEach(function (c) {
+            c.linhas.forEach(function (l) {
+                if (l.k === "forn") {
+                    if (l.itens.length) l.itens.forEach(function (x) { if (passa(x.pago) && bate([x.d, x.prod].join(" "), c.tipo, x.forn || l.f.nome, (x.pg || l.f.pg || {}).f)) { res.push(linhaItem(x, false)); tot += valorReais(x.v); if (x.pago) pg += valorReais(x.v); } });
+                    else if (passa(l.pago) && bate(l.f.nome + " " + (l.f.obs || ""), c.tipo, l.f.nome, (l.f.pg || {}).f)) {
+                        res.push('<li class="cx-forn' + (l.pago ? ' pago' : '') + '"><span class="cxf-nome">🏪 <b>' + esc(l.f.nome) + '</b> <small>' + emojiTipo(c.tipo) + ' ' + esc(nomeCat(c.tipo)) + '</small></span>' +
+                            '<input type="text" inputmode="decimal" class="cx-v" data-fo="valor" data-i="' + l.i + '" value="' + esc(l.f.valor || "") + '" placeholder="R$" aria-label="Valor de ' + esc(l.f.nome) + '">' +
+                            '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (l.f.pago ? ' checked' : '') + '> Pago</label>' + pagHTML("fo:" + l.i, l.f.pg, l.v) + '</li>');
+                        tot += l.v; if (l.pago) pg += l.v;
+                    }
+                } else if (l.k === "item") {
+                    if (passa(l.pago) && bate([l.x.d, l.x.prod].join(" "), c.tipo, l.x.forn || "", (l.x.pg || {}).f)) { res.push(linhaItem(l.x, false)); tot += valorReais(l.x.v); if (l.x.pago) pg += valorReais(l.x.v); }
+                } else if (passa(l.pago) && bate(l.d + " " + (l.de || ""), c.tipo, l.loja || "", (l.pg || {}).f)) {
+                    res.push('<li class="cx-auto' + (l.pago ? ' pago' : '') + '"><span>' + esc(l.d) + ' <small>' + emojiTipo(c.tipo) + ' vem de ' + esc(l.de) + ' (edite lá)</small></span><b>' + reais(l.v) + '</b></li>');
+                    tot += l.v; if (l.pago) pg += l.v;
+                }
+            });
+        });
+        return html + '<div class="cx-cat cx-filtrado"><h3><span>🔎 ' + plural(res.length, "gasto encontrado", "gastos encontrados") + '</span><span>' + reais(tot) + (tot - pg > 0.004 ? ' <small>falta ' + reais(tot - pg) + '</small>' : tot ? ' <small>pago ✓</small>' : '') + '</span></h3>' +
+            (res.length ? '<ul>' + res.join("") + '</ul>' : '<p class="vazio-cx">Nada com esse filtro.</p>') + '</div>';
+    }
     /* 🏪 Caixa por fornecedor (13/dez): cada fornecedor (ou lugar de compra) com todos os itens dele, mesmo os que ainda estão em R$ 0,00.
        Conforme for comprando, o valor de cada item aparece dentro do fornecedor. */
     function caixaPorFornHTML(ev, k, passa, linhaItem, op) {
@@ -3564,11 +3676,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var ls = rcLinhasDaCompra(ev, nome), seg = ls.filter(function (x) { return !x.pgSep; }), tot = ls.reduce(function (sv, x) { return sv + (ehDoacao(x.pg) ? 0 : valorReais(x.v)); }, 0);
         var pago = seg.length && seg.every(function (x) { return x.pago; }), op = ehOperador();
         return '<div class="cx-pag-forn rc-compra">🛒 <b>Compra em ' + esc(nome) + '</b>' + (ls.length ? ' <small>' + plural(ls.length, "item", "itens") + (tot ? ' · <b>' + reais(tot) + '</b>' : '') + '</small>' : '') +
-            '<span class="rc-compra-pg">💳 ' + (op ? (rcPgCompra(ev, nome) ? esc(nomeForma(rcPgCompra(ev, nome))) : '<small class="cinza">forma de pagamento: o Farley escolhe</small>') : pagHTML(ref, fEv ? fEv.pg : rcPgCompra(ev, nome), tot)) +
+            '<span class="rc-compra-pg">💳 ' + (op ? (rcPgCompra(ev, nome) ? esc(nomeForma(rcPgCompra(ev, nome).f)) : '<small class="cinza">forma de pagamento: o Farley escolhe</small>') : pagHTML(ref, fEv ? fEv.pg : rcPgCompra(ev, nome), tot)) +
             (seg.length ? ' <label class="marca conf"><input type="checkbox" data-rc-compra-pago="' + esc(nome) + '"' + (pago ? ' checked' : '') + '> Paguei a compra</label>' : '') + '</span>' +
             (ls.length > seg.length ? '<small class="cinza"> · ' + plural(ls.length - seg.length, "item com pagamento próprio", "itens com pagamento próprio") + '</small>' : '') + '</div>';
     }
-    function nomeForma(pg) { var f = PAG_FORMAS.filter(function (x) { return x[0] === (pg && pg.f); })[0]; return f ? f[1] : ""; }
     /* As compras de um item + os botões (➕ Registrar / Outro fornecedor) */
     function rcComprasHTML(ev, it, rc, ultT) {
         rc = rc || comprasDoItem(ev, it.k);
@@ -8008,6 +8119,12 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         if (!ev) return;
         var el = e.target, c = el.getAttribute("data-c");
         if (el.id === "busca-tarefas") { buscaTarefas = el.value; filtrarBuscaTarefas(); return; }
+        if (el.id === "busca-aba") { buscaAba[aba] = el.value; aplicarBuscaAba(); return; }
+        if (el.id === "cx-busca") {          /* 🔎 Caixa: filtra enquanto digita e devolve o cursor para o campo */
+            cxF.q = el.value; var pos = el.selectionStart; redesenharCaixa();
+            var nb = document.getElementById("cx-busca"); if (nb) { nb.focus({ preventScroll: true }); try { nb.setSelectionRange(pos, pos); } catch (e2) {} }
+            return;
+        }
         if (el.hasAttribute("data-ajuste") || el.hasAttribute("data-ajuste-sab")) return;
         /* 👥 Passar várias: marcar tarefas e escolher para quem (só na tela, até tocar em Passar) */
         if (el.hasAttribute("data-rvsel") && respVarias) { if (el.checked) respVarias.sel[el.getAttribute("data-rvsel")] = true; else delete respVarias.sel[el.getAttribute("data-rvsel")]; var rvb = painel.querySelector("[data-rv-n]"); if (rvb) rvb.textContent = Object.keys(respVarias.sel).length; return; }
@@ -8346,6 +8463,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             return;
         }
         if (el.hasAttribute("data-pg")) { mudouPag(ev, el); return; }
+        if (el.hasAttribute("data-cxf")) { cxF[el.getAttribute("data-cxf")] = el.value; redesenharCaixa(); return; }
         if (el.hasAttribute("data-rc-compra-pago")) {          /* ✓ Paguei a compra toda num lugar (os itens com pagamento próprio ficam como estão) */
             var nCp = el.getAttribute("data-rc-compra-pago");
             rcLinhasDaCompra(ev, nCp).forEach(function (y) { if (!y.pgSep && (!ehOperador() || y.por === EU.uid || !y.pago)) { if (el.checked) y.pago = true; else if (!ehOperador()) delete y.pago; } });
@@ -8658,6 +8776,29 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         return true;
     }
 
+    function confirmacaoAcao(alvo, ev) {
+        var a = alvo.getAttribute("data-acao"), dia = ev && ehSabado(ev) ? "sábado" : "domingo";
+        var T = {
+            "tarefas-guardar-padrao": "O PADRÃO do " + dia + " vai ficar igual às tarefas deste evento (entram, mudam e saem tarefas do padrão).\nVale para os PRÓXIMOS eventos de " + dia + ". Os eventos que já existem não mudam.",
+            "tarefas-recomecar": "As tarefas DESTE evento vão voltar a ser as do padrão do " + dia + ".\nTarefas que não estão no padrão saem, as diferentes voltam ao que o padrão diz e as já feitas voltam a ficar pendentes.",
+            "tarefas-padrao-original": "O padrão do " + dia + " vai voltar a ser o SUGERIDO pelo site: o que você mudou no padrão se perde.\nVale para os próximos eventos. Este evento não muda.",
+            "tarefas-completar": "As tarefas do padrão que faltam vão entrar neste evento. As outras tarefas não mudam.",
+            "tarefas-nayane-padrao": "Todas as tarefas que a Nayane mudou ou criou vão para o PADRÃO (próximos eventos).",
+            "tarefa-padrao": "Esta tarefa (nome, grupo, dia e horário) vai para o PADRÃO e vale para os próximos eventos.",
+            "tarefas-mover": "Todas as tarefas deste evento vão mudar de dia junto com a nova data da festa.",
+            "realoc-todas": "Os horários de todas as tarefas que batem vão ser mudados para não bater.",
+            "lista-padrao": "Esta lista vai virar o PADRÃO e vem preenchida nos próximos eventos (a lista padrão de antes é trocada).",
+            "desc-padrao": "Este descartável vai para o PADRÃO (próximos eventos).",
+            "pis-passos-padrao": "Os passos desta tarefa da piscina voltam ao padrão: o que você mudou aqui se perde.",
+            "sobra-confirmar-todos": "As contas de compras (quanto comprar de cada coisa) vão ser reajustadas para os PRÓXIMOS eventos.",
+            "sobra-confirmar": "A conta deste item vai ser reajustada para os PRÓXIMOS eventos.",
+            "ajuste-todos": "Todos os tempos do padrão vão ser trocados pelo tempo que você mediu (ainda pede para salvar depois).",
+            "duplicar": "Vai ser criado um evento novo, cópia deste (com convidados, tarefas e fornecedores).",
+            "capa-tirar": "A foto de capa do evento vai sair (as cores que vinham da foto também).",
+            "resp-varias-todas": null
+        };
+        return T[a] || "";
+    }
     painel.addEventListener("click", function (e) {
         /* "Ver página" com mudanças ainda não salvas: mostra a prévia com o que está na tela */
         var lp = e.target.closest('a[href^="/eventos/evento?id="]');
@@ -8749,6 +8890,10 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             }
             return;
         }
+
+        /* 🛡️ 19/dez (Farley: "posso clicar sem querer e muda tudo"): ação que muda muita coisa pede confirmação e explica o que acontece */
+        var avisoAcao = confirmacaoAcao(alvo, ev);
+        if (avisoAcao && !confirm("⚠️ Tem certeza?\n\n" + avisoAcao + "\n\nToque em OK para confirmar ou em Cancelar para não mudar nada.")) return;
 
         switch (alvo.getAttribute("data-acao")) {
             case "novo":
@@ -8846,6 +8991,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 break;
 
             case "saiu-buscar": buscarSairam(ev); break;
+            case "cx-filtro-limpar": cxF = { q: "", cat: "", forn: "", forma: "" }; redesenharCaixa(); break;
             case "saiu-volta": {
                 var aV = SAIRAM && SAIRAM.achados[+alvo.getAttribute("data-j")];
                 if (!aV) break;
@@ -9970,7 +10116,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function permitido(el) {
         if (!ehOperador()) return true;
         var ev = atual && evento(atual);
-        if (el.hasAttribute("data-busca-de")) return true;      // 🔎 campo de procurar da lista (busca.js)
+        if (el.hasAttribute("data-busca-de")) return true;
+        if (el.hasAttribute("data-cxf") || el.id === "cx-busca" || el.getAttribute("data-acao") === "cx-filtro-limpar") return true;      // 🔎 filtros do Caixa      // 🔎 campo de procurar da lista (busca.js)
         if (el.hasAttribute("data-abrir") || el.hasAttribute("data-aba") || el.hasAttribute("data-filtro") || el.hasAttribute("data-base") || el.hasAttribute("data-contato")) return true;
         if (CAMPOS_LIVRES.test(el.id || "") || el.hasAttribute("data-tempo") || el.hasAttribute("data-nf-tipo")) return true;   // cronômetro do modo tempo; formulário de fornecedor novo
         if (el.classList.contains("nf-it-d") || el.classList.contains("nf-it-v")) return true;
