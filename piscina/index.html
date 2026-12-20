@@ -267,14 +267,30 @@ footer a{color:var(--brand);font-weight:600;text-decoration:none}
 @media (max-width:560px){.topo .logo-grupo{font-size:24px}}
 .menu .menu-manut span{display:none}
 @media (max-width:900px){.menu .menu-manut span{display:inline}}
+
+/* Seções que abrem e fecham (dez/2026): no celular a página vira uma lista de títulos */
+section.dobra>h2{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:19px;-webkit-user-select:none;user-select:none}
+section.dobra>h2::after{content:"▾";color:var(--brand);font-size:18px;transition:transform .2s}
+section.dobra.fechada>h2::after{transform:rotate(-90deg)}
+section.dobra>h2:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+section.dobra:not(.fechada)>h2{margin-bottom:12px}
+section.dobra.fechada>:not(h2){display:none!important}
+section.dobra{margin-top:12px}
+nav a.ativo{color:var(--brand);border-color:var(--brand)}
+.m3d{background:#0b1a2b;border-radius:14px;overflow:hidden;margin-bottom:18px;color:#eaf3ff}
+.m3d iframe{display:block;width:100%;height:min(88vh,860px);border:0}
+.m3d-capa{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:20px;background:radial-gradient(circle at 80% 20%,rgba(56,214,255,.25),transparent 55%)}
+.m3d-capa b{font-size:20px}
+.m3d-capa span{color:#9db4cc;max-width:560px}
+.m3d-link{color:#38d6ff;font-size:14px;font-weight:600}
 </style>
 </head>
 <body data-pagina="piscina" data-sem-whats>
 <div id="topo"></div>
 <header class="hero">
   <div class="wrap">
-    <h1>Plano da Piscina — 15 dias</h1>
-    <p>Rotina para deixar a piscina pronta de sexta à noite até domingo, com o mínimo de dias de trabalho.</p>
+    <h1>Piscina</h1>
+    <p>Plano de 15 dias para a piscina estar pronta de sexta a domingo. Toque num título para abrir ou fechar.</p>
     <div class="chips">
       <span class="chip">Fibra · 27 mil litros</span>
       <span class="chip">Água de poço</span>
@@ -285,8 +301,8 @@ footer a{color:var(--brand);font-weight:600;text-decoration:none}
   </div>
 </header>
 
-<nav><div class="wrap">
-  <a href="#plano">Plano</a><a href="#calendario">Calendário</a><a href="#medicao">Medição</a><a href="#automacao">Automação</a><a href="#diario">Diário</a><a href="#faixas">Faixas ideais</a><a href="#doses">Doses</a><a href="#como">Como fazer</a><a href="#mapa">Mapa da piscina</a><a href="#seguranca">Segurança</a><a href="/piscina/passo-a-passo/">Passo a passo (aberto)</a>
+<nav aria-label="Partes da página"><div class="wrap">
+  <a href="#plano">📋 Plano</a><a href="#medicao">🧪 Medir</a><a href="#como">🧽 Como fazer</a><a href="#casa">⚙️ Casa de máquinas</a><a href="#calendario">📅 Agenda e filtro</a><a href="#diario">📓 Diário</a><a href="#seguranca">⚠️ Segurança</a><a href="/piscina/passo-a-passo/">Passo a passo (aberto)</a>
 </div></nav>
 
 <main class="wrap">
@@ -495,36 +511,6 @@ footer a{color:var(--brand);font-weight:600;text-decoration:none}
     </div>
   </section>
 
-  <section id="calendario">
-    <h2>Calendário</h2>
-    <p class="lead">Os dias de trabalho do plano, mês a mês: domingo às 20h e segunda, quarta e sexta às 23h. Toque num dia para ver as tarefas.</p>
-    <div class="cal">
-      <div class="cal-top">
-        <button type="button" class="btn-sm" id="cal-ant" aria-label="Mês anterior">‹</button>
-        <h3 id="cal-mes"></h3>
-        <button type="button" class="btn-sm" id="cal-prox" aria-label="Próximo mês">›</button>
-        <button type="button" class="btn-sm" id="cal-hoje">Hoje</button>
-      </div>
-      <div class="cal-grid" id="cal-grid" role="grid"></div>
-      <div class="cal-leg"><span class="lg lg-dom">Domingo: medição e choque</span><span class="lg lg-seg">Segunda: aspirar</span><span class="lg lg-alg">+ algicida (Semana 1)</span><span class="lg lg-qua">Quarta: opcional</span><span class="lg lg-sex">Sexta: conferir</span></div>
-      <div class="cal-dia" id="cal-dia" aria-live="polite"></div>
-      <div class="cal-apple">
-        <a class="btn" href="webcal://azulmarinhoinfo.com.br/api/piscina/agenda.ics">📅 Colocar no Calendário do iPhone</a>
-        <span class="status">Domingo às 20h e segunda, quarta e sexta às 23h, com alerta na hora. Atualiza sozinho.</span>
-      </div>
-    </div>
-    <div class="cal-cfg entry-form" id="cal-cfg">
-      <h3>Agenda e avisos no celular</h3>
-      <div class="form-grid">
-        <label for="cal-inicio">Domingo que começa a Semana 1 (com algicida)<input type="date" id="cal-inicio"></label>
-        <label class="chk-line"><input type="checkbox" id="cal-quarta"> Avisar também na quarta (opcional)</label>
-        <label class="chk-line"><input type="checkbox" id="cal-avisos" checked> Avisos no celular ligados</label>
-      </div>
-      <p class="status" id="cal-topico"></p>
-      <div class="form-actions"><button type="button" class="btn" id="cal-salvar">Salvar</button><button type="button" class="btn-sm" id="cal-testar">Mandar aviso de teste</button><span class="status" id="cal-status" role="status"></span></div>
-    </div>
-  </section>
-
   <section id="medicao">
     <h2>O que fazer com cada resultado</h2>
     <p class="lead">Todo domingo à noite, depois de escovar: medição de tudo. Na segunda e na sexta, só cloro e pH. Na quarta (opcional), só cloro.</p>
@@ -563,6 +549,150 @@ footer a{color:var(--brand);font-weight:600;text-decoration:none}
       <tr><td>0,3 a 0,5</td><td><span class="tag t-warn">Na faixa</span> Ionizadores ligados. Sem algicida nesta quinzena.</td></tr>
       <tr><td>Acima de 0,5</td><td><span class="tag t-bad">Alto</span> Tirar o ionizador solar e não colocar algicida. Medir de novo no domingo seguinte.</td></tr>
     </table>
+    </div>
+  </section>
+
+  <section id="faixas">
+    <h2>Faixas ideais</h2>
+    <div class="ranges">
+      <div class="range"><b>Cloro</b><span>1 a 3</span><small>Só entrar com 3 ou menos</small></div>
+      <div class="range"><b>pH</b><span>7,2 a 7,6</span><small>Estojo, lado vermelho</small></div>
+      <div class="range"><b>Alcalinidade</b><span>10 a 12 gotas</span><small>100 a 120 ppm</small></div>
+      <div class="range"><b>Cobre</b><span>0,3 a 0,5</span><small>ppm, kit de cobre</small></div>
+    </div>
+  </section>
+
+  <section id="doses">
+    <h2>Produtos e doses</h2>
+    <p class="lead">Calculadas para 27 m³ (27 mil litros).</p>
+    <div class="scroll">
+    <table class="tbl">
+      <tr><th>Produto</th><th>Quando</th><th>Dose</th><th>Origem</th></tr>
+      <tr><td>Genclor (cloro granulado)</td><td>Reposição, cloro abaixo de 1</td><td><b>70 g</b></td><td>Rótulo: 2 a 3 g/m³</td></tr>
+      <tr><td>Genclor (cloro granulado)</td><td>Choque leve (cloro deu 1)</td><td><b>300 g</b></td><td>Deixa o cloro em ~6</td></tr>
+      <tr><td>Genclor (cloro granulado)</td><td>Choque (cloro baixo, turva ou chuva)</td><td><b>400 g</b></td><td>Deixa o cloro em ~8</td></tr>
+      <tr><td>pH Certo (elevador de alcalinidade)</td><td>Alcalinidade abaixo de 10 gotas</td><td><b>500 g por gota</b></td><td>Observado na sua piscina</td></tr>
+      <tr><td>Algicida de manutenção</td><td>Segunda da Semana 1, cobre abaixo de 0,3</td><td><b>65 ml</b></td><td>Metade do rótulo, por causa dos ionizadores</td></tr>
+      <tr><td>Clarificante</td><td>Domingo, água limpa</td><td><b>40 ml</b></td><td>Rótulo: 1,5 ml/m³</td></tr>
+      <tr><td>Clarificante</td><td>Domingo, água turva</td><td><b>80 ml</b></td><td>Rótulo: 3 a 6 ml/m³</td></tr>
+      <tr><td>Tablete Genclor T-200 (cloro em pastilha)</td><td>Sempre no flutuador</td><td><b>1 tablete</b></td><td>Rótulo: 1 para cada 30 m³</td></tr>
+    </table>
+    </div>
+  </section>
+
+  <section id="como">
+    <h2>Como fazer</h2>
+    <h3 class="group">Testes</h3>
+    <details><summary>Alcalinidade (kit HidroAll)</summary><div class="in"><ol>
+      <li>Encher o copinho até a marca de 25 ml, com água de uns 30 cm abaixo da superfície, longe do retorno.</li>
+      <li>Pingar 5 gotas da <b>Solução 2</b> (indicador, tampa rosa) e agitar.</li>
+      <li>Pingar a <b>Solução 1</b> (titulante, tampa branca) uma gota por vez, agitando e contando.</li>
+      <li>Parar na <b>primeira gota</b> em que a água ficar rosa. Gotas depois disso só escurecem o rosa.</li>
+      <li>Cada gota = 10 ppm. Ideal: 10 a 12 gotas.</li>
+    </ol></div></details>
+    <details><summary>Cloro e pH (estojo HidroAll)</summary><div class="in"><ol>
+      <li>Mergulhar o estojo de boca para baixo a uns 30 cm e encher os dois lados até a marca.</li>
+      <li>Lado do pH: 5 gotas de Vermelho Fenol (tampa vermelha).</li>
+      <li>Lado do cloro: 5 gotas de Orto-Tolidina (tampa amarela).</li>
+      <li>Fechar, virar algumas vezes e ler logo.</li>
+      <li>Comparar contra um fundo branco (papel ou parede). Contra o céu as cores parecem mais claras.</li>
+    </ol></div></details>
+    <details><summary>Cobre</summary><div class="in"><p>Seguir as instruções do kit. Ideal: 0,3 a 0,5 ppm.</p></div></details>
+    <details><summary>Fitas de teste</summary><div class="in"><p>Só para conferência rápida. Fita vencida não serve. Guardar bem fechada, longe de umidade e sol. Para decidir dose, vale o estojo de gotas.</p></div></details>
+
+    <h3 class="group">Limpeza</h3>
+    <details><summary>Completar a piscina · domingo</summary><div class="in"><p>Antes de escovar e medir, completar até o nível de sempre, alguns centímetros acima dos bocais de retorno e do bocal de aspiração. Se a água baixar até esses bocais, a bomba puxa ar e pode estragar. Também completar na segunda se aspirou em ASPIRAR AO ESGOTO / DRENAR.</p><p>Como a água é de poço, se depois do choque ela ficar amarelada ou marrom, é metal da água nova.</p></div></details>
+    <details><summary>Escovar · domingo</summary><div class="in"><p>Antes da medição. Paredes, depois degraus, depois fundo, empurrando a sujeira para o centro ou para o ralo de fundo.</p></div></details>
+    <details><summary>Eletrodos dos ionizadores · domingo</summary><div class="in"><p>Retirar, escovar com a escova que veio com o refil até tirar a crosta, enxaguar e recolocar.</p><p class="pos-row"><a class="pos" href="fotos/piscina-ionizador-solar.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-ionizador-solar.jpg" width="150" height="120" loading="lazy" alt="Ionizador solar"><span>Flutua na piscina<b>Ionizador solar</b></span></a><a class="pos" href="fotos/ionizador-tubulacao.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-ionizador-tubulacao.jpg" width="150" height="120" loading="lazy" alt="Ionizador da tubulação"><span>No cano, na parede<b>Ionizador da tubulação</b></span></a></p></div></details>
+    <details><summary>Aspirar · segunda</summary><div class="in"><p>Com a válvula em <b>FILTRAR</b>. Se tiver muita sujeira (por exemplo, depois do clarificante com água turva), usar <b>ASPIRAR AO ESGOTO / DRENAR</b> para não devolver a sujeira à piscina, e completar a água depois.</p><p class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-1-filtrar.jpg" width="150" height="120" loading="lazy" alt="Posição FILTRAR na válvula"><span>Nº 1 na válvula<b>FILTRAR</b></span></a><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-4-aspirar-ao-esgoto.jpg" width="150" height="120" loading="lazy" alt="Posição ASPIRAR AO ESGOTO / DRENAR na válvula"><span>Nº 4 na válvula<b>ASPIRAR AO ESGOTO / DRENAR</b></span></a><a class="pos" href="fotos/cm-registros.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-registros.jpg" width="150" height="120" loading="lazy" alt="Registros das aspirações"><span>Na casa de máquinas<b>Registros das aspirações</b></span></a></p></div></details>
+    <details><summary>LAVAR e FILTRAR AO ESGOTO (retrolavagem) · segunda</summary><div class="in"><ol>
+      <li>Desligar a bomba.</li>
+      <li>Válvula em <b>LAVAR</b>:<span class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-2-lavar.jpg" width="150" height="120" loading="lazy" alt="Posição LAVAR na válvula"><span>Nº 2 na válvula<b>LAVAR</b></span></a></span></li>
+      <li>Ligar por 2 a 3 minutos, até a água no visor (pedaço transparente do cano em cima do filtro) sair limpa:<span class="pos-row"><a class="pos" href="fotos/visor.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-visor.jpg" width="150" height="120" loading="lazy" alt="Visor"><span>Em cima do filtro<b>Visor</b></span></a></span></li>
+      <li>Desligar. Válvula em <b>FILTRAR AO ESGOTO</b> e ligar por 30 segundos:<span class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-3-filtrar-ao-esgoto.jpg" width="150" height="120" loading="lazy" alt="Posição FILTRAR AO ESGOTO na válvula"><span>Nº 3 na válvula<b>FILTRAR AO ESGOTO</b></span></a></span></li>
+      <li>Desligar. Válvula de volta em <b>FILTRAR</b>:<span class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-1-filtrar.jpg" width="150" height="120" loading="lazy" alt="Posição FILTRAR na válvula"><span>Nº 1 na válvula<b>FILTRAR</b></span></a></span></li>
+    </ol><p><b>Nunca girar a válvula com a bomba ligada.</b></p></div></details>
+    <details><summary>Válvula do filtro: o que cada posição significa</summary><div class="in"><a class="valvula" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener"><img src="valvula-filtro-legenda.jpg" width="900" height="1529" loading="lazy" alt="Válvula do filtro Epex com as posições numeradas: 1 FILTRAR, 2 LAVAR, 3 FILTRAR AO ESGOTO, 4 ASPIRAR AO ESGOTO / DRENAR, 5 RECIRCULAR, 6 FECHAR"></a><p class="valvula-leg">Toque na foto para ampliar. Os números são as posições da sua válvula.</p></div></details>
+    <details><summary>Limpa borda · sexta, antes de usar</summary><div class="in"><p>Última tarefa da semana. Aplicar com esponja macia na faixa da linha da água. Nada abrasivo, para não riscar a fibra.</p></div></details>
+    <details><summary>Pré-filtro da bomba</summary><div class="in"><p>Limpar o cesto no domingo e sempre que tiver muitas folhas. Antes de religar, o pré-filtro tem que estar cheio de água e o registro aberto (aviso vermelho na tampa).</p><p class="pos-row"><a class="pos" href="fotos/casa-de-maquinas.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-prefiltro.jpg" width="150" height="120" loading="lazy" alt="Pré-filtro"><span>Na frente da bomba<b>Pré-filtro</b></span></a><a class="pos" href="fotos/cm-bomba-prefiltro.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/cm-bomba-prefiltro.jpg" width="150" height="120" loading="lazy" alt="Bomba e pré-filtro com etiquetas"><span>Foto de dez/2026<b>Bomba e pré-filtro</b></span></a></p></div></details>
+
+    <h3 class="group">Aplicar produtos</h3>
+    <details><summary>Regra geral</summary><div class="in"><p>Encher o balde com água primeiro, colocar o produto depois, misturar e espalhar pela superfície, com o filtro ligado. Afastar o flutuador do tablete do ponto de aplicação.</p></div></details>
+    <details><summary>Vários produtos na mesma noite</summary><div class="in"><p>Cada produto em balde separado, aplicado em lados diferentes da piscina, com uns 15 minutos entre um e outro.</p></div></details>
+    <details><summary>Genclor (cloro granulado)</summary><div class="in"><p>Dissolver no balde e jogar só a parte dissolvida. Na fibra, não deixar grânulos caírem no fundo.</p></div></details>
+    <details><summary>Clarificante</summary><div class="in"><p>Agitar a garrafa, medir na proveta e aplicar com o aplicador (filete fino, andando em volta da piscina) ou diluído no balde. Uso liberado 30 minutos depois.</p></div></details>
+    <details><summary>Algicida de manutenção</summary><div class="in"><p>Diluir no balde e espalhar, com o pH entre 7,2 e 7,6. Uso liberado 30 minutos depois. Nunca na mesma noite do Genclor, o cloro granulado (12 horas de intervalo).</p></div></details>
+    <details><summary>pH Certo (elevador de alcalinidade)</summary><div class="in"><p>Dissolver no balde (pode dividir em 2 ou 3 baldes) e espalhar. Corrigir o pH só 24 horas depois.</p></div></details>
+  </section>
+
+  <section id="casa">
+    <h2>Casa de máquinas</h2>
+    <p class="lead">Como a água anda e onde fica cada cano e registro, com as fotos atuais (dez/2026) e os nomes das etiquetas.</p>
+    <div class="m3d" id="m3d">
+      <div class="m3d-capa">
+        <b>Sua piscina em 3D</b>
+        <span>Gire com o dedo e toque em cada posição da válvula (1 FILTRAR, 2 LAVAR, 3 FILTRAR AO ESGOTO...) para ver por onde a água passa.</span>
+        <button type="button" class="btn" id="m3d-abrir">▶ Abrir o 3D</button>
+        <a class="m3d-link" href="modelo-3d/">Abrir em tela cheia ↗</a>
+      </div>
+    </div>
+    <h3 class="group">Fotos da casa de máquinas</h3>
+    <div class="mapa">
+<figure class="mapa-card largo"><a href="fotos/cm-visao-geral.jpg" target="_blank" rel="noopener"><img src="fotos/cm-visao-geral.jpg" width="1400" height="788" loading="lazy" alt="Visão geral dos canos da casa de máquinas"></a><figcaption><b class="t">Visão geral</b><p>Todos os canos têm etiqueta com o nome e a seta do <b>FLUXO</b> (para onde a água anda). Em cima, o <b>IONIZADOR</b>. Embaixo, o <b>PRÉ-FILTRO</b> e a <b>BOMBA</b>. As alavancas laranja são os registros; as amarelas pequenas são as do <b>POÇO</b>.</p></figcaption></figure>
+<figure class="mapa-card largo"><a href="fotos/cm-registros.jpg" target="_blank" rel="noopener"><img src="fotos/cm-registros.jpg" width="1200" height="675" loading="lazy" alt="Registros da escada, cascata, aspiração lateral e aspiração de fundo"></a><figcaption><b class="t">Registros de cada cano</b><ol class="mapa-leg"><li><span class="n" style="background:#ea580c">1</span><div><b>ESCADA</b> água que volta pela escada.</div></li><li><span class="n" style="background:#ea580c">2</span><div><b>CASCATA</b> água da cascata.</div></li><li><span class="n" style="background:#1d4ed8">3</span><div><b>ASPIRAÇÃO LATERAL</b> puxa a água pela parede da piscina.</div></li><li><span class="n" style="background:#1d4ed8">4</span><div><b>ASPIRAÇÃO FUNDO</b> puxa a água pelo ralo do fundo.</div></li></ol><p>Alavanca no sentido do cano: aberto. Atravessada: fechado. No dia a dia, deixar como estão.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/cm-valvula.jpg" target="_blank" rel="noopener"><img src="fotos/cm-valvula.jpg" width="1000" height="1778" loading="lazy" alt="Válvula Epex e manômetro"></a><figcaption><b class="t">Válvula e manômetro</b><p>A alavanca preta (<b>BOMBA FILTRO</b>) escolhe a posição: aperte e gire. Nunca girar com a bomba ligada. O relógio em cima é o manômetro: no vermelho, hora do LAVAR.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/cm-bomba-prefiltro.jpg" target="_blank" rel="noopener"><img src="fotos/cm-bomba-prefiltro.jpg" width="1200" height="675" loading="lazy" alt="Bomba e pré-filtro"></a><figcaption><b class="t">Bomba e pré-filtro</b><p>O aviso vermelho na tampa: ligar a bomba só com o pré-filtro cheio de água e o registro aberto.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/cm-retorno.jpg" target="_blank" rel="noopener"><img src="fotos/cm-retorno.jpg" width="1000" height="1600" loading="lazy" alt="Cano do retorno saindo da válvula"></a><figcaption><b class="t">Retorno para a piscina</b><p>O cano <b>RETORNO PISCINA</b> sai da válvula e leva a água limpa de volta. Em cima, o visor transparente.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/cm-esgoto.jpg" target="_blank" rel="noopener"><img src="fotos/cm-esgoto.jpg" width="1000" height="1564" loading="lazy" alt="Saída do esgoto na válvula"></a><figcaption><b class="t">Saída para o esgoto</b><p>Do lado direito da válvula sai o cano <b>ESGOTO</b>. Por ele vai a água do LAVAR, do FILTRAR AO ESGOTO e do ASPIRAR AO ESGOTO / DRENAR.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/cm-ionizador.jpg" target="_blank" rel="noopener"><img src="fotos/cm-ionizador.jpg" width="1200" height="675" loading="lazy" alt="Ionizador da tubulação"></a><figcaption><b class="t">Ionizador da tubulação</b><p>O cilindro em pé no cano, com o fio por cima. A fonte fica na parede (luz verde = ligado). Só funciona com a bomba ligada.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/cm-poco.jpg" target="_blank" rel="noopener"><img src="fotos/cm-poco.jpg" width="1200" height="675" loading="lazy" alt="Registros amarelos do poço"></a><figcaption><b class="t">Entradas do poço</b><p>Os registros amarelos pequenos marcados <b>POÇO</b> deixam a água do poço entrar para completar a piscina.</p></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="mapa">
+    <h2>Mapa da piscina (fotos com legenda)</h2>
+    <p class="lead">Fotos da sua piscina e da casa de máquinas, com o nome de cada peça e para que ela serve. Toque numa foto para ver grande.</p>
+    <div class="mapa">
+<figure class="mapa-card"><a href="fotos/onde-fica.jpg" target="_blank" rel="noopener"><img src="fotos/onde-fica.jpg" width="1000" height="1333" loading="lazy" alt="Onde fica tudo"></a><figcaption><b class="t">Onde fica tudo</b><p>A casa de máquinas fica no corredor ao lado da piscina, encostada no muro de tijolos: bomba, filtro e canos ficam ali, embaixo da lona azul. A caixa d'água azul fica logo à frente.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/piscina.jpg" target="_blank" rel="noopener"><img src="fotos/piscina.jpg" width="1000" height="1333" loading="lazy" alt="A piscina"></a><figcaption><b class="t">A piscina</b><p>Piscina de fibra com cerca de 27 mil litros (27 m³). Assim é a água limpa e cristalina.</p><ol class="mapa-leg"><li><span class="n" style="background:#64748b">1</span><div><b>Cascata</b> na borda, do lado do muro.</div></li><li><span class="n" style="background:#1d4ed8">2</span><div><b>Mangueira do aspirador</b> antes de encaixar no bocal de aspiração, afundar a mangueira inteira até sair todo o ar.</div></li><li><span class="n" style="background:#ea580c">3</span><div><b>Cabo do aspirador</b> o cabo comprido onde se encaixa o aspirador (e a escova).</div></li></ol></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/piscina-suja.jpg" target="_blank" rel="noopener"><img src="fotos/piscina-suja.jpg" width="1000" height="1333" loading="lazy" alt="Fundo sujo: hora de aspirar"></a><figcaption><b class="t">Fundo sujo: hora de aspirar</b><p>Assim fica o fundo depois do clarificante de domingo: os flocos de sujeira descem e ficam parados. Na segunda, aspirar. Com sujeira assim, aspirar em <b>ASPIRAR AO ESGOTO / DRENAR</b>, para ela não voltar para a piscina. Na borda, os frascos do estojo de teste.</p></figcaption></figure>
+<figure class="mapa-card largo"><a href="fotos/casa-de-maquinas.jpg" target="_blank" rel="noopener"><img src="fotos/casa-de-maquinas.jpg" width="1000" height="1333" loading="lazy" alt="Casa de máquinas"></a><figcaption><b class="t">Casa de máquinas</b><p>Visto de cima. A água sai da piscina, passa pelo pré-filtro e pela bomba, é limpa no filtro de areia e volta para a piscina.</p><ol class="mapa-leg"><li><span class="n" style="background:#1d4ed8">1</span><div><b>Bomba (motor)</b> puxa a água da piscina e empurra para o filtro. Liga e desliga sozinha pela automação.</div></li><li><span class="n" style="background:#0891b2">2</span><div><b>Pré-filtro</b> tampa transparente com um cesto dentro que segura folhas antes da bomba. Limpar no domingo.</div></li><li><span class="n" style="background:#334155">3</span><div><b>Filtro de areia Epex</b> o tanque branco. A areia dentro segura a sujeira fina.</div></li><li><span class="n" style="background:#111827">4</span><div><b>Válvula (alavanca preta)</b> escolhe o caminho da água: FILTRAR, LAVAR, FILTRAR AO ESGOTO etc. Só girar com a bomba desligada.</div></li><li><span class="n" style="background:#16a34a">5</span><div><b>Manômetro</b> o relógio que mostra a pressão do filtro. No vermelho: hora de fazer o LAVAR.</div></li><li><span class="n" style="background:#ea580c">6</span><div><b>Registros (alavancas laranja)</b> cada um abre ou fecha um cano. No dia a dia, deixar como estão.</div></li><li><span class="n" style="background:#7c3aed">7</span><div><b>Cano do esgoto</b> a água do LAVAR, do FILTRAR AO ESGOTO e do ASPIRAR AO ESGOTO / DRENAR sai por aqui (etiquetas "FLUXO" e "ESGOTO").</div></li></ol></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/../valvula-filtro-legenda.jpg" target="_blank" rel="noopener"><img src="fotos/../valvula-filtro-legenda.jpg" width="900" height="1529" loading="lazy" alt="Válvula do filtro"></a><figcaption><b class="t">Válvula do filtro</b><p>O que cada posição da alavanca significa. Sempre desligar a bomba antes de girar.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/valvula-e-manometro.jpg" target="_blank" rel="noopener"><img src="fotos/valvula-e-manometro.jpg" width="1000" height="1333" loading="lazy" alt="Manômetro: quando fazer o LAVAR"></a><figcaption><b class="t">Manômetro: quando fazer o LAVAR</b><p>Olhar com a bomba ligada e a válvula em <b>FILTRAR</b>. Ponteiro no <b>verde</b>: filtro bom. Ponteiro no <b>vermelho</b>: a areia está suja, fazer o LAVAR mesmo fora da segunda. Com a bomba desligada ele marca zero.</p><p class="mapa-dica">Dica: logo depois de um LAVAR, veja onde o ponteiro fica. Esse é o "normal" da sua piscina; quando subir bem acima disso, é hora de lavar de novo.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/visor.jpg" target="_blank" rel="noopener"><img src="fotos/visor.jpg" width="800" height="1067" loading="lazy" alt="Visor"></a><figcaption><b class="t">Visor</b><p>O pedaço transparente no cano em cima do filtro. No LAVAR, a água suja passa por aqui: começa turva e vai clareando. Quando sair limpa (2 a 3 minutos), pode desligar.</p></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/ionizador-tubulacao.jpg" target="_blank" rel="noopener"><img src="fotos/ionizador-tubulacao.jpg" width="1000" height="750" loading="lazy" alt="Ionizador da tubulação"></a><figcaption><b class="t">Ionizador da tubulação</b><p>Na parede, logo acima do filtro.</p><ol class="mapa-leg"><li><span class="n" style="background:#0891b2">1</span><div><b>Ionizador da tubulação</b> o cilindro em pé no cano, com o fio entrando por cima. Só funciona com a bomba ligada. Desligar a bomba antes de abrir para escovar o eletrodo.</div></li><li><span class="n" style="background:#16a34a">2</span><div><b>Fonte do ionizador</b> ligada na tomada. Luz verde acesa: ligado.</div></li><li><span class="n" style="background:#ea580c">3</span><div><b>Registros (alavancas laranja)</b> no dia a dia, deixar como estão.</div></li><li><span class="n" style="background:#ca8a04">4</span><div><b>Registro pequeno (alavanca amarela)</b> no dia a dia, deixar como está.</div></li><li><span class="n" style="background:#111827">5</span><div><b>Filtro e válvula</b> mesmos da foto da casa de máquinas.</div></li></ol></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/piscina-ionizador-solar.jpg" target="_blank" rel="noopener"><img src="fotos/piscina-ionizador-solar.jpg" width="1000" height="1333" loading="lazy" alt="Ionizador solar"></a><figcaption><b class="t">Ionizador solar</b><p>Os pontinhos escuros no fundo são sujeira assentada: sinal de que é hora de aspirar.</p><ol class="mapa-leg"><li><span class="n" style="background:#0891b2">1</span><div><b>Ionizador solar</b> flutua na água e solta cobre aos poucos, que ajuda o cloro contra algas. Escovar o eletrodo no domingo. Tirar da água quando o cobre passar de 0,5.</div></li></ol></figcaption></figure>
+<figure class="mapa-card"><a href="fotos/etiqueta-filtro.jpg" target="_blank" rel="noopener"><img src="fotos/etiqueta-filtro.jpg" width="1000" height="750" loading="lazy" alt="Etiqueta do filtro"></a><figcaption><b class="t">Etiqueta do filtro</b><p>O que está escrito no tanque do filtro:</p><table class="tbl mapa-tbl"><tr><td>Modelo</td><td><b>AV 3</b></td></tr><tr><td>Bomba recomendada</td><td><b>1/2 HP</b></td></tr><tr><td>Vazão</td><td><b>5 m³/h</b> (5 mil litros por hora)</td></tr><tr><td>Areia dentro</td><td><b>40 kg</b></td></tr><tr><td>Serve para piscinas até</td><td><b>40 m³</b> (a sua tem 27 m³: o filtro dá conta com folga)</td></tr><tr><td>Pressão máxima</td><td><b>3,0 kgf/cm²</b></td></tr></table><p class="mapa-dica">Com 5 mil litros por hora, o filtro leva cerca de <b>5 h 30</b> para passar toda a água da piscina uma vez. Por isso domingo e sábado têm 6 horas de filtro.</p></figcaption></figure>
+    </div>
+  </section>
+
+  <section id="calendario">
+    <h2>Calendário</h2>
+    <p class="lead">Os dias de trabalho do plano, mês a mês: domingo às 20h e segunda, quarta e sexta às 23h. Toque num dia para ver as tarefas.</p>
+    <div class="cal">
+      <div class="cal-top">
+        <button type="button" class="btn-sm" id="cal-ant" aria-label="Mês anterior">‹</button>
+        <h3 id="cal-mes"></h3>
+        <button type="button" class="btn-sm" id="cal-prox" aria-label="Próximo mês">›</button>
+        <button type="button" class="btn-sm" id="cal-hoje">Hoje</button>
+      </div>
+      <div class="cal-grid" id="cal-grid" role="grid"></div>
+      <div class="cal-leg"><span class="lg lg-dom">Domingo: medição e choque</span><span class="lg lg-seg">Segunda: aspirar</span><span class="lg lg-alg">+ algicida (Semana 1)</span><span class="lg lg-qua">Quarta: opcional</span><span class="lg lg-sex">Sexta: conferir</span></div>
+      <div class="cal-dia" id="cal-dia" aria-live="polite"></div>
+      <div class="cal-apple">
+        <a class="btn" href="webcal://azulmarinhoinfo.com.br/api/piscina/agenda.ics">📅 Colocar no Calendário do iPhone</a>
+        <span class="status">Domingo às 20h e segunda, quarta e sexta às 23h, com alerta na hora. Atualiza sozinho.</span>
+      </div>
+    </div>
+    <div class="cal-cfg entry-form" id="cal-cfg">
+      <h3>Agenda e avisos no celular</h3>
+      <div class="form-grid">
+        <label for="cal-inicio">Domingo que começa a Semana 1 (com algicida)<input type="date" id="cal-inicio"></label>
+        <label class="chk-line"><input type="checkbox" id="cal-quarta"> Avisar também na quarta (opcional)</label>
+        <label class="chk-line"><input type="checkbox" id="cal-avisos" checked> Avisos no celular ligados</label>
+      </div>
+      <p class="status" id="cal-topico"></p>
+      <div class="form-actions"><button type="button" class="btn" id="cal-salvar">Salvar</button><button type="button" class="btn-sm" id="cal-testar">Mandar aviso de teste</button><span class="status" id="cal-status" role="status"></span></div>
     </div>
   </section>
 
@@ -622,96 +752,6 @@ footer a{color:var(--brand);font-weight:600;text-decoration:none}
     <div id="diario-lista" class="entries" hidden></div>
   </section>
 
-  <section id="faixas">
-    <h2>Faixas ideais</h2>
-    <div class="ranges">
-      <div class="range"><b>Cloro</b><span>1 a 3</span><small>Só entrar com 3 ou menos</small></div>
-      <div class="range"><b>pH</b><span>7,2 a 7,6</span><small>Estojo, lado vermelho</small></div>
-      <div class="range"><b>Alcalinidade</b><span>10 a 12 gotas</span><small>100 a 120 ppm</small></div>
-      <div class="range"><b>Cobre</b><span>0,3 a 0,5</span><small>ppm, kit de cobre</small></div>
-    </div>
-  </section>
-
-  <section id="doses">
-    <h2>Produtos e doses</h2>
-    <p class="lead">Calculadas para 27 m³ (27 mil litros).</p>
-    <div class="scroll">
-    <table class="tbl">
-      <tr><th>Produto</th><th>Quando</th><th>Dose</th><th>Origem</th></tr>
-      <tr><td>Genclor (cloro granulado)</td><td>Reposição, cloro abaixo de 1</td><td><b>70 g</b></td><td>Rótulo: 2 a 3 g/m³</td></tr>
-      <tr><td>Genclor (cloro granulado)</td><td>Choque leve (cloro deu 1)</td><td><b>300 g</b></td><td>Deixa o cloro em ~6</td></tr>
-      <tr><td>Genclor (cloro granulado)</td><td>Choque (cloro baixo, turva ou chuva)</td><td><b>400 g</b></td><td>Deixa o cloro em ~8</td></tr>
-      <tr><td>pH Certo (elevador de alcalinidade)</td><td>Alcalinidade abaixo de 10 gotas</td><td><b>500 g por gota</b></td><td>Observado na sua piscina</td></tr>
-      <tr><td>Algicida de manutenção</td><td>Segunda da Semana 1, cobre abaixo de 0,3</td><td><b>65 ml</b></td><td>Metade do rótulo, por causa dos ionizadores</td></tr>
-      <tr><td>Clarificante</td><td>Domingo, água limpa</td><td><b>40 ml</b></td><td>Rótulo: 1,5 ml/m³</td></tr>
-      <tr><td>Clarificante</td><td>Domingo, água turva</td><td><b>80 ml</b></td><td>Rótulo: 3 a 6 ml/m³</td></tr>
-      <tr><td>Tablete Genclor T-200 (cloro em pastilha)</td><td>Sempre no flutuador</td><td><b>1 tablete</b></td><td>Rótulo: 1 para cada 30 m³</td></tr>
-    </table>
-    </div>
-  </section>
-
-  <section id="como">
-    <h2>Como fazer</h2>
-    <h3 class="group">Testes</h3>
-    <details><summary>Alcalinidade (kit HidroAll)</summary><div class="in"><ol>
-      <li>Encher o copinho até a marca de 25 ml, com água de uns 30 cm abaixo da superfície, longe do retorno.</li>
-      <li>Pingar 5 gotas da <b>Solução 2</b> (indicador, tampa rosa) e agitar.</li>
-      <li>Pingar a <b>Solução 1</b> (titulante, tampa branca) uma gota por vez, agitando e contando.</li>
-      <li>Parar na <b>primeira gota</b> em que a água ficar rosa. Gotas depois disso só escurecem o rosa.</li>
-      <li>Cada gota = 10 ppm. Ideal: 10 a 12 gotas.</li>
-    </ol></div></details>
-    <details><summary>Cloro e pH (estojo HidroAll)</summary><div class="in"><ol>
-      <li>Mergulhar o estojo de boca para baixo a uns 30 cm e encher os dois lados até a marca.</li>
-      <li>Lado do pH: 5 gotas de Vermelho Fenol (tampa vermelha).</li>
-      <li>Lado do cloro: 5 gotas de Orto-Tolidina (tampa amarela).</li>
-      <li>Fechar, virar algumas vezes e ler logo.</li>
-      <li>Comparar contra um fundo branco (papel ou parede). Contra o céu as cores parecem mais claras.</li>
-    </ol></div></details>
-    <details><summary>Cobre</summary><div class="in"><p>Seguir as instruções do kit. Ideal: 0,3 a 0,5 ppm.</p></div></details>
-    <details><summary>Fitas de teste</summary><div class="in"><p>Só para conferência rápida. Fita vencida não serve. Guardar bem fechada, longe de umidade e sol. Para decidir dose, vale o estojo de gotas.</p></div></details>
-
-    <h3 class="group">Limpeza</h3>
-    <details><summary>Completar a piscina · domingo</summary><div class="in"><p>Antes de escovar e medir, completar até o nível de sempre, alguns centímetros acima dos bocais de retorno e do bocal de aspiração. Se a água baixar até esses bocais, a bomba puxa ar e pode estragar. Também completar na segunda se aspirou em ASPIRAR AO ESGOTO / DRENAR.</p><p>Como a água é de poço, se depois do choque ela ficar amarelada ou marrom, é metal da água nova.</p></div></details>
-    <details><summary>Escovar · domingo</summary><div class="in"><p>Antes da medição. Paredes, depois degraus, depois fundo, empurrando a sujeira para o centro ou para o ralo de fundo.</p></div></details>
-    <details><summary>Eletrodos dos ionizadores · domingo</summary><div class="in"><p>Retirar, escovar com a escova que veio com o refil até tirar a crosta, enxaguar e recolocar.</p><p class="pos-row"><a class="pos" href="fotos/piscina-ionizador-solar.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-ionizador-solar.jpg" width="150" height="120" loading="lazy" alt="Ionizador solar"><span>Flutua na piscina<b>Ionizador solar</b></span></a><a class="pos" href="fotos/ionizador-tubulacao.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-ionizador-tubulacao.jpg" width="150" height="120" loading="lazy" alt="Ionizador da tubulação"><span>No cano, na parede<b>Ionizador da tubulação</b></span></a></p></div></details>
-    <details><summary>Aspirar · segunda</summary><div class="in"><p>Com a válvula em <b>FILTRAR</b>. Se tiver muita sujeira (por exemplo, depois do clarificante com água turva), usar <b>ASPIRAR AO ESGOTO / DRENAR</b> para não devolver a sujeira à piscina, e completar a água depois.</p><p class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-1-filtrar.jpg" width="150" height="120" loading="lazy" alt="Posição FILTRAR na válvula"><span>Nº 1 na válvula<b>FILTRAR</b></span></a><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-4-aspirar-ao-esgoto.jpg" width="150" height="120" loading="lazy" alt="Posição ASPIRAR AO ESGOTO / DRENAR na válvula"><span>Nº 4 na válvula<b>ASPIRAR AO ESGOTO / DRENAR</b></span></a></p></div></details>
-    <details><summary>LAVAR e FILTRAR AO ESGOTO (retrolavagem) · segunda</summary><div class="in"><ol>
-      <li>Desligar a bomba.</li>
-      <li>Válvula em <b>LAVAR</b>:<span class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-2-lavar.jpg" width="150" height="120" loading="lazy" alt="Posição LAVAR na válvula"><span>Nº 2 na válvula<b>LAVAR</b></span></a></span></li>
-      <li>Ligar por 2 a 3 minutos, até a água no visor (pedaço transparente do cano em cima do filtro) sair limpa:<span class="pos-row"><a class="pos" href="fotos/visor.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-visor.jpg" width="150" height="120" loading="lazy" alt="Visor"><span>Em cima do filtro<b>Visor</b></span></a></span></li>
-      <li>Desligar. Válvula em <b>FILTRAR AO ESGOTO</b> e ligar por 30 segundos:<span class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-3-filtrar-ao-esgoto.jpg" width="150" height="120" loading="lazy" alt="Posição FILTRAR AO ESGOTO na válvula"><span>Nº 3 na válvula<b>FILTRAR AO ESGOTO</b></span></a></span></li>
-      <li>Desligar. Válvula de volta em <b>FILTRAR</b>:<span class="pos-row"><a class="pos" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener" title="Ver a foto da válvula inteira"><img src="valvula-1-filtrar.jpg" width="150" height="120" loading="lazy" alt="Posição FILTRAR na válvula"><span>Nº 1 na válvula<b>FILTRAR</b></span></a></span></li>
-    </ol><p><b>Nunca girar a válvula com a bomba ligada.</b></p></div></details>
-    <details><summary>Válvula do filtro: o que cada posição significa</summary><div class="in"><a class="valvula" href="valvula-filtro-legenda.jpg" target="_blank" rel="noopener"><img src="valvula-filtro-legenda.jpg" width="900" height="1529" loading="lazy" alt="Válvula do filtro Epex com as posições numeradas: 1 FILTRAR, 2 LAVAR, 3 FILTRAR AO ESGOTO, 4 ASPIRAR AO ESGOTO / DRENAR, 5 RECIRCULAR, 6 FECHAR"></a><p class="valvula-leg">Toque na foto para ampliar. Os números são as posições da sua válvula.</p></div></details>
-    <details><summary>Limpa borda · sexta, antes de usar</summary><div class="in"><p>Última tarefa da semana. Aplicar com esponja macia na faixa da linha da água. Nada abrasivo, para não riscar a fibra.</p></div></details>
-    <details><summary>Pré-filtro da bomba</summary><div class="in"><p>Limpar o cesto no domingo e sempre que tiver muitas folhas.</p><p class="pos-row"><a class="pos" href="fotos/casa-de-maquinas.jpg" target="_blank" rel="noopener" title="Ver a foto inteira"><img src="fotos/r-prefiltro.jpg" width="150" height="120" loading="lazy" alt="Pré-filtro"><span>Na frente da bomba<b>Pré-filtro</b></span></a></p></div></details>
-
-    <h3 class="group">Aplicar produtos</h3>
-    <details><summary>Regra geral</summary><div class="in"><p>Encher o balde com água primeiro, colocar o produto depois, misturar e espalhar pela superfície, com o filtro ligado. Afastar o flutuador do tablete do ponto de aplicação.</p></div></details>
-    <details><summary>Vários produtos na mesma noite</summary><div class="in"><p>Cada produto em balde separado, aplicado em lados diferentes da piscina, com uns 15 minutos entre um e outro.</p></div></details>
-    <details><summary>Genclor (cloro granulado)</summary><div class="in"><p>Dissolver no balde e jogar só a parte dissolvida. Na fibra, não deixar grânulos caírem no fundo.</p></div></details>
-    <details><summary>Clarificante</summary><div class="in"><p>Agitar a garrafa, medir na proveta e aplicar com o aplicador (filete fino, andando em volta da piscina) ou diluído no balde. Uso liberado 30 minutos depois.</p></div></details>
-    <details><summary>Algicida de manutenção</summary><div class="in"><p>Diluir no balde e espalhar, com o pH entre 7,2 e 7,6. Uso liberado 30 minutos depois. Nunca na mesma noite do Genclor, o cloro granulado (12 horas de intervalo).</p></div></details>
-    <details><summary>pH Certo (elevador de alcalinidade)</summary><div class="in"><p>Dissolver no balde (pode dividir em 2 ou 3 baldes) e espalhar. Corrigir o pH só 24 horas depois.</p></div></details>
-  </section>
-
-  <section id="mapa">
-    <h2>Mapa da piscina</h2>
-    <p class="lead">Fotos da sua piscina e da casa de máquinas, com o nome de cada peça e para que ela serve. Toque numa foto para ver grande.</p>
-    <div class="mapa">
-<figure class="mapa-card"><a href="fotos/onde-fica.jpg" target="_blank" rel="noopener"><img src="fotos/onde-fica.jpg" width="1000" height="1333" loading="lazy" alt="Onde fica tudo"></a><figcaption><b class="t">Onde fica tudo</b><p>A casa de máquinas fica no corredor ao lado da piscina, encostada no muro de tijolos: bomba, filtro e canos ficam ali, embaixo da lona azul. A caixa d'água azul fica logo à frente.</p></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/piscina.jpg" target="_blank" rel="noopener"><img src="fotos/piscina.jpg" width="1000" height="1333" loading="lazy" alt="A piscina"></a><figcaption><b class="t">A piscina</b><p>Piscina de fibra com cerca de 27 mil litros (27 m³). Assim é a água limpa e cristalina.</p><ol class="mapa-leg"><li><span class="n" style="background:#64748b">1</span><div><b>Cascata</b> na borda, do lado do muro.</div></li><li><span class="n" style="background:#1d4ed8">2</span><div><b>Mangueira do aspirador</b> antes de encaixar no bocal de aspiração, afundar a mangueira inteira até sair todo o ar.</div></li><li><span class="n" style="background:#ea580c">3</span><div><b>Cabo do aspirador</b> o cabo comprido onde se encaixa o aspirador (e a escova).</div></li></ol></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/piscina-suja.jpg" target="_blank" rel="noopener"><img src="fotos/piscina-suja.jpg" width="1000" height="1333" loading="lazy" alt="Fundo sujo: hora de aspirar"></a><figcaption><b class="t">Fundo sujo: hora de aspirar</b><p>Assim fica o fundo depois do clarificante de domingo: os flocos de sujeira descem e ficam parados. Na segunda, aspirar. Com sujeira assim, aspirar em <b>ASPIRAR AO ESGOTO / DRENAR</b>, para ela não voltar para a piscina. Na borda, os frascos do estojo de teste.</p></figcaption></figure>
-<figure class="mapa-card largo"><a href="fotos/casa-de-maquinas.jpg" target="_blank" rel="noopener"><img src="fotos/casa-de-maquinas.jpg" width="1000" height="1333" loading="lazy" alt="Casa de máquinas"></a><figcaption><b class="t">Casa de máquinas</b><p>Visto de cima. A água sai da piscina, passa pelo pré-filtro e pela bomba, é limpa no filtro de areia e volta para a piscina.</p><ol class="mapa-leg"><li><span class="n" style="background:#1d4ed8">1</span><div><b>Bomba (motor)</b> puxa a água da piscina e empurra para o filtro. Liga e desliga sozinha pela automação.</div></li><li><span class="n" style="background:#0891b2">2</span><div><b>Pré-filtro</b> tampa transparente com um cesto dentro que segura folhas antes da bomba. Limpar no domingo.</div></li><li><span class="n" style="background:#334155">3</span><div><b>Filtro de areia Epex</b> o tanque branco. A areia dentro segura a sujeira fina.</div></li><li><span class="n" style="background:#111827">4</span><div><b>Válvula (alavanca preta)</b> escolhe o caminho da água: FILTRAR, LAVAR, FILTRAR AO ESGOTO etc. Só girar com a bomba desligada.</div></li><li><span class="n" style="background:#16a34a">5</span><div><b>Manômetro</b> o relógio que mostra a pressão do filtro. No vermelho: hora de fazer o LAVAR.</div></li><li><span class="n" style="background:#ea580c">6</span><div><b>Registros (alavancas laranja)</b> cada um abre ou fecha um cano. No dia a dia, deixar como estão.</div></li><li><span class="n" style="background:#7c3aed">7</span><div><b>Cano do esgoto</b> a água do LAVAR, do FILTRAR AO ESGOTO e do ASPIRAR AO ESGOTO / DRENAR sai por aqui (etiquetas "FLUXO" e "ESGOTO").</div></li></ol></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/../valvula-filtro-legenda.jpg" target="_blank" rel="noopener"><img src="fotos/../valvula-filtro-legenda.jpg" width="900" height="1529" loading="lazy" alt="Válvula do filtro"></a><figcaption><b class="t">Válvula do filtro</b><p>O que cada posição da alavanca significa. Sempre desligar a bomba antes de girar.</p></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/valvula-e-manometro.jpg" target="_blank" rel="noopener"><img src="fotos/valvula-e-manometro.jpg" width="1000" height="1333" loading="lazy" alt="Manômetro: quando fazer o LAVAR"></a><figcaption><b class="t">Manômetro: quando fazer o LAVAR</b><p>Olhar com a bomba ligada e a válvula em <b>FILTRAR</b>. Ponteiro no <b>verde</b>: filtro bom. Ponteiro no <b>vermelho</b>: a areia está suja, fazer o LAVAR mesmo fora da segunda. Com a bomba desligada ele marca zero.</p><p class="mapa-dica">Dica: logo depois de um LAVAR, veja onde o ponteiro fica. Esse é o "normal" da sua piscina; quando subir bem acima disso, é hora de lavar de novo.</p></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/visor.jpg" target="_blank" rel="noopener"><img src="fotos/visor.jpg" width="800" height="1067" loading="lazy" alt="Visor"></a><figcaption><b class="t">Visor</b><p>O pedaço transparente no cano em cima do filtro. No LAVAR, a água suja passa por aqui: começa turva e vai clareando. Quando sair limpa (2 a 3 minutos), pode desligar.</p></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/ionizador-tubulacao.jpg" target="_blank" rel="noopener"><img src="fotos/ionizador-tubulacao.jpg" width="1000" height="750" loading="lazy" alt="Ionizador da tubulação"></a><figcaption><b class="t">Ionizador da tubulação</b><p>Na parede, logo acima do filtro.</p><ol class="mapa-leg"><li><span class="n" style="background:#0891b2">1</span><div><b>Ionizador da tubulação</b> o cilindro em pé no cano, com o fio entrando por cima. Só funciona com a bomba ligada. Desligar a bomba antes de abrir para escovar o eletrodo.</div></li><li><span class="n" style="background:#16a34a">2</span><div><b>Fonte do ionizador</b> ligada na tomada. Luz verde acesa: ligado.</div></li><li><span class="n" style="background:#ea580c">3</span><div><b>Registros (alavancas laranja)</b> no dia a dia, deixar como estão.</div></li><li><span class="n" style="background:#ca8a04">4</span><div><b>Registro pequeno (alavanca amarela)</b> no dia a dia, deixar como está.</div></li><li><span class="n" style="background:#111827">5</span><div><b>Filtro e válvula</b> mesmos da foto da casa de máquinas.</div></li></ol></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/piscina-ionizador-solar.jpg" target="_blank" rel="noopener"><img src="fotos/piscina-ionizador-solar.jpg" width="1000" height="1333" loading="lazy" alt="Ionizador solar"></a><figcaption><b class="t">Ionizador solar</b><p>Os pontinhos escuros no fundo são sujeira assentada: sinal de que é hora de aspirar.</p><ol class="mapa-leg"><li><span class="n" style="background:#0891b2">1</span><div><b>Ionizador solar</b> flutua na água e solta cobre aos poucos, que ajuda o cloro contra algas. Escovar o eletrodo no domingo. Tirar da água quando o cobre passar de 0,5.</div></li></ol></figcaption></figure>
-<figure class="mapa-card"><a href="fotos/etiqueta-filtro.jpg" target="_blank" rel="noopener"><img src="fotos/etiqueta-filtro.jpg" width="1000" height="750" loading="lazy" alt="Etiqueta do filtro"></a><figcaption><b class="t">Etiqueta do filtro</b><p>O que está escrito no tanque do filtro:</p><table class="tbl mapa-tbl"><tr><td>Modelo</td><td><b>AV 3</b></td></tr><tr><td>Bomba recomendada</td><td><b>1/2 HP</b></td></tr><tr><td>Vazão</td><td><b>5 m³/h</b> (5 mil litros por hora)</td></tr><tr><td>Areia dentro</td><td><b>40 kg</b></td></tr><tr><td>Serve para piscinas até</td><td><b>40 m³</b> (a sua tem 27 m³: o filtro dá conta com folga)</td></tr><tr><td>Pressão máxima</td><td><b>3,0 kgf/cm²</b></td></tr></table><p class="mapa-dica">Com 5 mil litros por hora, o filtro leva cerca de <b>5 h 30</b> para passar toda a água da piscina uma vez. Por isso domingo e sábado têm 6 horas de filtro.</p></figcaption></figure>
-    </div>
-  </section>
-
   <section id="seguranca">
     <h2>Segurança</h2>
     <div class="alert"><b>Tablete x Genclor (cloro granulado)</b>Nunca misturar o tablete (tricloro) com o Genclor (cloro granulado, dicloro) concentrado: risco de fogo ou explosão. Balde do tablete separado e só para ele. Não guardar tablete molhado na embalagem.</div>
@@ -722,6 +762,15 @@ footer a{color:var(--brand);font-weight:600;text-decoration:none}
       <div><b>Água primeiro</b>Sempre água no balde primeiro, produto depois. Nunca o contrário.</div>
     </div>
   </section>
+
+
+
+
+
+
+
+
+
 
   <footer>Plano de tratamento · piscina de fibra 27 m³ · produtos Genco · <a href="https://azulmarinhoinfo.com.br">Azul Marinho</a></footer>
 </main>
@@ -1074,6 +1123,67 @@ bTeste.onclick=async function(){
 };
 window.addEventListener('diario-login',carregarCfg);
 desenhar(); carregarCfg();
+</script>
+<script>
+/* Seções que abrem e fecham. O Plano começa aberto; as outras abrem pelo título,
+   pelo menu ou por um link interno (#medicao etc.). A escolha fica guardada no aparelho. */
+(function(){
+  var CH = "piscina:abertas";
+  var abertas;
+  try { abertas = JSON.parse(localStorage.getItem(CH) || "null"); } catch (e) { abertas = null; }
+  if (!Array.isArray(abertas)) abertas = ["plano"];
+  var secs = [].slice.call(document.querySelectorAll("main section[id]"));
+  function guardar(){ try { localStorage.setItem(CH, JSON.stringify(abertas)); } catch (e) {} }
+  function marcar(sec, aberta){
+    sec.classList.toggle("fechada", !aberta);
+    var h = sec.querySelector(":scope > h2"); if (h) h.setAttribute("aria-expanded", aberta ? "true" : "false");
+    var i = abertas.indexOf(sec.id);
+    if (aberta && i < 0) abertas.push(sec.id);
+    if (!aberta && i >= 0) abertas.splice(i, 1);
+  }
+  secs.forEach(function(sec){
+    var h = sec.querySelector(":scope > h2"); if (!h) return;
+    sec.classList.add("dobra");
+    h.setAttribute("role", "button"); h.setAttribute("tabindex", "0");
+    marcar(sec, abertas.indexOf(sec.id) >= 0);
+    function alternar(){ marcar(sec, sec.classList.contains("fechada")); guardar(); }
+    h.addEventListener("click", alternar);
+    h.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " ") { e.preventDefault(); alternar(); } });
+  });
+  function abrirAlvo(id){
+    if (!id) return;
+    var el = document.getElementById(id); if (!el) return;
+    var sec = el.closest("section.dobra");
+    if (sec && sec.classList.contains("fechada")) { marcar(sec, true); guardar(); }
+    setTimeout(function(){ el.scrollIntoView({ block: "start" }); }, 0);
+  }
+  document.addEventListener("click", function(e){
+    var a = e.target.closest('a[href^="#"]'); if (!a) return;
+    var id = a.getAttribute("href").slice(1); if (!id || !document.getElementById(id)) return;
+    e.preventDefault(); history.replaceState(null, "", "#" + id); abrirAlvo(id);
+  });
+  if (location.hash) abrirAlvo(decodeURIComponent(location.hash.slice(1)));
+  window.addEventListener("hashchange", function(){ abrirAlvo(decodeURIComponent(location.hash.slice(1))); });
+  /* menu: marca a parte que está na tela */
+  var links = [].slice.call(document.querySelectorAll('nav a[href^="#"]'));
+  var grupo = { faixas: "medicao", doses: "medicao", mapa: "casa", automacao: "calendario" };
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(en){
+        if (!en.isIntersecting) return;
+        var id = grupo[en.target.id] || en.target.id;
+        links.forEach(function(l){ l.classList.toggle("ativo", l.getAttribute("href") === "#" + id); });
+      });
+    }, { rootMargin: "-45% 0px -50% 0px" });
+    secs.forEach(function(s){ io.observe(s); });
+  }
+  /* 3D: só carrega quando tocar no botão (economiza bateria e dados) */
+  var b3 = document.getElementById("m3d-abrir");
+  if (b3) b3.addEventListener("click", function(){
+    var box = document.getElementById("m3d");
+    box.innerHTML = '<iframe src="modelo-3d/?embed=1" title="Piscina e casa de máquinas em 3D" allow="fullscreen" loading="lazy"></iframe>';
+  });
+})();
 </script>
 <script src="/assets/js/site.js"></script>
 </body>

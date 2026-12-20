@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Piscina em 3D | Azul Marinho</title>
+<!-- Desenho 3D aproximado da piscina e da casa de máquinas (feito a partir das fotos de 20/dez/2026).
+     Aberto dentro da página /piscina/ (seção Casa de máquinas) com ?embed=1, ou sozinho. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1a2b;--ink:#eaf3ff;--muted:#9db4cc;--acc:#38d6ff;--warn:#ff9f43}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:16px 16px 8px;max-width:1240px;margin:auto}
+header a{color:var(--acc);font-size:14px;text-decoration:none}
+h1{font:700 30px/1.05 "Space Grotesk",sans-serif;margin:6px 0 4px}
+header p,.dica{margin:0;color:var(--muted);font-size:14px}
+.dica{padding:10px 16px 0;max-width:1240px;margin:auto}
+#wrap{position:relative;height:62vh;min-height:360px;max-width:1240px;margin:auto}
+body.embed #wrap{height:58vh;min-height:320px}
+body.embed header{display:none}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;transform:translate(-50%,-100%);background:rgba(8,20,34,.82);border:1px solid #2d4b69;color:#dfefff;font-size:12px;padding:2px 7px;border-radius:6px;white-space:nowrap}
+.lb.on{border-color:var(--acc);color:#fff}
+#ui{max-width:1240px;margin:auto;padding:10px 16px 28px}
+.modes{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #2d4b69;background:#12283f;color:var(--ink);cursor:pointer}
+button.on{background:var(--acc);color:#04202d;border-color:var(--acc)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#desc{margin:14px 0 0;font-size:16px;max-width:70ch}
+#desc b{color:var(--acc)}
+.row2{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+small{display:block;color:var(--muted);margin-top:14px;font-size:13px}
+</style></head><body>
+<header><a href="/piscina/#casa">‹ Voltar para a Piscina</a><h1>Sua piscina por dentro</h1><p>Arraste para girar, use dois dedos para aproximar. Toque numa posição da válvula para ver a água correr.</p></header>
+<p class="dica" id="dica-embed" hidden>Arraste para girar, dois dedos para aproximar. Toque numa posição da válvula.</p>
+<div id="wrap"><canvas id="c"></canvas><div id="labels"></div></div>
+<div id="ui">
+<div class="modes" id="modes"></div>
+<p id="desc"></p>
+<div class="row2"><button id="tour">Passeio automático: ligado</button><button id="view">Ver casa de máquinas</button></div>
+<small>Desenho aproximado, feito a partir das fotos. As medidas e o traçado dos canos não são exatos. Sempre desligue a bomba antes de girar a válvula.</small>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+if(/[?&]embed=1/.test(location.search)){document.body.classList.add('embed');document.getElementById('dica-embed').hidden=false}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+const cv=document.getElementById('c'),wrap=document.getElementById('wrap');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene();S.background=new THREE.Color(0x0b1a2b);S.fog=new THREE.Fog(0x0b1a2b,22,45);
+const cam=new THREE.PerspectiveCamera(45,1,.1,100);cam.position.set(-2,9,13);
+const ctl=new THREE.OrbitControls(cam,cv);ctl.target.set(-1.5,0,0);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.6;ctl.maxPolarAngle=1.45;
+S.add(new THREE.HemisphereLight(0xcfe6ff,0x203040,.85));
+const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(5,12,6);S.add(sun);
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
+const add=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);S.add(o);return o};
+// chão e deck
+add(new THREE.BoxGeometry(24,.2,12),M(0x2f4a3a),0,-.12-1.8+1.7,0).position.y=-.11;
+const deck=M(0xd9cbb0);
+[[-5,-2.6,9.4,1.2],[-5,2.6,9.4,1.2],[-9.6,0,.8,4],[-.4,0,.8,4]].forEach(([x,z,w,d])=>add(new THREE.BoxGeometry(w,.06,d),deck,x,.02,z));
+// piscina (fibra azul)
+const shell=M(0x2b8fd6,{side:THREE.DoubleSide,roughness:.4});
+add(new THREE.BoxGeometry(8.4,.05,4),shell,-5,-1.4,0);
+[[-5,-.7,-2,8.4,1.4,.05],[-5,-.7,2,8.4,1.4,.05],[-9.2,-.7,0,.05,1.4,4],[-.8,-.7,0,.05,1.4,4]].forEach(([x,y,z,w,h,d])=>add(new THREE.BoxGeometry(w,h,d),shell,x,y,z));
+const water=add(new THREE.BoxGeometry(8.38,1.28,3.98),new THREE.MeshStandardMaterial({color:0x5fd3ff,transparent:true,opacity:.35,roughness:.1}),-5,-.75,0);
+// escada inox
+const inox=M(0xcfd6dc,{metalness:.8,roughness:.3});
+[-1.7,-1.2].forEach(x=>{add(new THREE.CylinderGeometry(.03,.03,1.4),inox,x,0,1.85)});
+// cascata
+add(new THREE.BoxGeometry(.6,.7,.15),M(0x8a8f96),-5,.35,-2.25);
+// casa de máquinas: piso e paredes baixas
+add(new THREE.BoxGeometry(4.6,.08,4.6),M(0x6b6f74),4.2,0,0);
+add(new THREE.BoxGeometry(4.6,1.2,.15),M(0xb5653a),4.2,.6,-2.3);
+add(new THREE.BoxGeometry(.15,1.2,4.6),M(0xb5653a),6.5,.6,0);
+// bancada de granito
+add(new THREE.BoxGeometry(3,.06,.6),M(0x1d2226,{roughness:.3}),3.6,1.1,-1.95);
+// bomba + pré-filtro
+add(new THREE.CylinderGeometry(.28,.28,.7,24),M(0x1b1d20),3.2,.35,0).rotation.z=Math.PI/2;
+add(new THREE.CylinderGeometry(.25,.25,.45,24),M(0x22272b),2.55,.45,0);
+add(new THREE.CylinderGeometry(.22,.22,.04,24),new THREE.MeshStandardMaterial({color:0x9fd8ff,transparent:true,opacity:.6}),2.55,.69,0);
+// filtro de areia + válvula
+add(new THREE.CylinderGeometry(.45,.45,1.1,32),M(0xe8e2d4,{roughness:.5}),5,.6,0);
+add(new THREE.SphereGeometry(.45,32,16,0,Math.PI*2,0,Math.PI/2),M(0xe8e2d4,{roughness:.5}),5,1.15,0);
+add(new THREE.CylinderGeometry(.22,.22,.25,6),M(0x1b1d20),5,1.62,0);
+const knob=add(new THREE.BoxGeometry(.5,.06,.08),M(0x2a7bd6),5,1.8,0);
+add(new THREE.CylinderGeometry(.08,.08,.04,16),M(0xffffff),5.25,1.62,.2).rotation.x=Math.PI/2;
+// ionizador
+add(new THREE.CylinderGeometry(.1,.1,.5,16),M(0x9aa3ab,{metalness:.6}),4.2,1.9,-1.4).rotation.z=Math.PI/2;
+// caixa d'água
+add(new THREE.CylinderGeometry(.8,.7,1.1,24),M(0x1f4f7a),1.3,.55,3.3);
+add(new THREE.ConeGeometry(.85,.35,24),M(0x1f4f7a),1.3,1.27,3.3);
+
+// canos
+const PIPE=0xa58a73;
+const P={
+ fundo:[V(-4,-1.35,0),V(-4,-1.7,0),V(.6,-1.7,0),V(.6,-.3,0),V(2.3,.3,0)],
+ lateral:[V(-1.1,-.25,2.05),V(-1.1,-.5,2.3),V(.6,-.5,2.3),V(.6,-.3,0)],
+ pump:[V(2.3,.3,0),V(2.55,.3,0),V(3.6,.3,0),V(3.9,.3,0),V(3.9,1.62,0),V(4.8,1.62,0)],
+ down:[V(5,1.5,0),V(5,.15,0)],
+ up:[V(5,.15,0),V(5,1.5,0)],
+ ret:[V(5,1.62,-.2),V(5,1.9,-.8),V(5,1.9,-1.4),V(2.2,1.9,-1.4),V(2.2,-.4,-1.4),V(.6,-.4,-2.6)],
+ retorno:[V(.6,-.4,-2.6),V(-9.6,-.4,-2.6),V(-9.6,-.4,-1),V(-9.2,-.4,-1)],
+ escada:[V(.6,-.4,-2.6),V(-1.5,-.4,-2.6),V(-1.5,-.5,-2.05)],
+ cascata:[V(.6,-.4,-2.6),V(-5,-.4,-2.6),V(-5,.55,-2.6),V(-5,.55,-2.2),V(-5,-.05,-1.9)],
+ esgoto:[V(5.2,1.62,.2),V(5.8,1.62,.2),V(5.8,-.3,.2),V(5.8,-.3,2.6),V(9,-.3,2.6)],
+ poco:[V(9,-.3,-3.2),V(.6,-.3,-3.2),V(-.4,-.3,-3.2),V(-.4,-.3,-2.2),V(-.9,-.2,-1.6)]
+};
+const curves={},tubes={};
+for(const k in P){const cp=new THREE.CurvePath();const p=P[k];for(let i=1;i<p.length;i++)cp.add(new THREE.LineCurve3(p[i-1],p[i]));curves[k]=cp;
+ if(k==='down'||k==='up')continue;
+ const g=new THREE.Group();for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=a.distanceTo(b);const m=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,L,10),M(PIPE));m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());g.add(m)}
+ S.add(g);tubes[k]=g}
+
+// posições da válvula (nomes e números da válvula Epex dele)
+const MODES=[
+ {n:'1 · FILTRAR',k:0,p:['fundo','lateral','pump','down','ret','retorno','escada','cascata'],d:'<b>1 · FILTRAR</b> (o dia a dia): a água sai pela aspiração de fundo e pela lateral, passa pelo pré-filtro e pela bomba, atravessa a areia do filtro, passa pelo ionizador e volta pelo retorno, pela escada e pela cascata.'},
+ {n:'2 · LAVAR',k:1,p:['fundo','lateral','pump','up','esgoto'],d:'<b>2 · LAVAR</b>: a água entra por baixo da areia, sobe soltando a sujeira e vai para o esgoto. De 2 a 3 minutos, até o visor clarear.'},
+ {n:'3 · FILTRAR AO ESGOTO',k:2,p:['fundo','lateral','pump','down','esgoto'],d:'<b>3 · FILTRAR AO ESGOTO</b>: logo depois do LAVAR, a água passa pela areia no sentido normal e vai para o esgoto por uns 30 segundos, para assentar a areia.'},
+ {n:'4 · ASPIRAR AO ESGOTO / DRENAR',k:3,p:['fundo','pump','esgoto'],d:'<b>4 · ASPIRAR AO ESGOTO / DRENAR</b>: a água aspirada não passa pela areia e vai direto para o esgoto. Para sujeira pesada ou para baixar o nível. A água baixa: completar depois.'},
+ {n:'5 · RECIRCULAR',k:4,p:['fundo','lateral','pump','ret','retorno','escada','cascata'],d:'<b>5 · RECIRCULAR</b>: a água passa pela bomba e volta para a piscina sem passar pela areia. Serve para misturar produtos.'},
+ {n:'6 · FECHAR',k:5,p:[],d:'<b>6 · FECHAR</b>: nada passa. Nunca ligar a bomba nessa posição.'},
+ {n:'Encher com o poço',k:0,p:['poco'],d:'<b>Poço</b>: a água do poço entra na piscina pelos registros amarelos marcados POÇO, para completar o nível.'}
+];
+const box=document.getElementById('modes');
+box.innerHTML=MODES.map((m,i)=>`<button type="button" data-i="${i}">${m.n}</button>`).join('');
+let cur=0,parts=[];
+const dropG=new THREE.SphereGeometry(.06,8,6),dropM=new THREE.MeshBasicMaterial({color:0x38d6ff});
+function setMode(i){cur=i;const m=MODES[i];
+ box.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===i));
+ document.getElementById('desc').innerHTML=m.d;
+ for(const k in tubes)tubes[k].children.forEach(c=>{const on=m.p.includes(k);c.material.color.set(on?0x2fb6e6:PIPE);c.material.emissive.set(on?0x0a4a66:0x000000)});
+ parts.forEach(p=>S.remove(p.o));parts=[];
+ m.p.forEach(k=>{const c=curves[k],n=Math.max(4,Math.round(c.getLength()*2.2));for(let j=0;j<n;j++){const o=new THREE.Mesh(dropG,dropM);S.add(o);parts.push({o,c,t:j/n})}});
+ knob.rotation.y=m.k*Math.PI/3;
+ lbs.forEach(l=>l.e.classList.toggle('on',l.keys.some(k=>m.p.includes(k))));
+}
+box.onclick=e=>{const b=e.target.closest('button');if(b)setMode(+b.dataset.i)};
+
+// nomes das peças (os mesmos das etiquetas dos canos)
+const LB=[['Aspiração fundo',V(-4,-1.2,0),['fundo']],['Aspiração lateral',V(-1.1,0,2.1),['lateral']],['Pré-filtro',V(2.55,.95,0),['pump']],['Bomba',V(3.2,.8,.3),['pump']],['Filtro de areia',V(5,.4,.55),['down','up']],['Válvula',V(5,2.1,0),['pump']],['Ionizador',V(4.2,2.2,-1.4),['ret']],['Retorno',V(-9.4,0,-1),['retorno']],['Escada',V(-1.5,.4,-1.8),['escada']],['Cascata',V(-5,.95,-2.3),['cascata']],['Esgoto',V(8.5,0,2.6),['esgoto']],['Poço',V(8.5,0,-3.2),['poco']],["Caixa d'água",V(1.3,1.7,3.3),[]]];
+const lw=document.getElementById('labels');
+const lbs=LB.map(([t,p,keys])=>{const e=document.createElement('div');e.className='lb';e.textContent=t;lw.appendChild(e);return{e,p,keys}});
+
+let touring=true;const tb=document.getElementById('tour');
+tb.onclick=()=>{touring=!touring;ctl.autoRotate=touring;tb.textContent='Passeio automático: '+(touring?'ligado':'desligado')};
+let room=false;const vb=document.getElementById('view');
+vb.onclick=()=>{room=!room;vb.textContent=room?'Ver piscina inteira':'Ver casa de máquinas';goal=room?{p:V(1.5,4.5,6.5),t:V(4,.8,0)}:{p:V(-2,9,13),t:V(-1.5,0,0)}};
+let goal=null;
+ctl.addEventListener('start',()=>{goal=null});
+
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce){ctl.autoRotate=false;touring=false;tb.textContent='Passeio automático: desligado'}
+function size(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(wrap);size();
+const clk=new THREE.Clock(),tmp=V(0,0,0);
+function loop(){const dt=Math.min(clk.getDelta(),.05);
+ if(goal){cam.position.lerp(goal.p,.05);ctl.target.lerp(goal.t,.05);if(cam.position.distanceTo(goal.p)<.05)goal=null}
+ const sp=reduce?0:.12;
+ parts.forEach(p=>{p.t=(p.t+dt*sp*4/p.c.getLength())%1;p.o.position.copy(p.c.getPointAt(p.t))});
+ water.material.opacity=.33+Math.sin(clk.elapsedTime*1.5)*.03;
+ ctl.update();R.render(S,cam);
+ const w=wrap.clientWidth,h=wrap.clientHeight;
+ lbs.forEach(l=>{tmp.copy(l.p).project(cam);const vis=tmp.z<1;l.e.style.display=vis?'':'none';l.e.style.left=(tmp.x*.5+.5)*w+'px';l.e.style.top=(-tmp.y*.5+.5)*h+'px'});
+ requestAnimationFrame(loop)}
+setMode(0);loop();
+}
+</script>
+</body></html>
