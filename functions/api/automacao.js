@@ -10,6 +10,8 @@
      POST { acao: "apagar", id }            apaga um cartão
      POST { acao: "mover", id, dir }        sobe (-1) ou desce (1) um cartão
      POST { acao: "importar", servicos }    primeira vez: grava as anotações trazidas (só com a lista vazia)
+     POST { acao: "painel", url }           endereço https do painel do Home Assistant ("" tira)
+   O endereço do painel (com o IP da VPS) também fica só no KV, nunca no código.
    Cartão: { id, icone, nome, sub, campos: [{ r: rótulo, v: valor, t: "texto"|"link"|"senha"|"codigo" }], notas }
    ========================================================= */
 
@@ -51,7 +53,7 @@ async function gravar(env, d) {
     d.atualizado = new Date().toISOString();
     await env.DADOS.put(CHAVE, JSON.stringify(d));
 }
-function resposta(d) { return json({ servicos: d.servicos, vazio: !d.servicos.length, atualizado: d.atualizado || "" }); }
+function resposta(d) { return json({ servicos: d.servicos, vazio: !d.servicos.length, painel: d.painel || "", atualizado: d.atualizado || "" }); }
 
 export async function onRequest(context) {
     var env = context.env, request = context.request;
@@ -90,6 +92,13 @@ export async function onRequest(context) {
         if (d.servicos.length) return json({ erro: "As anotações já estão aqui." }, 409);
         if (!Array.isArray(c.servicos) || !c.servicos.length) return json({ erro: "Nada para trazer." }, 400);
         d.servicos = c.servicos.slice(0, 80).map(limpar);
+        await gravar(env, d);
+        return resposta(d);
+    }
+    if (c.acao === "painel") {
+        var u = linha(c.url, 300);
+        if (u && !/^https:\/\/[^\s"'<>]+$/i.test(u)) return json({ erro: "O endereço do painel precisa começar com https://" }, 400);
+        d.painel = u;
         await gravar(env, d);
         return resposta(d);
     }

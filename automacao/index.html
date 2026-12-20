@@ -188,7 +188,12 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .ed-campo input,.ed-campo select{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
 @media (max-width:600px){.ed-campo{grid-template-columns:1fr 1fr}.ed-campo input[data-k="v"]{grid-column:1/-1;grid-row:2}}
 .imp{border:2px dashed var(--ciano)}
-#msg-a,#msg-i{color:var(--bad-ink);font-size:14px;min-height:1em}
+#msg-a,#msg-i,#msg-p{color:var(--bad-ink);font-size:14px;min-height:1em}
+/* 🏠 Painel do Home Assistant dentro da página */
+#painel h2 .bts{display:flex;gap:4px;flex-wrap:wrap}
+.ha-frame{display:block;width:100%;height:min(78vh,900px);min-height:420px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.ha-cfg{display:flex;gap:6px;flex-wrap:wrap}
+.ha-cfg input{flex:1 1 260px;font:inherit;font-size:15px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 </style>
 </head>
 <body data-pagina="automacao" data-sem-whats>
@@ -203,6 +208,25 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   <div class="barra" style="margin-top:20px">
     <button class="btn prim" type="button" id="novo">＋ Novo serviço</button>
   </div>
+  <section class="bloco" id="painel" hidden>
+    <h2><span>🏠 Painel da casa</span><span class="bts" id="p-bts" hidden>
+      <button class="btn peq" type="button" id="p-rec">↻ Recarregar</button>
+      <a class="btn peq" id="p-abrir" target="_blank" rel="noopener noreferrer">↗ Abrir em outra aba</a>
+      <button class="btn peq" type="button" id="p-mudar">✏️ Endereço</button></span></h2>
+    <div id="p-cfg" hidden>
+      <p class="dica" style="margin-top:0">Cole o endereço <b>https</b> do Home Assistant que o Claude mandou no chat. Ele fica guardado só no servidor do site.</p>
+      <div class="ha-cfg"><input id="p-url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
+        <button class="btn prim" type="button" id="p-ok">Salvar</button>
+        <button class="btn" type="button" id="p-cancel" hidden>Cancelar</button></div>
+      <p id="p-sug" class="dica" hidden></p>
+      <p id="msg-p"></p>
+    </div>
+    <div id="p-ver" hidden>
+      <iframe class="ha-frame" id="p-frame" title="Painel do Home Assistant" allow="fullscreen; clipboard-write" referrerpolicy="no-referrer"></iframe>
+      <p class="dica">Na primeira vez, entre com o usuário do Home Assistant (a senha está no Kaspersky). Se o painel não abrir aqui, toque em ↗ Abrir em outra aba.</p>
+    </div>
+  </section>
+
   <div id="carregando" class="vazio">Carregando…</div>
   <div id="erro" class="aviso erro" hidden></div>
 
@@ -248,7 +272,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var TIPOS = { texto: "Texto", link: "🔗 Link", codigo: "⌨️ Código", senha: "🔑 Senha" };
-  var S = [], ed = null, toastT;
+  var S = [], ed = null, toastT, PAINEL = "", mudandoP = false;
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
 
   /* Anotações que o Claude já fez (19/dez/2026), trancadas: só abrem com o código que ele mandou no chat.
@@ -260,7 +284,8 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     S = d.servicos || [];
     $("carregando").hidden = true; $("erro").hidden = true;
     $("importar").hidden = !d.vazio;
-    desenhar();
+    PAINEL = d.painel || "";
+    desenhar(); desenharPainel();
   }
   function falhar(e) { $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir: " + e.message; }
   function carregar() { return fetch("/api/automacao", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber).catch(falhar); }
@@ -299,6 +324,44 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       abrir(S.filter(function (s) { return s.id === b.dataset.editar; })[0]);
     }
   });
+
+  /* ---------- 🏠 Painel do Home Assistant ---------- */
+  /* Sugere o endereço https (nome grátis do sslip.io) a partir do endereço http://IP:8123 já anotado num cartão. */
+  function sugestao() {
+    for (var i = 0; i < S.length; i++) for (var j = 0; j < S[i].campos.length; j++) {
+      var m = /^http:\/\/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):8123\b/.exec(S[i].campos[j].v || "");
+      if (m) return "https://" + m.slice(1, 5).join("-") + ".sslip.io";
+    }
+    return "";
+  }
+  function desenharPainel() {
+    $("painel").hidden = false;
+    var ver = !!PAINEL && !mudandoP;
+    $("p-cfg").hidden = ver; $("p-ver").hidden = !ver; $("p-bts").hidden = !PAINEL;
+    $("p-cancel").hidden = !PAINEL;
+    if (ver) {
+      if ($("p-frame").getAttribute("src") !== PAINEL) $("p-frame").setAttribute("src", PAINEL);
+      $("p-abrir").href = PAINEL;
+    } else {
+      var sg = sugestao();
+      $("p-sug").hidden = !sg || sg === $("p-url").value;
+      if (sg) $("p-sug").innerHTML = 'Pelo endereço anotado no cartão, deve ser <code>' + esc(sg) + '</code> <button class="copiar" type="button" id="p-usar">Usar este</button>';
+    }
+  }
+  function salvarPainel(u) {
+    $("p-ok").disabled = true; $("msg-p").textContent = "";
+    post({ acao: "painel", url: u.trim() }).then(function () { mudandoP = false; desenharPainel(); toast(u ? "✓ Painel salvo" : "Painel tirado"); })
+      .catch(function (er) { $("msg-p").textContent = er.message; }).then(function () { $("p-ok").disabled = false; });
+  }
+  $("p-ok").addEventListener("click", function () {
+    var u = $("p-url").value.trim();
+    if (u && !/^https:\/\/\S+$/i.test(u)) { $("msg-p").textContent = "O endereço precisa começar com https://"; return; }
+    salvarPainel(u);
+  });
+  $("painel").addEventListener("click", function (e) { if (e.target.id === "p-usar") { $("p-url").value = sugestao(); salvarPainel(sugestao()); } });
+  $("p-mudar").addEventListener("click", function () { mudandoP = true; $("p-url").value = PAINEL; desenharPainel(); });
+  $("p-cancel").addEventListener("click", function () { mudandoP = false; desenharPainel(); });
+  $("p-rec").addEventListener("click", function () { $("p-frame").setAttribute("src", PAINEL); });
 
   /* ---------- Editar ---------- */
   function linhaCampo(c) {
