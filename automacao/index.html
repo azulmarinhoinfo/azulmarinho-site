@@ -189,6 +189,17 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 @media (max-width:600px){.ed-campo{grid-template-columns:1fr 1fr}.ed-campo input[data-k="v"]{grid-column:1/-1;grid-row:2}}
 .imp{border:2px dashed var(--ciano)}
 #msg-a,#msg-i,#msg-p{color:var(--bad-ink);font-size:14px;min-height:1em}
+.atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 14px}
+.atalhos a{font-weight:700;font-size:15px;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--line);border-left:5px solid var(--ciano);border-radius:14px;padding:10px 14px;display:inline-flex;align-items:center;gap:6px}
+.atalhos a:hover{border-color:var(--ciano)}
+.atalhos a small{font-weight:500;color:var(--muted);font-size:12.5px}
+details.srv>summary{list-style:none;cursor:pointer}
+details.srv>summary::-webkit-details-marker{display:none}
+details.srv>summary h2 .seta{display:inline-block;transition:transform .2s;color:var(--muted);font-size:14px;margin-right:4px}
+details.srv[open]>summary h2 .seta{transform:rotate(90deg)}
+details.srv:not([open]) .sub{margin-bottom:0}
+.cps small.ok{color:var(--ok-ink);font-weight:500;font-size:12.5px;flex-basis:100%}
+.cps small.alerta{color:var(--warn-ink);background:var(--warn);font-weight:500;font-size:12.5px;padding:2px 8px;border-radius:8px;flex-basis:100%}
 /* 🏠 Painel do Home Assistant dentro da página */
 #painel h2 .bts{display:flex;gap:4px;flex-wrap:wrap}
 .ha-frame{display:block;width:100%;height:min(78vh,900px);min-height:420px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
@@ -201,18 +212,17 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 <header class="hero">
   <div class="wrap">
     <h1>🤖 Automação</h1>
-    <p>Endereços e acessos da automação da casa: VPS, Home Assistant, Portainer e o que vier depois. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>, porque ela está no Kaspersky Password.</p>
+    <p>A casa, os atalhos e as anotações da VPS num lugar só. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>.</p>
   </div>
 </header>
 <main class="wrap">
-  <div class="barra" style="margin-top:20px">
-    <button class="btn prim" type="button" id="novo">＋ Novo serviço</button>
-  </div>
+  <nav class="atalhos" id="atalhos" aria-label="Atalhos" hidden></nav>
   <section class="bloco" id="painel" hidden>
     <h2><span>🏠 Painel da casa</span><span class="bts" id="p-bts" hidden>
       <button class="btn peq" type="button" id="p-rec">↻ Recarregar</button>
       <a class="btn peq" id="p-abrir" target="_blank" rel="noopener noreferrer">↗ Abrir em outra aba</a>
-      <button class="btn peq" type="button" id="p-mudar">✏️ Endereço</button></span></h2>
+      <button class="btn peq" type="button" id="p-mudar">✏️ Endereço</button>
+      <button class="btn peq" type="button" id="p-esc" aria-expanded="true">▴ Esconder</button></span></h2>
     <div id="p-cfg" hidden>
       <p class="dica" style="margin-top:0">Cole o endereço <b>https</b> do Home Assistant que o Claude mandou no chat. Ele fica guardado só no servidor do site.</p>
       <div class="ha-cfg"><input id="p-url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
@@ -239,6 +249,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   </section>
 
   <div id="lista"></div>
+  <div class="barra"><button class="btn prim" type="button" id="novo">＋ Novo serviço</button></div>
   <p class="dica">Só você (administrador) vê esta página. Os dados ficam guardados no servidor do site, nunca num arquivo aberto. Se escrever uma senha num campo de senha, o site troca por "Kaspersky" sozinho.</p>
 </main>
 
@@ -294,27 +305,52 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       .then(function (r) { return r.json(); }).then(receber);
   }
 
+  /* Endereço antigo do Home Assistant (http, porta 8123): sem cadeado. Quando o endereço https
+     do painel já está salvo, a página mostra o https no lugar (o anotado continua no ✏️ Editar). */
+  function haAntigo(c) { return /^http:\/\/[^\/\s]+:8123(\/|$)/i.test(c.v || ""); }
+  function copiar(u) { return '<button type="button" class="copiar" data-copiar="' + esc(u) + '">Copiar</button>'; }
+  function link(u) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(u) + "</a>" + copiar(u); }
   function valor(c) {
+    if (haAntigo(c)) return PAINEL ? link(PAINEL) + '<small class="ok">🔒 Endereço seguro. Não use mais o da porta 8123 (sem cadeado) para entrar.</small>'
+      : link(c.v) + '<small class="alerta">⚠️ Sem cadeado: evite digitar a senha aqui.</small>';
     if (c.t === "senha") return '<span class="kasp">🔑 Kaspersky</span> <small style="color:var(--muted);font-weight:400">(está no Kaspersky Password)</small>';
-    if (c.t === "link" && /^https?:\/\//i.test(c.v)) return '<a href="' + esc(c.v) + '" target="_blank" rel="noopener noreferrer">' + esc(c.v) + '</a><button type="button" class="copiar" data-copiar="' + esc(c.v) + '">Copiar</button>';
-    if (c.t === "codigo") return '<code>' + esc(c.v) + '</code><button type="button" class="copiar" data-copiar="' + esc(c.v) + '">Copiar</button>';
+    if (c.t === "link" && /^https?:\/\//i.test(c.v)) return link(c.v);
+    if (c.t === "codigo") return '<code>' + esc(c.v) + "</code>" + copiar(c.v);
     return esc(c.v);
   }
+  /* Cartões recolhidos; o navegador lembra quais ficaram abertos (no começo só o primeiro). */
+  function abertos() { try { var a = JSON.parse(localStorage.getItem("auto-abertos")); if (Array.isArray(a)) return a; } catch (e) {} return null; }
+  function atalhos() {
+    var vistos = {}, lst = [];
+    function por(n, u, sub) { if (!u || vistos[u] || lst.length >= 8) return; vistos[u] = 1; lst.push({ n: n, u: u, sub: sub }); }
+    if (PAINEL) por("🏠 Home Assistant", PAINEL, "🔒");
+    S.forEach(function (s) { s.campos.forEach(function (c) {
+      if (c.t !== "link" || !/^https?:\/\//i.test(c.v) || (haAntigo(c) && PAINEL)) return;
+      var n = /^(endere[cç]o|link|site|url|painel)/i.test(c.r) || !c.r ? s.icone + " " + s.nome : c.r;
+      por(n, c.v, haAntigo(c) ? "sem cadeado" : "");
+    }); });
+    $("atalhos").hidden = !lst.length;
+    $("atalhos").innerHTML = lst.map(function (a) { return '<a href="' + esc(a.u) + '" target="_blank" rel="noopener noreferrer">' + esc(a.n) + (a.sub ? " <small>" + esc(a.sub) + "</small>" : "") + " ↗</a>"; }).join("");
+  }
   function desenhar() {
+    atalhos();
     if (!S.length) { $("lista").innerHTML = $("importar").hidden ? '<p class="vazio">Nenhum serviço ainda. Toque em ＋ Novo serviço.</p>' : ""; return; }
+    var ab = abertos();
     $("lista").innerHTML = S.map(function (s, i) {
-      return '<section class="srv"><h2><span>' + esc(s.icone) + " " + esc(s.nome) + '</span><span class="bts">' +
+      var aberto = ab ? ab.indexOf(s.id) >= 0 : i === 0;
+      return '<details class="srv" data-id="' + esc(s.id) + '"' + (aberto ? " open" : "") + '><summary><h2><span><span class="seta">▶</span>' + esc(s.icone) + " " + esc(s.nome) + '</span><span class="bts">' +
         (i > 0 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="-1" aria-label="Subir">▲</button>' : "") +
         (i < S.length - 1 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="1" aria-label="Descer">▼</button>' : "") +
         '<button class="btn peq" type="button" data-editar="' + esc(s.id) + '">✏️ Editar</button></span></h2>' +
-        (s.sub ? '<p class="sub">' + esc(s.sub) + "</p>" : "") +
+        (s.sub ? '<p class="sub">' + esc(s.sub) + "</p>" : "") + "</summary>" +
         (s.campos.length ? '<div class="cps">' + s.campos.map(function (c) { return "<div><span>" + esc(c.r) + "</span><b>" + valor(c) + "</b></div>"; }).join("") + "</div>" : "") +
-        (s.notas ? '<div class="notas">' + esc(s.notas) + "</div>" : "") + "</section>";
+        (s.notas ? '<div class="notas">' + esc(s.notas) + "</div>" : "") + "</details>";
     }).join("");
   }
 
   $("lista").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
+    e.preventDefault();
     if (b.dataset.copiar != null) {
       var t = b.dataset.copiar;
       (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("📋 Copiado"); }, function () { prompt("Copie:", t); });
@@ -324,6 +360,10 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       abrir(S.filter(function (s) { return s.id === b.dataset.editar; })[0]);
     }
   });
+
+  $("lista").addEventListener("toggle", function () {
+    try { localStorage.setItem("auto-abertos", JSON.stringify(Array.prototype.filter.call($("lista").querySelectorAll("details.srv"), function (d) { return d.open; }).map(function (d) { return d.dataset.id; }))); } catch (e) {}
+  }, true);
 
   /* ---------- 🏠 Painel do Home Assistant ---------- */
   /* Sugere o endereço https (nome grátis do sslip.io) a partir do endereço http://IP:8123 já anotado num cartão. */
@@ -336,8 +376,10 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   }
   function desenharPainel() {
     $("painel").hidden = false;
-    var ver = !!PAINEL && !mudandoP;
-    $("p-cfg").hidden = ver; $("p-ver").hidden = !ver; $("p-bts").hidden = !PAINEL;
+    var ver = !!PAINEL && !mudandoP, esc0 = false;
+    try { esc0 = localStorage.getItem("auto-painel") === "fechado"; } catch (e) {}
+    $("p-cfg").hidden = ver; $("p-ver").hidden = !ver || esc0; $("p-bts").hidden = !PAINEL;
+    $("p-esc").textContent = esc0 ? "▾ Mostrar" : "▴ Esconder"; $("p-esc").setAttribute("aria-expanded", String(!esc0)); $("p-esc").hidden = !ver;
     $("p-cancel").hidden = !PAINEL;
     if (ver) {
       if ($("p-frame").getAttribute("src") !== PAINEL) $("p-frame").setAttribute("src", PAINEL);
@@ -361,6 +403,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   $("painel").addEventListener("click", function (e) { if (e.target.id === "p-usar") { $("p-url").value = sugestao(); salvarPainel(sugestao()); } });
   $("p-mudar").addEventListener("click", function () { mudandoP = true; $("p-url").value = PAINEL; desenharPainel(); });
   $("p-cancel").addEventListener("click", function () { mudandoP = false; desenharPainel(); });
+  $("p-esc").addEventListener("click", function () {
+    var fechar = !$("p-ver").hidden;
+    try { localStorage.setItem("auto-painel", fechar ? "fechado" : "aberto"); } catch (e) {}
+    desenharPainel();
+  });
   $("p-rec").addEventListener("click", function () { $("p-frame").setAttribute("src", PAINEL); });
 
   /* ---------- Editar ---------- */
