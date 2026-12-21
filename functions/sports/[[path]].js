@@ -30,6 +30,9 @@ export async function onRequest(context) {
                     '<meta name="apple-mobile-web-app-capable" content="yes">' +
                     '<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(function(){})</script>', { html: true });
             }
+        }).on("body", {
+            /* 📋 Tarefas e agenda da Sports (só aparece para quem entrou; lista em /assets/js/segmentos.js) */
+            element: function (body) { body.append('<script src="/assets/js/segmentos.js" data-seg="sports"></script>', { html: true }); }
         }).transform(res);
     }
     return res;

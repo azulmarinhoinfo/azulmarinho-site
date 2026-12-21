@@ -129,6 +129,11 @@ window.ICONES = {
             .catch(function () {});
     }
 
+    /* 📋 Cada segmento tem agenda e tarefas próprias: o botão vem de /assets/js/segmentos.js (lista dos segmentos) */
+    if (!window.SEGMENTOS && !sozinho && window.fetch) {
+        var sg = document.createElement("script"); sg.src = "/assets/js/segmentos.js"; document.body.appendChild(sg);
+    }
+
     var rodape = document.getElementById("rodape");
     if (rodape) {
         rodape.outerHTML =
