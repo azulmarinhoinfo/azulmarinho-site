@@ -654,6 +654,18 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 </dialog>
 
 <!-- ===== 📅 Adicionar à agenda ===== -->
+<dialog id="dlg-serie">
+  <form method="dialog">
+    <h3>🔁 Mudar só esta vez?</h3>
+    <p class="dica" id="serie-info"></p>
+    <p class="dica">Esta tarefa repete. Você pode mudar só a vez de hoje ou todas as próximas também.</p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn" type="button" id="serie-todas">🔁 Todas as vezes</button>
+      <button class="btn prim" type="button" id="serie-so">Só esta vez</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="dlg-dur">
   <form method="dialog" id="f-dur" autocomplete="off">
     <h3>⏱ Quanto tempo leva?</h3>
@@ -935,8 +947,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var l = lista(t.lista);
       if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: (t.naoFez ? "✖ " : "") + t.t, naoFez: !!t.naoFez, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: t.ag.ini || "", fim: t.ag.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
       else if (t.prazo && (!t.feito || t.naoFez)) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: (t.naoFez ? "✖ ⏰ " : "⏰ ") + t.t, naoFez: !!t.naoFez, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
+      var sr = serie(t);
       vezesRepete(t).forEach(function (d) {
-        if (t.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: t.ag.ini || "", fim: t.ag.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
+        if (sr.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: sr.ag.ini || "", fim: sr.ag.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
         else r.push({ id: "trp-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, prazo: true, t: "⏰🔁 " + t.t, sub: "Prazo", dia: d, ini: "", fim: "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       });
       /* Passos com dia marcado (ex.: cobrar a 1ª parcela no dia 5) */
@@ -967,8 +980,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (rep === "ano") { x.setUTCFullYear(x.getUTCFullYear() + 1); return iso(x); }
     return d;
   }
+  /* 🔁 Dia/horário de sempre de quem repete (se a vez de hoje foi mudada com "Só esta", vem de agBase/prazoBase). Igual a lib/agenda.js */
+  function serie(t) {
+    var ag = t.agBase ? (t.agBase.sem ? null : t.agBase) : (t.ag || null);
+    return { ag: ag, prazo: t.prazoBase ? t.prazoBase.prazo || "" : t.prazo || "", prazoHora: t.prazoBase ? t.prazoBase.prazoHora || "" : t.prazoHora || "" };
+  }
   function vezesRepete(t) {
-    var r = [], base = t.ag ? t.ag.dia : t.prazo, h = hojeISO(), ate = D.ate && D.ate > mais(h, 70) ? D.ate : mais(h, 70);
+    var sr = serie(t), r = [], base = sr.ag ? sr.ag.dia : sr.prazo, h = hojeISO(), ate = D.ate && D.ate > mais(h, 70) ? D.ate : mais(h, 70);
     if (!t.repete || t.feito || t.naoFez || !/^\d{4}-\d{2}-\d{2}$/.test(base || "")) return r;
     var d = base;
     for (var i = 0; i < 400; i++) {
@@ -2542,7 +2560,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       else if (x.prazo) cT = { acao: "agenda", id: x.tid, prazo: a.dia, prazoHora: (t && t.prazoHora) || "" };
       else if (t) cT = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: "", fim: "" } };
       else cT = { acao: "ext", item: x.id, op: "mover", dia: a.dia };
-      mandar(cT, "↔️ " + diaCurto(a.dia) + " · dia todo").catch(function () { desenhar(); });
+      moverTf(t, x, cT, "↔️ " + diaCurto(a.dia) + " · dia todo");
       return;
     }
     if (a.todo) { perguntarDur(a); return; }
@@ -2552,8 +2570,25 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
     var avA = avisoReserva(a.dia, ini, fim, t ? t.lista : "", t ? t.subcat : "");
-    mandar(corpo, (avA ? avA + " · " : "") + "↔️ " + diaCurto(a.dia) + " às " + ini).catch(function () { desenhar(); });
+    moverTf(t, x, corpo, (avA ? avA + " · " : "") + "↔️ " + diaCurto(a.dia) + " às " + ini);
   }
+  /* 🔁 Arrastou a vez de hoje de uma tarefa que repete (Farley, 21/dez/2026): pergunta se muda só esta vez ou todas */
+  var serieA = null;
+  function moverTf(t, x, corpo, msg) {
+    if (!t || !t.repete || x.passo != null || corpo.acao !== "agenda") { mandar(corpo, msg).catch(function () { desenhar(); }); return; }
+    serieA = { corpo: corpo, msg: msg };
+    $("serie-info").textContent = t.t + " · " + textoRepete(t);
+    $("dlg-serie").showModal();
+  }
+  function serieEscolha(so) {
+    var a = serieA; serieA = null; $("dlg-serie").close();
+    if (!a) return;
+    a.corpo.so = so;
+    mandar(a.corpo, a.msg + (so ? " · só esta vez" : " · todas as vezes 🔁")).catch(function () { desenhar(); });
+  }
+  $("serie-so").addEventListener("click", function () { serieEscolha(true); });
+  $("serie-todas").addEventListener("click", function () { serieEscolha(false); });
+  $("dlg-serie").addEventListener("close", function () { if (serieA) { serieA = null; desenharAgenda(); } });
   /* 📱 No celular: segure o dedo uns instantes na tarefa e arraste (19/dez/2026).
      Arrastar sem segurar continua rolando a tela normalmente. */
   var segura = null;
@@ -2615,7 +2650,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
     var avA = avisoReserva(a.dia, ini, fim, t ? t.lista : "", t ? t.subcat : "");
     durA = null; $("dlg-dur").close();
-    mandar(corpo, (avA ? avA + " · " : "") + "📅 " + diaCurto(a.dia) + " " + ini + "–" + fim).catch(function () { desenhar(); });
+    moverTf(t, x, corpo, (avA ? avA + " · " : "") + "📅 " + diaCurto(a.dia) + " " + ini + "–" + fim);
   });
 
   /* 📲 Links de calendário (iPhone / Google Agenda) */

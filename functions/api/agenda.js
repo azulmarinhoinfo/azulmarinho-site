@@ -46,7 +46,7 @@ import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.j
 import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, limparPasso, proximaVez, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
+    limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
@@ -636,6 +636,10 @@ export async function onRequest(context) {
         if (!e.origem && antes.origem) e.origem = antes.origem;
         manterPagos(antes, e);
         ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */
+        if (e.repete && (antes.agBase || antes.prazoBase) && JSON.stringify(e.ag || null) === JSON.stringify(antes.ag || null) && (e.prazo || "") === (antes.prazo || "")) {
+            if (antes.agBase) e.agBase = antes.agBase; if (antes.prazoBase) e.prazoBase = antes.prazoBase;
+        }
         e.editadoPor = autor; e.editadoEm = agora;
         dados.tarefas[i] = e;
         await salvar();
@@ -677,14 +681,24 @@ export async function onRequest(context) {
             ps.dia = np.dia; if (np.ini) ps.ini = np.ini; else delete ps.ini;
             if (!ps.dia) delete ps.dia;
             t.editadoPor = autor; t.editadoEm = agora;
-        } else if (corpo.prazo !== undefined) {
-            /* Arrastou o prazo para outro dia/hora */
-            var lp = limparTarefa(Object.assign({}, t, { prazo: corpo.prazo, prazoHora: corpo.prazoHora || "" }));
-            t.prazo = lp.prazo; t.prazoHora = lp.prazoHora;
-            t.editadoPor = autor; t.editadoEm = agora;
         } else {
-            var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
-            if (lt.ag) t.ag = lt.ag; else delete t.ag;
+            /* 🔁 Tarefa que repete: "Só esta" (so: true) guarda o dia/horário de sempre para as próximas vezes;
+               "Todas" muda a série inteira (como antes) */
+            var soEsta = corpo.so === true && !!t.repete;
+            if (soEsta) {
+                if (!t.agBase) t.agBase = t.ag ? JSON.parse(JSON.stringify(t.ag)) : { sem: true };
+                if (!t.prazoBase) t.prazoBase = { prazo: t.prazo || "", prazoHora: t.prazoHora || "" };
+            }
+            if (corpo.prazo !== undefined) {
+                /* Arrastou o prazo para outro dia/hora */
+                var lp = limparTarefa(Object.assign({}, t, { prazo: corpo.prazo, prazoHora: corpo.prazoHora || "" }));
+                t.prazo = lp.prazo; t.prazoHora = lp.prazoHora;
+            } else {
+                var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
+                if (lt.ag) t.ag = lt.ag; else delete t.ag;
+            }
+            if (!soEsta) { delete t.agBase; delete t.prazoBase; }
+            else if (JSON.stringify(serie(t).ag || null) === JSON.stringify(t.ag || null) && (t.prazoBase.prazo || "") === (t.prazo || "") && (t.prazoBase.prazoHora || "") === (t.prazoHora || "")) { delete t.agBase; delete t.prazoBase; }
             t.editadoPor = autor; t.editadoEm = agora;
         }
         await salvar();
