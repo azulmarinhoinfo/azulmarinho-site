@@ -50,7 +50,7 @@ window.SEGMENTOS = [
             [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].forEach(function (b) {
                 var a = document.createElement("a");
                 a.href = "/agenda/?seg=" + s.id + "#" + b[0];
-                a.title = b[2] + " de " + s.titulo + " (as mesmas da Central)";
+                a.title = b[2] + " de " + s.titulo + " (as mesmas da Rotina)";
                 a.setAttribute("aria-label", b[2] + " de " + s.titulo);
                 a.innerHTML = b[1] + " <span>" + b[2] + "</span>";
                 a.style.cssText = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;" +
