@@ -6139,18 +6139,44 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             "Sua resposta é muito importante: é com ela que eu " + oQueDependeDaResposta(ev) + ", para não faltar nada para ninguém (e não sobrar também). 🙏\n\n" +
             "👉 É só tocar em *Vou* ou *Não vou* neste link (leva 5 segundos):\n" + linkEvento(ev, p) + "\n\nObrigado! Conto com você. 💙";
     }
-    /* Agradecimento: com p = individual (nome e link do convidado); sem p = para o grupo */
-    function textoAgradecer(ev, p) {
-        var fotos = ev.album || ev.albumGoogle ? "📸 As fotos já estão aqui" + (p ? " (e dá para colocar as suas também)" : " (quem tiver fotos da festa, coloca lá também!)") + ":\n" +
+    /* Agradecimento: com p = individual (nome e link do convidado); sem p = para o grupo.
+       Texto editado à mão (Farley, 21/dez/2026): ev.agradecerTexto (individual) e ev.agradecerGrupoTexto (grupo).
+       Vazio = texto automático. No texto editado, [nome] vira o primeiro nome, [link] o link do evento e [fotos] os links dos álbuns. */
+    function fotosAgradecer(ev, p) {
+        return ev.album || ev.albumGoogle ? "📸 As fotos já estão aqui" + (p ? " (e dá para colocar as suas também)" : " (quem tiver fotos da festa, coloca lá também!)") + ":\n" +
             (ev.album ? "iPhone: " + ev.album + "\n" : "") + (ev.albumGoogle ? "Android: " + ev.albumGoogle + "\n" : "") + "\n" : "";
-        if (p) return "Oi, " + primeiroNome(p) + "! 💙\n" +
+    }
+    function agradecerAuto(ev, nome, link, individual, fotos) {
+        if (individual) return "Oi, " + nome + "! 💙\n" +
             "Muito obrigado por ter vindo comemorar " + aFesta(ev) + "! Foi tudo muito bom, e a sua presença fez toda a diferença: o dia só foi tão especial porque você estava lá. 🥰\n" +
             "É sempre muito bom estar com você!\n\n" +
-            fotos + "Tudo da festa continua neste link:\n" + linkEvento(ev, p) + "\n\nVamos nos reencontrar em breve! Um abraço. 🎉";
+            fotos + "Tudo da festa continua neste link:\n" + link + "\n\nVamos nos reencontrar em breve! Um abraço. 🎉";
         return "Oi, pessoal! 💙\n" +
             "Passando para agradecer a todos que vieram comemorar " + aFesta(ev) + "! Foi tudo muito bom, e a presença de cada um de vocês fez toda a diferença: a festa só foi tão especial porque vocês estavam lá. 🥰\n" +
             "É sempre muito bom estar com vocês! Obrigado também a quem não pôde ir e mandou carinho.\n\n" +
-            fotos + "Tudo da festa continua aqui:\n" + linkEvento(ev) + "\n\nVamos nos reencontrar em breve! Um abraço a todos. 🎉";
+            fotos + "Tudo da festa continua aqui:\n" + link + "\n\nVamos nos reencontrar em breve! Um abraço a todos. 🎉";
+    }
+    /* Texto que aparece no "Editar a mensagem" quando ela ainda não foi mudada */
+    function modeloAgradecer(ev, grupo) {
+        return agradecerAuto(ev, "[nome]", "[link]", !grupo, "[fotos]\n\n");
+    }
+    function textoAgradecer(ev, p) {
+        var t = String(ev[p ? "agradecerTexto" : "agradecerGrupoTexto"] || "");
+        if (!t.trim()) return agradecerAuto(ev, p ? primeiroNome(p) : "", linkEvento(ev, p), !!p, fotosAgradecer(ev, p));
+        return t.split("[nome]").join(p ? primeiroNome(p) : "pessoal")
+            .split("[fotos]").join(fotosAgradecer(ev, p).replace(/\n+$/, ""))
+            .split("[link]").join(linkEvento(ev, p))
+            .replace(/\n{3,}/g, "\n\n").replace(/^\s+|\s+$/g, "");
+    }
+    /* Caixa "Editar a mensagem" do agradecimento (tarefa de agradecer) */
+    function editorAgradecerHTML(ev, grupo) {
+        var c = grupo ? "agradecerGrupoTexto" : "agradecerTexto", mudou = !!String(ev[c] || "").trim();
+        return '<details class="editar-convite editar-agradecer"' + (mudou ? " open" : "") + '><summary>✏️ Editar a mensagem' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
+            '<p class="nota-info">Mude o texto como quiser. ' + (grupo ? '' : 'Onde estiver <b>[nome]</b> entra o primeiro nome de cada convidado. ') +
+            'Onde estiver <b>[fotos]</b> entram os links dos álbuns (se ainda não tiver álbum, essa parte some) e onde estiver <b>[link]</b> entra o link da festa. Salva sozinho, e ' +
+            (grupo ? 'o <b>Mandar no grupo</b> e o <b>Copiar</b>' : 'o <b>Agradecer em sequência</b> e os botões de cada pessoa') + ' já usam o seu texto.</p>' +
+            '<textarea data-c="' + c + '" rows="11" aria-label="Texto do agradecimento' + (grupo ? ' para o grupo' : '') + '">' + esc(mudou ? ev[c] : modeloAgradecer(ev, grupo)) + '</textarea>' +
+            '<div class="acoes-info"><button class="b pequeno" data-acao="agradecer-auto" data-v="' + c + '">↩️ Voltar ao texto automático</button></div></details>';
     }
     /* ---------------- Grupo do WhatsApp do evento: nome, descrição, mensagem de boas-vindas e ideia de foto ----------------
        Uma linha por tema: [boas-vindas (abre a mensagem inicial), ideia de foto do grupo].
@@ -6261,6 +6287,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         painel.querySelectorAll('a.convite[data-zap="enviado"][data-i]').forEach(function (el) {
             var p = convidados(ev.id)[+el.getAttribute("data-i")];
             if (p && numero(p.whats)) el.href = linkZap(numero(p.whats), textoConvite(ev, p));
+        });
+        painel.querySelectorAll('a.convite[data-zap="agradecido"][data-i]').forEach(function (el) {
+            var p = convidados(ev.id)[+el.getAttribute("data-i")];
+            if (p && numero(p.whats)) el.href = linkZap(numero(p.whats), textoAgradecer(ev, p));
+        });
+        ["agradecerTexto", "agradecerGrupoTexto"].forEach(function (c) {
+            if (!String(ev[c] || "").trim()) painel.querySelectorAll('[data-c="' + c + '"]').forEach(function (el) {
+                if (el !== document.activeElement) el.value = modeloAgradecer(ev, c === "agradecerGrupoTexto");
+            });
         });
         painel.querySelectorAll("[data-previa]").forEach(function (el) {
             var t = tarefa(ev, el.getAttribute("data-tid"));
@@ -6643,8 +6678,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<p class="nota-info">Coloque os álbuns acima e a mensagem já sai com o link das fotos. <b>Agradecer em sequência</b> abre o WhatsApp de cada confirmado, um por vez, com o nome da pessoa. Para o grupo, copie a mensagem do grupo.</p>' +
                 '<div class="acoes-info">' + (nAg ? '<button class="b verde" data-acao="sequencia-agradecer">' + I.whats + 'Agradecer em sequência (' + nAg + ')</button>'
                     : '<span class="nota-info">' + (foram.length ? "Todos os confirmados com WhatsApp já receberam o obrigado. 👏" : "Ninguém confirmou presença ainda.") + '</span>') + '</div>' +
-                '<div class="subtitulo-info">👤 Mensagem individual (vai com o nome de cada um)</div>' + textoPronto("agradecer1") + '</div>' +
-                '<div class="subtitulo-info">👥 Mensagem para o grupo</div>' + textoPronto("agradecer") + '</div>' +
+                '<div class="subtitulo-info">👤 Mensagem individual (vai com o nome de cada um)</div>' + editorAgradecerHTML(ev, false) + textoPronto("agradecer1") + '</div>' +
+                '<div class="subtitulo-info">👥 Mensagem para o grupo</div>' + editorAgradecerHTML(ev, true) + textoPronto("agradecer") + '</div>' +
                 '<div class="subtitulo-info">Confirmados (' + foram.length + ')</div>' +
                 (foram.length ? '<ul class="pessoas-info">' + foram.map(function (p) {
                     return '<li><span>' + esc(p.nome) + (p.agradecido ? ' <small>(obrigado enviado em ' + diaCurto(p.agradecido) + ')</small>' : '') + '</span>' + zap(p, textoAgradecer(ev, p), "Agradecer", "agradecido", !!p.agradecido) + '</li>';
@@ -8303,6 +8338,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         }
         if (c === "lat" || c === "lon") v = v === "" || isNaN(+v) ? "" : +v;
         if (c === "conviteTexto" && v.trim() === modeloConvite(ev).trim()) v = "";
+        if ((c === "agradecerTexto" || c === "agradecerGrupoTexto") && v.trim() === modeloAgradecer(ev, c === "agradecerGrupoTexto").trim()) v = "";
         var temaAntigo = ev.tema, tituloAntigo = ev.titulo;
         ev[c] = v;
         if (c === "titulo") { descricaoSegueTitulo(ev, null); idSegueTitulo(ev, null); }
@@ -9179,12 +9215,24 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 avisoCelTeste();
                 break;
 
+            case "agradecer-auto":
+                var cAg = alvo.getAttribute("data-v");
+                if (cAg !== "agradecerTexto" && cAg !== "agradecerGrupoTexto") break;
+                ev[cAg] = "";
+                marcarSujo();
+                atualizarPrevias(ev);
+                painel.querySelectorAll('[data-c="' + cAg + '"]').forEach(function (el) {
+                    el.value = modeloAgradecer(ev, cAg === "agradecerGrupoTexto");
+                    var d = el.closest("details"), sm = d && d.querySelector("summary small");
+                    if (sm) sm.remove();
+                });
+                break;
             case "convite-auto":
                 ev.conviteTexto = "";
                 marcarSujo();
                 atualizarPrevias(ev);
                 painel.querySelectorAll('[data-c="conviteTexto"]').forEach(function (el) { el.value = modeloConvite(ev); });
-                painel.querySelectorAll(".editar-convite summary small").forEach(function (el) { el.remove(); });
+                painel.querySelectorAll(".editar-convite:not(.editar-agradecer) summary small").forEach(function (el) { el.remove(); });
                 break;
             /* WhatsApp não deixa o site mandar direto num grupo: abre o WhatsApp com o texto pronto e você escolhe o grupo */
             case "sobra-reajustar":
