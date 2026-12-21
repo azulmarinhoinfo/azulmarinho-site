@@ -594,6 +594,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <label class="campo" id="tf-rep-ate-l" hidden>Repetir até <small>opcional</small><input type="date" id="tf-rep-ate"></label>
     </div>
     <div class="rep-dias" id="tf-rep-dias" hidden></div>
+    <label class="campo" id="tf-rep-passos-l" hidden>Quando repetir, os passos<select id="tf-rep-passos"><option value="">↺ Recomeçam desmarcados (ex.: pagamentos do mês)</option><option value="continuar">➡️ Continuam de onde parou (ex.: cobrar alguém)</option></select><small>Os textos dos passos ficam sempre. Em "continuam", o que já foi marcado fica marcado e o resto volta na próxima data.</small></label>
     <div class="campo">Quem faz<div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
     <div class="campo">Prioridade<div class="escolha quatro" id="tf-prio">
       <button type="button" data-p="0">Nenhuma</button><button type="button" data-p="1">🔵 Baixa</button><button type="button" data-p="2">🟠 Média</button><button type="button" data-p="3">🔴 Alta</button>
@@ -644,6 +645,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button class="btn perigo esq" type="button" id="tf-apagar">🗑️ Apagar</button>
       <button class="btn" type="button" id="tf-desfazer" hidden>↩ Desfazer</button>
       <button class="btn" type="button" id="tf-naofiz" title="Sai da lista sem apagar, e conta como não feita">✖ Não fiz</button>
+      <button class="btn" type="button" id="tf-passo-ok" hidden>✔️ Concluir só o passo</button>
       <button class="btn" type="button" id="tf-concluir">✓ Concluir</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
       <button class="btn prim" type="submit" id="tf-salvar">Salvar</button>
@@ -1347,6 +1349,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function desenharRepDias() {
     var r = $("tf-repete").value, box = $("tf-rep-dias");
     $("tf-rep-ate-l").hidden = !r || r === "datas";
+    $("tf-rep-passos-l").hidden = !r;
     if (r === "datas") {
       box.hidden = false;
       box.innerHTML = "<small>Em quais datas? Ex.: 15/01, 16/02 e 08/06. Ao concluir, a tarefa volta na próxima data da lista. Acabou a lista, para de repetir.</small>" +
@@ -1398,7 +1401,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     montarGrupos(x.lista);
     montarSubcat(x.lista, x.subcat || (!t && subSel !== "-" ? subSel : ""));
     fecharNovo();
-    $("tf-repete").value = x.repete || "";
+    $("tf-repete").value = x.repete || ""; $("tf-rep-passos").value = x.repPassos === "continuar" ? "continuar" : "";
+    $("tf-passo-ok").hidden = true; passoAg = null;
     repDias = (x.repDias || []).slice(); repDatas = (x.repDatas || []).slice(); $("tf-rep-ate").value = x.repAte || ""; desenharRepDias();
     outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
     $("tf-min").value = x.min || "";
@@ -1645,7 +1649,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
   function lerTf() {
     var rp = $("tf-repete").value;
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), repete: rp, repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos",
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),
@@ -1696,6 +1700,18 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-salvar").disabled = false; });
   }
   $("tf-concluir").addEventListener("click", function () { marcarDoForm(false); });
+  /* Abriu pela agenda um passo com dia/hora: botão para concluir só ele (o passo sai da agenda; a tarefa continua) */
+  var passoAg = null;
+  function mostrarPassoAg(i) {
+    var s = passos[i], b = $("tf-passo-ok");
+    if (!s || s.f || !atual || atual.feito || $("tf-concluir").hidden) return;
+    passoAg = i; b.textContent = "✔️ Concluir só o passo: " + (s.t.length > 28 ? s.t.slice(0, 27) + "…" : s.t); b.hidden = false;
+  }
+  $("tf-passo-ok").addEventListener("click", function () {
+    if (passoAg == null || !passos[passoAg]) return;
+    passos[passoAg].f = true; desenharPassos(); this.hidden = true; passoAg = null;
+    $("f-tf").requestSubmit();
+  });
   $("tf-naofiz").addEventListener("click", function () { marcarDoForm(true); });
   $("tf-desfazer").addEventListener("click", function () {
     if (!atual) return; var id = atual.id;
@@ -2308,7 +2324,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   function abrirItem(id) {
     var x = todosItens().filter(function (i) { return i.id === id; })[0]; if (!x) return;
-    if (x.tid) { var t = acharTf(x.tid); if (t && !t.oculta) return abrirTf(t); }
+    if (x.tid) { var t = acharTf(x.tid); if (t && !t.oculta) { abrirTf(t); if (x.passo != null) mostrarPassoAg(x.passo); return; } }
     if (x.editavel) return abrirX(x);
     var f = FONTES[x.fonte] || {};
     $("ext-tit").textContent = (f.ic || "") + " " + x.t;
