@@ -107,9 +107,9 @@ window.ICONES = {
                 var lt = document.createElement("li");
                 lt.innerHTML = '<a href="/atendimentos/" class="menu-manut" title="Atendimentos da Informática" aria-label="Atendimentos da Informática"' + ativo("atendimentos") + '>💻<span> Atendimentos</span></a>';
                 be.parentNode.parentNode.insertBefore(lt, be.parentNode);
-                /* ...e 📋 Tarefas e agenda (a agenda geral de tudo do site) */
+                /* ...e 📋 Central (todas as tarefas e a agenda geral de tudo do site; cada segmento tem ✅ Tarefas e 📅 Agenda só dele) */
                 var lg = document.createElement("li");
-                lg.innerHTML = '<a href="/agenda/" class="menu-manut" title="Tarefas e agenda" aria-label="Tarefas e agenda"' + ativo("agenda") + '>📋<span> Tarefas e agenda</span></a>';
+                lg.innerHTML = '<a href="/agenda/" class="menu-manut" title="Central: todas as tarefas e a agenda" aria-label="Central de tarefas e agenda"' + ativo("agenda") + '>📋<span> Central</span></a>';
                 be.parentNode.parentNode.insertBefore(lg, lt);
                 /* Só o administrador vê Minhas assinaturas */
                 if (d.papel !== "operador") {

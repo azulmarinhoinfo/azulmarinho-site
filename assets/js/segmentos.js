@@ -14,7 +14,7 @@
 
    SEGMENTO NOVO: acrescente uma linha aqui. Ele já nasce com agenda e tarefas:
      o grupo é criado sozinho na primeira vez que abrir /agenda/?seg=<id>, e a página do segmento
-     (a que tem <body data-pagina="..."> igual a uma das "paginas") ganha o botão 📋 Tarefas e agenda.
+     (a que tem <body data-pagina="..."> igual a uma das "paginas") ganha os botões ✅ Tarefas e 📅 Agenda.
        id      = endereço (/agenda/?seg=id) e id do grupo das tarefas
        nome    = nome do grupo (se já existir um grupo com esse nome, usa ele)
        titulo  = como aparece no botão e no topo
@@ -34,7 +34,7 @@ window.SEGMENTOS = [
     { id: "automacao", nome: "Automação", titulo: "Automação", icone: "🤖", cor: "#475569", paginas: ["automacao"], fontes: [], areas: [], admin: true, volta: "/automacao/" }
 ];
 
-/* Botão "📋 Tarefas e agenda" na página de cada segmento (só para quem entrou; os só-admin, só para o Farley) */
+/* Botões "✅ Tarefas" e "📅 Agenda" na página de cada segmento (só para quem entrou; os só-admin, só para o Farley) */
 (function () {
     var el = document.currentScript, pag = (el && el.getAttribute("data-seg")) || (document.body && document.body.getAttribute("data-pagina")) || "";
     var s = window.SEGMENTOS.filter(function (x) { return x.paginas.indexOf(pag) >= 0; })[0];
@@ -43,13 +43,21 @@ window.SEGMENTOS = [
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
             if (!d || !d.logado || (s.admin && d.papel === "operador") || document.getElementById("seg-agenda")) return;
-            var a = document.createElement("a");
-            a.id = "seg-agenda"; a.href = "/agenda/?seg=" + s.id;
-            a.title = "Tarefas e agenda de " + s.titulo + " (as mesmas da agenda principal)";
-            a.innerHTML = "📋 <span>Tarefas e agenda</span>";
-            a.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;" +
-                "background:" + s.cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
-            document.body.appendChild(a);
+            /* Dois botões: ✅ Tarefas e 📅 Agenda do segmento (Farley, 21/dez/2026: "são coisas diferentes") */
+            var box = document.createElement("div");
+            box.id = "seg-agenda";
+            box.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;gap:8px";
+            [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].forEach(function (b) {
+                var a = document.createElement("a");
+                a.href = "/agenda/?seg=" + s.id + "#" + b[0];
+                a.title = b[2] + " de " + s.titulo + " (as mesmas da Central)";
+                a.setAttribute("aria-label", b[2] + " de " + s.titulo);
+                a.innerHTML = b[1] + " <span>" + b[2] + "</span>";
+                a.style.cssText = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;" +
+                    "background:" + s.cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+                box.appendChild(a);
+            });
+            document.body.appendChild(box);
         })
         .catch(function () {});
 })();
