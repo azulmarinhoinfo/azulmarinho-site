@@ -127,6 +127,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .dlg-bts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
 .dlg-bts .esq{margin-right:auto}
 #msg-f{color:var(--bad-ink);font-size:14px;min-height:1em}
+.aval{border-radius:12px;padding:10px 12px;font-size:14px;margin:0 0 12px;display:flex;flex-direction:column;gap:4px}
+.aval ul{margin:2px 0 0;padding-left:18px}
+.aval li{margin:2px 0}
+.aval-l{font-weight:600}
+.meta-c a,.lst a{color:var(--brand)}
 @media (max-width:700px){.duasc{grid-template-columns:1fr}.lst li{grid-template-columns:1fr auto}.lst .v{grid-column:2;grid-row:1;text-align:right;min-width:0}.lst .d{grid-column:1;grid-row:1}.lst .acoes{grid-column:1/-1;justify-content:flex-start}}
 /* Menu do topo, igual ao do portal (gerado por /assets/js/site.js). Só o necessário
    do site.css, para não mexer no resto desta página. */
@@ -261,12 +266,23 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     <p class="dica">Cada empresa tem o seu caixa: o que vem das áreas dela (Informática, Eventos, loja Sports...) e o que você lança nela. Escolha em quais bancos fica o dinheiro dela e quais cartões ela usa.</p>
   </section>
 
-  <!-- 🎯 Metas -->
+  <!-- 🎯 Metas (21/dez/2026): metas de produto, metas grandes, reserva, cofrinhos e 🛒 Compras do mês, ligadas ao que sobra -->
   <section id="p-metas" hidden>
     <div class="cards" id="mt-cards"></div>
-    <div class="barra"><button class="btn prim" type="button" data-nova-meta="meta">＋ Meta</button><button class="btn" type="button" data-nova-meta="cofrinho">＋ Cofrinho</button></div>
+    <div id="mt-avisos"></div>
+    <div class="barra">
+      <button class="btn prim" type="button" data-nova-meta="produto">＋ Produto</button>
+      <button class="btn" type="button" data-nova-meta="grande">＋ Meta grande</button>
+      <button class="btn" type="button" data-nova-meta="reserva">＋ Reserva</button>
+      <button class="btn" type="button" data-nova-meta="cofrinho">＋ Cofrinho</button>
+      <button class="btn" type="button" id="b-regra">⚙️ Regra do limite</button>
+    </div>
+    <div class="bloco">
+      <h2><span id="mt-compras-t">🛒 Compras do mês</span> <small id="mt-promo"></small></h2>
+      <div id="mt-compras"></div>
+    </div>
     <div id="mt-lista"></div>
-    <p class="dica">🎯 Meta: um objetivo com valor e prazo (um investimento, uma reforma, um carro). 🐷 Cofrinho: dinheiro separado para alguma coisa, sem prazo. Escolha quanto reservar por mês e marque quando guardar. O dinheiro guardado continua contando no saldo do banco, mas aparece como reservado.</p>
+    <p class="dica">🛍️ Produto: algo para comprar à vista (celular, bicicleta, móvel). 🏠 Meta grande: casa, carro, viagem. 🛟 Reserva: dinheiro para emergência. 🐷 Cofrinho: guardar aos poucos, sem valor certo. Escolha quanto guardar por mês e eu calculo quando você chega. Guardou mais ou menos num mês? Só anote em ＋ Guardar: o prazo se ajusta sozinho. O dinheiro guardado continua no saldo do banco, mas aparece como reservado.</p>
   </section>
 
   <!-- 📂 Categorias -->
@@ -422,11 +438,12 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       return '<div class="hb"><div class="l"><span>' + esc(nomeConta(c)) + "</span><b" + (c.tipo !== "cartao" && p.saldo < 0 ? ' class="s"' : "") + ">" + esc(reais(p.saldo)) + "</b></div>" +
         (c.tipo === "cartao" ? "<small>gasto no mês · " + esc(txtFatura(c, p)) + "</small>" : (p.reservado ? "<small>" + esc(reais(p.reservado)) + " reservado nas metas · livre " + esc(reais(p.livre)) + "</small>" : "")) + "</div>";
     }).join("") : '<div class="vazio">Cadastre seus bancos e cartões.</div>';
-    $("pn-metas").innerHTML = cfg().metas.length ? cfg().metas.map(function (mt) {
+    var metasAt = cfg().metas.filter(function (mt) { return !mt.feita; });
+    $("pn-metas").innerHTML = metasAt.length ? metasAt.map(function (mt) {
       var p = pn("metas", mt.id);
       return '<div class="hb"><div class="l"><span>' + esc(mt.ic + " " + mt.nome) + "</span><b>" + esc(reais(p.guardado)) + (mt.alvo ? " <small>de " + esc(reais(mt.alvo)) + "</small>" : "") + "</b></div>" +
         (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%;--cor:#16a34a"></i></div>' : "") + (mt.mensal ? "<small>" + (p.faltaMes ? "falta guardar " + esc(reais(p.faltaMes)) + " este mês" : "✓ guardou o do mês") + "</small>" : "") + "</div>";
-    }).join("") : '<div class="vazio">Crie uma meta ou um cofrinho.</div>';
+    }).join("") + (F.sobra && F.sobra.limite > 0 ? '<p class="dica">🎯 Limite do mês para metas e compras: ' + esc(reais(F.sobra.limite)) + " · planejado " + esc(reais(F.sobra.planejado)) + (F.sobra.planejado > F.sobra.limite + 0.004 ? " ⚠️ passou" : " ✓") + "</p>" : "") : '<div class="vazio">Crie uma meta ou um cofrinho.</div>';
     $("pn-dica").innerHTML = "💡 Junta o dinheiro do site todo: tarefas, o que você lança aqui, a loja Sports, a Informática, os Eventos e as Assinaturas. Cada coisa continua sendo mudada no lugar dela." +
       (F.falhas && F.falhas.length ? " ⚠️ Não consegui ler agora: " + esc(F.falhas.join(", ")) + "." : "");
   }
@@ -490,26 +507,6 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
         "<small>Bancos: " + esc(nomes(e.contas || []) || "nenhum ainda") + "</small><small>Cartões: " + esc(nomes(e.cartoes || []) || "nenhum") + '</small></div><div><div class="sd">' + esc(reais(p.saldo)) +
         '</div><button class="btn peq" type="button" data-ed-emp="' + esc(e.id) + '">✏️ Mudar</button></div></div>';
     }).join("");
-  }
-
-  function dMetas() {
-    var P = F.painel;
-    $("mt-cards").innerHTML = card("#16a34a", P.reservado, "🐷 Guardado nas metas") + card("#0b7fb0", P.reservarMes, "📅 Reservar por mês") + card("#0F1F47", P.livre, "✅ Livre nas contas");
-    $("mt-lista").innerHTML = cfg().metas.length ? cfg().metas.map(function (mt) {
-      var p = pn("metas", mt.id), c = conta(mt.conta);
-      var linhas = [];
-      if (mt.alvo) linhas.push("Faltam " + reais(p.falta) + " de " + reais(mt.alvo) + (mt.prazo ? " até " + dm(mt.prazo) + "/" + mt.prazo.slice(0, 4) : ""));
-      if (p.porMesPrazo) linhas.push("Para chegar no prazo: " + reais(p.porMesPrazo) + " por mês");
-      if (mt.mensal) linhas.push("Reservar " + reais(mt.mensal) + " por mês · " + (p.faltaMes ? "falta " + reais(p.faltaMes) + " em " + MESES_L[+mes.slice(5) - 1].toLowerCase() : "✓ " + MESES_L[+mes.slice(5) - 1].toLowerCase() + " guardado"));
-      if (c) linhas.push("Fica em: " + nomeConta(c));
-      if (mt.mensal && mt.diaGuardar) linhas.push("📅 Lembrete na agenda todo dia " + mt.diaGuardar);
-      if (mt.obs) linhas.push(mt.obs);
-      var hist = (mt.hist || []).slice(-5).reverse();
-      return '<div class="meta-c"><h3><span>' + esc(mt.ic + " " + mt.nome) + ' <small style="font-weight:500;color:var(--muted);font-size:13px">' + (mt.tipo === "cofrinho" ? "cofrinho" : "meta") + "</small></span><span>" + esc(reais(p.guardado)) + "</span></h3>" +
-        (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%"></i></div><p><b>' + p.pct + "%</b></p>" : "") + linhas.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") +
-        (hist.length ? "<p>Últimos: " + hist.map(function (h) { return esc(dm(h.dia) + " " + (h.v < 0 ? "tirou " : "") + reais(Math.abs(h.v))) + ' <button class="btn peq" type="button" data-desguardar="' + esc(mt.id + "|" + h.id) + '" aria-label="Apagar este registro" style="padding:0 6px">×</button>'; }).join(" · ") + "</p>" : "") +
-        '<div class="bts"><button class="btn prim peq" type="button" data-guardar="' + esc(mt.id) + '">＋ Guardar</button><button class="btn peq" type="button" data-tirar="' + esc(mt.id) + '">− Tirar</button><button class="btn peq" type="button" data-ed-meta="' + esc(mt.id) + '">✏️ Mudar</button></div></div>';
-    }).join("") : '<div class="vazio">Nenhuma meta ainda. Crie uma para o que você quer conquistar e um cofrinho para guardar aos poucos.</div>';
   }
 
   function dCats() {
@@ -581,26 +578,286 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     }, e.id ? function () { return post({ acao: "apagar", tipo: "empresa", id: e.id }); } : null);
   }
 
-  function dlgMeta(m, tipo) {
-    m = m || { tipo: tipo, ic: tipo === "cofrinho" ? "🐷" : "🎯" };
-    var bancos = cfg().contas.filter(function (c) { return c.tipo !== "cartao"; });
-    var corpo = '<div class="duas">' + campo("Nome", inp("m-nome", m.nome, ' maxlength="60" required placeholder="' + (m.tipo === "cofrinho" ? "Ex.: Reserva de emergência" : "Ex.: Comprar um carro") + '"')) + '<div class="duas">' + campo("Ícone", inp("m-ic", m.ic, ' maxlength="4"')) +
-      campo("Tipo", '<select id="m-tipo"><option value="meta"' + (m.tipo !== "cofrinho" ? " selected" : "") + '>🎯 Meta</option><option value="cofrinho"' + (m.tipo === "cofrinho" ? " selected" : "") + ">🐷 Cofrinho</option></select>") + "</div></div>" +
-      '<div class="duas">' + campo("Quanto quer juntar (R$) <small>(opcional no cofrinho)</small>", inp("m-alvo", m.alvo ? String(m.alvo).replace(".", ",") : "", ' inputmode="decimal"')) + campo("Até quando <small>(opcional)</small>", inp("m-prazo", m.prazo, ' type="date"')) + "</div>" +
-      '<div class="duas">' + campo("Reservar por mês (R$)", inp("m-mensal", m.mensal ? String(m.mensal).replace(".", ",") : "", ' inputmode="decimal"')) + campo("Onde fica guardado", '<select id="m-conta"><option value="">—</option>' + bancos.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === m.conta ? " selected" : "") + ">" + esc(nomeConta(c)) + "</option>"; }).join("") + "</select>") + "</div>" +
+  /* ---------- 🎯 Metas (21/dez/2026) ---------- */
+  var GRUPOS_M = [["reserva", "🛟 Reserva de emergência"], ["produto", "🛍️ Produtos"], ["grande", "🏠 Metas grandes"], ["cofrinho", "🐷 Cofrinhos"]];
+  var NOVO_M = { produto: ["🛍️", "Ex.: Bicicleta", "＋ Produto"], grande: ["🏠", "Ex.: Casa própria, carro, viagem", "＋ Meta grande"], reserva: ["🛟", "Reserva de emergência", "＋ Reserva de emergência"], cofrinho: ["🐷", "Ex.: Presentes de Natal", "＋ Cofrinho"] };
+  var GRUPO_UM = { reserva: "🛟 Reserva de emergência", produto: "🛍️ Produto", grande: "🏠 Meta grande (casa, carro, viagem)", cofrinho: "🐷 Cofrinho" };
+  function grupoDe(m) { return m.tipo === "cofrinho" ? "cofrinho" : m.grupo || (/reserva|emerg/i.test(m.nome) ? "reserva" : m.alvo >= 10000 ? "grande" : "produto"); }
+  function S() { return F.sobra || { limite: 0, base: 0, temHist: 0, metasMes: 0, comprasMes: 0, planejado: 0, feito: 0, pct: 50 }; }
+  function mesTxt(m) { return m ? MESES_L[+m.slice(5) - 1].toLowerCase() + " de " + m.slice(0, 4) : ""; }
+  function emMeses(n) { return n <= 0 ? "este mês" : n === 1 ? "1 mês" : n < 24 ? n + " meses" : (n < 120 ? (Math.round(n / 12 * 10) / 10).toString().replace(".", ",") : Math.round(n / 12)) + " anos"; }
+  function noMesHoje(m) { var mh = hojeISO().slice(0, 7); return (m && m.hist || []).reduce(function (s, h) { return s + (h.dia.slice(0, 7) === mh ? h.v : 0); }, 0); }
+  function guardadoDe(m) { return (m && m.hist || []).reduce(function (s, h) { return s + h.v; }, 0); }
+  /* igual ao servidor (previsaoMeta): se ainda falta guardar este mês, este mês conta como o primeiro */
+  function prevMeta(falta, mensal, noHoje) {
+    var mh = hojeISO().slice(0, 7);
+    if (!(falta > 0.009)) return { meses: 0, previsao: mh, chegou: true };
+    if (!(mensal > 0)) return { meses: 0, previsao: "" };
+    var este = Math.max(0, mensal - Math.max(0, noHoje || 0)), resto = Math.max(0, falta - este), n = Math.ceil(Math.round(resto / mensal * 100) / 100 - 1e-9);
+    var prev = maisMes(mh, n); return { meses: n + (este > 0 ? 1 : 0), previsao: prev };
+  }
+  function proxPromo(desde) {
+    var d = desde || hojeISO(), m = d.slice(0, 7), p = m + "-" + m.slice(5, 7);
+    if (p < d) { m = maisMes(m, 1); p = m + "-" + m.slice(5, 7); }
+    return { dia: p, mes: m, dd: +m.slice(5) + "/" + +m.slice(5), dias: Math.round((Date.parse(p) - Date.parse(d)) / 86400000) };
+  }
+  function promoDoMes(m) { return { dia: m + "-" + m.slice(5, 7), dd: +m.slice(5) + "/" + +m.slice(5) }; }
+  function mensalAtivo(m) { if (!m || m.feita) return 0; var p = pn("metas", m.id); return m.tipo === "cofrinho" || !m.alvo || !(p.falta <= 0.009) ? m.mensal || 0 : 0; }
+  /* Quanto ainda cabe no limite do mês para metas (sem contar a própria meta que está mudando) */
+  function livreMetas(antes) { var s = S(); return Math.round((s.limite - (s.metasMes - mensalAtivo(antes)) - s.comprasMes) * 100) / 100; }
+
+  /* 💡 A avaliação de cada meta: boa, dá mas com cuidado, ou repensar (nunca bloqueia) */
+  function avaliar(d, antes, soDaMeta) {
+    var s = S(), dicas = [], nv = 0, falta = Math.max(0, (d.alvo || 0) - (d.guardado || 0)), promo = proxPromo();
+    function sobe(n) { nv = Math.max(nv, n); }
+    if (!soDaMeta && s.temHist && s.base <= 0) { sobe(2); dicas.push("Nos últimos meses saiu mais do que entrou (média " + reais(s.base) + "). Antes de novas metas, vale cortar gastos."); }
+    if (!soDaMeta && d.grupo !== "reserva" && (!s.reserva || !s.reserva.completa)) { sobe(1); dicas.push("🛟 A reserva de emergência ainda não está completa. Sugiro guardar nela primeiro, ou dividir meio a meio com esta meta."); }
+    if (!soDaMeta && d.mensal > 0 && s.limite > 0) {
+      var livre = livreMetas(antes);
+      if (livre <= 0) { sobe(2); dicas.push("O limite do mês para metas e compras (" + reais(s.limite) + ") já está todo usado. Esta meta passa dele: espere terminar outra ou diminua o valor de outra."); }
+      else if (d.mensal > livre + 0.004) { sobe(1); var pl = d.grupo !== "cofrinho" && falta ? prevMeta(falta, livre, d.noHoje) : null; dicas.push("Passa do limite do mês: cabem " + reais(livre) + " por mês." + (pl && pl.previsao ? " Com esse valor você chega em " + mesTxt(pl.previsao) + "." : "")); }
+    }
+    if (d.grupo === "cofrinho") {
+      if (!d.mensal) dicas.push("Escolha quanto guardar por mês para eu lembrar e acompanhar.");
+      return fecha();
+    }
+    if (!d.alvo) { dicas.unshift("Escreva quanto custa para eu calcular o prazo."); return fecha(true); }
+    var mesesAte = 0;
+    if (d.prazo && d.prazo > hojeISO()) mesesAte = Math.max(1, (+d.prazo.slice(0, 4) - +hojeISO().slice(0, 4)) * 12 + (+d.prazo.slice(5, 7) - +hojeISO().slice(5, 7)));
+    if (!d.mensal) {
+      dicas.unshift(mesesAte ? "Para ter até " + dm(d.prazo) + "/" + d.prazo.slice(0, 4) + ", guarde " + reais(falta / mesesAte) + " por mês." : "Escolha quanto guardar por mês para eu calcular o prazo.");
+      return fecha(true);
+    }
+    var p = prevMeta(falta, d.mensal, d.noHoje), n = p.meses;
+    if (d.grupo === "produto") {
+      if (d.mensal >= falta) dicas.push("Dá para juntar em 1 mês. Se não for urgente, coloque em " + nomeCompras() + " e compre na promoção da Shopee de " + promo.dd + ".");
+      else if (n <= 12) dicas.push("Boa: em " + emMeses(n) + " você compra à vista, sem juros." + (/-(10|11)$/.test(p.previsao) ? " Chega perto da Black Friday: bom momento para comprar." : " Na hora, compare com a promoção da Shopee do mês e outras lojas."));
+      else if (n <= 24) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ". Para um produto é bastante: o preço e o modelo mudam. Veja se dá para guardar mais por mês ou escolher um modelo mais em conta."); }
+      else { sobe(2); dicas.push("Vai levar " + emMeses(n) + ". Para um produto não compensa: escolha um modelo mais barato, guarde mais por mês ou mude para meta grande."); }
+    } else if (d.grupo === "grande") {
+      if (n > 120) { sobe(2); dicas.push("Mais de 10 anos. Divida em etapas (por exemplo, juntar primeiro a entrada) e aumente o valor por mês quando a renda subir."); }
+      else if (n > 60) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ". Pense em juntar primeiro uma entrada e comparar com financiamento ou consórcio, sempre olhando os juros."); }
+      else dicas.push("Prazo bom para uma meta grande.");
+      dicas.push("Deixe esse dinheiro rendendo com resgate fácil (Tesouro Selic ou CDB que pague 100% do CDI ou mais), não parado na conta.");
+    } else if (d.grupo === "reserva") {
+      if (s.reservaSug && d.alvo < s.reservaSug) { sobe(1); dicas.push("Pelos seus gastos (média " + reais(s.saiMedia) + " por mês), sugiro uma reserva de pelo menos " + reais(s.reservaSug) + " (3 meses)."); }
+      if (n > 24) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ": tente colocar mais nela no começo."); }
+      dicas.push("Guarde onde rende e dá para tirar no mesmo dia (Tesouro Selic ou CDB com liquidez diária). Use só em emergência.");
+    }
+    if (mesesAte) {
+      var prec = falta / mesesAte;
+      if (d.mensal + 0.004 < prec) { sobe(1); dicas.push("Para chegar até " + dm(d.prazo) + "/" + d.prazo.slice(0, 4) + " precisa de " + reais(prec) + " por mês."); }
+      else dicas.push("✓ Chega antes da data que você quer.");
+    }
+    return fecha();
+    function fecha(semNota) {
+      var t = semNota ? "" : ["✅ Boa ideia", "⚠️ Dá, mas veja as dicas", "❌ Sugiro repensar"][nv];
+      return { nv: nv, titulo: t, dicas: dicas, prev: d.mensal && d.alvo && d.grupo !== "cofrinho" ? prevMeta(falta, d.mensal, d.noHoje) : null };
+    }
+  }
+  function htmlAval(a) {
+    var cor = ["var(--ok)", "var(--warn)", "var(--bad)"][a.nv], tinta = ["var(--ok-ink)", "var(--warn-ink)", "var(--bad-ink)"][a.nv];
+    return '<div class="aval" style="background:' + (a.titulo ? cor : "var(--bg)") + ";color:" + (a.titulo ? tinta : "var(--ink)") + '">' +
+      (a.prev && a.prev.previsao ? "<b>📅 " + (a.prev.chegou ? "Já chegou no valor!" : "Chega em " + esc(mesTxt(a.prev.previsao)) + " (" + esc(emMeses(a.prev.meses)) + ")") + "</b>" : "") +
+      (a.titulo ? "<b>" + a.titulo + "</b>" : "") + (a.dicas.length ? "<ul>" + a.dicas.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") + "</div>";
+  }
+  function nomeCompras() { return (cfg().regra && cfg().regra.nomeCompras) || "Compras do mês"; }
+  /* ⚠️ Nunca bloqueia: só pergunta se tem certeza */
+  function confirmaLimite(depois, oque) {
+    var s = S();
+    if (!(s.limite > 0) || depois <= s.limite + 0.004) return true;
+    return confirm("⚠️ Esse valor vai ultrapassar sua meta mensal.\n\n" + oque + "\nO limite para metas e compras é " + reais(s.limite) + " (" + s.pct + "% do que sobra por mês). Fica " + reais(depois) + ", " + reais(depois - s.limite) + " acima.\n\nTem certeza?\nOK = continuar mesmo assim · Cancelar = voltar");
+  }
+
+  function dMetas() {
+    var P = F.painel, s = S(), mn = MESES_L[+mes.slice(5) - 1].toLowerCase(), passou = s.limite > 0 && s.planejado > s.limite + 0.004;
+    $("mt-cards").innerHTML = card("#0F1F47", s.base, "💰 Sobra por mês (média dos 3 meses antes)") + card("#0b7fb0", s.limite, "🎯 Limite para metas e compras (" + s.pct + "%)") +
+      card(passou ? "#dc2626" : "#7c3aed", s.planejado, "📅 Planejado em " + mn + (passou ? " ⚠️" : ""), passou ? "s" : "") + card("#16a34a", s.feito, "✅ Já guardado e comprado em " + mn) + card("#16a34a", P.reservado, "🐷 Guardado nas metas");
+    var av = [];
+    if (!s.temHist) av.push('<div class="aviso">Ainda não tenho entradas e saídas dos meses anteriores para calcular o que sobra. Lance os gastos ou ligue os bancos: até lá não aviso de limite.</div>');
+    else if (s.base <= 0) av.push('<div class="aviso erro">Nos últimos meses saiu mais do que entrou (média ' + esc(reais(s.base)) + " por mês). Não bloqueio nada, mas antes de novas metas vale cortar gastos.</div>");
+    if (passou) av.push('<div class="aviso erro">O planejado de ' + mn + " (" + esc(reais(s.planejado)) + ") passa do limite (" + esc(reais(s.limite)) + ") em " + esc(reais(s.planejado - s.limite)) + ". Sugiro diminuir o valor por mês de alguma meta ou deixar uma compra para o mês que vem.</div>");
+    if (!s.reserva) av.push('<div class="aviso">🛟 Sugiro começar pela reserva de emergência' + (s.reservaSug ? ": " + esc(reais(s.reservaSug)) + " (3 meses dos seus gastos)" : "") + ". Enquanto ela não estiver completa, coloque nela pelo menos metade do limite. <button class=\"btn peq\" type=\"button\" data-nova-meta=\"reserva\">＋ Criar reserva</button></div>");
+    else if (!s.reserva.completa) av.push('<div class="dica">🛟 Reserva de emergência em ' + s.reserva.pct + "%. Enquanto não completar, coloque nela pelo menos metade do limite.</div>");
+    $("mt-avisos").innerHTML = av.join("");
+    dCompras();
+    var ativas = cfg().metas.filter(function (m) { return !m.feita; }), feitas = cfg().metas.filter(function (m) { return m.feita; });
+    $("mt-lista").innerHTML = (ativas.length ? GRUPOS_M.map(function (g) {
+      var l = ativas.filter(function (m) { return grupoDe(m) === g[0]; }); if (!l.length) return "";
+      return '<h2 style="font-size:15px;margin:18px 0 8px">' + g[1] + ' <small style="font-weight:500;color:var(--muted)">' + esc(reais(l.reduce(function (t, m) { return t + mensalAtivo(m); }, 0))) + " por mês</small></h2>" + l.map(cardMeta).join("");
+    }).join("") : '<div class="vazio">Nenhuma meta ainda. Crie uma para o que você quer conquistar.</div>') +
+      (feitas.length ? '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">✓ Concluídas (' + feitas.length + ")</summary>" + feitas.map(function (m) {
+        return '<div class="meta-c"><h3><span>' + esc(m.ic + " " + m.nome) + "</span><span>" + esc(reais(guardadoDe(m))) + '</span></h3><p>Concluída em ' + esc(dm(m.feita) + "/" + m.feita.slice(0, 4)) + '</p><div class="bts"><button class="btn peq" type="button" data-reabrir="' + esc(m.id) + '">↩ Reabrir</button><button class="btn peq" type="button" data-ed-meta="' + esc(m.id) + '">✏️ Mudar</button></div></div>';
+      }).join("") + "</details>" : "");
+  }
+  function cardMeta(mt) {
+    var p = pn("metas", mt.id), c = conta(mt.conta), g = grupoDe(mt), linhas = [], mh = hojeISO().slice(0, 7), mn = MESES_L[+mes.slice(5) - 1].toLowerCase();
+    if (mt.alvo) linhas.push("Faltam " + reais(p.falta) + " de " + reais(mt.alvo));
+    if (g !== "cofrinho" && mt.alvo) {
+      if (p.chegou) linhas.push("🎉 Chegou no valor! Já comprou? Toque em ✓ Concluir.");
+      else if (p.previsao) linhas.push("📅 Guardando " + reais(mt.mensal) + " por mês, chega em " + mesTxt(p.previsao) + " (" + emMeses(p.meses) + ")");
+      else linhas.push("Escolha quanto guardar por mês para eu calcular o prazo (✏️ Mudar).");
+      if (p.media3 > 0 && Math.abs(p.media3 - (mt.mensal || 0)) > 0.5 && p.falta > 0) { var pm = prevMeta(p.falta, p.media3, noMesHoje(mt)); linhas.push("No seu ritmo dos últimos 3 meses (" + reais(p.media3) + " por mês), chega em " + mesTxt(pm.previsao) + "."); }
+      if (mt.prazo && p.porMesPrazo) linhas.push("Você quer até " + dm(mt.prazo) + "/" + mt.prazo.slice(0, 4) + ": " + (mt.mensal + 0.004 >= p.porMesPrazo ? "✓ dá tempo" : "precisa de " + reais(p.porMesPrazo) + " por mês"));
+    }
+    if (mt.mensal && !p.chegou) linhas.push("Em " + mn + ": guardou " + reais(Math.max(0, p.noMes)) + " de " + reais(mt.mensal) + (p.faltaMes ? " · falta " + reais(p.faltaMes) : " ✓"));
+    var mud = (mt.mudMensal || []).slice(-1)[0]; if (mud) linhas.push("Valor por mês mudou em " + dm(mud.dia) + ": " + reais(mud.de) + " → " + reais(mud.para));
+    if (c) linhas.push("Fica em: " + nomeConta(c));
+    if (mt.mensal && mt.diaGuardar) linhas.push("📅 Lembrete na agenda todo dia " + mt.diaGuardar);
+    if (mt.obs) linhas.push(mt.obs);
+    var a = p.chegou ? null : avaliar({ grupo: g, alvo: mt.alvo, mensal: mt.mensal, prazo: mt.prazo, guardado: p.guardado, noHoje: noMesHoje(mt) }, mt, true), dica = a && a.dicas[0];
+    var hist = (mt.hist || []).slice(-5).reverse();
+    return '<div class="meta-c"><h3><span>' + esc(mt.ic + " " + mt.nome) + "</span><span>" + esc(reais(p.guardado)) + "</span></h3>" +
+      (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%"></i></div><p><b>' + p.pct + "%</b></p>" : "") + linhas.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") +
+      (mt.link ? '<p><a href="' + esc(mt.link) + '" target="_blank" rel="noopener noreferrer">🔗 Ver o produto</a></p>' : "") +
+      (dica && a.titulo ? '<p class="aval-l" style="color:' + ["var(--ok-ink)", "var(--warn-ink)", "var(--bad-ink)"][a.nv] + '">💡 ' + esc(dica) + "</p>" : "") +
+      (hist.length ? "<p>Últimos: " + hist.map(function (h) { return esc(dm(h.dia) + " " + (h.v < 0 ? "tirou " : "") + reais(Math.abs(h.v))) + ' <button class="btn peq" type="button" data-desguardar="' + esc(mt.id + "|" + h.id) + '" aria-label="Apagar este registro" style="padding:0 6px">×</button>'; }).join(" · ") + "</p>" : "") +
+      '<div class="bts">' + (p.chegou ? '<button class="btn prim peq" type="button" data-concluir="' + esc(mt.id) + '">✓ Concluir</button>' : '<button class="btn prim peq" type="button" data-guardar="' + esc(mt.id) + '">＋ Guardar</button>') +
+      '<button class="btn peq" type="button" data-tirar="' + esc(mt.id) + '">− Tirar</button><button class="btn peq" type="button" data-mensal="' + esc(mt.id) + '">📈 Valor por mês</button><button class="btn peq" type="button" data-ed-meta="' + esc(mt.id) + '">✏️ Mudar</button></div></div>';
+  }
+
+  /* 🛒 Compras do mês: lista de desejos, escolher o que comprar no mês (perto da promoção da Shopee) e marcar o que comprou */
+  function dCompras() {
+    var s = S(), R = cfg().regra || {}, L = cfg().compras || [], mn = MESES_L[+mes.slice(5) - 1].toLowerCase(), pr = promoDoMes(mes), px = proxPromo();
+    $("mt-compras-t").textContent = "🛒 " + nomeCompras();
+    $("mt-promo").textContent = "Shopee " + pr.dd + " · próxima promoção " + px.dd + (px.dias ? " (em " + px.dias + (px.dias > 1 ? " dias)" : " dia)") : " (hoje)") + " · aviso na agenda " + (R.avisoDias || 0) + " dias antes";
+    var doMes = L.filter(function (c) { return c.mes === mes && !c.comprado; }), compr = L.filter(function (c) { return c.comprado && c.comprado.dia.slice(0, 7) === mes; });
+    var lista = L.filter(function (c) { return !c.comprado && c.mes !== mes; }).sort(function (a, b) { return a.prio - b.prio || (a.criado < b.criado ? -1 : 1); });
+    var escolheu = (cfg().escolhas || {})[mes], tot = doMes.reduce(function (t, c) { return t + (c.v || 0); }, 0);
+    var livre = s.limite > 0 ? Math.round((s.limite - s.metasMes) * 100) / 100 : 0;
+    var PRIO = { 1: "🔴", 2: "", 3: "⚪" };
+    function item(c, botoes) {
+      var velho = c.mes && c.mes < mes && !c.comprado ? " · ficou de " + MESES[+c.mes.slice(5) - 1].toLowerCase() : "";
+      return '<li><span class="v">' + esc(reais(c.comprado ? c.comprado.v : c.v)) + '</span><span class="d">' + esc((PRIO[c.prio] ? PRIO[c.prio] + " " : "") + c.nome) +
+        "<small>" + (c.link ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">🔗 ver</a> ' : "") + esc((c.comprado ? "comprado em " + dm(c.comprado.dia) : "") + velho + (c.obs ? " · " + c.obs : "")) + "</small></span>" +
+        '<span class="acoes">' + botoes + "</span></li>";
+    }
+    var h = '<div class="barra" style="margin-top:0"><button class="btn ' + (!escolheu && lista.length ? "prim " : "") + 'peq" type="button" id="b-escolher">📝 Escolher as compras de ' + mn + '</button><button class="btn peq" type="button" data-nova-compra>＋ Item na lista</button></div>';
+    h += "<h3 style=\"font-size:15px;margin:10px 0 4px\">Para comprar em " + mn + " <small style=\"font-weight:500;color:var(--muted)\">" + esc(reais(tot)) + (s.limite > 0 ? " · cabe " + esc(reais(Math.max(0, livre))) + " depois das metas" : "") + "</small></h3>";
+    h += doMes.length ? '<ul class="lst">' + doMes.map(function (c) { return item(c, '<button class="btn prim peq" type="button" data-comprei="' + esc(c.id) + '">✓ Comprei</button><button class="btn peq" type="button" data-tira-mes="' + esc(c.id) + '">↩ Tirar</button><button class="btn peq" type="button" data-ed-compra="' + esc(c.id) + '">✏️</button>'); }).join("") + "</ul>"
+      : '<div class="vazio">' + (escolheu ? "Você escolheu não comprar nada da lista em " + mn + "." : lista.length ? "Ainda não escolheu. Toque em 📝 Escolher." : "Coloque na lista o que você quer comprar.") + "</div>";
+    if (s.limite > 0 && tot > 0 && tot > Math.max(0, livre) + 0.004) h += '<div class="aviso">⚠️ As compras de ' + mn + " passam do que cabe no limite depois das metas (" + esc(reais(Math.max(0, livre))) + "). Não bloqueio: veja se alguma pode ficar para o mês que vem.</div>";
+    if (compr.length) h += '<h3 style="font-size:15px;margin:12px 0 4px">✓ Comprados em ' + mn + '</h3><ul class="lst">' + compr.map(function (c) { return item(c, '<button class="btn peq" type="button" data-descomprar="' + esc(c.id) + '">↩ Desfazer</button>'); }).join("") + "</ul>";
+    h += '<h3 style="font-size:15px;margin:12px 0 4px">📋 Lista <small style="font-weight:500;color:var(--muted)">' + lista.length + " " + (lista.length === 1 ? "item" : "itens") + " · " + esc(reais(lista.reduce(function (t, c) { return t + (c.v || 0); }, 0))) + "</small></h3>";
+    h += lista.length ? '<ul class="lst">' + lista.map(function (c) { return item(c, '<button class="btn peq" type="button" data-pro-mes="' + esc(c.id) + '">＋ ' + esc(MESES[+mes.slice(5) - 1]) + '</button><button class="btn peq" type="button" data-ed-compra="' + esc(c.id) + '">✏️</button>'); }).join("") + "</ul>" : '<div class="vazio">Lista vazia.</div>';
+    $("mt-compras").innerHTML = h;
+  }
+
+  function dlgCompra(c) {
+    c = c || { prio: 2, mes: "" };
+    var corpo = campo("O que é", inp("cp-nome", c.nome, ' maxlength="80" required placeholder="Ex.: Caneta, bola, fralda"')) +
+      '<div class="duas">' + campo("Preço que espera pagar (R$)", inp("cp-v", c.v ? String(c.v).replace(".", ",") : "", ' inputmode="decimal"')) +
+      campo("Prioridade", '<select id="cp-prio"><option value="1"' + (c.prio === 1 ? " selected" : "") + '>🔴 Alta</option><option value="2"' + (c.prio === 2 ? " selected" : "") + '>Normal</option><option value="3"' + (c.prio === 3 ? " selected" : "") + ">⚪ Baixa</option></select>") + "</div>" +
+      campo("Link do produto <small>(opcional)</small>", inp("cp-link", c.link, ' type="url" maxlength="400" placeholder="https://..."')) +
+      campo("Anotação <small>(opcional)</small>", inp("cp-obs", c.obs, ' maxlength="200"')) +
+      '<label class="campo"><span style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="cp-mes" style="width:auto"' + (c.mes === mes ? " checked" : "") + "> Comprar em " + esc(MESES_L[+mes.slice(5) - 1].toLowerCase()) + "</span></label>";
+    abrirDlg(c.id ? "✏️ " + c.nome : "＋ Item em " + nomeCompras(), corpo, function () {
+      var novoMes = $("cp-mes").checked ? mes : c.mes === mes ? "" : c.mes || "", v = numBR(val("cp-v")), s = S();
+      if (novoMes === mes && c.mes !== mes && !confirmaLimite(s.planejado + v, "O planejado de " + MESES_L[+mes.slice(5) - 1].toLowerCase() + " é " + reais(s.planejado) + " e este item custa " + reais(v) + ".")) return false;
+      return post({ acao: "salvar", tipo: "compra", item: { id: c.id, nome: val("cp-nome"), v: v, prio: val("cp-prio"), link: val("cp-link"), obs: val("cp-obs"), mes: novoMes } }).then(function () { return "✓ Salvo na lista"; });
+    }, c.id ? function () { return post({ acao: "apagar", tipo: "compra", id: c.id }); } : null);
+  }
+  function dlgEscolher() {
+    var s = S(), mn = MESES_L[+mes.slice(5) - 1].toLowerCase(), L = (cfg().compras || []).filter(function (c) { return !c.comprado; }).sort(function (a, b) { return a.prio - b.prio; });
+    if (!L.length) { toast("A lista está vazia: coloque primeiro o que quer comprar."); dlgCompra(null); return; }
+    var livre = s.limite > 0 ? Math.round((s.limite - s.metasMes) * 100) / 100 : 0;
+    var corpo = '<p class="dica" style="margin-top:0">Marque o que vai comprar em ' + mn + " (promoção da Shopee " + promoDoMes(mes).dd + "). O resto continua na lista.</p>" +
+      '<div class="chk" style="flex-direction:column;gap:8px">' + L.map(function (c) { return '<label><input type="checkbox" name="es" value="' + esc(c.id) + '" data-v="' + (c.v || 0) + '"' + (c.mes === mes ? " checked" : "") + ">" + esc(c.nome + " · " + reais(c.v)) + "</label>"; }).join("") + "</div>" +
+      '<div class="aval" id="es-tot"></div>';
+    abrirDlg("📝 Compras de " + mn, corpo, function () {
+      var ids = marcados("es"), tot = soma(), sp = Math.round((s.metasMes + tot) * 100) / 100;
+      if (!confirmaLimite(sp, "Com as metas (" + reais(s.metasMes) + ") e estas compras (" + reais(tot) + "), o planejado de " + mn + " fica " + reais(sp) + ".")) return false;
+      return post({ acao: "escolherCompras", mes: mes, ids: ids }).then(function () { return ids.length ? "✓ " + ids.length + " para comprar em " + mn : "✓ Nada da lista em " + mn; });
+    }, null, "Pronto");
+    function soma() { return [].reduce.call(document.querySelectorAll('#dlg-corpo input[name="es"]:checked'), function (t, x) { return t + (+x.dataset.v || 0); }, 0); }
+    function mostra() {
+      var t = soma(), passa = s.limite > 0 && t > 0 && t > Math.max(0, livre) + 0.004;
+      $("es-tot").style.background = passa ? "var(--warn)" : "var(--bg)"; $("es-tot").style.color = passa ? "var(--warn-ink)" : "var(--ink)";
+      $("es-tot").innerHTML = "<b>Total: " + esc(reais(t)) + "</b>" + (s.limite > 0 ? "<span>Cabe no limite depois das metas: " + esc(reais(Math.max(0, livre))) + (passa ? " · ⚠️ passa " + esc(reais(t - Math.max(0, livre))) : t ? " ✓" : "") + "</span>" : "");
+    }
+    $("dlg-corpo").addEventListener("change", mostra); mostra();
+  }
+  function dlgComprei(c) {
+    abrirDlg("✓ Comprei: " + c.nome, '<div class="duas">' + campo("Quanto pagou (R$)", inp("cr-v", c.v ? String(c.v).replace(".", ",") : "", ' inputmode="decimal" required')) + campo("Dia", inp("cr-dia", hojeISO(), ' type="date"')) + "</div>" +
+      '<p class="dica">Lance o gasto em 💳 Lançamentos (ou ele vem sozinho do banco) para entrar no que sobrou do mês. Aqui fica só o controle das compras.</p>', function () {
+      return post({ acao: "comprei", id: c.id, v: numBR(val("cr-v")), dia: val("cr-dia") }).then(function () { return "🛍️ Compra anotada"; });
+    }, null, "Comprei");
+  }
+  function dlgRegra() {
+    var R = cfg().regra || {}, s = S(), emps = R.empresas || [];
+    var corpo = '<div class="aval" style="background:var(--brand-soft)"><b>Como eu calculo</b><span>Sobra = o que entrou − o que saiu, na média dos 3 meses antes do mês escolhido. Limite = essa sobra × a porcentagem. Metas e compras do mês entram no limite. Eu só aviso, nunca bloqueio.</span>' +
+      "<span>Sugiro <b>50%</b>: a sua renda muda de um mês para outro, então metade do que sobra fica livre para imprevistos e para os meses mais fracos. Com a reserva de emergência completa e a renda mais estável, dá para subir para 60% ou 70%.</span></div>" +
+      '<div class="duas">' + campo("Quanto do que sobra vai para metas e compras (%)", inp("rg-pct", R.pct == null ? 50 : R.pct, ' inputmode="numeric" maxlength="3"')) + campo("Avisar quantos dias antes da Shopee", inp("rg-av", R.avisoDias == null ? 3 : R.avisoDias, ' inputmode="numeric" maxlength="2"')) + "</div>" +
+      '<p class="dica" id="rg-calc" style="margin-top:-6px"></p>' +
+      campo("Nome da seção de compras", inp("rg-nome", R.nomeCompras || "Compras do mês", ' maxlength="40"')) +
+      '<b style="font-size:14px">O que sobra conta destas empresas <small style="font-weight:400;color:var(--muted)">(nenhuma marcada = todas)</small></b><div class="chk">' +
+      cfg().empresas.map(function (e) { return '<label><input type="checkbox" name="rg-emp" value="' + esc(e.id) + '"' + (emps.indexOf(e.id) >= 0 ? " checked" : "") + ">" + esc(e.ic + " " + e.nome) + "</label>"; }).join("") + "</div>";
+    abrirDlg("⚙️ Regra do limite", corpo, function () {
+      return post({ acao: "regra", item: { pct: val("rg-pct"), avisoDias: val("rg-av"), nomeCompras: val("rg-nome"), empresas: marcados("rg-emp") } }).then(function () { return "✓ Regra salva"; });
+    }, null);
+    function calc() { var p = parseInt(val("rg-pct"), 10) || 0; $("rg-calc").textContent = s.temHist ? "Com a sobra média de " + reais(s.base) + " (das empresas marcadas agora), " + p + "% dá " + reais(Math.max(0, s.base * p / 100)) + " por mês." : "Ainda sem meses anteriores para calcular."; }
+    $("rg-pct").addEventListener("input", calc); calc();
+  }
+  function dlgMensal(m) {
+    var p = pn("metas", m.id), g = grupoDe(m);
+    abrirDlg("📈 Valor por mês: " + m.ic + " " + m.nome, campo("Guardar por mês (R$)", inp("mm-v", m.mensal ? String(m.mensal).replace(".", ",") : "", ' inputmode="decimal" required')) + '<div id="mm-av"></div>' +
+      '<p class="dica">Vale daqui para frente. O que você já guardou continua contando, e o prazo é recalculado.</p>', function () {
+      var v = numBR(val("mm-v")), s = S(), novo = Math.round((s.planejado - mensalAtivo(m) + v) * 100) / 100;
+      if (v > (m.mensal || 0) && !confirmaLimite(novo, "Com este valor, o planejado do mês fica " + reais(novo) + ".")) return false;
+      return post({ acao: "salvar", tipo: "meta", item: Object.assign({}, m, { mensal: v }) }).then(function () { return "✓ Valor por mês mudado"; });
+    }, null);
+    function mostra() { $("mm-av").innerHTML = htmlAval(avaliar({ grupo: g, alvo: m.alvo, mensal: numBR(val("mm-v")), prazo: m.prazo, guardado: p.guardado, noHoje: noMesHoje(m) }, m)); }
+    $("mm-v").addEventListener("input", mostra); mostra();
+  }
+
+  function dlgMeta(m, grupo) {
+    var s = S(), novo = !m;
+    if (novo) { var nv = NOVO_M[grupo] || NOVO_M.produto; m = { tipo: grupo === "cofrinho" ? "cofrinho" : "meta", grupo: grupo === "cofrinho" ? "" : grupo, ic: nv[0], nome: grupo === "reserva" ? "Reserva de emergência" : "", alvo: grupo === "reserva" ? s.reservaSug || 0 : 0 }; }
+    var g = grupoDe(m), bancos = cfg().contas.filter(function (c) { return c.tipo !== "cartao"; });
+    var opG = GRUPOS_M.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === g ? " selected" : "") + ">" + GRUPO_UM[x[0]] + "</option>"; }).join("");
+    var corpo = '<div class="duas">' + campo("Tipo", '<select id="m-grupo">' + opG + "</select>") + '<div class="duas">' + campo("Ícone", inp("m-ic", m.ic, ' maxlength="4"')) + campo("&nbsp;", "") + "</div></div>" +
+      campo("Nome", inp("m-nome", m.nome, ' maxlength="60" required placeholder="' + esc((NOVO_M[g] || NOVO_M.produto)[1]) + '"')) +
+      '<div class="duas">' + campo('<span id="m-alvo-t">' + (g === "cofrinho" ? "Quanto quer juntar (R$) <small>(opcional)</small>" : "Quanto custa (R$)") + "</span>", inp("m-alvo", m.alvo ? String(m.alvo).replace(".", ",") : "", ' inputmode="decimal"')) +
+      campo("Guardar por mês (R$)", inp("m-mensal", m.mensal ? String(m.mensal).replace(".", ",") : "", ' inputmode="decimal"')) + "</div>" +
+      '<div id="m-aval"></div>' +
+      (s.limite > 0 ? '<p class="dica" style="margin-top:4px">Cabem ' + esc(reais(Math.max(0, livreMetas(m.id ? m : null)))) + " por mês no limite (" + s.pct + "% do que sobra).</p>" : "") +
+      '<div class="duas">' + campo("Quero até <small>(opcional)</small>", inp("m-prazo", m.prazo, ' type="date"')) + campo("Onde fica guardado", '<select id="m-conta"><option value="">—</option>' + bancos.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === m.conta ? " selected" : "") + ">" + esc(nomeConta(c)) + "</option>"; }).join("") + "</select>") + "</div>" +
+      campo("Link do produto <small>(opcional)</small>", inp("m-link", m.link, ' type="url" maxlength="400" placeholder="https://..."')) +
       campo("Lembrete na agenda no dia <small>(todo mês, enquanto faltar guardar · vazio = sem lembrete)</small>", inp("m-dia", m.id ? (m.diaGuardar || "") : 5, ' inputmode="numeric" maxlength="2" placeholder="Ex.: 5"')) +
       campo("Ideias e anotações", '<textarea id="m-obs" maxlength="300">' + esc(m.obs || "") + "</textarea>");
-    abrirDlg(m.id ? "✏️ " + m.nome : m.tipo === "cofrinho" ? "＋ Cofrinho" : "＋ Meta", corpo, function () {
-      return post({ acao: "salvar", tipo: "meta", item: { id: m.id, nome: val("m-nome"), ic: val("m-ic"), tipo: val("m-tipo"), alvo: numBR(val("m-alvo")), prazo: val("m-prazo"), mensal: numBR(val("m-mensal")), conta: val("m-conta"), obs: val("m-obs"), diaGuardar: val("m-dia") } }).then(function () { return "✓ Salvo"; });
+    abrirDlg(m.id ? "✏️ " + m.nome : (NOVO_M[g] || NOVO_M.produto)[2], corpo, function () {
+      var gr = val("m-grupo"), mensal = numBR(val("m-mensal")), novoPl = Math.round((s.planejado - mensalAtivo(m.id ? m : null) + mensal) * 100) / 100;
+      if (mensal > (m.id ? mensalAtivo(m) : 0) && !confirmaLimite(novoPl, "Com esta meta, o planejado do mês fica " + reais(novoPl) + ".")) return false;
+      return post({ acao: "salvar", tipo: "meta", item: { id: m.id, nome: val("m-nome"), ic: val("m-ic"), tipo: gr === "cofrinho" ? "cofrinho" : "meta", grupo: gr === "cofrinho" ? "" : gr, alvo: numBR(val("m-alvo")), prazo: val("m-prazo"),
+        mensal: mensal, conta: val("m-conta"), obs: val("m-obs"), diaGuardar: val("m-dia"), link: val("m-link") } }).then(function () { return "✓ Salvo"; });
     }, m.id ? function () { return post({ acao: "apagar", tipo: "meta", id: m.id }); } : null);
+    function mostra() {
+      var gr = val("m-grupo");
+      $("m-alvo-t").innerHTML = gr === "cofrinho" ? "Quanto quer juntar (R$) <small>(opcional)</small>" : "Quanto custa (R$)";
+      $("m-aval").innerHTML = htmlAval(avaliar({ grupo: gr, alvo: numBR(val("m-alvo")), mensal: numBR(val("m-mensal")), prazo: val("m-prazo"), guardado: guardadoDe(m), noHoje: noMesHoje(m) }, m.id ? m : null));
+    }
+    ["m-alvo", "m-mensal", "m-prazo"].forEach(function (id) { $(id).addEventListener("input", mostra); });
+    $("m-grupo").addEventListener("change", function () { var ant = (NOVO_M[g] || NOVO_M.produto)[0]; if (!val("m-ic").trim() || val("m-ic") === ant) $("m-ic").value = (NOVO_M[this.value] || NOVO_M.produto)[0]; g = this.value; mostra(); });
+    mostra();
   }
 
   function dlgGuardar(m, tirar) {
-    var p = pn("metas", m.id), sug = !tirar && m.mensal ? (p.faltaMes || m.mensal) : "";
-    abrirDlg((tirar ? "− Tirar de " : "＋ Guardar em ") + m.ic + " " + m.nome, '<div class="duas">' + campo("Valor (R$)", inp("g-v", sug ? String(sug).replace(".", ",") : "", ' inputmode="decimal" required')) + campo("Dia", inp("g-dia", hojeISO(), ' type="date"')) + "</div>" + campo("Anotação <small>(opcional)</small>", inp("g-obs", "", ' maxlength="80"')), function () {
+    var p = pn("metas", m.id), s = S(), sug = !tirar && m.mensal ? (p.faltaMes || m.mensal) : "";
+    abrirDlg((tirar ? "− Tirar de " : "＋ Guardar em ") + m.ic + " " + m.nome, '<div class="duas">' + campo("Valor (R$)", inp("g-v", sug ? String(sug).replace(".", ",") : "", ' inputmode="decimal" required')) + campo("Dia", inp("g-dia", hojeISO(), ' type="date"')) + "</div>" +
+      (tirar ? "" : '<div id="g-lim"></div>') + campo("Anotação <small>(opcional)</small>", inp("g-obs", "", ' maxlength="80"')), function () {
       var v = numBR(val("g-v")); if (!v) throw new Error("Escreva o valor.");
+      if (!tirar && val("g-dia").slice(0, 7) === mes && !confirmaLimite(s.feito + v, "Em " + MESES_L[+mes.slice(5) - 1].toLowerCase() + " você já guardou e comprou " + reais(s.feito) + ". Com mais " + reais(v) + " fica " + reais(s.feito + v) + ".")) return false;
       return post({ acao: "guardar", id: m.id, v: tirar ? -v : v, dia: val("g-dia"), obs: val("g-obs") }).then(function () { return tirar ? "Retirada anotada" : "🐷 Guardado!"; });
     }, null, tirar ? "Tirar" : "Guardar");
+    if (tirar) return;
+    function mostra() {
+      var v = numBR(val("g-v")), depois = s.feito + v, passa = s.limite > 0 && depois > s.limite + 0.004, falta = Math.max(0, p.falta - v);
+      var pv = m.alvo && m.mensal && grupoDe(m) !== "cofrinho" ? prevMeta(falta, m.mensal, noMesHoje(m) + v) : null;
+      $("g-lim").innerHTML = '<div class="aval" style="background:' + (passa ? "var(--warn)" : "var(--bg)") + ";color:" + (passa ? "var(--warn-ink)" : "var(--ink)") + '">' +
+        (pv && pv.previsao ? "<b>📅 " + (pv.chegou ? "Com este valor você chega no total!" : "Depois deste, chega em " + esc(mesTxt(pv.previsao))) + "</b>" : "") +
+        (s.limite > 0 ? "<span>Limite do mês: " + esc(reais(s.limite)) + " · já usado " + esc(reais(s.feito)) + " · depois deste " + esc(reais(depois)) + (passa ? " ⚠️ passa do limite" : " ✓") + "</span>" : "") + "</div>";
+    }
+    $("g-v").addEventListener("input", mostra); mostra();
   }
 
   function dlgCat(c, tipo) {
@@ -651,6 +908,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   /* ---------- Cliques ---------- */
   document.querySelector(".abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenhar(); } });
   document.querySelector(".mesnav").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (!b || !F) return; carregar(+b.dataset.m === 0 ? hojeISO().slice(0, 7) : maisMes(mes, +b.dataset.m)); });
+  function acharCompra(id) { return (cfg().compras || []).filter(function (c) { return c.id === id; })[0]; }
   function acharMov(id) { return F.movs.concat(F.abertos).filter(function (l) { return l.fonte === "caixa" && l.id === id; })[0]; }
   document.querySelector("main").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b || !F) return;
@@ -673,6 +931,20 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     else if (d.novaMeta) dlgMeta(null, d.novaMeta);
     else if (d.edMeta) dlgMeta(cfg().metas.filter(function (m) { return m.id === d.edMeta; })[0]);
     else if (d.guardar || d.tirar) { var mt = cfg().metas.filter(function (m) { return m.id === (d.guardar || d.tirar); })[0]; if (mt) dlgGuardar(mt, !!d.tirar); }
+    else if (d.mensal) { var mm2 = cfg().metas.filter(function (m) { return m.id === d.mensal; })[0]; if (mm2) dlgMensal(mm2); }
+    else if (d.concluir || d.reabrir) post({ acao: "concluirMeta", id: d.concluir || d.reabrir, feita: !!d.concluir }).then(function () { toast(d.concluir ? "🎉 Meta concluída!" : "Meta reaberta"); }).catch(function (er) { toast("⚠️ " + er.message); });
+    else if (b.id === "b-regra") dlgRegra();
+    else if (b.id === "b-escolher") dlgEscolher();
+    else if (d.novaCompra !== undefined) dlgCompra(null);
+    else if (d.edCompra) { var ic2 = acharCompra(d.edCompra); if (ic2) dlgCompra(ic2); }
+    else if (d.comprei) { var ic3 = acharCompra(d.comprei); if (ic3) dlgComprei(ic3); }
+    else if (d.descomprar) post({ acao: "descomprar", id: d.descomprar }).then(function () { toast("Compra desfeita"); }).catch(function (er) { toast("⚠️ " + er.message); });
+    else if (d.tiraMes) { var ic4 = acharCompra(d.tiraMes); if (ic4) post({ acao: "salvar", tipo: "compra", item: Object.assign({}, ic4, { mes: "" }) }).then(function () { toast("Voltou para a lista"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
+    else if (d.proMes) {
+      var ic5 = acharCompra(d.proMes), s5 = S(); if (!ic5) return;
+      if (!confirmaLimite(s5.planejado + (ic5.v || 0), "O planejado de " + MESES_L[+mes.slice(5) - 1].toLowerCase() + " é " + reais(s5.planejado) + " e este item custa " + reais(ic5.v) + ".")) return;
+      post({ acao: "salvar", tipo: "compra", item: Object.assign({}, ic5, { mes: mes }) }).then(function () { toast("✓ Para comprar em " + MESES_L[+mes.slice(5) - 1].toLowerCase()); }).catch(function (er) { toast("⚠️ " + er.message); });
+    }
     else if (d.desguardar) { var pr = d.desguardar.split("|"); if (confirm("Apagar este registro do cofrinho?")) post({ acao: "desguardar", id: pr[0], h: pr[1] }).catch(function (er) { toast("⚠️ " + er.message); }); }
     else if (d.novaCat) dlgCat(null, d.novaCat);
     else if (d.edCat) dlgCat(cat(d.edCat));

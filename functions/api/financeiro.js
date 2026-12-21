@@ -9,6 +9,13 @@
      POST { acao: "transferir", item: { de, para, v, dia, obs } }   ⇄ dinheiro que muda de conta (para um cartão = pagar a fatura)
      POST { acao: "apagarTransf", id }
      POST { acao: "lancarParcelas", lanc, n }     compra em n vezes: um lançamento por mês, "(1/n)", "(2/n)"...
+   🎯 Metas (21/dez/2026):
+     POST { acao: "salvar"|"apagar", tipo: "compra", ... }   item da lista 🛒 Compras do mês
+     POST { acao: "escolherCompras", mes, ids }    escolhe o que vai comprar no mês (o resto volta para a lista; o aviso da agenda para)
+     POST { acao: "comprei", id, v, dia } / { acao: "descomprar", id }
+     POST { acao: "concluirMeta", id, feita: true|false }
+     POST { acao: "regra", item: { pct, empresas, avisoDias, nomeCompras } }
+   O GET também manda "sobra": o que sobrou nos 3 meses antes e o limite para metas e compras (lib/fin-config.js sobraMetas).
    Lançar, marcar pago e apagar lançamentos continuam em /api/agenda (lancar, pagoLanc, apagarLanc),
    que também cuida das tarefas ligadas a eles. Responde sempre o mês inteiro de novo.
    ========================================================= */
@@ -16,12 +23,12 @@
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, hojeBrasilia } from "../../lib/agenda.js";
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
-import { juntarTudo, resumir } from "../../lib/financeiro.js";
+import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho } from "../../lib/bancos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, painel, valorF } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
-var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas" };
+var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
 
 export async function onRequest(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
@@ -34,8 +41,11 @@ export async function onRequest(context) {
     async function tudo(mes) {
         if (!MES_OK.test(mes || "")) mes = hoje.slice(0, 7);
         var dados = await lerDados(env), j = await juntarTudo(env, dados, mes.slice(0, 4));
-        var r = resumir(j, mes, hoje);
-        return json(Object.assign(r, { cfg: cfg, painel: painel(cfg, j.todos, mes, hoje), hoje: hoje, areasTodas: AREAS }));
+        var r = resumir(j, mes, hoje), pn = painel(cfg, j.todos, mes, hoje), todosS = j.todos;
+        /* 🎯 o que sobrou nos 3 meses antes: em janeiro a março, as assinaturas recebidas do ano anterior também contam */
+        var anoAnt = maisMesF(mes, -3).slice(0, 4);
+        if (anoAnt !== mes.slice(0, 4)) try { todosS = todosS.concat((await movsAssinaturas(env, anoAnt)).movs.filter(function (x) { return x.resumoMes; })); } catch (e) {}
+        return json(Object.assign(r, { cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS }));
     }
     if (request.method === "GET") {
         /* 🏦 Bancos (lib/bancos.js): puxa os movimentos de novo por trás se o último puxão tem mais de 6 horas */
@@ -49,9 +59,9 @@ export async function onRequest(context) {
     var mes = c.mes;
 
     if (c.acao === "salvar" && LISTA[c.tipo]) {
-        var l = cfg[LISTA[c.tipo]], f = { conta: limparConta, empresa: limparEmpresa, cat: limparCat, meta: limparMeta }[c.tipo];
+        var l = cfg[LISTA[c.tipo]], f = { conta: limparConta, empresa: limparEmpresa, cat: limparCat, meta: limparMeta, compra: limparCompra }[c.tipo];
         var it = f(c.item, cfg), i = l.map(function (x) { return x.id; }).indexOf(it.id);
-        if (i < 0 && l.length >= 60) return json({ erro: "Chegou no máximo de itens." }, 400);
+        if (i < 0 && l.length >= (c.tipo === "compra" ? 300 : 60)) return json({ erro: "Chegou no máximo de itens." }, 400);
         if (i >= 0) l[i] = it; else l.push(it);
         await gravarFin(env, cfg);
         return tudo(mes);
@@ -79,6 +89,43 @@ export async function onRequest(context) {
                 obs: String(c.obs || "").replace(/\s+/g, " ").trim().slice(0, 80) });
             mt.hist = mt.hist.slice(-600);
         }
+        await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "escolherCompras") {
+        if (!MES_OK.test(c.mes || "")) return json({ erro: "Mês inválido." }, 400);
+        var ids = Array.isArray(c.ids) ? c.ids : [];
+        cfg.compras.forEach(function (it) {
+            if (it.comprado) return;
+            if (ids.indexOf(it.id) >= 0) it.mes = c.mes;
+            else if (it.mes === c.mes) it.mes = "";
+        });
+        cfg.escolhas[c.mes] = hoje;
+        Object.keys(cfg.escolhas).forEach(function (k) { if (k < maisMesF(hoje.slice(0, 7), -24)) delete cfg.escolhas[k]; });
+        await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "comprei" || c.acao === "descomprar") {
+        var itc = cfg.compras.filter(function (x) { return x.id === c.id; })[0];
+        if (!itc) return json({ erro: "Esse item não existe mais." }, 404);
+        if (c.acao === "descomprar") itc.comprado = null;
+        else {
+            var dc = DIA_OK.test(c.dia || "") ? c.dia : hoje;
+            itc.comprado = { dia: dc, v: valorF(c.v) || itc.v || 0 };
+            if (!itc.mes) itc.mes = dc.slice(0, 7);
+        }
+        await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "concluirMeta") {
+        var mc = cfg.metas.filter(function (x) { return x.id === c.id; })[0];
+        if (!mc) return json({ erro: "Essa meta não existe mais." }, 404);
+        mc.feita = c.feita ? hoje : "";
+        await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "regra") {
+        cfg.regra = limparRegra(c.item, cfg);
         await gravarFin(env, cfg);
         return tudo(mes);
     }
