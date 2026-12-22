@@ -425,6 +425,16 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .cron-box.leve .btn{font-size:13.5px;padding:4px 10px;border-radius:999px;background:var(--bg);border-color:var(--line);color:var(--ink)}
 .passos-bts{display:flex;flex-wrap:wrap;gap:6px}
 .ocup-ch{display:block;width:100%;text-align:left;font:inherit;font-size:14px;font-weight:600;border:0;background:var(--bad);color:var(--bad-ink);border-radius:10px;padding:7px 10px;margin:0 0 8px;cursor:pointer}
+.ocup-2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.ocup-2 .dia-ocupado{margin:0;padding:6px 7px;font-size:13px;min-width:0}
+.od-it{margin:2px 0 5px;line-height:1.3}
+.od-it.ch{color:var(--bad-ink)}
+.od-h{font:inherit;font-weight:700;border:0;background:none;color:inherit;padding:0;cursor:pointer;text-decoration:underline dotted}
+.od-ed{display:flex;flex-direction:column;gap:4px;margin:4px 0 2px;padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.od-ed span{display:flex;flex-wrap:wrap;gap:4px}
+.od-ed input{font:inherit;font-size:16px;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0;flex:1 1 70px}
+.od-ed button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:3px 8px;cursor:pointer}
+.od-ed button.ok{border-color:#0F1F47;background:#0F1F47;color:#fff}
 .ocup-bts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .ocup-bts .btn[aria-pressed="true"]{border-color:var(--ciano);background:var(--brand-soft)}
 .dia-ocupado .livres button.outro{background:var(--bg);border-color:var(--line);color:var(--muted)}
@@ -1501,7 +1511,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   }
   function abrirTf(t, pre) {
     atual = t || null; pre = pre || {};
-    opcAb = {}; verPF = false; ocupVer.tf = ""; $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
+    opcAb = {}; verPF = false; zerarOcup("tf"); $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : SEG && SEG.gid ? SEG.gid : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
     $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || "";
@@ -2134,40 +2144,80 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       if (rs.length) outros.push({ h: h, r: rs[0] }); else livres.push(h);
     }
     var avR = avisoReserva(dia, ini, fim, gL, gS);
-    /* 22/dez: nada aberto de cara. Só o aviso curto de choque e dois botões; tocou, mostra */
-    var ver = ocupVer[pref] || "", nDia = com.length + semH.length;
-    if (ver === "choque" && !nCh) ver = ocupVer[pref] = "";
-    var bt = function (k, txt) { return '<button type="button" class="btn peq" data-ocup="' + pref + ":" + k + '" aria-pressed="' + (ver === k) + '">' + txt + "</button>"; };
-    var corpo = "";
-    if (ver === "choque") corpo = chL.join("") + "<p>Dá para salvar assim mesmo, ou escolha um horário livre.</p>";
-    else if (ver === "dia") corpo = "<p><b>" + esc(diaLongo(dia)) + "</b> · " + (quem === "ambos" ? "agenda dos dois" : "agenda de " + esc(nomePessoa(quem))) + "</p>" +
-      (linhas.length ? linhas.join("") : "<p>Nenhum horário ocupado nesse dia ✅</p>") +
+    /* 22/dez: nada aberto de cara. Aviso curto de choque e dois botões; "O que tem no dia" e "Horários livres" podem ficar abertos juntos, lado a lado */
+    var v = ocupVer[pref], nDia = com.length + semH.length;
+    if (!nCh) v.choque = false;
+    var bt = function (k, txt) { return '<button type="button" class="btn peq" data-ocup="' + pref + ":" + k + '" aria-pressed="' + !!v[k] + '">' + txt + "</button>"; };
+    /* No "O que tem no dia" dá para mudar o horário ali mesmo: toque no horário (▲▼ 30 min ou digite) */
+    var edId = ocupEd[pref];
+    var itemDia = function (x) {
+      var f = faixa(x), cruza = fe && f[0] < fe[1] && fe[0] < f[1], pode = podeMexer(x), ed = pode && edId === x.id;
+      var h = esc(hhmm(f[0]) + "–" + hhmm(f[1]));
+      return '<div class="od-it' + (cruza ? " ch" : "") + (ed ? " ed" : "") + '">' +
+        (pode ? '<button type="button" class="od-h" data-oded="' + pref + "|" + esc(x.id) + '" title="Mudar o horário">' + (cruza ? "⚠️ " : "") + h + " ✏️</button>" : "<b>" + (cruza ? "⚠️ " : "") + h + "</b>") +
+        " " + esc((FONTES[x.fonte] || {}).ic || "") + " " + esc(x.t) + (D.pessoas.length > 1 ? " · " + esc(nomePessoa(x.quem)) : "") +
+        (ed ? '<div class="od-ed"><span><input type="time" data-odi value="' + esc(hhmm(f[0])) + '" aria-label="Começa">' + (x.passo != null ? "" : '<input type="time" data-odf value="' + esc(hhmm(f[1])) + '" aria-label="Termina">') + "</span>" +
+          '<span><button type="button" data-odm="-30" title="30 min antes">▲ 30</button><button type="button" data-odm="30" title="30 min depois">▼ 30</button><button type="button" class="ok" data-odok>✓</button></span></div>' : "") + "</div>";
+    };
+    var cDia = "", cLiv = "", cCh = "";
+    if (v.choque) cCh = '<div class="dia-ocupado">' + chL.join("") + "<p>Dá para salvar assim mesmo, ou escolha um horário livre.</p></div>";
+    if (v.dia) cDia = "<p><b>" + esc(diaCurto(dia)) + "</b> · " + (quem === "ambos" ? "os dois" : esc(nomePessoa(quem))) + "</p>" +
+      (com.length ? com.map(itemDia).join("") : "<p>Nada com horário ✅</p>") +
       (semH.length ? "<p>Dia todo: " + semH.map(function (x) { return esc(x.t); }).join(" · ") + "</p>" : "");
-    else if (ver === "livres") {
-      corpo = livres.length ? '<div class="livres" style="margin-top:0">' + livres.slice(0, 10).map(function (h) { return '<button type="button" data-livre="' + pref + ":" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + 60) + "</button>"; }).join("") + "</div>" : "<p>Nenhuma hora livre entre 8h e 22h nesse dia.</p>";
-      if (outros.length) corpo += '<button type="button" class="x-pf" data-ocup="' + pref + ':outros">' + (ocupOutros[pref] ? "Esconder horários de outros grupos" : "👀 Ver horários de outros grupos (" + outros.length + ")") + "</button>" +
+    if (v.livres) {
+      cLiv = livres.length ? '<div class="livres" style="margin-top:0">' + livres.slice(0, 10).map(function (h) { return '<button type="button" data-livre="' + pref + ":" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + 60) + "</button>"; }).join("") + "</div>" : "<p>Nenhuma hora livre entre 8h e 22h.</p>";
+      if (outros.length) cLiv += '<button type="button" class="x-pf" data-ocup="' + pref + ':outros">' + (ocupOutros[pref] ? "Esconder outros grupos" : "👀 Ver horários de outros grupos (" + outros.length + ")") + "</button>" +
         (ocupOutros[pref] ? '<div class="livres" style="margin-top:0">' + outros.map(function (o) { return '<button type="button" class="outro" title="Reservado para ' + esc(o.r.nome) + '" data-livre="' + pref + ":" + hhmm(o.h) + '">' + hhmm(o.h) + "–" + hhmm(o.h + 60) + " " + esc(o.r.ic || "⏰") + " " + esc(o.r.nome) + "</button>"; }).join("") + "</div>" : "");
     }
+    var paineis = cDia && cLiv ? '<div class="ocup-2"><div class="dia-ocupado">' + cDia + '</div><div class="dia-ocupado">' + cLiv + "</div></div>"
+      : cDia || cLiv ? '<div class="dia-ocupado">' + (cDia || cLiv) + "</div>" : "";
     return (avR ? '<div class="res-aviso">' + esc(avR) + "</div>" : "") +
-      (nCh ? '<button type="button" class="ocup-ch" data-ocup="' + pref + ':choque" aria-expanded="' + (ver === "choque") + '">⚠️ Esse horário bate com ' + nCh + (nCh > 1 ? " compromissos" : " compromisso") + (ver === "choque" ? " · esconder" : " · ver") + "</button>" : "") +
-      '<div class="ocup-bts">' + bt("dia", "📋 O que tem no dia" + (nDia ? " (" + nDia + ")" : "")) + bt("livres", "🕒 Horários livres") + "</div>" +
-      (corpo ? '<div class="dia-ocupado">' + corpo + "</div>" : "");
+      (nCh ? '<button type="button" class="ocup-ch" data-ocup="' + pref + ':choque" aria-expanded="' + !!v.choque + '">⚠️ Esse horário bate com ' + nCh + (nCh > 1 ? " compromissos" : " compromisso") + (v.choque ? " · esconder" : " · ver") + "</button>" : "") + cCh +
+      '<div class="ocup-bts">' + bt("dia", "📋 O que tem no dia" + (nDia ? " (" + nDia + ")" : "")) + bt("livres", "🕒 Horários livres") + "</div>" + paineis;
   }
-  var ocupVer = { tf: "", ag: "" }, ocupOutros = { tf: false, ag: false };
+  var ocupVer = { tf: {}, ag: {} }, ocupOutros = { tf: false, ag: false }, ocupEd = { tf: "", ag: "" };
+  function zerarOcup(pref) { ocupVer[pref] = {}; ocupOutros[pref] = false; ocupEd[pref] = ""; }
+  function refazerOcup(pref) { if (pref === "ag") ocupAg(); else ocupTf(); }
+  /* Depois de mudar o horário de algo do dia, atualiza o quadro que está aberto */
+  function refazerOcupAberto() { if ($("dlg-tf").open) ocupTf(); if ($("dlg-ag").open) ocupAg(); }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ocup]"); if (!b) return;
     var p = b.dataset.ocup.split(":");
     if (p[1] === "outros") ocupOutros[p[0]] = !ocupOutros[p[0]];
-    else { ocupVer[p[0]] = ocupVer[p[0]] === p[1] ? "" : p[1]; ocupOutros[p[0]] = false; }
-    if (p[0] === "ag") ocupAg(); else ocupTf();
+    else { ocupVer[p[0]][p[1]] = !ocupVer[p[0]][p[1]]; if (p[1] === "livres") ocupOutros[p[0]] = false; if (p[1] === "dia") ocupEd[p[0]] = ""; }
+    refazerOcup(p[0]);
   });
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-livre]"); if (!b) return;
     var p = b.dataset.livre.split(":"), pre = p[0], ini = p[1] + ":" + p[2];
-    $(pre + "-ag-ini" === "ag-ag-ini" ? "ag-ini" : "tf-ag-ini").value = ini;
+    $(pre === "ag" ? "ag-ini" : "tf-ag-ini").value = ini;
     $(pre === "ag" ? "ag-fim" : "tf-ag-fim").value = hhmm(min(ini) + 60);
-    ocupVer[pre] = ""; ocupOutros[pre] = false;
-    if (pre === "ag") ocupAg(); else ocupTf();
+    refazerOcup(pre);
+  });
+  /* ✏️ Mudar o horário de algo do dia sem sair da tarefa (tarefa que repete pergunta Só esta vez / Todas as vezes) */
+  function moverDoDia(id, ini, fim) {
+    var x = todosItens().filter(function (i) { return i.id === id; })[0]; if (!x || !podeMexer(x) || !ini) return;
+    var t = x.tid ? acharTf(x.tid) : null, corpo;
+    if (fim && min(fim) <= min(ini)) { toast("O fim tem que ser depois do começo"); return; }
+    if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: x.dia, ini: ini } };
+    else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: x.dia, ini: ini, fim: fim || "" } };
+    else corpo = { acao: "ext", item: x.id, op: "mover", dia: x.dia, ini: ini, fim: fim || "" };
+    moverTf(t, x, corpo, "↔️ " + x.t.replace(/^⏰\s*/, "") + " às " + ini);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-oded]");
+    if (b) { var q = b.dataset.oded.split("|"); ocupEd[q[0]] = ocupEd[q[0]] === q[1] ? "" : q[1]; refazerOcup(q[0]); return; }
+    var box = e.target.closest(".od-ed"); if (!box) return;
+    var pref = $("dlg-ag").open && $("ag-ocup").contains(box) ? "ag" : "tf", id = ocupEd[pref]; if (!id) return;
+    var ei = box.querySelector("[data-odi]"), ef = box.querySelector("[data-odf]");
+    if ((b = e.target.closest("[data-odm]"))) {
+      var d = +b.dataset.odm, i0 = min(ei.value), f0 = ef ? min(ef.value) : null;
+      if (i0 == null) return;
+      var ni = Math.max(0, Math.min(1439, i0 + d));
+      moverDoDia(id, hhmm(ni), f0 != null ? hhmm(Math.max(ni + 5, Math.min(1439, f0 + (ni - i0)))) : "");
+      return;
+    }
+    if (e.target.closest("[data-odok]")) { var vi = ei.value, vf = ef ? ef.value : ""; ocupEd[pref] = ""; refazerOcup(pref); moverDoDia(id, vi, vf); }
   });
 
   /* =========================================================
@@ -2181,7 +2231,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("ag-ini").value = t.ag ? t.ag.ini || "" : (t.prazoHora ? hhmm(min(t.prazoHora) - 60) : "");
     $("ag-fim").value = t.ag ? t.ag.fim || "" : (t.prazoHora || "");
     $("ag-tirar").hidden = !t.ag; $("ag-msg").textContent = "";
-    ocupVer.ag = ""; ocupAg();
+    zerarOcup("ag"); ocupAg();
     $("dlg-ag").showModal();
   }
   function ocupAg() { $("ag-ocup").innerHTML = agT ? ocupacao($("ag-dia").value, $("ag-ini").value, $("ag-fim").value, agT.resp || "admin", agT.id, "ag") : ""; }
@@ -2811,7 +2861,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* 🔁 Arrastou a vez de hoje de uma tarefa que repete (Farley, 21/dez/2026): pergunta se muda só esta vez ou todas */
   var serieA = null;
   function moverTf(t, x, corpo, msg) {
-    if (!t || !t.repete || x.passo != null || corpo.acao !== "agenda") { mandar(corpo, msg).catch(function () { desenhar(); }); return; }
+    if (!t || !t.repete || x.passo != null || corpo.acao !== "agenda") { mandar(corpo, msg).then(refazerOcupAberto).catch(function () { desenhar(); }); return; }
     serieA = { corpo: corpo, msg: msg };
     $("serie-info").textContent = t.t + " · " + textoRepete(t);
     $("dlg-serie").showModal();
@@ -2820,7 +2870,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var a = serieA; serieA = null; $("dlg-serie").close();
     if (!a) return;
     a.corpo.so = so;
-    mandar(a.corpo, a.msg + (so ? " · só esta vez" : " · todas as vezes 🔁")).catch(function () { desenhar(); });
+    mandar(a.corpo, a.msg + (so ? " · só esta vez" : " · todas as vezes 🔁")).then(refazerOcupAberto).catch(function () { desenhar(); });
   }
   $("serie-so").addEventListener("click", function () { serieEscolha(true); });
   $("serie-todas").addEventListener("click", function () { serieEscolha(false); });
