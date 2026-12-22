@@ -427,6 +427,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .ocup-ch{display:block;width:100%;text-align:left;font:inherit;font-size:14px;font-weight:600;border:0;background:var(--bad);color:var(--bad-ink);border-radius:10px;padding:7px 10px;margin:0 0 8px;cursor:pointer}
 .ocup-bts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .ocup-bts .btn[aria-pressed="true"]{border-color:var(--ciano);background:var(--brand-soft)}
+.dia-ocupado .livres button.outro{background:var(--bg);border-color:var(--line);color:var(--muted)}
 .x-pf{font:inherit;font-size:13.5px;border:0;background:none;color:var(--muted);padding:2px 0 8px;cursor:pointer;text-decoration:underline}
 .livres{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .livres button{font:inherit;font-size:13px;border:1px solid #9ad9b2;background:#e6f9ee;color:#11663a;border-radius:999px;padding:3px 10px;cursor:pointer}
@@ -2121,13 +2122,18 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       return '<p class="' + (cruza ? "ch" : "") + '">' + (cruza ? "⚠️ " : "") + esc(hhmm(f[0]) + "–" + hhmm(f[1])) + " " + esc((FONTES[x.fonte] || {}).ic || "") + " " + esc(x.t) + (D.pessoas.length > 1 ? " · " + esc(nomePessoa(x.quem)) : "") + "</p>";
     });
     var chL = linhas.filter(function (l, i) { var f = faixa(com[i]); return fe && f[0] < fe[1] && fe[0] < f[1]; }), nCh = chL.length;
-    /* Horários livres das 8h às 22h (blocos de 1 hora) */
-    var livres = [];
+    var gL = pref === "tf" ? $("tf-lista").value : agT ? agT.lista : "", gS = pref === "tf" ? $("tf-subcat").value : agT ? agT.subcat : "";
+    /* Horários livres das 8h às 22h (blocos de 1 hora). 22/dez: hora reservada para OUTRO grupo (Futurotec, dormir...) não conta como livre;
+       fica em "Ver horários de outros grupos". Reservada para o grupo desta tarefa conta como livre. */
+    var wD = dUTC(dia).getUTCDay(), resOut = quem === "admin" || quem === "ambos" ? (D.reservas || []).filter(function (r) { return (r.dias || []).indexOf(wD) >= 0 && !ehDaReserva(r, gL, gS); }) : [];
+    var livres = [], outros = [];
     for (var h = 8 * 60; h <= 21 * 60; h += 60) {
       if (dia === hojeISO() && h < agoraMin()) continue;
-      if (!com.some(function (x) { var f = faixa(x); return f[0] < h + 60 && h < f[1]; })) livres.push(h);
+      if (com.some(function (x) { var f = faixa(x); return f[0] < h + 60 && h < f[1]; })) continue;
+      var rs = resOut.filter(function (r) { return (r.faixas || []).some(function (fx) { var a = min(fx[0]), b = fx[1] === "24:00" ? 1440 : min(fx[1]); return a < h + 60 && h < b; }); });
+      if (rs.length) outros.push({ h: h, r: rs[0] }); else livres.push(h);
     }
-    var avR = avisoReserva(dia, ini, fim, pref === "tf" ? $("tf-lista").value : agT ? agT.lista : "", pref === "tf" ? $("tf-subcat").value : agT ? agT.subcat : "");
+    var avR = avisoReserva(dia, ini, fim, gL, gS);
     /* 22/dez: nada aberto de cara. Só o aviso curto de choque e dois botões; tocou, mostra */
     var ver = ocupVer[pref] || "", nDia = com.length + semH.length;
     if (ver === "choque" && !nCh) ver = ocupVer[pref] = "";
@@ -2137,17 +2143,22 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     else if (ver === "dia") corpo = "<p><b>" + esc(diaLongo(dia)) + "</b> · " + (quem === "ambos" ? "agenda dos dois" : "agenda de " + esc(nomePessoa(quem))) + "</p>" +
       (linhas.length ? linhas.join("") : "<p>Nenhum horário ocupado nesse dia ✅</p>") +
       (semH.length ? "<p>Dia todo: " + semH.map(function (x) { return esc(x.t); }).join(" · ") + "</p>" : "");
-    else if (ver === "livres") corpo = livres.length ? '<div class="livres" style="margin-top:0">' + livres.slice(0, 10).map(function (h) { return '<button type="button" data-livre="' + pref + ":" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + 60) + "</button>"; }).join("") + "</div>" : "<p>Nenhuma hora livre entre 8h e 22h nesse dia.</p>";
+    else if (ver === "livres") {
+      corpo = livres.length ? '<div class="livres" style="margin-top:0">' + livres.slice(0, 10).map(function (h) { return '<button type="button" data-livre="' + pref + ":" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + 60) + "</button>"; }).join("") + "</div>" : "<p>Nenhuma hora livre entre 8h e 22h nesse dia.</p>";
+      if (outros.length) corpo += '<button type="button" class="x-pf" data-ocup="' + pref + ':outros">' + (ocupOutros[pref] ? "Esconder horários de outros grupos" : "👀 Ver horários de outros grupos (" + outros.length + ")") + "</button>" +
+        (ocupOutros[pref] ? '<div class="livres" style="margin-top:0">' + outros.map(function (o) { return '<button type="button" class="outro" title="Reservado para ' + esc(o.r.nome) + '" data-livre="' + pref + ":" + hhmm(o.h) + '">' + hhmm(o.h) + "–" + hhmm(o.h + 60) + " " + esc(o.r.ic || "⏰") + " " + esc(o.r.nome) + "</button>"; }).join("") + "</div>" : "");
+    }
     return (avR ? '<div class="res-aviso">' + esc(avR) + "</div>" : "") +
       (nCh ? '<button type="button" class="ocup-ch" data-ocup="' + pref + ':choque" aria-expanded="' + (ver === "choque") + '">⚠️ Esse horário bate com ' + nCh + (nCh > 1 ? " compromissos" : " compromisso") + (ver === "choque" ? " · esconder" : " · ver") + "</button>" : "") +
       '<div class="ocup-bts">' + bt("dia", "📋 O que tem no dia" + (nDia ? " (" + nDia + ")" : "")) + bt("livres", "🕒 Horários livres") + "</div>" +
       (corpo ? '<div class="dia-ocupado">' + corpo + "</div>" : "");
   }
-  var ocupVer = { tf: "", ag: "" };
+  var ocupVer = { tf: "", ag: "" }, ocupOutros = { tf: false, ag: false };
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ocup]"); if (!b) return;
     var p = b.dataset.ocup.split(":");
-    ocupVer[p[0]] = ocupVer[p[0]] === p[1] ? "" : p[1];
+    if (p[1] === "outros") ocupOutros[p[0]] = !ocupOutros[p[0]];
+    else { ocupVer[p[0]] = ocupVer[p[0]] === p[1] ? "" : p[1]; ocupOutros[p[0]] = false; }
     if (p[0] === "ag") ocupAg(); else ocupTf();
   });
   document.addEventListener("click", function (e) {
@@ -2155,7 +2166,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var p = b.dataset.livre.split(":"), pre = p[0], ini = p[1] + ":" + p[2];
     $(pre + "-ag-ini" === "ag-ag-ini" ? "ag-ini" : "tf-ag-ini").value = ini;
     $(pre === "ag" ? "ag-fim" : "tf-ag-fim").value = hhmm(min(ini) + 60);
-    ocupVer[pre] = "";
+    ocupVer[pre] = ""; ocupOutros[pre] = false;
     if (pre === "ag") ocupAg(); else ocupTf();
   });
 
