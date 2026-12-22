@@ -43,6 +43,15 @@ para o ar sozinha em cerca de 1 minuto.
 O jeito fácil de cuidar dos eventos. Abra `azulmarinhoinfo.com.br/admin/` no PC ou no celular.
 O painel pede a sua senha; só quem tem a senha entra.
 
+**Tela inicial (22/dez/2026):** cartões simples que abrem o detalhe no 🔎 Detalhar: 📌 Hoje e atrasadas,
+🎉 Eventos atuais, 🗓️ Padronização do evento, 📅 Agenda e tarefas (7 dias), 👥 Quem faz o quê, ⏱️ Tempo das tarefas
+e 📜 Eventos que já aconteceram. O código fica em `inicioHTML()` no `admin/index.html`.
+
+**🗓️ Padronização do evento** (`/admin/#padrao`, só o administrador): é o cronograma padrão de sempre
+(`tarefasPadrao` e `tarefasPadraoSabado`) mostrado do **Dia 1** ao **Dia 26** (Dia 26 = dia do evento). Agenda com
+arrastar (segurando o ⠿), lista por dia, visão de cada pessoa, juntos ou lado a lado. Todo evento novo nasce com ele.
+Tarefas antigas com mais de 25 dias antes aparecem em "Antes do Dia 1" até serem arrastadas para um dia.
+
 No painel você:
 - cria um evento (**Novo evento**), edita todos os detalhes ou duplica um evento antigo;
 - escolhe o tema, ou cores próprias, e vê uma amostra de como fica;

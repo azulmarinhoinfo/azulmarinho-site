@@ -2202,6 +2202,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: x.dia, ini: ini } };
     else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: x.dia, ini: ini, fim: fim || "" } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: x.dia, ini: ini, fim: fim || "" };
+    var fR = fim || hhmm(Math.min(min(ini) + (faixa(x)[1] - faixa(x)[0]), 1439));
+    if (!okReserva(x, t, x.dia, ini, fR)) { toast("Não mudou nada"); return; }
     moverTf(t, x, corpo, "↔️ " + x.t.replace(/^⏰\s*/, "") + " às " + ini);
   }
   document.addEventListener("click", function (e) {
@@ -2514,8 +2516,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     (D.reservas || []).forEach(function (x) { if ((x.dias || []).indexOf(w) >= 0) (x.faixas || []).forEach(function (f) { r.push({ r: x, i: min(f[0]), f: f[1] === "24:00" ? 1440 : min(f[1]) }); }); });
     return r;
   }
-  function ehDaReserva(r, listaId, subId) {
+  function ehDaReserva(r, listaId, subId, fonte) {
     if (!r.grupo) return false;
+    /* 22/dez: o que vem de outra parte do site (🎉 eventos, 🌊 piscina...) conta como do grupo de mesmo nome (reserva "Eventos" ↔ tarefas dos eventos) */
+    if (!listaId && fonte && FONTES[fonte]) { var nf = normal(FONTES[fonte].nome), ng = normal(r.grupo); return nf.indexOf(ng) >= 0 || ng.indexOf(nf) >= 0; }
     var l = (D.listas || []).filter(function (x) { return x.id === listaId; })[0];
     if (!l || normal(l.nome).indexOf(normal(r.grupo)) < 0) return false;
     if (!r.sub) return true;
@@ -2523,16 +2527,27 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     return !!sb && normal(sb.nome).indexOf(normal(r.sub)) >= 0;
   }
   /* Texto do aviso, ou "" se não cruza (ou a tarefa é do próprio período) */
-  function avisoReserva(dia, ini, fim, listaId, subId) {
+  function avisoReserva(dia, ini, fim, listaId, subId, fonte) {
     var i = min(ini); if (i == null || !/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return "";
     var f = min(fim); if (f == null || f <= i) f = i + 60;
     var w = dUTC(dia).getUTCDay(), l = [];
     (D.reservas || []).forEach(function (r) {
-      if ((r.dias || []).indexOf(w) < 0 || ehDaReserva(r, listaId, subId)) return;
+      if ((r.dias || []).indexOf(w) < 0 || ehDaReserva(r, listaId, subId, fonte)) return;
       (r.faixas || []).forEach(function (fx) { var a = min(fx[0]), b = fx[1] === "24:00" ? 1440 : min(fx[1]); if (a < f && i < b) l.push(r.ic + " " + r.nome + " (" + fx[0] + "–" + fx[1] + ")"); });
     });
     return l.length ? "⏰ Horário reservado para " + l.join(" e ") + ". Pode salvar assim mesmo." : "";
   }
+  /* 🛑 Farley 22/dez: ao ARRASTAR (ou mudar o horário ali na lista do dia) para um horário reservado de outro grupo
+     (ex.: tarefa de Eventos ou Informática para dentro da Futurotec, ou o contrário), não basta o aviso na tela:
+     pergunta e espera o OK. Cancelar = a tarefa fica onde estava. Devolve true para seguir. */
+  function okReserva(x, t, dia, ini, fim) {
+    var av = avisoReserva(dia, ini, fim, t ? t.lista : "", t ? t.subcat : "", t ? "" : x.fonte);
+    if (!av) return true;
+    var onde = av.replace(/^⏰ Horário reservado para /, "").replace(/\. Pode salvar assim mesmo\.$/, "");
+    /* Mesmo texto da agenda da Padronização do evento (/admin/) */
+    return confirm("⚠️ Horário reservado\n\n" + diaCurto(dia) + " das " + ini + " às " + fim + " cai em " + onde + ".\n\nDeseja continuar e colocar \"" + x.t.replace(/^[⏰✔️✖\s]+/, "") + "\" aí mesmo assim?");
+  }
+
   var DIAS_RES = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"], resEd = [];
   function desenharRes() {
     var gs = (D.listas || []).map(function (l) { return '<option value="' + esc(l.nome) + '">'; }).join("");
@@ -2855,8 +2870,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: ini } };
     else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
-    var avA = avisoReserva(a.dia, ini, fim, t ? t.lista : "", t ? t.subcat : "");
-    moverTf(t, x, corpo, (avA ? avA + " · " : "") + "↔️ " + diaCurto(a.dia) + " às " + ini);
+    if (!okReserva(x, t, a.dia, ini, fim)) { desenharAgenda(); toast("Não mudou nada"); return; }
+    moverTf(t, x, corpo, "↔️ " + diaCurto(a.dia) + " às " + ini);
   }
   /* 🔁 Arrastou a vez de hoje de uma tarefa que repete (Farley, 21/dez/2026): pergunta se muda só esta vez ou todas */
   var serieA = null;
@@ -2934,9 +2949,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: ini } };
     else if (t) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
-    var avA = avisoReserva(a.dia, ini, fim, t ? t.lista : "", t ? t.subcat : "");
     durA = null; $("dlg-dur").close();
-    moverTf(t, x, corpo, (avA ? avA + " · " : "") + "📅 " + diaCurto(a.dia) + " " + ini + "–" + fim);
+    if (!okReserva(x, t, a.dia, ini, fim)) { desenharAgenda(); toast("Não mudou nada"); return; }
+    moverTf(t, x, corpo, "📅 " + diaCurto(a.dia) + " " + ini + "–" + fim);
   });
 
   /* 📲 Links de calendário (iPhone / Google Agenda) */
