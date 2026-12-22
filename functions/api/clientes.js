@@ -16,7 +16,8 @@
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados as lerAgenda } from "../../lib/agenda.js";
 import { CH_CLIENTES as CH_ATCLI, CH_CHAMADOS as CH_ATCH } from "../../lib/atendimentos.js";
-import { lerClientes, gravarClientes, lerHist, gravarHist, limparCliente, limparVer, podeCriar, novoId, novoCod, chave, resumo, VER_PADRAO } from "../../lib/clientes.js";
+import { lerClientes, gravarClientes, lerHist, gravarHist, limparCliente, limparVer, podeCriar, novoId, novoCod, chave, resumo, VER_PADRAO,
+    lerEspaco, gravarEspaco, chaveEspaco, chaveFoto, limparProjeto, limparEquip, catFoto } from "../../lib/clientes.js";
 
 var ID_OK = /^[a-z0-9]{3,40}$/;
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,7 +65,8 @@ export async function onRequest(context) {
                 return { id: x.id, num: x.num, status: x.status, em: x.criadoEm, equip: [eq.tipo, eq.marca, eq.modelo].filter(Boolean).join(" "), defeito: String(x.defeito || "").slice(0, 160) };
             }).sort(function (a, b) { return (b.em || 0) - (a.em || 0); });
         }
-        return json({ cliente: c, hist: h[id] || [], tarefas: tar, resumo: resumo(h[id], tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
+        var esp = await lerEspaco(env, id);
+        return json({ cliente: c, espaco: esp, hist: h[id] || [], tarefas: tar, resumo: resumo(h[id], tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
     }
 
     if (request.method === "GET") {
@@ -112,6 +114,9 @@ export async function onRequest(context) {
         await gravarClientes(env, d);
         var h0 = await lerHist(env);
         if (h0[c.id]) { delete h0[c.id]; await gravarHist(env, h0); }
+        var e0 = await lerEspaco(env, c.id);
+        for (var fi = 0; fi < e0.fotos.length; fi++) await env.DADOS.delete(chaveFoto(e0.fotos[fi].id));
+        await env.DADOS.delete(chaveEspaco(c.id));
         return json({ ok: true });
     }
     if (acao === "nota" || acao === "gasto" || acao === "tirarEv") {
@@ -132,6 +137,28 @@ export async function onRequest(context) {
             else { var m = parseInt(corpo.min, 10); if (m > 0) l[i].min = Math.min(m, 24 * 60); else delete l[i].min; }
         }
         await gravarHist(env, h);
+        return um(c.id);
+    }
+    /* 🗂️ Espaço do cliente: projetos, equipamentos/inventário, rede interna e legenda/categoria das fotos */
+    if (acao === "projeto" || acao === "equip" || acao === "rede" || acao === "fotoInfo" || acao === "tirarItem") {
+        var esp = await lerEspaco(env, c.id);
+        if (acao === "rede") esp.rede = { txt: String(corpo.txt || "").replace(/\r/g, "").slice(0, 6000), em: agora };
+        else if (acao === "fotoInfo") {
+            var fo = esp.fotos.filter(function (x) { return x.id === corpo.f; })[0];
+            if (!fo) return json({ erro: "Essa foto não existe mais." }, 404);
+            fo.leg = String(corpo.leg || "").replace(/\s+/g, " ").trim().slice(0, 160); fo.cat = catFoto(corpo.cat);
+        } else if (acao === "tirarItem") {
+            var parte = corpo.parte === "equip" ? "equip" : "projetos";
+            esp[parte] = esp[parte].filter(function (x) { return x.id !== corpo.item; });
+        } else {
+            var lim = acao === "projeto" ? limparProjeto(corpo.item) : limparEquip(corpo.item), lp = acao === "projeto" ? "projetos" : "equip";
+            if (acao === "projeto" && !lim.nome) return json({ erro: "Escreva o nome do projeto." }, 400);
+            if (acao === "equip" && !lim.tipo && !lim.modelo && !lim.marca) return json({ erro: "Escreva o tipo ou o modelo do equipamento." }, 400);
+            var ix = esp[lp].findIndex(function (x) { return x.id === lim.id; });
+            if (ix >= 0) { lim.em = esp[lp][ix].em; esp[lp][ix] = lim; }
+            else { if (esp[lp].length >= 500) return json({ erro: "Chegou no máximo." }, 400); lim.em = agora; esp[lp].push(lim); }
+        }
+        await gravarEspaco(env, c.id, esp);
         return um(c.id);
     }
     if (acao === "acesso") {

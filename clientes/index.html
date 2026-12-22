@@ -168,6 +168,17 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 @media (min-width:901px){html.logado .topo .menu{gap:16px}}
 @media (max-width:1320px) and (min-width:901px){html.logado .topo .menu{gap:10px}html.logado .logo-grupo{font-size:24px}html.logado .menu .selo-marca{padding:6px 10px 5px}html.logado .ls-palavra{font-size:13px}html.logado .ls-sub{font-size:7.5px}html.logado .menu .menu-entrar{padding:6px 12px}}
 /* 👥 Clientes */
+.galeria{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px;margin:8px 0}
+.galeria button{all:unset;cursor:pointer;position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.galeria img{width:100%;height:100%;object-fit:cover;display:block}
+.galeria span{position:absolute;left:0;right:0;bottom:0;background:rgba(8,18,46,.65);color:#fff;font-size:11px;padding:2px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it-l{padding:8px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.it-l:first-child{border-top:0}
+.it-l small{display:block;color:var(--muted);font-size:12.5px}
+.selo{font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;background:var(--brand-soft);white-space:nowrap}
+.addbar{display:flex;gap:6px;margin:0 0 8px}
+.addbar input{flex:1;min-width:0;font:inherit;font-size:15px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+details.bloco>summary small{font-weight:500;color:var(--muted)}
 .busca{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 10px}
 .busca input{flex:1 1 220px;font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 .cl{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-left:5px solid var(--ciano);border-radius:14px;padding:10px 14px;margin:0 0 8px;cursor:pointer}
@@ -233,7 +244,22 @@ details.bloco>summary::-webkit-details-marker{display:none}
       </div>
     </div>
     <div class="cards" id="c-painel"></div>
-    <section class="bloco"><h2>⏳ Pendente <small id="c-pend-n"></small></h2><div id="c-pend"></div></section>
+    <section class="bloco"><h2>⏳ Pendente <small id="c-pend-n"></small></h2>
+      <!-- Tarefa sem data: o cliente marca o dia depois; fica aqui (e na Rotina) para não esquecer -->
+      <div class="addbar"><input id="c-tsd" maxlength="200" placeholder="➕ Tarefa sem data (o cliente marca o dia depois)" autocomplete="off"><button class="btn" type="button" id="c-tsd-ok">Adicionar</button></div>
+      <div id="c-pend"></div></section>
+    <!-- 🗂️ Espaço do cliente -->
+    <details class="bloco" id="c-proj-b"><summary>📁 Projetos <small id="c-proj-n"></small></summary><div id="c-proj" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-proj">➕ Projeto</button></details>
+    <details class="bloco" id="c-eq-b"><summary>🖥️ Equipamentos e inventário <small id="c-eq-n"></small></summary><div id="c-eq" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-eq">➕ Equipamento</button></details>
+    <details class="bloco" id="c-rede-b"><summary>🌐 Rede interna <small id="c-rede-n"></small></summary>
+      <label class="campo" style="margin-top:8px">Especificações <small>provedor, plano, IP fixo, roteador, switches, faixa de IPs, nome do Wi-Fi… Senha não: fica no Kaspersky.</small><textarea id="c-rede" rows="6" maxlength="6000"></textarea></label>
+      <button class="btn peq" type="button" id="b-rede">Salvar</button>
+      <div class="galeria" id="c-rede-f"></div>
+      <label class="btn peq">📷 Foto da rede<input type="file" accept="image/*" multiple hidden data-up="rede"></label></details>
+    <details class="bloco" id="c-fot-b"><summary>📷 Fotos <small id="c-fot-n"></small></summary>
+      <div class="filtros" id="c-fot-cat" style="margin-top:8px"></div>
+      <div class="galeria" id="c-fot"></div>
+      <label class="btn peq">➕ Fotos<input type="file" accept="image/*" multiple hidden data-up=""></label> <small id="c-fot-st" class="dica"></small></details>
     <section class="bloco"><h2>📜 Histórico <small>do mais novo para o mais antigo</small></h2><div id="c-hist"></div></section>
     <section class="bloco" id="c-pag-b" hidden><h2>💰 Pagamentos</h2><div id="c-pag"></div></section>
     <section class="bloco" id="c-ch-b" hidden><h2>💻 Chamados nos Atendimentos</h2><div id="c-ch"></div></section>
@@ -275,6 +301,35 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <button class="btn perigo esq" type="button" id="f-apagar">🗑 Apagar</button>
       <button class="btn" type="button" id="f-cancel">Cancelar</button>
       <button class="btn prim" type="submit" id="f-ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
+<!-- Projeto / equipamento -->
+<dialog id="dlg-i">
+  <form method="dialog" id="fi">
+    <h3 id="i-tit"></h3>
+    <div id="i-campos"></div>
+    <p id="msg-i" style="color:var(--bad-ink);font-size:14px;min-height:1em"></p>
+    <div class="dlg-bts">
+      <button class="btn perigo esq" type="button" id="i-tirar">🗑 Tirar</button>
+      <button class="btn" type="button" id="i-cancel">Cancelar</button>
+      <button class="btn prim" type="submit" id="i-ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
+<!-- Foto -->
+<dialog id="dlg-f">
+  <form method="dialog" id="ff">
+    <img id="f-img" alt="" style="width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:var(--bg)">
+    <div class="duas" style="margin-top:10px">
+      <label class="campo">Legenda<input id="ff-leg" maxlength="160" autocomplete="off"></label>
+      <label class="campo">Categoria<select id="ff-cat"></select></label>
+    </div>
+    <div class="dlg-bts">
+      <button class="btn perigo esq" type="button" id="ff-tirar">🗑 Apagar</button>
+      <a class="btn" id="ff-abrir" target="_blank" rel="noopener">↗ Abrir</a>
+      <button class="btn" type="button" id="ff-cancel">Fechar</button>
+      <button class="btn prim" type="submit">Salvar</button>
     </div>
   </form>
 </dialog>
@@ -399,7 +454,10 @@ details.bloco>summary::-webkit-details-marker{display:none}
       var falta = (t.sub || []).filter(function (x) { return !x.f; }), fe = (t.sub || []).length - falta.length;
       var sI = stInfo(t.st);
       var q = [sI ? sI.i + " " + sI.n + (t.stDesde ? " desde " + dataC(t.stDesde).slice(0, 5) : "") : "", t.ag && t.ag.dia ? "📅 " + diaC(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "", t.prazo ? "⏰ até " + diaC(t.prazo) : "", (t.sub || []).length ? fe + " de " + t.sub.length + " passos" : "", t.tempo && t.tempo.rodando ? "▶ rodando" : ""].filter(Boolean).join(" · ");
-      return '<div class="pend"><a href="/agenda/?seg=' + esc(grupoSub().seg) + "&tf=" + esc(t.id) + '#tarefas" style="color:inherit"><b>' + esc(t.t) + "</b></a>" + (q ? "<br><small>" + esc(q) + "</small>" : "") +
+      var semData = !(t.ag && t.ag.dia) && !t.prazo;
+      return '<div class="pend"><a href="/agenda/?seg=' + esc(grupoSub().seg) + "&tf=" + esc(t.id) + '#tarefas" style="color:inherit"><b>' + esc(t.t) + "</b></a>" +
+        (semData ? ' <a class="btn peq" href="/agenda/?seg=' + esc(grupoSub().seg) + "&tf=" + esc(t.id) + '&agendar=1#tarefas">📅 Agendar</a>' : "") +
+        (q || semData ? "<br><small>" + esc(q || "sem data: o cliente marca o dia") + "</small>" : "") +
         (falta.length ? "<ul>" + falta.slice(0, 8).map(function (x) { return "<li>" + esc(x.t) + "</li>"; }).join("") + (falta.length > 8 ? "<li>…e mais " + (falta.length - 8) + "</li>" : "") + "</ul>" : "") + "</div>";
     }).join("") : '<p class="vazio">Nada pendente. Toque em ➕ Nova tarefa para começar uma.</p>';
     /* Histórico por dia */
@@ -435,7 +493,135 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("c-ch").innerHTML = (C.chamados || []).map(function (x) { return '<div class="tl"><span>Nº ' + esc(String(x.num || "").padStart(4, "0")) + " · " + esc(x.equip || "Equipamento") + "<small>" + esc(x.defeito) + "</small></span><small>" + esc(x.status || "") + "<br>" + esc(dataC(x.em)) + "</small></div>"; }).join("") +
       '<p style="margin:8px 0 0"><a class="btn peq" href="/atendimentos/">Abrir os Atendimentos</a></p>';
     desenharAcesso();
+    desenharEspaco();
   }
+  /* ---------- 🗂️ Espaço do cliente ---------- */
+  var ST_P = { ideia: "💡 Ideia", andamento: "🛠️ Em andamento", pausado: "⏸ Pausado", feito: "✅ Feito" };
+  var CATS = { geral: "📷 Geral", rede: "🌐 Rede", equip: "🖥️ Equipamentos", projeto: "📁 Projetos" };
+  var catF = "todas";
+  function fotoUrl(f) { return "/api/clientes-foto?f=" + encodeURIComponent(f.id); }
+  function miniaturas(l) { return l.map(function (f) { return '<button type="button" data-foto="' + esc(f.id) + '" aria-label="' + esc(f.leg || "Foto") + '"><img loading="lazy" src="' + fotoUrl(f) + '" alt="">' + (f.leg ? "<span>" + esc(f.leg) + "</span>" : "") + "</button>"; }).join(""); }
+  function desenharEspaco() {
+    var e = C.espaco || { projetos: [], equip: [], rede: {}, fotos: [] };
+    $("c-proj-n").textContent = e.projetos.length ? "(" + e.projetos.length + ")" : "";
+    $("c-proj").innerHTML = e.projetos.length ? e.projetos.map(function (p) {
+      return '<div class="it-l"><span><b>' + esc(p.nome) + "</b>" + (p.desc ? "<small>" + esc(p.desc.slice(0, 140)) + (p.desc.length > 140 ? "…" : "") + "</small>" : "") + '</span><span><span class="selo">' + esc(ST_P[p.st] || "") + '</span> <button class="btn peq" type="button" data-ed="projeto" data-id="' + esc(p.id) + '">✏️</button></span></div>';
+    }).join("") : '<p class="vazio">Nenhum projeto ainda.</p>';
+    $("c-eq-n").textContent = e.equip.length ? "(" + e.equip.length + ")" : "";
+    $("c-eq").innerHTML = e.equip.length ? e.equip.map(function (q) {
+      var tit = [q.tipo, q.marca, q.modelo].filter(Boolean).join(" ") + (q.qtd > 1 ? " ×" + q.qtd : "");
+      var sub = [q.local ? "📍 " + q.local : "", q.user ? "👤 " + q.user : "", q.ip ? "IP " + q.ip : "", q.serie ? "S/N " + q.serie : ""].filter(Boolean).join(" · ");
+      return '<div class="it-l"><span><b>' + esc(tit) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + (q.obs ? "<small>" + esc(q.obs) + "</small>" : "") + '</span><button class="btn peq" type="button" data-ed="equip" data-id="' + esc(q.id) + '">✏️</button></div>';
+    }).join("") : '<p class="vazio">Nenhum equipamento ainda. Anote computadores, impressoras, roteadores, câmeras…</p>';
+    if (document.activeElement !== $("c-rede")) $("c-rede").value = (e.rede && e.rede.txt) || "";
+    var fr = e.fotos.filter(function (f) { return f.cat === "rede"; });
+    $("c-rede-n").textContent = (e.rede && e.rede.txt ? "anotada" : "") + (fr.length ? (e.rede && e.rede.txt ? " · " : "") + fr.length + " foto" + (fr.length > 1 ? "s" : "") : "");
+    $("c-rede-f").innerHTML = miniaturas(fr);
+    var usadas = {}; e.fotos.forEach(function (f) { usadas[f.cat] = (usadas[f.cat] || 0) + 1; });
+    $("c-fot-n").textContent = e.fotos.length ? "(" + e.fotos.length + ")" : "";
+    $("c-fot-cat").innerHTML = Object.keys(usadas).length > 1 ? ['<button type="button" data-cat="todas" aria-pressed="' + (catF === "todas") + '">Todas</button>'].concat(Object.keys(CATS).filter(function (k) { return usadas[k]; }).map(function (k) { return '<button type="button" data-cat="' + k + '" aria-pressed="' + (catF === k) + '">' + CATS[k] + " " + usadas[k] + "</button>"; })).join("") : "";
+    var lf = e.fotos.filter(function (f) { return catF === "todas" || f.cat === catF; }).slice().reverse();
+    $("c-fot").innerHTML = lf.length ? miniaturas(lf) : '<p class="vazio" style="grid-column:1/-1">Nenhuma foto ainda.</p>';
+  }
+  $("c-fot-cat").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { catF = b.dataset.cat; desenharEspaco(); } });
+  /* Tarefa sem data */
+  function addTsd() {
+    var tx = $("c-tsd").value.trim(); if (!tx) return;
+    var gs = grupoSub(), tf = { t: tx, cliId: C.cliente.id };
+    if (gs.lista) tf.lista = gs.lista; if (gs.sub) tf.subcat = gs.sub;
+    $("c-tsd-ok").disabled = true;
+    api("/api/agenda", { acao: "nova", tarefa: tf }).then(function () { $("c-tsd").value = ""; toast("✓ Tarefa sem data adicionada"); return abrirCli(C.cliente.id); })
+      .catch(function (er) { toast(er.message); }).then(function () { $("c-tsd-ok").disabled = false; });
+  }
+  $("c-tsd-ok").addEventListener("click", addTsd);
+  $("c-tsd").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addTsd(); } });
+  /* Rede interna */
+  $("b-rede").addEventListener("click", function () {
+    api("/api/clientes", { acao: "rede", id: C.cliente.id, txt: $("c-rede").value }).then(function (d) { C = d; desenharEspaco(); toast("✓ Rede salva"); }).catch(function (er) { toast(er.message); });
+  });
+  /* Projeto / equipamento */
+  var CAMPOS = {
+    projeto: [["nome", "Nome do projeto", "text"], ["st", "Situação", "st"], ["desc", "Descrição, etapas, materiais", "area"]],
+    equip: [["tipo", "Tipo (ex.: Computador, Impressora, Roteador, Câmera)", "text"], ["marca", "Marca", "text"], ["modelo", "Modelo", "text"], ["serie", "Nº de série / patrimônio", "text"],
+      ["local", "Onde fica", "text"], ["user", "Quem usa", "text"], ["ip", "IP / MAC", "text"], ["qtd", "Quantidade", "num"], ["obs", "Observação (peças, garantia, defeitos…)", "area"]]
+  };
+  var edTipo = "", edItem = null;
+  function abrirItem(tipo, id) {
+    edTipo = tipo; var e = C.espaco, l = tipo === "projeto" ? e.projetos : e.equip;
+    edItem = id ? l.filter(function (x) { return x.id === id; })[0] : null; var it = edItem || {};
+    $("i-tit").textContent = (edItem ? "✏️ " : "➕ ") + (tipo === "projeto" ? "Projeto" : "Equipamento");
+    $("i-campos").innerHTML = CAMPOS[tipo].map(function (c) {
+      var v = it[c[0]] == null ? "" : it[c[0]];
+      if (c[2] === "area") return '<label class="campo">' + c[1] + '<textarea data-c="' + c[0] + '" rows="3" maxlength="3000">' + esc(v) + "</textarea></label>";
+      if (c[2] === "st") return '<label class="campo">' + c[1] + '<select data-c="st">' + Object.keys(ST_P).map(function (k) { return '<option value="' + k + '"' + (k === (v || "andamento") ? " selected" : "") + ">" + ST_P[k] + "</option>"; }).join("") + "</select></label>";
+      return '<label class="campo">' + c[1] + '<input data-c="' + c[0] + '" ' + (c[2] === "num" ? 'type="number" min="1" inputmode="numeric"' : 'maxlength="100" autocomplete="off"') + ' value="' + esc(v) + '"></label>';
+    }).join("");
+    $("i-tirar").hidden = !edItem; $("msg-i").textContent = "";
+    $("dlg-i").showModal();
+  }
+  $("b-proj").addEventListener("click", function () { abrirItem("projeto"); });
+  $("b-eq").addEventListener("click", function () { abrirItem("equip"); });
+  $("c-proj").addEventListener("click", function (e) { var b = e.target.closest("[data-ed]"); if (b) abrirItem("projeto", b.dataset.id); });
+  $("c-eq").addEventListener("click", function (e) { var b = e.target.closest("[data-ed]"); if (b) abrirItem("equip", b.dataset.id); });
+  $("i-cancel").addEventListener("click", function () { $("dlg-i").close(); });
+  $("fi").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var item = { id: edItem ? edItem.id : "" };
+    $("i-campos").querySelectorAll("[data-c]").forEach(function (el) { item[el.dataset.c] = el.value; });
+    $("i-ok").disabled = true;
+    api("/api/clientes", { acao: edTipo, id: C.cliente.id, item: item }).then(function (d) { C = d; desenharEspaco(); $("dlg-i").close(); toast("✓ Salvo"); })
+      .catch(function (er) { $("msg-i").textContent = er.message; }).then(function () { $("i-ok").disabled = false; });
+  });
+  $("i-tirar").addEventListener("click", function () {
+    if (!edItem || !confirm("Tirar este item?")) return;
+    api("/api/clientes", { acao: "tirarItem", id: C.cliente.id, parte: edTipo === "projeto" ? "projetos" : "equip", item: edItem.id }).then(function (d) { C = d; desenharEspaco(); $("dlg-i").close(); toast("🗑 Tirado"); }).catch(function (er) { $("msg-i").textContent = er.message; });
+  });
+  /* 📷 Fotos: reduz no aparelho (lado maior 1600 px) e envia */
+  function reduzirFoto(arquivo, max, q) {
+    return new Promise(function (ok, falhou) {
+      var url = URL.createObjectURL(arquivo), im = new Image();
+      im.onload = function () {
+        var w = im.naturalWidth, h = im.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? ok(b) : falhou(new Error("blob")); }, "image/jpeg", q);
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); falhou(new Error("Não consegui abrir essa foto.")); };
+      im.src = url;
+    });
+  }
+  document.addEventListener("change", function (e) {
+    var inp = e.target.closest("input[data-up]"); if (!inp || !C) return;
+    var cat = inp.dataset.up || (catF !== "todas" ? catF : "geral"), arqs = Array.from(inp.files || []), feitas = 0;
+    if (!arqs.length) return;
+    $("c-fot-st").textContent = "Enviando 0 de " + arqs.length + "…";
+    arqs.reduce(function (pr, a) {
+      return pr.then(function () { return reduzirFoto(a, 1600, 0.85); }).then(function (b) {
+        return fetch("/api/clientes-foto?id=" + encodeURIComponent(C.cliente.id) + "&cat=" + encodeURIComponent(cat), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "image/jpeg" }, body: b })
+          .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); C.espaco.fotos.push(d.foto); feitas++; $("c-fot-st").textContent = "Enviando " + feitas + " de " + arqs.length + "…"; });
+      });
+    }, Promise.resolve()).then(function () { toast("📷 " + feitas + (feitas > 1 ? " fotos enviadas" : " foto enviada")); })
+      .catch(function (er) { toast(er.message); }).then(function () { $("c-fot-st").textContent = ""; inp.value = ""; desenharEspaco(); });
+  });
+  var fotoSel = null;
+  function abrirFoto(id) {
+    fotoSel = C.espaco.fotos.filter(function (f) { return f.id === id; })[0]; if (!fotoSel) return;
+    $("f-img").src = fotoUrl(fotoSel); $("ff-abrir").href = fotoUrl(fotoSel);
+    $("ff-leg").value = fotoSel.leg || "";
+    $("ff-cat").innerHTML = Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (k === fotoSel.cat ? " selected" : "") + ">" + CATS[k] + "</option>"; }).join("");
+    $("dlg-f").showModal();
+  }
+  ["c-fot", "c-rede-f"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("[data-foto]"); if (b) abrirFoto(b.dataset.foto); }); });
+  $("ff-cancel").addEventListener("click", function () { $("dlg-f").close(); });
+  $("ff").addEventListener("submit", function (e) {
+    e.preventDefault();
+    api("/api/clientes", { acao: "fotoInfo", id: C.cliente.id, f: fotoSel.id, leg: $("ff-leg").value, cat: $("ff-cat").value }).then(function (d) { C = d; desenharEspaco(); $("dlg-f").close(); toast("✓ Salvo"); }).catch(function (er) { toast(er.message); });
+  });
+  $("ff-tirar").addEventListener("click", function () {
+    if (!fotoSel || !confirm("Apagar esta foto?")) return;
+    fetch("/api/clientes-foto?id=" + encodeURIComponent(C.cliente.id) + "&f=" + encodeURIComponent(fotoSel.id), { method: "DELETE", credentials: "same-origin" }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d.erro) throw new Error(d.erro); C.espaco.fotos = C.espaco.fotos.filter(function (f) { return f.id !== fotoSel.id; }); desenharEspaco(); $("dlg-f").close(); toast("🗑 Foto apagada"); }).catch(function (er) { toast(er.message); });
+  });
   /* 🔗 Acesso do cliente */
   var VER = [["passos", "✔️ Passos feitos"], ["datas", "📅 Datas"], ["pendentes", "⏳ O que está pendente"], ["tempo", "⏱ Tempo gasto"], ["precos", "💵 Valores e pagamentos"]];
   function desenharAcesso() {
