@@ -1,7 +1,7 @@
 /* =========================================================
    AZUL MARINHO — topo, menu, rodapé e WhatsApp, iguais em todas as páginas.
    Cada página só coloca <div id="topo"></div> e <div id="rodape"></div>
-   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|manutencao|assinaturas|atendimentos|agenda|financeiro">.
+   e marca a aba atual com <body data-pagina="inicio|informatica|eventos|piscina|eletrica|seguranca|manutencao|assinaturas|atendimentos|agenda|financeiro">.
 
    A página da Informática é divulgada para clientes, então ela é "fechada":
    sem links para o Início nem para Eventos, só para a Sports.
@@ -28,6 +28,12 @@ window.ICONES = {
     festa: '<svg class="ls-icone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon fill="currentColor" points="12,5.2 13.9,9.6 18.6,10 15,13.1 16.1,17.7 12,15.3 7.9,17.7 9,13.1 5.4,10 10.1,9.6"/></svg>',
     onda: '<svg class="ls-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="12" cy="12" r="9.6" stroke-width="1.8"/><path d="M6.2 10.4q1.45-1.5 2.9 0t2.9 0 2.9 0 2.9 0M6.2 14.6q1.45-1.5 2.9 0t2.9 0 2.9 0 2.9 0" stroke-width="2"/></svg>',
     anel: '<svg class="ls-icone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>',
+    /* Azul Marinho Volt (Elétrica e Automação, 22/dez/2026): raio dentro do O */
+    raio: '<svg class="ls-icone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon fill="currentColor" points="13.6,4.6 7.4,13.1 11.4,13.1 10.2,19.4 16.6,10.6 12.5,10.6"/></svg>',
+    /* Azul Marinho Vigia (Segurança e Câmeras, 22/dez/2026): lente de câmera dentro do O */
+    /* Azul Marinho Assinaturas (22/dez/2026): botão de play dentro do O */
+    play: '<svg class="ls-icone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.8"/><polygon fill="currentColor" points="9.6,7.4 17,12 9.6,16.6"/></svg>',
+    lente: '<svg class="ls-icone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/><circle cx="16.6" cy="7.4" r="1.1" fill="currentColor"/></svg>',
     facebook: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8h3V4h-3c-2.8 0-4.5 1.8-4.5 4.6V11H7v4h2.5v7h4v-7h3l.5-4h-3.5V8.8c0-.5.3-.8.5-.8z"/></svg>'
 };
 
@@ -43,11 +49,28 @@ window.ICONES = {
     var cliente = pagina === "informatica" && sozinho;
     var base = "";
     /* Selos das marcas no menu: "AZUL MARINH" + ícone no lugar do O, nome da marca embaixo */
+    /* No portal (menu com "Início", que já é a Azul Marinho) o selo fica curto: só o ícone do O e o nome
+       (Farley, 22/dez/2026: "não precisa repetir azul marinho dentro dos botões"). Dentro de cada segmento,
+       a página continua com a marca inteira (ex.: Azul Marinho Sports). */
     function selo(href, icone, nome, extra) {
+        if (!cliente) return '<a href="' + href + '" class="menu-destaque selo-marca selo-curto"' + (extra || "") + ' aria-label="Azul Marinho ' + nome + '">' +
+            '<span class="sc-ic">' + icone + '</span><span class="sc-nome">' + nome + '</span></a>';
         return '<a href="' + href + '" class="menu-destaque selo-marca"' + (extra || "") + ' aria-label="Azul Marinho ' + nome + '">' +
             '<span class="ls-palavra">AZUL MARINH' + icone + '</span><span class="ls-sub">' + nome + '</span></a>';
     }
-    function seloAtivo(nome) { return pagina === nome ? ' aria-current="page" data-ativo' : ""; }
+    /* Estilo do selo curto aqui (e não só no site.css), porque várias páginas repetem o estilo dos selos dentro delas */
+    if (!document.getElementById("css-selo-curto")) {
+        var cs = document.createElement("style"); cs.id = "css-selo-curto";
+        cs.textContent =
+            ".topo .menu .selo-curto{flex-direction:row;align-items:center;gap:7px;border-radius:999px;padding:7px 15px 7px 9px}" +
+            ".selo-curto .sc-ic{display:grid;place-items:center;width:21px;height:21px;color:#00ADEF;flex:none}" +
+            ".selo-curto .sc-ic svg{width:21px;height:21px;margin:0;color:#00ADEF}" +
+            ".selo-curto .sc-nome{font-family:Montserrat,sans-serif;font-weight:700;font-size:14px;color:#fff;white-space:nowrap;line-height:1}" +
+            "@media (max-width:1320px) and (min-width:901px){.topo .menu .selo-curto{padding:6px 11px 6px 7px;gap:5px}.selo-curto .sc-nome{font-size:13px}.selo-curto .sc-ic,.selo-curto .sc-ic svg{width:18px;height:18px}}" +
+            "@media (max-width:900px){.topo .menu .selo-curto{justify-content:center;border-radius:0;padding:13px;gap:9px}.selo-curto .sc-nome{font-size:17px}.selo-curto .sc-ic,.selo-curto .sc-ic svg{width:22px;height:22px}}";
+        document.head.appendChild(cs);
+    }
+    function seloAtivo(nome) { return (pagina === nome || (nome === "informatica" && pagina === "atendimentos")) ? ' aria-current="page" data-ativo' : ""; }
     /* Fora da página dos clientes, a Sports abre aqui mesmo em /sports/, com o menu do portal */
     var sportsHref = cliente ? A.sports : base + "/sports/";
     var linkSports = selo(sportsHref, I.bola, "Sports");
@@ -73,7 +96,8 @@ window.ICONES = {
                     : '<li><a href="' + base + '/"' + ativo("inicio") + '>Início</a></li>' +
                       '<li>' + selo(base + "/informatica/", I.power, "Informática", seloAtivo("informatica")) + '</li>' +
                       '<li>' + selo(base + "/eventos/", I.festa, "Eventos", seloAtivo("eventos")) + '</li>' +
-                      '<li>' + selo(base + "/piscina/", I.onda, "Piscina", seloAtivo("piscina")) + '</li>') +
+                      '<li>' + selo(base + "/eletrica/", I.raio, "Volt", seloAtivo("eletrica")) + '</li>' +
+                      '<li>' + selo(base + "/seguranca/", I.lente, "Vigia", seloAtivo("seguranca")) + '</li>') +
                     '<li>' + linkSports + '</li>' +
                     (cliente ? "" : '<li><a href="/entrar/" class="menu-entrar" id="menu-entrar"' + ativo("entrar") + '>🔑 Entrar</a></li>') +
                 '</ul>' +
@@ -103,31 +127,28 @@ window.ICONES = {
                 /* Links "Área do organizador" (classe so-logado) só aparecem para quem entrou */
                 document.documentElement.classList.add("logado");
                 be.textContent = "👤 " + (d.nome || "Minha área"); be.title = "Você entrou" + (d.papel === "operador" ? " (operador)" : " (administrador)");
-                /* Quem entrou vê os Atendimentos da Informática (chamados, clientes, agenda) */
-                var lt = document.createElement("li");
-                lt.innerHTML = '<a href="/atendimentos/" class="menu-manut" title="Atendimentos da Informática" aria-label="Atendimentos da Informática"' + ativo("atendimentos") + '>💻<span> Atendimentos</span></a>';
-                be.parentNode.parentNode.insertBefore(lt, be.parentNode);
-                /* ...e 📋 Rotina (todas as tarefas e a agenda geral de tudo do site; cada segmento tem ✅ Tarefas e 📅 Agenda só dele) */
-                var lg = document.createElement("li");
-                lg.innerHTML = '<a href="/agenda/" class="menu-manut" title="Rotina: todas as tarefas e a agenda" aria-label="Rotina: tarefas e agenda"' + ativo("agenda") + '>📋<span> Rotina</span></a>';
-                be.parentNode.parentNode.insertBefore(lg, lt);
-                /* Só o administrador vê Minhas assinaturas */
+                /* Ícones pequenos = consultas pessoais do Farley (Farley, 22/dez/2026: "os botões grandes ficam para clientes,
+                   esses ícones pequenos ficam para as minhas consultas"): 📋 Rotina, 💰 Financeiro e 🏠 Casa (piscina e automação da casa).
+                   Os 💻 Atendimentos ficam dentro da Informática e as Assinaturas viraram selo grande. */
+                var antes = be.parentNode;
+                function icone(href, emoji, nome, titulo, pag) {
+                    var li = document.createElement("li");
+                    li.innerHTML = '<a href="' + href + '" class="menu-manut' + (pag.indexOf(pagina) >= 0 ? ' ativo' : "") + '" title="' + titulo + '" aria-label="' + titulo + '">' + emoji + '<span> ' + nome + '</span></a>';
+                    antes.parentNode.insertBefore(li, antes);
+                }
+                icone("/agenda/", "📋", "Rotina", "Rotina: todas as tarefas e a agenda", ["agenda"]);
                 if (d.papel !== "operador") {
-                    var la = document.createElement("li");
-                    la.innerHTML = '<a href="/assinaturas/" class="menu-manut" title="Minhas assinaturas" aria-label="Minhas assinaturas"' + ativo("assinaturas") + '>📺<span> Assinaturas</span></a>';
-                    be.parentNode.parentNode.insertBefore(la, be.parentNode);
-                    /* ...e o 💰 Financeiro (bancos, cartões, caixas das empresas, metas) */
-                    var lf = document.createElement("li");
-                    lf.innerHTML = '<a href="/financeiro/" class="menu-manut" title="Financeiro" aria-label="Financeiro"' + ativo("financeiro") + '>💰<span> Financeiro</span></a>';
-                    be.parentNode.parentNode.insertBefore(lf, la);
-                    /* ...e a 🤖 Automação (acessos da VPS, Home Assistant, Portainer; senhas ficam no Kaspersky) */
-                    var lx = document.createElement("li");
-                    lx.innerHTML = '<a href="/automacao/" class="menu-manut" title="Automação" aria-label="Automação"' + ativo("automacao") + '>🤖<span> Automação</span></a>';
-                    be.parentNode.parentNode.insertBefore(lx, be.parentNode);
-                    /* ...e os 👥 Clientes (histórico de tudo que foi feito para cada cliente; 22/dez/2026) */
-                    var lc = document.createElement("li");
-                    lc.innerHTML = '<a href="/clientes/" class="menu-manut" title="Clientes" aria-label="Clientes"' + ativo("clientes") + '>👥<span> Clientes</span></a>';
-                    be.parentNode.parentNode.insertBefore(lc, lf);
+                    document.documentElement.classList.add("admin");
+                    /* Assinaturas é uma empresa: selo grande, antes da Sports (a página é particular, então só aparece para o administrador) */
+                    var ls = menu && menu.querySelector('a[href$="/sports/"], a[href^="https://sports."]');
+                    if (ls) {
+                        var lsa = document.createElement("li");
+                        lsa.innerHTML = selo("/assinaturas/", I.play, "Assinaturas", seloAtivo("assinaturas"));
+                        ls.parentNode.parentNode.insertBefore(lsa, ls.parentNode.nextSibling);
+                    }
+                    icone("/clientes/", "👥", "Clientes", "Clientes: histórico de cada cliente", ["clientes"]);
+                    icone("/financeiro/", "💰", "Financeiro", "Financeiro", ["financeiro"]);
+                    icone("/casa/", "🏠", "Casa", "Casa: piscina e automação da casa", ["casa", "piscina", "automacao"]);
                 }
             })
             .catch(function () {});
@@ -146,7 +167,8 @@ window.ICONES = {
                 '<nav>' + (sozinho && !cliente ? "" : (cliente ? "" :
                     '<a href="' + base + '/informatica/">Informática</a>' +
                     '<a href="' + base + '/eventos/">Eventos</a>' +
-                    '<a href="' + base + '/piscina/">Piscina</a>') +
+                    '<a href="' + base + '/eletrica/">Volt: Elétrica e Automação</a>' +
+                    '<a href="' + base + '/seguranca/">Vigia: Segurança e Câmeras</a>') +
                     '<a href="' + sportsHref + '">Azul Marinho Sports</a>') +
                 '</nav>' +
                 '<p><a href="' + A.linkWhats() + '" target="_blank" rel="noopener">' + A.telefone + '</a> • ' +

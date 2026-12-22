@@ -16,7 +16,7 @@
    A Manutenção da casa (/manutencao/) virou tarefas em 17/dez/2026: o endereço leva para /agenda/ (grupo Casa).
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/) e os 👥 Clientes (/clientes/) só abrem para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/) e a 🏠 Casa (/casa/) só abrem para o ADMINISTRADOR (Farley).
    A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
 
@@ -56,6 +56,12 @@ export async function onRequest(context) {
         var acessoF = await conferirAcesso(context.request, context.env);
         if (acessoF.erro) return paginaSenha(acessoF.codigo === "sem-login", { titulo: "Financeiro", icone: "💰", aberto: "" });
         if (acessoF.papel === "operador") return paginaSenha(false, { titulo: "Financeiro", icone: "💰", aberto: "", soAdmin: true });
+    }
+    /* 🏠 Casa (piscina e automação da casa): só o administrador, como a Automação */
+    if (caminho === "/casa" || caminho.indexOf("/casa/") === 0) {
+        var acessoCasa = await conferirAcesso(context.request, context.env);
+        if (acessoCasa.erro) return paginaSenha(acessoCasa.codigo === "sem-login", { titulo: "Casa", icone: "🏠", aberto: "" });
+        if (acessoCasa.papel === "operador") return paginaSenha(false, { titulo: "Casa", icone: "🏠", aberto: "", soAdmin: true });
     }
     if (caminho === "/automacao" || caminho.indexOf("/automacao/") === 0) {
         var acessoX = await conferirAcesso(context.request, context.env);

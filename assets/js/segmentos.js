@@ -29,9 +29,15 @@ window.SEGMENTOS = [
     { id: "eventos", nome: "Eventos", titulo: "Eventos", icone: "🎉", cor: "#DB2777", paginas: ["eventos"], fontes: ["evento"], areas: ["eventos"], volta: "/eventos/" },
     { id: "sports", nome: "Sports", titulo: "Azul Marinho Sports", icone: "👕", cor: "#EA580C", paginas: ["sports"], fontes: ["sports"], areas: ["camisas"], volta: "/sports/" },
     { id: "piscina", nome: "Piscina", titulo: "Piscina", icone: "🌊", cor: "#0891B2", paginas: ["piscina"], fontes: ["piscina"], areas: ["piscinas"], volta: "/piscina/" },
-    { id: "assinaturas", nome: "Assinaturas", titulo: "Assinaturas", icone: "📺", cor: "#0F766E", paginas: ["assinaturas"], fontes: ["assinatura"], areas: ["assinaturas"], admin: true, volta: "/assinaturas/" },
+    { id: "assinaturas", nome: "Assinaturas", titulo: "Azul Marinho Assinaturas", icone: "📺", cor: "#0F766E", paginas: ["assinaturas"], fontes: ["assinatura"], areas: ["assinaturas"], admin: true, volta: "/assinaturas/" },
     { id: "financeiro", nome: "Financeiro", titulo: "Financeiro", icone: "💰", cor: "#16A34A", paginas: ["financeiro"], fontes: ["financeiro"], areas: [], admin: true, volta: "/financeiro/" },
-    { id: "automacao", nome: "Automação", titulo: "Automação", icone: "🤖", cor: "#475569", paginas: ["automacao"], fontes: [], areas: [], admin: true, volta: "/automacao/" }
+    /* ⚡ Azul Marinho Volt = Elétrica e Automação (22/dez/2026). Continua com o id "automacao" para não perder o grupo de tarefas que já existia;
+       a 🤖 Automação da casa (/automacao/, só o administrador) é uma parte dele. */
+    { id: "automacao", nome: "Automação", titulo: "Azul Marinho Volt", icone: "⚡", cor: "#CA8A04", paginas: ["eletrica", "automacao"], fontes: [], areas: ["eletrica"], volta: "/eletrica/" },
+    /* 🏠 Casa (22/dez/2026): o que é da casa do Farley (não de clientes). Usa o grupo 🏠 Casa que já existia (id "casa"). */
+    { id: "casa", nome: "Casa", titulo: "Casa", icone: "🏠", cor: "#16A34A", paginas: ["casa"], fontes: ["piscina"], areas: [], admin: true, volta: "/casa/" },
+    /* 🛡️ Azul Marinho Vigia = Segurança e Câmeras (22/dez/2026) */
+    { id: "seguranca", nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: [], areas: ["seguranca"], volta: "/seguranca/" }
 ];
 
 /* Botões "✅ Tarefas" e "📅 Agenda" na página de cada segmento (só para quem entrou; os só-admin, só para o Farley) */
