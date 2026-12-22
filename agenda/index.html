@@ -974,12 +974,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   }
   function api(corpo, faixaDias) {
     var q = faixaDias ? "?de=" + faixaDias[0] + "&ate=" + faixaDias[1] : (D.de ? "?de=" + D.de + "&ate=" + D.ate : "");
+    if (SEG && (SEG.fontes || []).indexOf("evento") >= 0) q += (q ? "&" : "?") + "tev=1";   /* 🎉 tarefas de dentro de cada evento */
     return fetch("/api/agenda" + q, { method: corpo ? "POST" : "GET", credentials: "same-origin", cache: "no-store",
       headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo ? JSON.stringify(corpo) : undefined })
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
         if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status);
-        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate", "pix", "eventos", "reservas"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
+        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
         if (d.movEv && d.movEv.length) setTimeout(function () { toast("🎉 " + d.movEv.map(function (m) { return "\"" + m.t + "\" foi para o evento " + m.ev; }).join(" · ")); }, 400);
         return d;
       }); });
@@ -1093,7 +1094,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   document.querySelector(".abas").addEventListener("click", function (e) { var b = e.target.closest("button[data-aba]"); if (b) trocarAba(b.dataset.aba); });
 
   function desenhar() {
-    $("aba-n-tarefas").textContent = D.tarefas.filter(function (t) { return !t.feito && !t.oculta && daPessoa(t.resp, D.eu) && naSeg(t); }).length + " abertas";
+    $("aba-n-tarefas").textContent = (D.tarefas.filter(function (t) { return !t.feito && !t.oculta && daPessoa(t.resp, D.eu) && naSeg(t); }).length +
+      (SEG && (SEG.fontes || []).indexOf("evento") >= 0 ? (D.tarefasEv || []).filter(function (x) { return !x.feito && daPessoa(x.quem, D.eu); }).length : 0)) + " abertas";
     var h = hojeISO();
     $("aba-n-agenda").textContent = todosItens().filter(function (x) { return x.dia === h && daPessoa(x.quem, D.eu) && !x.feito && itemNaSeg(x); }).length + " hoje";
     $("aba-n-painel").textContent = "resumo";
@@ -1205,10 +1207,33 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var p = pessoaReal(pessoaTf);
     return D.tarefas.filter(function (t) { return !t.oculta && (p === "todos" || daPessoa(t.resp, p)) && (!escondido(t.lista) || t.lista === grupo || (SEG && t.lista === SEG.gid)) && naSeg(t); });
   }
+  /* 🎉 Lista geral de Eventos: as tarefas de dentro de cada evento entram junto com as soltas
+     (Farley, 22/dez/2026). São as mesmas do evento: concluir ou mudar aqui grava lá (ação "ext"). */
+  function evTarefas() {
+    if (!SEG || (SEG.fontes || []).indexOf("evento") < 0) return [];
+    var p = pessoaReal(pessoaTf);
+    return (D.tarefasEv || []).filter(function (x) { return p === "todos" || daPessoa(x.quem, p); }).map(function (x) {
+      return { id: x.id, ev: x, t: x.t, evNome: x.sub || "", feito: !!x.feito, naoFez: !!x.naoFez, nota: x.nota || "", resp: x.quem || "admin",
+        prazo: x.dia || "", prazoHora: x.ini || "", lista: SEG.gid || "", outras: [], tags: [], sub: [], prio: 0, criadoEm: 0 };
+    });
+  }
+  function acharEv(id) { return (D.tarefasEv || []).filter(function (x) { return x.id === id; })[0]; }
+  function cartaoEv(t) {
+    var x = t.ev, h = hojeISO(), pode = ehAdmin() || x.quem === D.eu || x.quem === "ambos", meta = [];
+    meta.push('<span style="color:#DB2777;font-weight:600">🎉 ' + esc(t.evNome) + (x.evData ? " · " + esc(quando(x.evData)) : "") + "</span>");
+    if (x.grupo) meta.push("<span>" + esc(x.grupo) + "</span>");
+    if (x.dia) meta.push('<span class="' + (!t.feito && x.dia < h ? "atras" : x.dia === h ? "hoje" : "") + '">📅 ' + esc(quando(x.dia)) + (x.ini ? " " + esc(x.ini) : "") + "</span>");
+    if (D.pessoas.length > 1 || x.quem === "ambos") meta.push(seloPessoa(x.quem || "admin"));
+    return '<div class="tf' + (t.feito ? " feito" : "") + (t.naoFez ? " naofez" : "") + '" style="--cor:#DB2777;--pcor:#64748B">' +
+      '<button type="button" class="ck" role="checkbox" aria-checked="' + !!t.feito + '" data-evfeito="' + esc(t.id) + '" aria-label="Concluir: ' + esc(t.t) + '"' + (pode ? "" : ' disabled title="Tarefa do Farley"') + ">" + (t.naoFez ? "✖" : t.feito ? "✓" : "") + "</button>" +
+      '<div class="txt" data-evabrir="' + esc(t.id) + '"><div class="tt">' + esc(t.t) + "</div>" +
+      '<div class="meta">' + meta.join("") + "</div>" + (t.nota ? '<div class="nota-c">' + esc(t.nota) + "</div>" : "") + cronCard(x.tempo) + "</div></div>";
+  }
+  function cartaoQual(t) { return t.ev ? cartaoEv(t) : cartaoTf(t); }
   function semAc(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
   $("busca-tf").addEventListener("input", function () { desenharTarefas(); });
   function desenharTarefas() {
-    var base = tarefasVisiveis();
+    var base = tarefasVisiveis().concat(evTarefas());
     var conta = function (v) { return base.filter(function (t) { return !t.feito && naVisao(t, v); }).length; };
     $("grupos").innerHTML = VISOES.map(function (v) {
       var n = v[0] === "concluidas" ? base.filter(function (t) { return t.feito && (verNaoFiz || !t.naoFez); }).length : conta(v[0]);
@@ -1256,7 +1281,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       if (t.feito && !verFeitas) return false;
       if (t.naoFez && !verNaoFiz) return false;
       var g = D.listas.filter(function (x) { return x.id === t.lista; })[0];
-      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
+      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || "", t.evNome || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
       return Busca.bate(tudo, $("busca-tf").value);      // 🔎 pesquisa inteligente do site (busca.js)
     }) : base.filter(function (t) {
       if (subSel && gAb && emGrupo(t, gAb.id)) { var sc = subDe(t, gAb.id), ok = subSel === "-" ? !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === subSel; if (!ok) return false; }
@@ -1276,9 +1301,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       ordemB.sort();
       el.innerHTML = ordemB.map(function (k) {
         var tit = k === "0" ? "🔴 Atrasadas" : k === "y" ? "Sem data" : k === "z" ? "✅ Concluídas" : (k === h ? "Hoje · " : k === mais(h, 1) ? "Amanhã · " : "") + diaLongo(k);
-        return '<p class="secao-tit' + (k === "0" ? " atras" : "") + '">' + esc(tit) + " <small>" + blocos[k].length + "</small></p>" + blocos[k].map(cartaoTf).join("");
+        return '<p class="secao-tit' + (k === "0" ? " atras" : "") + '">' + esc(tit) + " <small>" + blocos[k].length + "</small></p>" + blocos[k].map(cartaoQual).join("");
       }).join("");
-    } else el.innerHTML = l.map(cartaoTf).join("");
+    } else el.innerHTML = l.map(cartaoQual).join("");
   }
   function ordenar(a, b) {
     if (a.feito !== b.feito) return a.feito ? 1 : -1;
@@ -1369,6 +1394,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   document.addEventListener("click", function (e) {
     var b;
     if ((b = e.target.closest("[data-ir-caixa]"))) { e.preventDefault(); trocarAba("caixa"); return; }
+    if ((b = e.target.closest("[data-evfeito]"))) {      /* 🎉 tarefa de dentro de um evento: grava no evento */
+      var xe = acharEv(b.dataset.evfeito); if (!xe) return;
+      var fe = !xe.feito; xe.feito = fe; if (!fe) xe.naoFez = false; desenhar();
+      mandar({ acao: "ext", item: xe.id, op: "feito", feito: fe }, fe ? "✓ Feita! (no evento também)" : "↩ Desmarcada", fe ? desfX(xe.id) : null).catch(function () { carregar(); });
+      return;
+    }
+    if ((b = e.target.closest("[data-evabrir]"))) { var xa = acharEv(b.dataset.evabrir); if (xa) abrirX(xa); return; }
     if ((b = e.target.closest("[data-feito]"))) {
       var t = acharTf(b.dataset.feito); if (!t || !podeEditar(t)) return;
       var f = !t.feito; t.feito = f; if (!f) delete t.naoFez; desenhar();
@@ -2515,7 +2547,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       desenhar();
       if (corpo.id && $("dlg-tf").open && atual && atual.id === corpo.id) { atual = acharTf(corpo.id) || atual; cronDaTarefa(atual); }
       if (corpo.item && $("dlg-x").open && xAtual && xAtual.id === corpo.item) {
-        var nx = todosItens().filter(function (i) { return i.id === corpo.item; })[0];
+        var nx = todosItens().filter(function (i) { return i.id === corpo.item; })[0] || acharEv(corpo.item);
         if (nx) { xAtual = nx; cronDoItem(nx); }
       }
       toast(corpo.op === "comecar" ? "⏱️ Contando o tempo" : "⏸ Pausado");
@@ -2649,10 +2681,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function salvarX() {
     var x = xAtual, p = Promise.resolve();
     var dia = $("x-dia").value, ini = $("x-ini").value, fim = $("x-fim").value;
-    if (!dia) { $("x-msg").textContent = "Escolha o dia."; return Promise.reject(new Error("dia")); }
+    if (!dia && x.dia) { $("x-msg").textContent = "Escolha o dia."; return Promise.reject(new Error("dia")); }
     /* Mudou só o começo: o fim anda junto (mesma duração) */
     if (fim && fim === (x.fim || "") && ini && x.ini && ini !== x.ini && min(x.fim) > min(x.ini)) fim = hhmm(Math.min(min(ini) + min(x.fim) - min(x.ini), 1439));
-    if (dia !== x.dia || ini !== (x.ini || "") || (fim && fim !== (x.fim || ""))) p = p.then(function () { return ext("mover", { dia: dia, ini: ini, fim: fim }); });
+    if (dia && (dia !== x.dia || ini !== (x.ini || "") || (fim && fim !== (x.fim || "")))) p = p.then(function () { return ext("mover", { dia: dia, ini: ini, fim: fim }); });
     if (!$("x-nota-l").hidden && $("x-nota").value.trim() !== String(x.nota || "").trim()) p = p.then(function () { return ext("nota", { nota: $("x-nota").value }); });
     return p;
   }

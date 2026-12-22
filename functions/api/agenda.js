@@ -47,7 +47,7 @@ import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
-    tempoLimpo, tempoMudar, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa
+    tempoLimpo, tempoMudar, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -250,6 +250,8 @@ export async function onRequest(context) {
         if (ehAdmin) { var evsR = await ler(env, "eventos", []); eventosL = (Array.isArray(evsR) ? evsR : []).filter(function (e) { return e && e.id && (e.data || "9") >= hoje; })     // só os que ainda não aconteceram (Farley, 17/dez)
             .sort(function (a, b) { return String(a.data || "").localeCompare(String(b.data || "")); }).slice(0, 40).map(function (e) { return { id: e.id, titulo: String(e.titulo || e.id).slice(0, 80), data: e.data || "" }; }); }
         if (movEv.length) extra = Object.assign({}, extra, { movEv: movEv });
+        /* 🎉 Lista geral de Eventos pede também as tarefas de dentro de cada evento (?tev=1) */
+        if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
         return json(Object.assign({ pix: pix, eventos: eventosL, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
