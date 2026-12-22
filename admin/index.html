@@ -2049,7 +2049,13 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
        Tempo das tarefas e Eventos que já aconteceram. Só lê: não monta cronograma de ninguém. */
     var telaPadrao = location.hash === "#padrao";
     var iniPessoa = null;      // filtro da "Agenda e tarefas" da tela inicial: null = todos, "" = Farley, id = operadora
-    function itensDoEv(ev) { var c = estado.tarefas[ev.id]; return c && Array.isArray(c.itens) ? c.itens.filter(function (t) { return !t.fora; }) : []; }      // 🚫 as que não vão ter ficam de fora
+    /* Só as tarefas que aparecem no evento: sem as 🚫 que não vão ter e sem as escondidas pelo que foi desmarcado em Compras
+       (ex.: sem salgados e lembrancinhas, "Encomendar salgadinhos" e "Buscar lembrancinhas" ficam de fora). Igual à aba Tarefas. */
+    function itensDoEv(ev) {
+        var c = estado.tarefas[ev.id];
+        if (!c || !Array.isArray(c.itens)) return [];
+        try { return tarefasVisiveis(ev, c); } catch (e) { return c.itens.filter(function (t) { return !t.fora; }); }
+    }
     function contaEv(ev, a, quem) {
         var n = { total: 0, feita: 0, atrasada: 0, hoje: 0, min: 0, pend: 0 };
         itensDoEv(ev).forEach(function (t) {
