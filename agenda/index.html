@@ -408,6 +408,26 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .dia-ocupado{font-size:14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:10px}
 .dia-ocupado p{margin:2px 0}
 .dia-ocupado .ch{color:var(--bad-ink);font-weight:700}
+/* 22/dez: tarefa enxuta — botões que abrem os campos */
+.pilulas{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
+.pilula{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;cursor:pointer}
+.pilula[aria-expanded="true"]{border-color:var(--ciano);background:var(--brand-soft)}
+.pilula:disabled{cursor:default;opacity:.85}
+.esc-box{margin-bottom:6px}
+.esc-box small{display:block;color:var(--muted);font-size:13px;margin:-6px 0 8px}
+.opc-bts{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 12px}
+.opc-b{font:inherit;font-size:13.5px;font-weight:500;border:1px dashed var(--line);background:none;color:var(--muted);border-radius:999px;padding:5px 11px;cursor:pointer}
+.opc-b:hover{border-color:var(--brand);color:var(--ink)}
+.opc-b.na-cel{align-self:end;justify-self:start;margin-bottom:12px}
+.cron-box.leve{padding:5px 10px;gap:8px;margin-bottom:10px;background:none}
+.cron-box.leve .cron-v{font-size:15px}
+.cron-box.leve small{display:none}
+.cron-box.leve .btn{font-size:13.5px;padding:4px 10px;border-radius:999px;background:var(--bg);border-color:var(--line);color:var(--ink)}
+.passos-bts{display:flex;flex-wrap:wrap;gap:6px}
+.ocup-ch{display:block;width:100%;text-align:left;font:inherit;font-size:14px;font-weight:600;border:0;background:var(--bad);color:var(--bad-ink);border-radius:10px;padding:7px 10px;margin:0 0 8px;cursor:pointer}
+.ocup-bts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.ocup-bts .btn[aria-pressed="true"]{border-color:var(--ciano);background:var(--brand-soft)}
+.x-pf{font:inherit;font-size:13.5px;border:0;background:none;color:var(--muted);padding:2px 0 8px;cursor:pointer;text-decoration:underline}
 .livres{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .livres button{font:inherit;font-size:13px;border:1px solid #9ad9b2;background:#e6f9ee;color:#11663a;border-radius:999px;padding:3px 10px;cursor:pointer}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .livres button{background:#173a24;border-color:#2c6b43;color:#8fe0a6}}
@@ -570,48 +590,71 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 <dialog id="dlg-tf">
   <form method="dialog" id="f-tf" autocomplete="off">
     <h3 id="tf-tit">Tarefa</h3>
-    <div class="cron-box" id="tf-cron" hidden></div>
     <label class="campo">Tarefa<input id="tf-t" maxlength="200" required></label>
-    <label class="campo">Anotações<textarea id="tf-nota" maxlength="6000"></textarea></label>
-    <div class="duas">
-      <label class="campo">Grupo<select id="tf-lista"></select></label>
-      <label class="campo" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
+    <div class="cron-box leve" id="tf-cron" hidden></div>
+    <!-- 22/dez: só o essencial aparece; o resto abre ao tocar (campo vazio não aparece) -->
+    <div class="pilulas">
+      <button type="button" class="pilula" id="tf-resp-b" aria-expanded="false"></button>
+      <button type="button" class="pilula" id="tf-prio-b" aria-expanded="false"></button>
     </div>
-    <label class="campo" id="tf-local-l">📍 Cômodo ou local <small style="font-weight:400;color:var(--muted)">(opcional)</small><input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
-    <datalist id="dl-local"></datalist>
+    <div class="esc-box" id="tf-resp-box" hidden><div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
+    <div class="esc-box" id="tf-prio-box" hidden><div class="escolha quatro" id="tf-prio">
+      <button type="button" data-p="0">Nenhuma</button><button type="button" data-p="1">🔵 Baixa</button><button type="button" data-p="2">🟠 Média</button><button type="button" data-p="3">🔴 Alta</button>
+    </div></div>
+    <label class="campo" data-opc="nota">Anotações<textarea id="tf-nota" maxlength="6000"></textarea></label>
+    <div class="duas" id="tf-gs">
+      <label class="campo" data-opc="grupo">Grupo<select id="tf-lista"></select></label>
+      <label class="campo" data-opc="subcat" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
+    </div>
     <div class="novo-in" id="tf-novo" hidden>
       <b id="tf-novo-tit"></b>
       <input id="tf-novo-nome" maxlength="40" autocomplete="off">
       <button type="button" class="ok" id="tf-novo-ok">✓ Criar</button>
       <button type="button" id="tf-novo-x" aria-label="Cancelar">✖</button>
     </div>
-    <div class="campo">Também aparece em <small>outros grupos (ex.: o tablet na Informática e as camisas na Sports)</small>
+    <label class="campo" data-opc="local" id="tf-local-l">📍 Cômodo ou local<input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
+    <datalist id="dl-local"></datalist>
+    <div class="campo" data-opc="outras">Também aparece em
       <div class="chips" id="tf-outras" style="margin:0 0 4px"></div>
       <select id="tf-outra-add"></select>
     </div>
-    <div class="duas">
-      <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option><option value="datas">📆 Só em datas escolhidas</option></select></label>
-      <label class="campo" id="tf-rep-ate-l" hidden>Repetir até <small>opcional</small><input type="date" id="tf-rep-ate"></label>
+    <div data-opc="repete">
+      <div class="duas">
+        <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option><option value="datas">📆 Só em datas escolhidas</option></select></label>
+        <label class="campo" id="tf-rep-ate-l" hidden>Repetir até <small>opcional</small><input type="date" id="tf-rep-ate"></label>
+      </div>
+      <div class="rep-dias" id="tf-rep-dias" hidden></div>
+      <label class="campo" id="tf-rep-passos-l" hidden>Quando repetir, os passos<select id="tf-rep-passos"><option value="">↺ Recomeçam desmarcados (ex.: pagamentos do mês)</option><option value="continuar">➡️ Continuam de onde parou (ex.: cobrar alguém)</option></select><small>Os textos dos passos ficam sempre. Em "continuam", o que já foi marcado fica marcado e o resto volta na próxima data.</small></label>
     </div>
-    <div class="rep-dias" id="tf-rep-dias" hidden></div>
-    <label class="campo" id="tf-rep-passos-l" hidden>Quando repetir, os passos<select id="tf-rep-passos"><option value="">↺ Recomeçam desmarcados (ex.: pagamentos do mês)</option><option value="continuar">➡️ Continuam de onde parou (ex.: cobrar alguém)</option></select><small>Os textos dos passos ficam sempre. Em "continuam", o que já foi marcado fica marcado e o resto volta na próxima data.</small></label>
-    <div class="campo">Quem faz<div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
-    <div class="campo">Prioridade<div class="escolha quatro" id="tf-prio">
-      <button type="button" data-p="0">Nenhuma</button><button type="button" data-p="1">🔵 Baixa</button><button type="button" data-p="2">🟠 Média</button><button type="button" data-p="3">🔴 Alta</button>
-    </div></div>
-    <label class="toggle"><input type="checkbox" id="tf-flag"> ⭐ Importante (aparece em "Importantes")</label>
-    <label class="campo">Etiquetas <small>separe por vírgula. Ex.: urgente, ligar, comprar</small><input id="tf-tags" maxlength="200"></label>
-    <div class="chips" id="tf-tags-sug" style="margin:-6px 0 12px"></div>
-    <div class="duas">
+    <label class="toggle" data-opc="flag"><input type="checkbox" id="tf-flag"> ⭐ Importante (aparece em "Importantes")</label>
+    <div data-opc="tags">
+      <label class="campo">Etiquetas <small>separe por vírgula</small><input id="tf-tags" maxlength="200"></label>
+      <div class="chips" id="tf-tags-sug" style="margin:-6px 0 12px"></div>
+    </div>
+    <div class="duas" data-opc="prazo">
       <label class="campo">Prazo (até quando) <input type="date" id="tf-prazo"></label>
-      <label class="campo">Hora do prazo <small>opcional</small><input type="time" id="tf-prazo-h"></label>
+      <label class="campo" data-opc="prazoh">Hora do prazo<input type="time" id="tf-prazo-h"></label>
+      <button type="button" class="opc-b na-cel" data-abre="prazoh">＋ Hora do prazo</button>
     </div>
-    <label class="campo" id="tf-min-l">⏱ Quanto tempo leva <small>em minutos. Se os passos têm tempo, a soma é feita sozinha.</small><input type="number" id="tf-min" min="0" max="6000" inputmode="numeric" placeholder="Ex.: 30"></label>
+    <label class="campo" id="tf-min-l" data-opc="min">⏱ Quanto tempo leva <small>em minutos</small><input type="number" id="tf-min" min="0" max="6000" inputmode="numeric" placeholder="Ex.: 30"></label>
     <p class="dica" id="tf-tempo" hidden></p>
-    <h4>📅 Na agenda</h4>
+    <div class="opc-bts" id="tf-mais">
+      <button type="button" class="opc-b" data-abre="nota">📝 Anotação</button>
+      <button type="button" class="opc-b" data-abre="grupo">📂 Grupo</button>
+      <button type="button" class="opc-b" data-abre="subcat">🗂️ Subcategoria</button>
+      <button type="button" class="opc-b" data-abre="outras">➕ Outro grupo</button>
+      <button type="button" class="opc-b" data-abre="local">📍 Local</button>
+      <button type="button" class="opc-b" data-abre="repete">🔁 Repetir</button>
+      <button type="button" class="opc-b" data-abre="prazo">⏰ Prazo</button>
+      <button type="button" class="opc-b" data-abre="min">⏱ Tempo</button>
+      <button type="button" class="opc-b" data-abre="tags">🏷️ Etiqueta</button>
+      <button type="button" class="opc-b" data-abre="flag">⭐ Importante</button>
+      <button type="button" class="opc-b" data-abre="fin">💰 Financeiro</button>
+      <button type="button" class="opc-b" data-abre="priv">🔒 Particular</button>
+    </div>
     <label class="campo" id="tf-ev-l" hidden>🎉 Colocar em um evento?<select id="tf-ev" data-busca="🔎 Procurar evento (qualquer parte do nome)"></select></label>
     <div id="tf-ev-info"></div>
-    <label class="toggle"><input type="checkbox" id="tf-na-ag"> Reservar um horário na agenda para fazer</label>
+    <label class="toggle"><input type="checkbox" id="tf-na-ag"> 📅 Reservar um horário na agenda</label>
     <div id="tf-ag" class="caixa-in" hidden>
       <div class="hora3">
         <label class="campo">Dia<input type="date" id="tf-ag-dia"></label>
@@ -620,7 +663,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       </div>
       <div id="tf-ag-ocup"></div>
     </div>
-    <label class="toggle" id="tf-fin-l" hidden><input type="checkbox" id="tf-fin"> 💰 Financeiro <small>só para tarefa com conta a receber ou a pagar</small></label>
+    <label class="toggle" id="tf-fin-l" data-opc="fin"><input type="checkbox" id="tf-fin"> 💰 Financeiro <small>conta a receber ou a pagar</small></label>
     <div id="tf-pag-box" class="caixa-in" hidden>
       <div class="escolha" id="tf-pag-tipo" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button type="button" data-ptipo="receber" aria-pressed="true">💵 A receber</button><button type="button" data-ptipo="pagar" aria-pressed="false">💸 A pagar</button></div>
       <div class="duas">
@@ -634,11 +677,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <div class="pag-st" id="tf-pag-st"></div>
       <p class="dica" id="tf-pag-dica"></p>
     </div>
-    <h4>✔️ Passos</h4>
+    <h4 id="tf-passos-h">✔️ Passos</h4>
     <div class="passos" id="tf-passos"></div>
-    <button class="btn peq" type="button" id="tf-passo-add">➕ Passo</button>
-    <p class="dica">Toque no 📅 do passo para dar dia, hora e tempo. Ex.: cobrar a 1ª parcela no dia 5 e a 2ª no dia 8. Passo com dia aparece na agenda.</p>
-    <label class="toggle" id="tf-priv-l" style="margin-top:12px"><input type="checkbox" id="tf-priv"> 🔒 Particular (a Nayane vê só "Ocupado" no horário)</label>
+    <div class="passos-bts"><button class="btn peq" type="button" id="tf-passo-add">➕ Passo</button>
+      <button class="btn peq" type="button" id="tf-pf-ver" hidden aria-expanded="false"></button></div>
+    <label class="toggle" id="tf-priv-l" data-opc="priv" style="margin-top:12px"><input type="checkbox" id="tf-priv"> 🔒 Particular (a Nayane vê só "Ocupado" no horário)</label>
     <p class="quem" id="tf-quem"></p>
     <p class="msg" id="tf-msg" role="status"></p>
     <div class="acoes">
@@ -767,7 +810,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <h3 id="x-tit"></h3>
     <p class="dica" id="x-fonte"></p>
     <p class="x-est" id="x-est"></p>
-    <div class="cron-box" id="x-cron" hidden></div>
+    <div class="cron-box leve" id="x-cron" hidden></div>
     <div class="hora3" id="x-quando">
       <label class="campo">Dia<input type="date" id="x-dia"></label>
       <label class="campo">Começa<input type="time" id="x-ini"></label>
@@ -783,6 +826,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <div class="x-mais"><button class="btn" type="button" id="x-passos-editar" hidden>✏️ Editar passos</button>
       <button class="btn" type="button" id="x-tudo-btn" hidden aria-expanded="false">🔎 Ver tudo desta tarefa</button></div>
     <div class="x-tudo" id="x-tudo" hidden></div>
+    <button type="button" class="opc-b" id="x-nota-b" hidden>📝 Anotação</button>
     <label class="campo" id="x-nota-l">📝 Anotações<textarea id="x-nota" rows="3"></textarea></label>
     <p class="msg" id="x-msg" role="status"></p>
     <div class="acoes">
@@ -1411,6 +1455,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   }
   function abrirTf(t, pre) {
     atual = t || null; pre = pre || {};
+    opcAb = {}; verPF = false; ocupVer.tf = ""; $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : SEG && SEG.gid ? SEG.gid : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
     $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || "";
@@ -1465,6 +1510,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("tf-ev").value = ""; evInfo();
     cronDaTarefa(t);
     ocupTf();
+    opcVis(); pilulas();
     if (!$("dlg-tf").open) $("dlg-tf").showModal();
     if (!t) setTimeout(function () { $("tf-t").focus(); }, 30);
   }
@@ -1522,15 +1568,69 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   /* 🔒 Particular só faz sentido em grupo que a Nayane vê; num grupo particular (ex.: Futurotec) ela já não vê nada (17/dez) */
   function privVis() {
     var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
-    $("tf-priv-l").hidden = !ehAdmin() || respSel === "ambos" || !!(l && l.particular);
-    $("tf-local-l").hidden = !(l && normal(l.nome).indexOf("casa") >= 0);     /* 📍 Cômodo só no grupo Casa (17/dez) */
     if (respSel === "ambos") $("tf-priv").checked = false;
+    opcVis();
   }
+  /* 22/dez: tarefa enxuta. Cada campo opcional fica atrás de um botão; aparece se tem valor ou se tocou no botão */
+  var opcAb = {}, verPF = false;
+  var OPC_FOCO = { nota: "tf-nota", grupo: "tf-lista", subcat: "tf-subcat", local: "tf-local", outras: "tf-outra-add", repete: "tf-repete", prazo: "tf-prazo", prazoh: "tf-prazo-h", min: "tf-min", tags: "tf-tags" };
+  function opcTem(k) {
+    switch (k) {
+      case "nota": return !!$("tf-nota").value.trim();
+      case "grupo": return $("tf-lista").value !== "geral" || opcTem("subcat") || !!opcAb.subcat;
+      case "subcat": return !!$("tf-subcat").value || novoTipo === "sub";
+      case "local": return !!$("tf-local").value.trim();
+      case "outras": return outras.length > 0;
+      case "repete": return !!$("tf-repete").value;
+      case "flag": return $("tf-flag").checked;
+      case "tags": return !!$("tf-tags").value.trim();
+      case "prazo": return !!$("tf-prazo").value || !!$("tf-prazo-h").value;
+      case "prazoh": return !!$("tf-prazo-h").value;
+      case "min": return +$("tf-min").value > 0;
+      case "fin": return $("tf-fin").checked;
+      case "priv": return $("tf-priv").checked;
+    }
+    return false;
+  }
+  function opcPode(k) {
+    var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
+    if (k === "local") return !!(l && normal(l.nome).indexOf("casa") >= 0);     /* 📍 Cômodo só no grupo Casa (17/dez) */
+    if (k === "fin") return ehAdmin();
+    if (k === "priv") return ehAdmin() && respSel !== "ambos" && !(l && l.particular);
+    if (k === "min") return !tempoTf({ sub: passos, min: +$("tf-min").value || 0 }).passos;
+    return true;
+  }
+  function opcVis() {
+    document.querySelectorAll("#f-tf [data-opc]").forEach(function (el) { var k = el.dataset.opc; el.hidden = !(opcPode(k) && (opcAb[k] || opcTem(k))); });
+    document.querySelectorAll("#f-tf [data-abre]").forEach(function (b) { var k = b.dataset.abre; b.hidden = !opcPode(k) || !!opcAb[k] || opcTem(k); });
+    $("tf-gs").hidden = $("tf-gs").querySelector("[data-opc=grupo]").hidden && $("tf-gs").querySelector("[data-opc=subcat]").hidden;
+  }
+  $("f-tf").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-abre]"); if (!b) return;
+    var k = b.dataset.abre; opcAb[k] = true;
+    if (k === "flag" || k === "fin" || k === "priv") { var c = $("tf-" + k); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }
+    opcVis();
+    if (OPC_FOCO[k]) { try { $(OPC_FOCO[k]).focus(); } catch (er) {} }
+  });
+  ["tf-subcat", "tf-flag", "tf-fin", "tf-priv", "tf-repete", "tf-prazo", "tf-prazo-h"].forEach(function (id) { $(id).addEventListener("change", opcVis); });
+  /* Quem faz e Prioridade: mostra só o escolhido; tocou, abre as opções */
+  function pilulas() {
+    var nResp = $("tf-resp").querySelectorAll("button").length, pode = !!$("tf-resp").querySelector("button:not([disabled])");
+    var rb = $("tf-resp-b");
+    rb.hidden = nResp < 2 && respSel === D.eu;
+    rb.textContent = (respSel === "ambos" ? "👥 Os dois" : "👤 " + nomePessoa(respSel)) + (nResp > 1 && pode ? " ▾" : "");
+    rb.disabled = !(nResp > 1 && pode);
+    rb.setAttribute("aria-expanded", !$("tf-resp-box").hidden);
+    $("tf-prio-b").textContent = ["🚦 Sem prioridade", "🔵 Prioridade baixa", "🟠 Prioridade média", "🔴 Prioridade alta"][prioSel] + " ▾";
+    $("tf-prio-b").setAttribute("aria-expanded", !$("tf-prio-box").hidden);
+  }
+  $("tf-resp-b").addEventListener("click", function () { $("tf-resp-box").hidden = !$("tf-resp-box").hidden; $("tf-prio-box").hidden = true; pilulas(); });
+  $("tf-prio-b").addEventListener("click", function () { $("tf-prio-box").hidden = !$("tf-prio-box").hidden; $("tf-resp-box").hidden = true; pilulas(); });
   $("tf-lista").addEventListener("change", privVis);
-  function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); }
-  function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); }
-  $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; marcarResp(); privVis(); ocupTf(); } });
-  $("tf-prio").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { prioSel = +b.dataset.p; marcarPrio(); } });
+  function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); pilulas(); }
+  function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); pilulas(); }
+  $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; $("tf-resp-box").hidden = true; marcarResp(); privVis(); ocupTf(); } });
+  $("tf-prio").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { prioSel = +b.dataset.p; $("tf-prio-box").hidden = true; marcarPrio(); } });
   $("tf-tags-sug").addEventListener("click", function (e) {
     var b = e.target.closest("[data-addtag]"); if (!b) return;
     var l = $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
@@ -1573,7 +1673,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
         if (!ja) ops.push('<option value="' + esc(l.id + "|" + sc.id) + '">' + esc((sc.id ? "    › " + sc.nome : l.icone + " " + l.nome)) + "</option>");
       });
     });
-    $("tf-outra-add").innerHTML = '<option value="">＋ Pôr também em outro grupo…</option>' + ops.join("");
+    $("tf-outra-add").innerHTML = '<option value="">＋ Escolher outro grupo…</option>' + ops.join("");
+    opcVis();
   }
   $("tf-outra-add").addEventListener("change", function () {
     var v = this.value; if (!v) return;
@@ -1586,7 +1687,13 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
   /* Passos: texto, feito e (no 📅) dia, hora e tempo */
   function desenharPassos() {
+    var nF = passos.filter(function (s) { return s.f; }).length;
+    $("tf-pf-ver").hidden = !nF;
+    $("tf-pf-ver").textContent = verPF ? "🔼 Esconder concluídos" : "✔️ Ver concluídos (" + nF + ")";
+    $("tf-pf-ver").setAttribute("aria-expanded", verPF);
+    $("tf-passos-h").hidden = !passos.length;
     $("tf-passos").innerHTML = passos.map(function (s, i) {
+      if (s.f && !verPF) return "";
       var resumo = (s.dia ? "📅 " + s.dia.slice(8) + "/" + s.dia.slice(5, 7) + (s.ini ? " " + s.ini : "") : "") + (s.min ? (s.dia ? " · " : "") + "⏱ " + txtMin(+s.min) : "");
       return '<div class="ps"><input type="checkbox" data-pf="' + i + '"' + (s.f ? " checked" : "") + ' aria-label="Passo feito"><input type="text" data-pt="' + i + '" value="' + esc(s.t) + '" maxlength="120" placeholder="Passo ' + (i + 1) + '">' +
         (resumo && !s.det ? '<span class="pmeta">' + esc(resumo) + "</span>" : "") +
@@ -1600,7 +1707,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   }
   function tempoForm() {
     var tp = tempoTf({ sub: passos, min: +$("tf-min").value || 0 });
-    $("tf-min-l").hidden = tp.passos;
+    opcVis();
     $("tf-tempo").hidden = !tp.passos;
     if (tp.passos) $("tf-tempo").textContent = "⏱ Tempo total pelos passos: " + txtMin(tp.total) + (tp.falta !== tp.total ? " (falta " + txtMin(tp.falta) + ")" : "");
   }
@@ -1629,6 +1736,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     b = e.target.closest("[data-pdet]"); if (b) { var p = passos[+b.dataset.pdet]; p.det = !p.det; desenharPassos(); return; }
     b = e.target.closest("[data-pcob]"); if (b) { var pc = passos[+b.dataset.pcob]; cobrar(pc.tel || $("tf-pag-tel").value, pc.cli || $("tf-pag-cli").value, pc.v, pc.t); }
   });
+  $("tf-pf-ver").addEventListener("click", function () { verPF = !verPF; desenharPassos(); });
   $("tf-passo-add").addEventListener("click", function () { passos.push({ t: "", f: false }); desenharPassos(); var l = $("tf-passos").querySelectorAll("input[type=text]"); if (l.length) l[l.length - 1].focus(); });
   $("tf-passos").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); $("tf-passo-add").click(); } });
   /* 🎉 Colocar em um evento? (17/dez): mostra para onde vai e o que cruza com a festa */
@@ -1642,7 +1750,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     else if (ev.data && dia === ev.data) l.push("É no dia da festa.");
     if ($("tf-repete").value) l.push('<span class="ch">Tarefa que repete não vai para evento. Tire o "Repetir".</span>');
     if ($("tf-fin").checked) l.push('<span class="ch">Com 💰 Financeiro ela fica na agenda. Desmarque para mandar ao evento.</span>');
-    l.push("Os horários do dia e o que cruza aparecem logo abaixo.");
+    l.push("Os horários do dia ficam nos botões logo abaixo.");
     el.className = "ev-info"; el.innerHTML = l.map(function (x) { return "<p style=\"margin:2px 0\">" + x + "</p>"; }).join("");
   }
   /* Só aparece com a tarefa no grupo Eventos e com evento que ainda não aconteceu (Farley, 17/dez) */
@@ -1923,7 +2031,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       var f = faixa(x), cruza = fe && f[0] < fe[1] && fe[0] < f[1];
       return '<p class="' + (cruza ? "ch" : "") + '">' + (cruza ? "⚠️ " : "") + esc(hhmm(f[0]) + "–" + hhmm(f[1])) + " " + esc((FONTES[x.fonte] || {}).ic || "") + " " + esc(x.t) + (D.pessoas.length > 1 ? " · " + esc(nomePessoa(x.quem)) : "") + "</p>";
     });
-    var nCh = com.filter(function (x) { var f = faixa(x); return fe && f[0] < fe[1] && fe[0] < f[1]; }).length;
+    var chL = linhas.filter(function (l, i) { var f = faixa(com[i]); return fe && f[0] < fe[1] && fe[0] < f[1]; }), nCh = chL.length;
     /* Horários livres das 8h às 22h (blocos de 1 hora) */
     var livres = [];
     for (var h = 8 * 60; h <= 21 * 60; h += 60) {
@@ -1931,17 +2039,34 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       if (!com.some(function (x) { var f = faixa(x); return f[0] < h + 60 && h < f[1]; })) livres.push(h);
     }
     var avR = avisoReserva(dia, ini, fim, pref === "tf" ? $("tf-lista").value : agT ? agT.lista : "", pref === "tf" ? $("tf-subcat").value : agT ? agT.subcat : "");
-    return (avR ? '<div class="res-aviso">' + esc(avR) + "</div>" : "") + '<div class="dia-ocupado"><p><b>' + esc(diaLongo(dia)) + "</b> — " + (quem === "ambos" ? "agenda dos dois" : "agenda de " + esc(nomePessoa(quem))) + "</p>" +
-      (nCh ? '<p class="ch">⚠️ Esse horário cruza com ' + nCh + (nCh > 1 ? " compromissos" : " compromisso") + ". Dá para salvar assim mesmo, ou escolha um horário livre.</p>" : "") +
+    /* 22/dez: nada aberto de cara. Só o aviso curto de choque e dois botões; tocou, mostra */
+    var ver = ocupVer[pref] || "", nDia = com.length + semH.length;
+    if (ver === "choque" && !nCh) ver = ocupVer[pref] = "";
+    var bt = function (k, txt) { return '<button type="button" class="btn peq" data-ocup="' + pref + ":" + k + '" aria-pressed="' + (ver === k) + '">' + txt + "</button>"; };
+    var corpo = "";
+    if (ver === "choque") corpo = chL.join("") + "<p>Dá para salvar assim mesmo, ou escolha um horário livre.</p>";
+    else if (ver === "dia") corpo = "<p><b>" + esc(diaLongo(dia)) + "</b> · " + (quem === "ambos" ? "agenda dos dois" : "agenda de " + esc(nomePessoa(quem))) + "</p>" +
       (linhas.length ? linhas.join("") : "<p>Nenhum horário ocupado nesse dia ✅</p>") +
-      (semH.length ? "<p>Dia todo: " + semH.map(function (x) { return esc(x.t); }).join(" · ") + "</p>" : "") +
-      (livres.length ? '<div class="livres">' + livres.slice(0, 10).map(function (h) { return '<button type="button" data-livre="' + pref + ":" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + 60) + "</button>"; }).join("") + "</div>" : "") + "</div>";
+      (semH.length ? "<p>Dia todo: " + semH.map(function (x) { return esc(x.t); }).join(" · ") + "</p>" : "");
+    else if (ver === "livres") corpo = livres.length ? '<div class="livres" style="margin-top:0">' + livres.slice(0, 10).map(function (h) { return '<button type="button" data-livre="' + pref + ":" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + 60) + "</button>"; }).join("") + "</div>" : "<p>Nenhuma hora livre entre 8h e 22h nesse dia.</p>";
+    return (avR ? '<div class="res-aviso">' + esc(avR) + "</div>" : "") +
+      (nCh ? '<button type="button" class="ocup-ch" data-ocup="' + pref + ':choque" aria-expanded="' + (ver === "choque") + '">⚠️ Esse horário bate com ' + nCh + (nCh > 1 ? " compromissos" : " compromisso") + (ver === "choque" ? " · esconder" : " · ver") + "</button>" : "") +
+      '<div class="ocup-bts">' + bt("dia", "📋 O que tem no dia" + (nDia ? " (" + nDia + ")" : "")) + bt("livres", "🕒 Horários livres") + "</div>" +
+      (corpo ? '<div class="dia-ocupado">' + corpo + "</div>" : "");
   }
+  var ocupVer = { tf: "", ag: "" };
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ocup]"); if (!b) return;
+    var p = b.dataset.ocup.split(":");
+    ocupVer[p[0]] = ocupVer[p[0]] === p[1] ? "" : p[1];
+    if (p[0] === "ag") ocupAg(); else ocupTf();
+  });
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-livre]"); if (!b) return;
     var p = b.dataset.livre.split(":"), pre = p[0], ini = p[1] + ":" + p[2];
     $(pre + "-ag-ini" === "ag-ag-ini" ? "ag-ini" : "tf-ag-ini").value = ini;
     $(pre === "ag" ? "ag-fim" : "tf-ag-fim").value = hhmm(min(ini) + 60);
+    ocupVer[pre] = "";
     if (pre === "ag") ocupAg(); else ocupTf();
   });
 
@@ -1956,7 +2081,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("ag-ini").value = t.ag ? t.ag.ini || "" : (t.prazoHora ? hhmm(min(t.prazoHora) - 60) : "");
     $("ag-fim").value = t.ag ? t.ag.fim || "" : (t.prazoHora || "");
     $("ag-tirar").hidden = !t.ag; $("ag-msg").textContent = "";
-    ocupAg();
+    ocupVer.ag = ""; ocupAg();
     $("dlg-ag").showModal();
   }
   function ocupAg() { $("ag-ocup").innerHTML = agT ? ocupacao($("ag-dia").value, $("ag-ini").value, $("ag-fim").value, agT.resp || "admin", agT.id, "ag") : ""; }
@@ -2378,11 +2503,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("x-est").hidden = !x.feito;
     $("x-dia").value = x.dia; $("x-ini").value = x.ini || ""; $("x-fim").value = x.fim || "";
     $("x-fim-l").hidden = false;
-    $("x-nota-l").hidden = x.fonte === "atendimento";
     $("x-nota").value = x.nota || "";
-    $("x-passos").innerHTML = (x.passos || []).map(function (s, i) {
-      return '<label><input type="checkbox" data-xp="' + i + '"' + (s.f ? " checked" : "") + '><span' + (s.f ? ' class="ok"' : "") + ">" + esc(s.t) + "</span></label>";
-    }).join("");
+    $("x-nota-l").hidden = x.fonte === "atendimento" || !String(x.nota || "").trim();
+    $("x-nota-b").hidden = x.fonte === "atendimento" || !$("x-nota-l").hidden;
+    if ((xVerF.id || "") !== x.id) xVerF = { id: x.id, v: false };
+    desenharXP();
     $("x-feito").textContent = x.feito ? (x.naoFez ? "↩️ Desfazer \"Não fiz\"" : "↩️ Desmarcar") : "✓ Concluir";
     $("x-naofiz").hidden = !!x.feito;
     $("x-ir").href = x.link || "#"; $("x-ir").hidden = !x.link; $("x-ir").textContent = "Abrir " + (f.nome || "");
@@ -2395,6 +2520,17 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     cronDoItem(x);
     $("dlg-x").showModal();
   }
+  /* 22/dez: só os passos pendentes; os concluídos ficam atrás de um toque */
+  var xVerF = { id: "", v: false };
+  function desenharXP() {
+    var ps = (xAtual && xAtual.passos) || [], nF = ps.filter(function (s) { return s.f; }).length;
+    $("x-passos").innerHTML = ps.map(function (s, i) {
+      if (s.f && !xVerF.v) return "";
+      return '<label><input type="checkbox" data-xp="' + i + '"' + (s.f ? " checked" : "") + '><span' + (s.f ? ' class="ok"' : "") + ">" + esc(s.t) + "</span></label>";
+    }).join("") + (nF ? '<button type="button" class="x-pf" data-xpver="1">' + (xVerF.v ? "Esconder concluídos" : "✔️ Ver concluídos (" + nF + ")") + "</button>" : "");
+  }
+  $("x-passos").addEventListener("click", function (e) { if (e.target.closest("[data-xpver]")) { xVerF.v = !xVerF.v; desenharXP(); } });
+  $("x-nota-b").addEventListener("click", function () { this.hidden = true; $("x-nota-l").hidden = false; $("x-nota").focus(); });
   /* 🔎 Ver tudo desta tarefa: abre a própria tarefa do evento (com textos prontos, fornecedores, compras...) aqui dentro */
   function fecharTudo(semSalvar) {
     var fr = $("x-tudo").querySelector("iframe");
