@@ -124,6 +124,10 @@ window.ICONES = {
                     var lx = document.createElement("li");
                     lx.innerHTML = '<a href="/automacao/" class="menu-manut" title="Automação" aria-label="Automação"' + ativo("automacao") + '>🤖<span> Automação</span></a>';
                     be.parentNode.parentNode.insertBefore(lx, be.parentNode);
+                    /* ...e os 👥 Clientes (histórico de tudo que foi feito para cada cliente; 22/dez/2026) */
+                    var lc = document.createElement("li");
+                    lc.innerHTML = '<a href="/clientes/" class="menu-manut" title="Clientes" aria-label="Clientes"' + ativo("clientes") + '>👥<span> Clientes</span></a>';
+                    be.parentNode.parentNode.insertBefore(lc, lf);
                 }
             })
             .catch(function () {});

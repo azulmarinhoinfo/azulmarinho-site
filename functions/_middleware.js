@@ -16,7 +16,8 @@
    A Manutenção da casa (/manutencao/) virou tarefas em 17/dez/2026: o endereço leva para /agenda/ (grupo Casa).
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/) e a 🤖 Automação (/automacao/) só abrem para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/) e os 👥 Clientes (/clientes/) só abrem para o ADMINISTRADOR (Farley).
+   A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
 
 import { conferirAcesso } from "../lib/acesso.js";
@@ -60,6 +61,11 @@ export async function onRequest(context) {
         var acessoX = await conferirAcesso(context.request, context.env);
         if (acessoX.erro) return paginaSenha(acessoX.codigo === "sem-login", { titulo: "Automação", icone: "🤖", aberto: "" });
         if (acessoX.papel === "operador") return paginaSenha(false, { titulo: "Automação", icone: "🤖", aberto: "", soAdmin: true });
+    }
+    if (caminho === "/clientes" || caminho.indexOf("/clientes/") === 0) {
+        var acessoC = await conferirAcesso(context.request, context.env);
+        if (acessoC.erro) return paginaSenha(acessoC.codigo === "sem-login", { titulo: "Clientes", icone: "👥", aberto: "" });
+        if (acessoC.papel === "operador") return paginaSenha(false, { titulo: "Clientes", icone: "👥", aberto: "", soAdmin: true });
     }
     if (m && raiz) {
         return context.env.ASSETS.fetch(new Request(new URL("/" + m[1] + "/" + url.search, url), context.request));

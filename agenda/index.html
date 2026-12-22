@@ -612,6 +612,16 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button type="button" class="ok" id="tf-novo-ok">✓ Criar</button>
       <button type="button" id="tf-novo-x" aria-label="Cancelar">✖</button>
     </div>
+    <!-- 👥 Cliente (22/dez): aparece em subcategoria de atendimento/cliente ou pelo botão 👤 Cliente; histórico em /clientes/ -->
+    <div class="campo" data-opc="cli" id="tf-cli-l">👤 Cliente
+      <div id="tf-cli-v" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-weight:400"></div>
+      <div class="novo-in" id="tf-cli-in" hidden style="margin-top:6px">
+        <input id="tf-cli-nome" list="dl-cli" maxlength="80" placeholder="Nome do cliente (escolha ou escreva um novo)" autocomplete="off">
+        <button type="button" class="ok" id="tf-cli-ok">✓ OK</button>
+        <button type="button" id="tf-cli-x" aria-label="Cancelar">✖</button>
+      </div>
+      <datalist id="dl-cli"></datalist>
+    </div>
     <label class="campo" data-opc="local" id="tf-local-l">📍 Cômodo ou local<input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
     <datalist id="dl-local"></datalist>
     <div class="campo" data-opc="outras">Também aparece em
@@ -644,6 +654,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button type="button" class="opc-b" data-abre="subcat">🗂️ Subcategoria</button>
       <button type="button" class="opc-b" data-abre="outras">➕ Outro grupo</button>
       <button type="button" class="opc-b" data-abre="local">📍 Local</button>
+      <button type="button" class="opc-b" data-abre="cli">👤 Cliente</button>
       <button type="button" class="opc-b" data-abre="repete">🔁 Repetir</button>
       <button type="button" class="opc-b" data-abre="prazo">⏰ Prazo</button>
       <button type="button" class="opc-b" data-abre="min">⏱ Tempo</button>
@@ -1284,6 +1295,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + (sb ? " › " + esc(sb) : "") + "</span>");
     else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
     if (t.local) meta.push("<span>📍 " + esc(t.local) + "</span>");
+    if (t.cliId && cliNome(t.cliId)) meta.push("<span>👤 " + esc(cliNome(t.cliId)) + "</span>");
     (t.outras || []).forEach(function (o) { if (o.lista === grupo) return; var lo = lista(o.lista), so = (lo.subs || []).filter(function (x) { return x.id === o.subcat; })[0]; meta.push('<span style="color:' + esc(lo.cor) + ';font-weight:600">＋ ' + esc(lo.icone + " " + lo.nome) + (so ? " › " + esc(so.nome) : "") + "</span>"); });
     if (t.prazo) meta.push('<span class="' + (!t.feito && t.prazo < h ? "atras" : t.prazo === h ? "hoje" : "") + '">⏰ ' + esc(quando(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
     if (t.repete) meta.push("<span>🔁 " + esc(textoRepete(t)) + "</span>");
@@ -1469,6 +1481,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     repDias = (x.repDias || []).slice(); repDatas = (x.repDatas || []).slice(); $("tf-rep-ate").value = x.repAte || ""; desenharRepDias();
     outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
     $("tf-min").value = x.min || "";
+    cliSel = ehAdmin() && x.cliId ? x.cliId : ""; $("tf-cli-in").hidden = true; desenharCli();
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
@@ -1589,13 +1602,14 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       case "min": return +$("tf-min").value > 0;
       case "fin": return $("tf-fin").checked;
       case "priv": return $("tf-priv").checked;
+      case "cli": return !!cliSel || cliSugere();
     }
     return false;
   }
   function opcPode(k) {
     var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
     if (k === "local") return !!(l && normal(l.nome).indexOf("casa") >= 0);     /* 📍 Cômodo só no grupo Casa (17/dez) */
-    if (k === "fin") return ehAdmin();
+    if (k === "fin" || k === "cli") return ehAdmin();
     if (k === "priv") return ehAdmin() && respSel !== "ambos" && !(l && l.particular);
     if (k === "min") return !tempoTf({ sub: passos, min: +$("tf-min").value || 0 }).passos;
     return true;
@@ -1613,6 +1627,47 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (OPC_FOCO[k]) { try { $(OPC_FOCO[k]).focus(); } catch (er) {} }
   });
   ["tf-subcat", "tf-flag", "tf-fin", "tf-priv", "tf-repete", "tf-prazo", "tf-prazo-h"].forEach(function (id) { $(id).addEventListener("change", opcVis); });
+  /* 👥 Cliente da tarefa (22/dez): lista vem de /api/clientes (só o Farley). Tudo da tarefa vai para o histórico do cliente. */
+  var CLI = [], cliSel = "", cliCarregado = false;
+  function carregarCli() {
+    if (!ehAdmin()) return Promise.resolve();
+    return fetch("/api/clientes", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d && d.clientes) { CLI = d.clientes; cliCarregado = true; } }).catch(function () {});
+  }
+  function cliNome(id) { var c = CLI.filter(function (x) { return x.id === id; })[0]; return c ? c.nome : ""; }
+  function cliSugere() {
+    var l = lista($("tf-lista").value), sc = l && (l.subs || []).filter(function (x) { return x.id === $("tf-subcat").value; })[0];
+    return /atendimento|client/.test(normal(sc ? sc.nome : "")) || /client/.test(normal(l ? l.nome : ""));
+  }
+  function desenharCli() {
+    $("tf-cli-v").innerHTML = cliSel
+      ? '<b>👤 ' + esc(cliNome(cliSel) || "Cliente") + '</b> <a class="btn peq" href="/clientes/#c=' + esc(cliSel) + '">📜 Histórico</a> <button type="button" class="btn peq" id="tf-cli-tr">🔁 Trocar</button> <button type="button" class="btn peq" id="tf-cli-tira" aria-label="Tirar o cliente">✕</button>'
+      : '<button type="button" class="btn peq" id="tf-cli-add">➕ Adicionar cliente</button>';
+    $("dl-cli").innerHTML = CLI.map(function (c) { return '<option value="' + esc(c.nome) + '">'; }).join("");
+  }
+  $("tf-cli-v").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.id === "tf-cli-tira") { cliSel = ""; desenharCli(); opcVis(); return; }
+    $("tf-cli-in").hidden = false; $("tf-cli-nome").value = "";
+    (cliCarregado ? Promise.resolve() : carregarCli()).then(function () { desenharCli(); });
+    setTimeout(function () { $("tf-cli-nome").focus(); }, 30);
+  });
+  $("tf-cli-x").addEventListener("click", function () { $("tf-cli-in").hidden = true; });
+  function escolherCli() {
+    var nm = $("tf-cli-nome").value.trim(); if (!nm) return;
+    var c = CLI.filter(function (x) { return normal(x.nome) === normal(nm); })[0];
+    if (c) { cliSel = c.id; $("tf-cli-in").hidden = true; desenharCli(); opcVis(); return; }
+    var l = lista($("tf-lista").value), seg = (window.SEGMENTOS || []).filter(function (s) { return l && (s.id === l.id || normal(s.nome) === normal(l.nome)); })[0];
+    $("tf-cli-ok").disabled = true;
+    fetch("/api/clientes", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "novo", cliente: { nome: nm, seg: seg ? seg.id : "informatica" } }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (!d || !d.id) throw new Error((d && d.erro) || "Não consegui cadastrar o cliente.");
+        if (!CLI.some(function (x) { return x.id === d.id; })) CLI.push(d.cliente);
+        cliSel = d.id; $("tf-cli-in").hidden = true; desenharCli(); opcVis(); toast(d.ja ? "👤 Cliente escolhido" : "👤 Cliente cadastrado");
+      }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-cli-ok").disabled = false; });
+  }
+  $("tf-cli-ok").addEventListener("click", escolherCli);
+  $("tf-cli-nome").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); escolherCli(); } });
   /* Quem faz e Prioridade: mostra só o escolhido; tocou, abre as opções */
   function pilulas() {
     var nResp = $("tf-resp").querySelectorAll("button").length, pode = !!$("tf-resp").querySelector("button:not([disabled])");
@@ -1780,6 +1835,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos",
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),
       outras: outras.filter(function (o) { return !(o.lista === $("tf-lista").value && o.subcat === $("tf-subcat").value); }), min: +$("tf-min").value || 0 };
+    if (ehAdmin()) t.cliId = cliSel;
     if (rp === "datas") {
       if (!repDatas.length) { $("tf-msg").textContent = "Escolha as datas em que a tarefa repete."; return null; }
       t.repDatas = repDatas.slice();
@@ -2846,8 +2902,21 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   if (["painel", "tarefas", "agenda", "caixa"].indexOf(h0) >= 0) aba = h0;
   trocarAba(aba);
   carregar().then(function () {
+    var cliP = carregarCli().then(function () { if (CLI.length) desenhar(); });
     /* Vindo de outra página (ex.: 📅 da Manutenção): /agenda/?nova=texto&lista=casa&origem=manutencao:id */
     var q = new URLSearchParams(location.search), nova = q.get("nova"), qg = q.get("grupo");
+    /* 👥 Vindo da área Clientes: ?cli=<id>&lista=&sub=[&ag=1] abre a nova tarefa (ou agenda) já com grupo e cliente;
+       ?tf=<id> abre uma tarefa que já existe */
+    var qc = q.get("cli"), qt = q.get("tf");
+    if ((qc && ehAdmin()) || qt) {
+      try { history.replaceState(null, "", location.pathname + (SEG ? "?seg=" + encodeURIComponent(SEG.id) : "") + "#tarefas"); } catch (e) {}
+      trocarAba("tarefas");
+      if (qt) { var tq = acharTf(qt); if (tq) abrirTf(tq); else toast("Essa tarefa não existe mais"); return; }
+      var lq = D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral";
+      return cliP.then(function () {
+        abrirTf(null, Object.assign({ lista: lq, subcat: q.get("sub") || "", cliId: qc }, q.get("ag") ? { ag: { dia: hojeISO(), ini: "", fim: "" } } : {}));
+      });
+    }
     /* /agenda/?grupo=casa: abre as tarefas nesse grupo (o endereço antigo da Manutenção vem para cá) */
     if (qg && !nova) {
       var gq = D.listas.filter(function (l) { return l.id === qg || l.nome.toLowerCase() === qg; })[0];

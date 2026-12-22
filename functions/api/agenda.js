@@ -53,6 +53,7 @@ import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
+import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
@@ -279,10 +280,15 @@ export async function onRequest(context) {
     var corpo = {};
     try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var acao = String(corpo.acao || ""), agora = Date.now();
+    /* 👥 Clientes: fotografia antes da mudança; salvar() escreve no histórico do cliente o que mudou */
+    var antesCli = fotoCli(dados.tarefas);
     function achar(id) { id = String(id || ""); return ID_OK.test(id) ? dados.tarefas.findIndex(function (t) { return t.id === id; }) : -1; }
     function listaExiste(id) { return listasDe().some(function (l) { return l.id === id; }); }
     function pessoaExiste(id) { return id === "ambos" || pessoas.some(function (p) { return p.id === id; }); }
-    async function salvar() { await gravar(env, CH_DADOS, dados); }
+    async function salvar() {
+        await gravar(env, CH_DADOS, dados);
+        if (antesCli) { await registrarCli(env, antesCli, dados.tarefas, Date.now(), autor, acao); antesCli = fotoCli(dados.tarefas); }
+    }
     function conferirSub(t) {
         var l = dados.listas.filter(function (x) { return x.id === t.lista; })[0];
         if (!t.subcat || !l || !(l.subs || []).some(function (s) { return s.id === t.subcat; })) t.subcat = "";
@@ -602,6 +608,7 @@ export async function onRequest(context) {
         conferirSub(n);
         if (!pessoaExiste(n.resp)) n.resp = eu;
         if (!ehAdmin) { if (n.resp !== "ambos") n.resp = eu; n.privada = false; }
+        if (!ehAdmin) delete n.cliId;
         n.id = novoId(); n.criadoPor = eu; n.autor = autor; n.criadoEm = agora; n.feito = false;
         dados.tarefas.push(n);
         await salvar();
@@ -634,6 +641,8 @@ export async function onRequest(context) {
             return resposta({ paraEvento: { t: e.t, ev: String(rE.ev.titulo || ""), ja: !!rE.ja } });
         }
         if (!e.origem && antes.origem) e.origem = antes.origem;
+        /* 👥 Cliente: só o Farley escolhe; página antiga (sem o campo) não tira o cliente */
+        if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
         manterPagos(antes, e);
         ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */

@@ -25,7 +25,7 @@
        volta   = página do segmento (botão ← Voltar)
    ========================================================= */
 window.SEGMENTOS = [
-    { id: "informatica", nome: "Informática", titulo: "Azul Marinho Informática", icone: "💻", cor: "#0F1F47", paginas: ["informatica", "atendimentos"], fontes: ["atendimento"], areas: ["informatica"], volta: "/informatica/" },
+    { id: "informatica", nome: "Informática", titulo: "Azul Marinho Informática", icone: "💻", cor: "#0F1F47", paginas: ["informatica", "atendimentos", "clientes"], fontes: ["atendimento"], areas: ["informatica"], volta: "/informatica/" },
     { id: "eventos", nome: "Eventos", titulo: "Eventos", icone: "🎉", cor: "#DB2777", paginas: ["eventos"], fontes: ["evento"], areas: ["eventos"], volta: "/eventos/" },
     { id: "sports", nome: "Sports", titulo: "Azul Marinho Sports", icone: "👕", cor: "#EA580C", paginas: ["sports"], fontes: ["sports"], areas: ["camisas"], volta: "/sports/" },
     { id: "piscina", nome: "Piscina", titulo: "Piscina", icone: "🌊", cor: "#0891B2", paginas: ["piscina"], fontes: ["piscina"], areas: ["piscinas"], volta: "/piscina/" },
