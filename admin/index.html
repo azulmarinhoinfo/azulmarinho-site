@@ -11028,7 +11028,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<button class="b cheio" data-acesso-criar>Cadastrar</button></div>' +
             '<p class="nota-info">O usuário dela é o nome em letras minúsculas, sem acento (ex.: Nayane → <code>nayane</code>). ' +
                 'Ela entra pelo botão <b>Entrar</b> no menu do site. Trocar a senha ou tirar o acesso desconecta ela na hora, em todos os aparelhos.</p>' +
-            '<p class="erro-senha" id="ac-msg">' + esc(acessosMsg) + '</p></section>';
+            '<p class="erro-senha" id="ac-msg">' + esc(acessosMsg) + '</p>' +
+            '<div class="subtitulo-resp">🔒 Os seus aparelhos</div>' +
+            '<p>Perdeu o celular ou entrou num computador que não é seu? Este botão tira o <b>seu</b> login de todos os aparelhos. ' +
+                'Este aqui continua entrado; nos outros, o site pede a senha de novo. A sua senha não muda, e o acesso da Nayane também não.</p>' +
+            '<button class="b pequeno perigo" data-acesso-sair-todos>🔒 Sair de todos os aparelhos</button></section>';
     }
     function salvarAcesso(nome, senha) {
         acessosMsg = "Salvando…"; desenhar();
@@ -11044,8 +11048,21 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             .catch(function () { acessosMsg = "Sem conexão. Tente de novo."; desenhar(); });
     }
     painel.addEventListener("click", function (e) {
-        var b = e.target.closest("[data-acesso-voltar],[data-acesso-criar],[data-acesso-senha],[data-acesso-tirar]");
+        var b = e.target.closest("[data-acesso-voltar],[data-acesso-criar],[data-acesso-senha],[data-acesso-tirar],[data-acesso-sair-todos]");
         if (!b) return;
+        if (b.hasAttribute("data-acesso-sair-todos")) {
+            if (!confirm("Sair de todos os aparelhos?\n\nO seu login sai do celular, dos computadores e de qualquer outro lugar onde você entrou. Este aparelho continua entrado. A sua senha não muda.")) return;
+            b.disabled = true;
+            fetch("/api/admin/sair", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ todos: true }) })
+                .then(function (r) { return r.json(); })
+                .then(function (d) {
+                    b.disabled = false;
+                    if (d.erro) { acessosMsg = d.erro; return desenhar(); }
+                    mostrarBarra("🔒 Pronto: você saiu de todos os outros aparelhos. Lá, o site vai pedir a senha de novo.", false);
+                })
+                .catch(function () { b.disabled = false; acessosMsg = "Sem conexão. Tente de novo."; desenhar(); });
+            return;
+        }
         if (b.hasAttribute("data-acesso-voltar")) { telaAcessos = false; acessosMsg = ""; return desenhar(); }
         if (b.hasAttribute("data-acesso-criar")) {
             var n = document.getElementById("ac-nome").value.trim(), s = document.getElementById("ac-senha").value;

@@ -23,7 +23,7 @@
 import { conferirAcesso } from "../lib/acesso.js";
 import { paginaSenha } from "../lib/piscina-trava.js";
 
-export async function onRequest(context) {
+async function rotear(context) {
     var url = new URL(context.request.url);
     var m = url.hostname.match(/^(informatica|eventos|piscina)\./);
     var raiz = url.pathname === "/" || url.pathname === "/index.html";
@@ -77,4 +77,29 @@ export async function onRequest(context) {
         return context.env.ASSETS.fetch(new Request(new URL("/" + m[1] + "/" + url.search, url), context.request));
     }
     return context.next();
+}
+
+/* 🛡️ Proteções extras do navegador (22/dez/2026), em todas as respostas do site:
+   - Strict-Transport-Security: o navegador sempre usa https (cadeado) por 1 ano, nunca http;
+   - X-Content-Type-Options: o navegador não "adivinha" o tipo de um arquivo (um texto não vira script);
+   - X-Frame-Options + frame-ancestors: nenhum outro site consegue mostrar estas páginas dentro dele
+     (golpe de "clique escondido"); as janelas de prévia do próprio site continuam funcionando;
+   - object-src 'none' e base-uri 'self': bloqueiam plugins antigos e a troca do endereço-base das páginas.
+   Scripts, fotos, mapas, playlist e o painel do Home Assistant continuam iguais (nada disso é limitado aqui).
+   Se a página já mandou um desses cabeçalhos, vale o dela. */
+var PROTECOES = {
+    "Strict-Transport-Security": "max-age=31536000",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'"
+};
+
+export async function onRequest(context) {
+    var res = await rotear(context);
+    if (!res || res.status === 101) return res;
+    var faltam = Object.keys(PROTECOES).filter(function (k) { return !res.headers.has(k); });
+    if (!faltam.length) return res;
+    var nova = new Response(res.body, res);
+    faltam.forEach(function (k) { nova.headers.set(k, PROTECOES[k]); });
+    return nova;
 }
