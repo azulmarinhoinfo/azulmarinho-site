@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Emitir nota fiscal | Azul Marinho</title>
+<link rel="icon" href="/favicon.svg">
+<!-- 🧾 Emitir nota (Farley, 22/dez/2026): atalhos para os emissores oficiais do governo.
+     Endereços conferidos em 22/dez/2026 nas páginas oficiais:
+       serviço  → NFS-e, Emissor Nacional (gov.br/pt-br/servicos/emitir-nota-fiscal-de-servico-eletronica)
+       produto  → Nota Fiscal Avulsa Eletrônica (NFA-e) da Fazenda de Minas Gerais (mg.gov.br/servico/emitir-nota-fiscal-avulsa-eletronica-nfa-e)
+     Abre da tarefa (💰 Financeiro e passo "emitir nota") e do botão 🧾 Nota nas páginas de quem vende (segmentos.js). -->
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#0F1F47;--muted:#5b6782;--line:#dde4f0}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1326;--card:#111c35;--ink:#e8eefc;--muted:#9fb0d0;--line:#24345a}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
+header{background:#0F1F47;color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:21px}
+header p{margin:4px 0 0;opacity:.85;font-size:14px}
+main{max-width:620px;margin:0 auto;padding:14px}
+a.op{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid #00ADEF;border-radius:16px;padding:14px 16px;margin-bottom:12px;color:inherit;text-decoration:none}
+a.op b{font-size:18px;display:block}
+a.op small{color:var(--muted);font-size:14px}
+p.d{color:var(--muted);font-size:14px;line-height:1.45}
+.vol{display:inline-block;margin-top:6px;color:inherit}
+</style>
+</head>
+<body>
+<header><h1>🧾 Emitir nota fiscal</h1><p id="sub">Abre o emissor oficial do governo em outra aba.</p></header>
+<main>
+  <a class="op" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">
+    <b>🛠️ Serviço (NFS-e)</b>
+    <small>Emissor Nacional da NFS-e (gov.br). Para manutenção, instalação, formatação, eventos e outros serviços.</small>
+  </a>
+  <a class="op" href="https://www.mg.gov.br/servico/emitir-nota-fiscal-avulsa-eletronica-nfa-e" target="_blank" rel="noopener noreferrer">
+    <b>📦 Produto ou peça (NFA-e de Minas)</b>
+    <small>Nota Fiscal Avulsa Eletrônica da Fazenda de Minas Gerais, pelo SIARE. Para venda de peças e camisas.</small>
+  </a>
+  <p class="d" id="dados"></p>
+  <p class="d">Entre com a sua conta gov.br (ou a senha do SIARE). Depois de emitir, anote o número da nota no 💰 Financeiro da tarefa.</p>
+  <a class="vol" href="javascript:history.back()">← Voltar</a>
+</main>
+<script>
+/* Vindo da tarefa: /nota/?cli=Nome&v=370,00&d=Formatação + Troca de SSD — mostra os dados para copiar no emissor */
+(function () {
+  var q = new URLSearchParams(location.search), cli = q.get("cli") || "", v = q.get("v") || "", d = q.get("d") || "";
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  if (cli || v || d) document.getElementById("dados").innerHTML = "<b>Dados da tarefa:</b> " + [cli ? "cliente " + esc(cli) : "", v ? "valor R$ " + esc(v) : "", d ? esc(d) : ""].filter(Boolean).join(" · ");
+})();
+</script>
+</body>
+</html>
