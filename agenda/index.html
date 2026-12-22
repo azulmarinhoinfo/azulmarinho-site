@@ -2160,7 +2160,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
           '<span><button type="button" data-odm="-30" title="30 min antes">▲ 30</button><button type="button" data-odm="30" title="30 min depois">▼ 30</button><button type="button" class="ok" data-odok>✓</button></span></div>' : "") + "</div>";
     };
     var cDia = "", cLiv = "", cCh = "";
-    if (v.choque) cCh = '<div class="dia-ocupado">' + chL.join("") + "<p>Dá para salvar assim mesmo, ou escolha um horário livre.</p></div>";
+    /* 22/dez: no aviso de choque dá para mudar o horário do outro compromisso ali mesmo (✏️, ▲▼ ou digitar) */
+    if (v.choque) {
+      var chX = com.filter(function (x) { var f = faixa(x); return fe && f[0] < fe[1] && fe[0] < f[1]; });
+      cCh = '<div class="dia-ocupado">' + chX.map(itemDia).join("") + "<p>" + (chX.some(podeMexer) ? "Toque no horário ✏️ para mudar o outro, " : "") + "salve assim mesmo ou escolha um horário livre.</p></div>";
+    }
     if (v.dia) cDia = "<p><b>" + esc(diaCurto(dia)) + "</b> · " + (quem === "ambos" ? "os dois" : esc(nomePessoa(quem))) + "</p>" +
       (com.length ? com.map(itemDia).join("") : "<p>Nada com horário ✅</p>") +
       (semH.length ? "<p>Dia todo: " + semH.map(function (x) { return esc(x.t); }).join(" · ") + "</p>" : "");
