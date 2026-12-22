@@ -1071,7 +1071,11 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 .ini-tit h3{ margin:0; font:700 16px "Montserrat",sans-serif; color:var(--marinho); }
 .ini-tit small{ color:var(--texto-claro); font-size:13px; }
 .ini-num{ font:800 28px/1 "Montserrat",sans-serif; color:var(--marinho); white-space:nowrap; }
-.ini-lista{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.ini-lista{ list-style:none; margin:0; padding:0 4px 0 0; display:flex; flex-direction:column; gap:6px; max-height:186px; overflow-y:auto; overscroll-behavior:contain; }
+.ini-sep{ font:700 12px "Montserrat",sans-serif; color:var(--texto-claro); margin-top:4px; }
+a.ini-t{ text-decoration:none; }
+.ini-card .det-corpo{ max-height:300px; overflow-y:auto; overscroll-behavior:contain; }
+.ini-card .det-corpo .ini-lista{ max-height:none; overflow:visible; }
 .ini-t{ width:100%; display:flex; align-items:center; gap:8px; flex-wrap:wrap; text-align:left; border:1px solid var(--borda); border-radius:10px; background:#F8FAFD; padding:7px 10px; cursor:pointer; font:inherit; color:var(--texto); }
 .ini-t:hover{ border-color:var(--ciano); }
 .ini-t.s-atrasada{ border-color:#FDA4AF; background:#FFF1F2; }
@@ -1083,7 +1087,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 .ini-aviso{ margin:0; font-size:13px; background:#FFFBEB; border:1px solid #FCD34D; border-radius:10px; padding:6px 10px; color:#92400E; }
 .ini-acoes{ display:flex; gap:8px; flex-wrap:wrap; }
 .ini-acoes a.b{ text-decoration:none; }
-.ini-evs{ display:flex; flex-direction:column; gap:8px; }
+.ini-evs{ display:flex; flex-direction:column; gap:8px; max-height:250px; overflow-y:auto; overscroll-behavior:contain; padding-right:4px; }
 .ini-ev{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; border:1px solid var(--borda); border-radius:12px; background:var(--branco); padding:10px 12px; cursor:pointer; font:inherit; color:var(--texto); }
 .ini-ev:hover{ border-color:var(--ciano); background:#F5FBFF; }
 .ini-ev-emo{ font-size:28px; }
@@ -2111,7 +2115,54 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
             '<span class="ini-ev-conv" title="Convidados confirmados"><b>' + conf + '</b><small>de ' + cv.length + '<br>conf.</small></span>' +
         '</button>';
     }
+    /* ✅ 22/dez (Farley: "as tarefas que eu tenho não têm data, parece que não tenho nada"): as tarefas da 📋 Rotina que são de
+       Eventos (grupo Eventos, "também aparece em" Eventos, subcategoria Eventos ou área eventos), com ou sem data.
+       Vêm de /api/agenda (o mesmo de /agenda/?seg=eventos). */
+    var iniRot = { estado: "", tarefas: [] };
+    function carregarRotinaIni() {
+        if (iniRot.estado) return;
+        iniRot.estado = "carregando";
+        fetch("/api/agenda", { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+            .then(function (d) {
+                var nm = function (x) { return chaveNome(x); }, listas = Array.isArray(d.listas) ? d.listas : [];
+                var g = listas.filter(function (l) { return l.id === "eventos"; })[0] || listas.filter(function (l) { return nm(l.nome) === "eventos"; })[0];
+                var gid = g ? g.id : "";
+                var doEv = function (t) {
+                    if (!t || t.feito || t.oculta || !String(t.t || "").trim()) return false;
+                    if (gid && (t.lista === gid || (t.outras || []).some(function (o) { return o && o.lista === gid; }))) return true;
+                    if (t.area === "eventos") return true;
+                    var l = listas.filter(function (x) { return x.id === t.lista; })[0], sc = l && (l.subs || []).filter(function (x) { return x.id === t.subcat; })[0];
+                    return !!(sc && nm(sc.nome) === "eventos");
+                };
+                iniRot.tarefas = (Array.isArray(d.tarefas) ? d.tarefas : []).filter(doEv);
+                iniRot.estado = "ok";
+            })
+            .catch(function () { iniRot.estado = "erro"; })
+            .then(function () { if (!atual && !telaPadrao && !telaAcessos) { var y = window.scrollY; desenhar(); window.scrollTo(0, y); } });
+    }
+    function rotDia(t) { return (t.ag && t.ag.dia) || t.prazo || ""; }
+    function rotQuem(t) { return t.resp === "ambos" ? "ambos" : t.resp && t.resp !== "admin" ? String(t.resp) : ""; }
+    function rotinaIniHTML(a) {
+        if (iniRot.estado !== "ok") return { num: "", linha: iniRot.estado === "erro" ? "não consegui carregar agora" : "carregando...", topo: "" };
+        var l = iniRot.tarefas.filter(function (t) { return iniPessoa === null || fazParte({ resp: rotQuem(t) }, iniPessoa); });
+        var com = l.filter(rotDia).sort(function (x, y) { return (rotDia(x) + ((x.ag && x.ag.ini) || x.prazoHora || "")).localeCompare(rotDia(y) + ((y.ag && y.ag.ini) || y.prazoHora || "")); });
+        var sem = l.filter(function (t) { return !rotDia(t); }).sort(function (x, y) { return (+y.prio || 0) - (+x.prio || 0) || String(x.t).localeCompare(String(y.t)); });
+        var linha = function (t) {
+            var d = rotDia(t), hr = (t.ag && t.ag.ini) || t.prazoHora || "", atras = d && (d < a.dia || (d === a.dia && hr && minutos(hr) < a.min));
+            return '<li><a class="ini-t' + (atras ? ' s-atrasada' : '') + '" href="/agenda/?seg=eventos#tarefas">' +
+                '<span class="ini-hora">' + (d ? (d === a.dia ? "hoje" : esc(d.slice(8, 10) + "/" + d.slice(5, 7))) : "—") + '</span>' +
+                '<span class="ini-nome">' + (t.flag ? "⭐ " : "") + esc(t.t) + '<small>' + (d ? (t.ag && t.ag.dia ? "📅 na agenda" : "prazo") + (hr ? " · " + esc(hr) : "") : "sem data") +
+                    (Array.isArray(t.sub) && t.sub.length ? " · " + t.sub.filter(function (x) { return x && x.f; }).length + "/" + t.sub.length + " passos" : "") + '</small></span>' +
+                seloResp({ resp: rotQuem(t) }) + (atras ? '<span class="selo-t atrasada">Atrasada</span>' : '') + '</a></li>';
+        };
+        var topo = l.length ? '<ul class="ini-lista">' + com.map(linha).join("") + (sem.length ? '<li class="ini-sep">Sem data (' + sem.length + ')</li>' + sem.map(linha).join("") : "") + '</ul>'
+            : '<p class="ini-vazio">👍 Nenhuma tarefa de Eventos para fazer.</p>';
+        topo += '<div class="ini-acoes"><a class="b pequeno" href="/agenda/?seg=eventos#tarefas">✅ Abrir as tarefas de Eventos</a></div>';
+        return { num: l.length, linha: (sem.length ? sem.length + " sem data" : "") + (sem.length && com.length ? " · " : "") + (com.length ? com.length + " com data" : "") || "nenhuma para fazer", topo: topo };
+    }
     function inicioHTML() {
+        carregarRotinaIni();
         var a = agora(), g = EV.separar(), ativos = evAtivos(a), admin = !ehOperador(), pessoas = pessoasTarefa();
         var todas = [];
         ativos.forEach(function (ev) { itensDoEv(ev).forEach(function (t) { todas.push({ ev: ev, t: t }); }); });
@@ -2124,15 +2175,16 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
         var minhas = function (l) { return ehOperador() ? l.filter(function (x) { return fazParte(x.t, EU.uid); }) : l; };
         var lh = minhas(hoje), la = minhas(atras);
         var topoHoje = (lh.length || la.length)
-            ? '<ul class="ini-lista">' + la.slice(0, 3).concat(lh.slice(0, 4)).map(function (x) { return linhaIni(x.ev, x.t, a); }).join("") + '</ul>'
+            ? '<ul class="ini-lista">' + la.concat(lh).map(function (x) { return linhaIni(x.ev, x.t, a); }).join("") + '</ul>'
             : '<p class="ini-vazio">👍 Nada para hoje e nada atrasado.</p>';
-        var corpoHoje = (la.length > 3 || lh.length > 4)
-            ? (la.length ? '<p class="ini-sub">🔴 Atrasadas (' + la.length + ')</p><ul class="ini-lista">' + la.map(function (x) { return linhaIni(x.ev, x.t, a); }).join("") + '</ul>' : '') +
-              (lh.length ? '<p class="ini-sub">📌 Hoje (' + lh.length + ')</p><ul class="ini-lista">' + lh.map(function (x) { return linhaIni(x.ev, x.t, a); }).join("") + '</ul>' : '')
-            : "";
+        var corpoHoje = "";
         cards.push(cartaoIni("hoje", "📌", "Hoje e atrasadas", lh.length + la.length,
             (lh.length ? plural(lh.length, "tarefa hoje", "tarefas hoje") : "nada hoje") + (la.length ? " · " + plural(la.length, "atrasada", "atrasadas") : ""),
             topoHoje, corpoHoje, "Ver todas"));
+
+        /* ✅ Tarefas de Eventos da Rotina (com e sem data) */
+        var rot = rotinaIniHTML(a);
+        cards.push(cartaoIni("rotina", "✅", "Tarefas de Eventos", rot.num, rot.linha, rot.topo, "", ""));
 
         /* 🎉 Eventos atuais */
         var corpoEv = g.proximos.map(function (ev) {
