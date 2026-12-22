@@ -48,7 +48,7 @@ main{max-width:620px;margin:0 auto;padding:14px}
     var h = "";
     if (d.ver.pendentes && d.pendentes.length) {
       h += '<div class="card"><h2>⏳ Em andamento</h2>' + d.pendentes.map(function (p) {
-        return "<h3>" + esc(p.t) + (p.dia ? ' <small style="color:var(--muted);font-weight:400">· ' + esc(dia(p.dia)) + "</small>" : "") + "</h3>" +
+        return "<h3>" + esc(p.t) + (p.st ? ' <span class="ok">' + esc(p.st) + "</span>" : "") + (p.dia ? ' <small style="color:var(--muted);font-weight:400">· ' + esc(dia(p.dia)) + "</small>" : "") + "</h3>" +
           (p.passos.length ? '<ul class="pd">' + p.passos.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>" : "");
       }).join("") + "</div>";
     }
@@ -56,6 +56,7 @@ main{max-width:620px;margin:0 auto;padding:14px}
       return '<div style="margin:10px 0 4px"><h3>' + esc(g.t) + "</h3>" + g.itens.map(function (it) {
         var o = it.tipo === "passo" ? "✔️ " + esc(it.p) + (it.gasto ? " · " + it.gasto + " min" : "")
           : it.tipo === "tempo" ? "⏱ " + it.min + " min de trabalho"
+          : it.tipo === "status" ? "🚦 " + esc(it.para)
           : it.tipo === "pago" ? "💵 Pagamento " + esc(real(it.v)) + (it.p ? " · " + esc(it.p) : "")
           : (NOME[it.tipo] ? '<span class="ok">' + NOME[it.tipo] + "</span>" : "");
         return '<div class="it"><span>' + o + "</span><small>" + esc(data(it.em)) + "</small></div>";

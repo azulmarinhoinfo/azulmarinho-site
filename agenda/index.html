@@ -633,6 +633,11 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       </div>
       <datalist id="dl-cli"></datalist>
     </div>
+    <!-- 🚦 Status (22/dez): aparece com cliente ou em subcategoria de atendimento/cliente (ou pelo botão 🚦 Status).
+         Trocar conclui esta tarefa e cria outra igual com o status novo; Finalizado só conclui. -->
+    <div class="campo" data-opc="st" id="tf-st-l">🚦 Status <small id="tf-st-dica"></small>
+      <div class="chips" id="tf-st"></div>
+    </div>
     <label class="campo" data-opc="local" id="tf-local-l">📍 Cômodo ou local<input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
     <datalist id="dl-local"></datalist>
     <div class="campo" data-opc="outras">Também aparece em
@@ -666,6 +671,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       <button type="button" class="opc-b" data-abre="outras">➕ Outro grupo</button>
       <button type="button" class="opc-b" data-abre="local">📍 Local</button>
       <button type="button" class="opc-b" data-abre="cli">👤 Cliente</button>
+      <button type="button" class="opc-b" data-abre="st">🚦 Status</button>
       <button type="button" class="opc-b" data-abre="repete">🔁 Repetir</button>
       <button type="button" class="opc-b" data-abre="prazo">⏰ Prazo</button>
       <button type="button" class="opc-b" data-abre="min">⏱ Tempo</button>
@@ -874,7 +880,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
-<script src="/assets/js/segmentos.js?v=20261222"></script>
+<script src="/assets/js/segmentos.js?v=20261222s"></script>
 <script src="/assets/js/site.js"></script>
 <script>
 (function () {
@@ -1333,6 +1339,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
     if (t.local) meta.push("<span>📍 " + esc(t.local) + "</span>");
     if (t.cliId && cliNome(t.cliId)) meta.push("<span>👤 " + esc(cliNome(t.cliId)) + "</span>");
+    var stL = stInfo(t.st); if (stL && !t.feito) meta.push("<span>" + esc(stL.i + " " + stL.n) + "</span>");
     (t.outras || []).forEach(function (o) { if (o.lista === grupo) return; var lo = lista(o.lista), so = (lo.subs || []).filter(function (x) { return x.id === o.subcat; })[0]; meta.push('<span style="color:' + esc(lo.cor) + ';font-weight:600">＋ ' + esc(lo.icone + " " + lo.nome) + (so ? " › " + esc(so.nome) : "") + "</span>"); });
     if (t.prazo) meta.push('<span class="' + (!t.feito && t.prazo < h ? "atras" : t.prazo === h ? "hoje" : "") + '">⏰ ' + esc(quando(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
     if (t.repete) meta.push("<span>🔁 " + esc(textoRepete(t)) + "</span>");
@@ -1526,6 +1533,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
     $("tf-min").value = x.min || "";
     cliSel = ehAdmin() && x.cliId ? x.cliId : ""; $("tf-cli-in").hidden = true; desenharCli();
+    stSel = stAntes = x.st || ""; desenharSt();
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
@@ -1647,6 +1655,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       case "fin": return $("tf-fin").checked;
       case "priv": return $("tf-priv").checked;
       case "cli": return !!cliSel || cliSugere();
+      case "st": return !!stSel || !!cliSel || cliSugere();
     }
     return false;
   }
@@ -1712,6 +1721,30 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   }
   $("tf-cli-ok").addEventListener("click", escolherCli);
   $("tf-cli-nome").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); escolherCli(); } });
+  /* 🚦 Status (22/dez): numa tarefa que já tem status, trocar conclui esta e cria outra igual com o status novo
+     (o histórico do cliente guarda a troca e quanto tempo ficou em cada um). Finalizado só conclui. */
+  var stSel = "", stAntes = "";
+  function stInfo(id) { return (window.STATUS || []).filter(function (x) { return x.id === id; })[0] || null; }
+  function stTroca() { return !!(atual && stAntes && !atual.feito && podeEditar(atual)); }
+  function desenharSt() {
+    $("tf-st").innerHTML = (window.STATUS || []).map(function (x) { return '<button type="button" data-st="' + esc(x.id) + '" aria-pressed="' + (x.id === stSel) + '">' + esc(x.i + " " + x.n) + "</button>"; }).join("");
+    $("tf-st-dica").textContent = stTroca() ? "· trocar conclui esta etapa e cria a próxima" + (atual.stDesde ? " (nesta desde " + new Date(atual.stDesde).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + ")" : "") : "";
+  }
+  $("tf-st").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-st]"); if (!b) return;
+    var id = b.dataset.st;
+    if (stTroca()) { if (id !== stAntes) trocarStatus(id); return; }
+    stSel = stSel === id ? "" : id; desenharSt(); opcVis();
+  });
+  function trocarStatus(id) {
+    var t = lerTf(); if (!t) return;
+    var tid = atual.id, sN = stInfo(id);
+    t.st = stAntes;
+    $("tf-st").querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+    api({ acao: "editar", tarefa: t }).then(function () {
+      return mandar({ acao: "status", id: tid, st: id }, sN.fim ? "🏁 Finalizado: tarefa concluída" : sN.i + " " + sN.n + ": etapa anterior concluída e a próxima criada", oferecerDesf(tid));
+    }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; desenharSt(); });
+  }
   /* Quem faz e Prioridade: mostra só o escolhido; tocou, abre as opções */
   function pilulas() {
     var nResp = $("tf-resp").querySelectorAll("button").length, pode = !!$("tf-resp").querySelector("button:not([disabled])");
@@ -1880,6 +1913,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),
       outras: outras.filter(function (o) { return !(o.lista === $("tf-lista").value && o.subcat === $("tf-subcat").value); }), min: +$("tf-min").value || 0 };
     if (ehAdmin()) t.cliId = cliSel;
+    t.st = stSel;
     if (rp === "datas") {
       if (!repDatas.length) { $("tf-msg").textContent = "Escolha as datas em que a tarefa repete."; return null; }
       t.repDatas = repDatas.slice();

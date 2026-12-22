@@ -40,6 +40,18 @@ window.SEGMENTOS = [
     { id: "seguranca", nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: [], areas: ["seguranca"], volta: "/seguranca/" }
 ];
 
+/* 🚦 Status das tarefas de atendimento/serviço (Farley, 22/dez/2026). A MESMA lista está em lib/agenda.js (STATUS): mude nos dois.
+   Trocar o status na tarefa conclui ela e cria outra igual com o status novo (Finalizado só conclui). */
+window.STATUS = [
+    { id: "orc", n: "Orçamento", i: "📝" },
+    { id: "atend", n: "Em atendimento", i: "🛠️" },
+    { id: "peca", n: "Aguardando peça/compra", i: "📦" },
+    { id: "cliente", n: "Aguardando o cliente", i: "⏳" },
+    { id: "entregue", n: "Entregue", i: "📤" },
+    { id: "pagto", n: "Aguardando pagamento", i: "💵" },
+    { id: "fim", n: "Finalizado", i: "🏁", fim: true }
+];
+
 /* Botões "✅ Tarefas" e "📅 Agenda" na página de cada segmento (só para quem entrou; os só-admin, só para o Farley) */
 (function () {
     var el = document.currentScript, pag = (el && el.getAttribute("data-seg")) || (document.body && document.body.getAttribute("data-pagina")) || "";

@@ -289,7 +289,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="/assets/js/segmentos.js" data-seg="clientes"></script>
+<script src="/assets/js/segmentos.js?v=20261222s" data-seg="clientes"></script>
 <script>
 (function () {
   "use strict";
@@ -302,6 +302,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function hora(ms) { return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); }
   function diaC(d) { var p = String(d || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] : ""; }
   function tempo(min) { min = Math.round(min || 0); if (!min) return "0 min"; var h = Math.floor(min / 60), m = min % 60; return (h ? h + " h" : "") + (h && m ? " " : "") + (m ? m + " min" : ""); }
+  function duracao(ms) { var m = Math.round(ms / 60000); if (m < 60) return Math.max(1, m) + " min"; var h = Math.round(m / 60); if (h < 48) return h + " h"; return Math.round(h / 24) + " dias"; }
+  function stInfo(id) { return (window.STATUS || []).filter(function (x) { return x.id === id; })[0] || null; }
   function hojeISO() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
   var SEGS = (window.SEGMENTOS || []).filter(function (s) { return !/^(financeiro|automacao)$/.test(s.id); });
   function seg(id) { return SEGS.filter(function (s) { return s.id === id; })[0] || SEGS[0] || { id: "informatica", nome: "Informática", icone: "💻" }; }
@@ -381,7 +383,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("c-pend-n").textContent = ab.length ? "(" + ab.length + ")" : "";
     $("c-pend").innerHTML = ab.length ? ab.map(function (t) {
       var falta = (t.sub || []).filter(function (x) { return !x.f; }), fe = (t.sub || []).length - falta.length;
-      var q = [t.ag && t.ag.dia ? "📅 " + diaC(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "", t.prazo ? "⏰ até " + diaC(t.prazo) : "", (t.sub || []).length ? fe + " de " + t.sub.length + " passos" : "", t.tempo && t.tempo.rodando ? "▶ rodando" : ""].filter(Boolean).join(" · ");
+      var sI = stInfo(t.st);
+      var q = [sI ? sI.i + " " + sI.n + (t.stDesde ? " desde " + dataC(t.stDesde).slice(0, 5) : "") : "", t.ag && t.ag.dia ? "📅 " + diaC(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "", t.prazo ? "⏰ até " + diaC(t.prazo) : "", (t.sub || []).length ? fe + " de " + t.sub.length + " passos" : "", t.tempo && t.tempo.rodando ? "▶ rodando" : ""].filter(Boolean).join(" · ");
       return '<div class="pend"><a href="/agenda/?seg=' + esc(grupoSub().seg) + "&tf=" + esc(t.id) + '#tarefas" style="color:inherit"><b>' + esc(t.t) + "</b></a>" + (q ? "<br><small>" + esc(q) + "</small>" : "") +
         (falta.length ? "<ul>" + falta.slice(0, 8).map(function (x) { return "<li>" + esc(x.t) + "</li>"; }).join("") + (falta.length > 8 ? "<li>…e mais " + (falta.length - 8) + "</li>" : "") + "</ul>" : "") + "</div>";
     }).join("") : '<p class="vazio">Nada pendente. Toque em ➕ Nova tarefa para começar uma.</p>';
@@ -395,6 +398,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       else if (e.tipo === "tempo") o = "⏱ " + tempo((e.seg || 0) / 60) + " no ▶ Começar<small>" + esc(e.t) + "</small>";
       else if (e.tipo === "pago") o = "💵 Recebido " + esc(reais(e.v)) + "<small>" + esc(e.t) + (e.p ? " · " + esc(e.p) : "") + "</small>";
       else if (e.tipo === "nota") o = "📝 " + esc(e.x).replace(/\n/g, "<br>");
+      else if (e.tipo === "status") o = "🚦 " + (e.de ? esc(e.de) + " → " : "") + esc(e.para || "") + "<small>" + esc(e.t) + (e.dur ? " · " + esc(duracao(e.dur)) + " em " + esc(e.de) : "") + "</small>";
       else o = (NOMES[e.tipo] || e.tipo) + "<small>" + esc(e.t) + "</small>";
       var meta = (e.antes ? "" : hora(e.em)) + (e.min ? " · ⏱ " + tempo(e.min) : "");
       html += '<div class="tl"><span>' + o + (meta ? "<small>" + esc(meta) + "</small>" : "") + '</span><span class="bts">' +

@@ -47,7 +47,7 @@ import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
-    tempoLimpo, tempoMudar, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos
+    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -584,6 +584,34 @@ export async function onRequest(context) {
         return json({ erro: "Esse item não tem cronômetro por aqui." }, 400);
     }
 
+    /* ---------------- 🚦 Status (22/dez): trocar conclui a tarefa e cria outra igual com o status novo ---------------- */
+    if (acao === "status") {
+        var kS = achar(corpo.id);
+        if (kS < 0) return json(SUMIU, 404);
+        var tS = dados.tarefas[kS], sN = statusDe(corpo.st);
+        if (!podeEditar(tS)) return json(NAO_SUA, 403);
+        if (!sN) return json({ erro: "Esse status não existe." }, 400);
+        if (tS.feito) return json({ erro: "Essa tarefa já foi concluída. Atualize a página." }, 409);
+        if (tS.st === sN.id) return resposta();
+        if (!tS.st) { tS.st = sN.id; tS.stDesde = agora; tS.editadoPor = autor; tS.editadoEm = agora; await salvar(); return resposta({ novoId: tS.id }); }
+        tS.stPara = sN.id; tS.feito = true; tS.feitoEm = agora; tS.feitoPor = autor; delete tS.naoFez;
+        if (tS.tempo && tS.tempo.rodando) tS.tempo = tempoMudar(tS.tempo, "pausar", agora);
+        var nS = null;
+        if (!sN.fim) {
+            nS = JSON.parse(JSON.stringify(tS));
+            ["feito", "feitoEm", "feitoPor", "naoFez", "tempo", "ag", "agBase", "prazoBase", "proxId", "stPara", "stProxId", "editadoPor", "editadoEm", "pg", "lanc", "desf"].forEach(function (k) { delete nS[k]; });
+            nS.id = novoId(); nS.st = sN.id; nS.stDesde = agora; nS.stDe = tS.id;
+            /* 💰 Dinheiro não conta duas vezes: o que falta receber vai para a tarefa nova; o já recebido fica na antiga */
+            var semPg = function (x) { ["v", "tel", "cli", "area", "ref", "pg", "lanc", "desf"].forEach(function (k) { delete x[k]; }); };
+            if (tS.pag && !tS.pag.pg) delete tS.pag; else delete nS.pag;
+            (tS.sub || []).forEach(function (sp, iS) { if (!sp.v) return; if (sp.pg) { if (nS.sub && nS.sub[iS]) semPg(nS.sub[iS]); } else semPg(sp); });
+            nS.criadoPor = eu; nS.autor = autor; nS.criadoEm = agora; nS.feito = false;
+            dados.tarefas.push(nS); tS.stProxId = nS.id;
+        }
+        await salvar();
+        return resposta({ novoId: nS ? nS.id : "" });
+    }
+
     /* ---------------- Tarefas ---------------- */
     if (acao === "nova") {
         var n = limparTarefa(corpo.tarefa);
@@ -611,6 +639,7 @@ export async function onRequest(context) {
         if (!pessoaExiste(n.resp)) n.resp = eu;
         if (!ehAdmin) { if (n.resp !== "ambos") n.resp = eu; n.privada = false; }
         if (!ehAdmin) delete n.cliId;
+        if (n.st) n.stDesde = agora;
         n.id = novoId(); n.criadoPor = eu; n.autor = autor; n.criadoEm = agora; n.feito = false;
         dados.tarefas.push(n);
         await salvar();
@@ -646,7 +675,9 @@ export async function onRequest(context) {
         /* 👥 Cliente: só o Farley escolhe; página antiga (sem o campo) não tira o cliente */
         if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
         manterPagos(antes, e);
-        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        if (e.st && e.st !== antes.st) e.stDesde = agora;
+        if (!e.st) delete e.stDesde;
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */
         if (e.repete && (antes.agBase || antes.prazoBase) && JSON.stringify(e.ag || null) === JSON.stringify(antes.ag || null) && (e.prazo || "") === (antes.prazo || "")) {
             if (antes.agBase) e.agBase = antes.agBase; if (antes.prazoBase) e.prazoBase = antes.prazoBase;
@@ -679,6 +710,18 @@ export async function onRequest(context) {
                     if (tp2 && !tp2.feito && !tp2.editadoEm && !tp2.tempo) dados.tarefas.splice(kp, 1);
                     delete t.proxId;
                 }
+                /* ↩ Desfazer a troca de 🚦 status: tira a tarefa nova, se ninguém mexeu nela ainda */
+                if (t.stProxId) {
+                    var ks2 = achar(t.stProxId), ts2 = ks2 >= 0 ? dados.tarefas[ks2] : null;
+                    if (ts2 && !ts2.feito && !ts2.editadoEm && !ts2.tempo) {
+                        /* o 💰 que tinha ido para a tarefa nova volta para esta */
+                        if (ts2.pag && !t.pag) t.pag = ts2.pag;
+                        (ts2.sub || []).forEach(function (sp, iS) { var po = (t.sub || [])[iS]; if (sp.v && po && !po.v) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (sp[k] !== undefined) po[k] = sp[k]; }); });
+                        dados.tarefas.splice(ks2, 1);
+                    }
+                    delete t.stProxId;
+                }
+                delete t.stPara;
             }
         } else if (acao === "sub") {
             var s = (t.sub || [])[parseInt(corpo.i, 10)];
