@@ -53,30 +53,110 @@ window.STATUS = [
     { id: "fim", n: "Finalizado", i: "🏁", fim: true }
 ];
 
-/* Botões "✅ Tarefas" e "📅 Agenda" na página de cada segmento (só para quem entrou; os só-admin, só para o Farley) */
+/* 🔐 Partes só da equipe de cada segmento (Farley, 22/dez/2026: "quando eu fizer login na Azul Marinho, no eventos, no esportes,
+   em qualquer lugar, acessar as partes que só eu tenho acesso ou a Nayane tem acesso").
+   [endereço, ícone, nome, só o administrador?]. Aparecem no botão 🔐 flutuante, ao lado de ✅ Tarefas e 📅 Agenda. */
+window.SEG_RESTRITO = {
+    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/", "👥", "Clientes", true]],
+    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true]],
+    sports: [["/sports/admin/", "🛒", "Painel da loja"]],
+    piscina: [["/casa/", "🏠", "Casa", true]],
+    financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"]],
+    automacao: [["/automacao/", "🤖", "Automação da casa", true]],
+    casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
+};
+/* Atalhos que valem em qualquer página (os só-admin não aparecem para o operador) */
+window.SEG_GERAL = [
+    ["/agenda/", "📋", "Rotina"],
+    ["/clientes/", "👥", "Clientes", true],
+    ["/financeiro/", "💰", "Financeiro", true],
+    ["/assinaturas/", "📺", "Assinaturas", true],
+    ["/casa/", "🏠", "Casa", true]
+];
+
+/* Botões flutuantes (canto de baixo, à esquerda), só para quem entrou (o login do 🔑 Entrar vale para o site todo):
+     ✅ Tarefas e 📅 Agenda do segmento (nas páginas de segmento) e 🔐 (em todas as páginas do portal),
+     que abre as partes só da equipe daquela página, os atalhos de sempre e Sair.
+   Quem não entrou não vê nada aqui (entra pelo 🔑 Entrar do menu). */
 (function () {
     var el = document.currentScript, pag = (el && el.getAttribute("data-seg")) || (document.body && document.body.getAttribute("data-pagina")) || "";
+    if (!window.fetch || /^(informatica|eventos|piscina|sports)\./.test(location.hostname)) return;
+    if (pag === "agenda" || pag === "entrar") return;   // a própria Rotina e a tela de entrar já são a área da equipe
     var s = window.SEGMENTOS.filter(function (x) { return x.paginas.indexOf(pag) >= 0; })[0];
-    if (!s || !window.fetch || /^(informatica|eventos|piscina|sports)\./.test(location.hostname)) return;
     fetch("/api/admin/eu", { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-            if (!d || !d.logado || (s.admin && d.papel === "operador") || document.getElementById("seg-agenda")) return;
-            /* Dois botões: ✅ Tarefas e 📅 Agenda do segmento (Farley, 21/dez/2026: "são coisas diferentes") */
+            if (!d || !d.logado || document.getElementById("seg-agenda")) return;
+            var op = d.papel === "operador", cor = (s && s.cor) || "#0F1F47";
             var box = document.createElement("div");
             box.id = "seg-agenda";
-            box.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;gap:8px";
+            box.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;gap:8px;align-items:flex-end";
+            /* Celular: com 3 ou mais botões, as pílulas mostram só o ícone (para caber ao lado do WhatsApp) */
+            if (!document.getElementById("css-seg-agenda")) {
+                var cs = document.createElement("style"); cs.id = "css-seg-agenda";
+                cs.textContent = "@media (max-width:560px){#seg-agenda>a{padding:0!important;width:44px;height:44px;justify-content:center;font-size:19px!important}#seg-agenda>a span{display:none}}";
+                document.head.appendChild(cs);
+            }
+            var pilula = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;border:0;cursor:pointer;" +
+                "background:" + cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+            /* Dois botões: ✅ Tarefas e 📅 Agenda do segmento (Farley, 21/dez/2026: "são coisas diferentes") */
             /* 🧾 Nota: quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
-            [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Nota"]] : []).forEach(function (b) {
+            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Nota"]] : []).forEach(function (b) {
                 var a = document.createElement("a");
                 a.href = b[0] === "nota" ? "/nota/" : "/agenda/?seg=" + s.id + "#" + b[0];
                 a.title = b[0] === "nota" ? "Emitir nota fiscal (emissores oficiais)" : b[2] + " de " + s.titulo + " (as mesmas da Rotina)";
                 a.setAttribute("aria-label", b[2] + " de " + s.titulo);
                 a.innerHTML = b[1] + " <span>" + b[2] + "</span>";
-                a.style.cssText = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;" +
-                    "background:" + s.cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
+                a.style.cssText = pilula;
                 box.appendChild(a);
             });
+
+            /* 🔐 Área da equipe: botão redondo que abre a lista */
+            var aqui = location.pathname + location.hash;
+            function pode(x) { return !(x[3] && op) && x[0] !== location.pathname && x[0] !== aqui; }
+            var desta = ((s && window.SEG_RESTRITO[s.id]) || []).filter(pode);
+            var vistos = {};
+            desta.forEach(function (x) { vistos[x[0]] = 1; });
+            var geral = window.SEG_GERAL.filter(function (x) { return pode(x) && !vistos[x[0]]; });
+            function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+            function link(x) {
+                return '<a href="' + x[0] + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#0F1F47;text-decoration:none;font-weight:600">' +
+                    '<span style="font-size:18px;width:22px;text-align:center">' + x[1] + '</span>' + esc(x[2]) + '</a>';
+            }
+            var wrap = document.createElement("div");
+            wrap.style.cssText = "position:relative";
+            var bt = document.createElement("button");
+            bt.type = "button";
+            bt.id = "seg-restrito";
+            bt.title = "Área da equipe (só quem entrou)";
+            bt.setAttribute("aria-label", "Área da equipe");
+            bt.setAttribute("aria-expanded", "false");
+            bt.textContent = "🔐";
+            bt.style.cssText = pilula + ";justify-content:center;width:44px;height:44px;padding:0;font-size:19px";
+            var menu = document.createElement("div");
+            menu.id = "seg-restrito-menu";
+            menu.hidden = true;
+            menu.style.cssText = "position:absolute;left:0;bottom:54px;min-width:230px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:#fff;border-radius:14px;" +
+                "box-shadow:0 10px 30px rgba(15,31,71,.3);padding:8px;font:15px/1.3 system-ui,-apple-system,Segoe UI,sans-serif";
+            var tit = "font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;padding:8px 12px 4px";
+            menu.innerHTML =
+                '<div style="' + tit + ';text-transform:none;letter-spacing:0;font-size:13px;color:#0F1F47">👤 ' + esc(d.nome || "Você") + (op ? " · operador" : "") + '</div>' +
+                (desta.length ? '<div style="' + tit + '">' + esc(s.titulo) + '</div>' + desta.map(link).join("") : "") +
+                (geral.length ? '<div style="' + tit + '">Atalhos</div>' + geral.map(link).join("") : "") +
+                '<div style="border-top:1px solid #e2e8f0;margin:6px 0 0;padding-top:6px">' + link(["/entrar/", "👤", "Minha conta"]) +
+                '<button type="button" id="seg-sair" style="display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;background:none;border-radius:10px;color:#B91C1C;font:600 15px/1.3 system-ui,-apple-system,Segoe UI,sans-serif;cursor:pointer;text-align:left">' +
+                '<span style="font-size:18px;width:22px;text-align:center">🚪</span>Sair deste aparelho</button></div>';
+            function abrir(v) { menu.hidden = !v; bt.setAttribute("aria-expanded", v ? "true" : "false"); }
+            bt.addEventListener("click", function (e) { e.stopPropagation(); abrir(menu.hidden); });
+            document.addEventListener("click", function (e) { if (!wrap.contains(e.target)) abrir(false); });
+            document.addEventListener("keydown", function (e) { if (e.key === "Escape") abrir(false); });
+            menu.querySelector("#seg-sair").addEventListener("click", function () {
+                if (!confirm("Sair deste aparelho? Para voltar, é só entrar de novo pelo 🔑 Entrar.")) return;
+                fetch("/api/admin/sair", { method: "POST", credentials: "same-origin" }).then(function () { location.reload(); }, function () { location.reload(); });
+            });
+            wrap.appendChild(menu);
+            wrap.appendChild(bt);
+            box.appendChild(wrap);
             document.body.appendChild(box);
         })
         .catch(function () {});
