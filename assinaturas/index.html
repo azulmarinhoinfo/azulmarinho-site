@@ -74,6 +74,15 @@ header.hero p{margin:0;opacity:.92;max-width:640px}
 .serv .info{color:var(--muted);font-size:13.5px;margin-top:2px}
 .serv .cab .bts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .prog{grid-column:1/-1;margin-top:8px}
+/* ✂️ cada assinatura abre e fecha ao tocar (22/dez) */
+details.serv>summary{list-style:none;cursor:pointer}
+details.serv>summary::-webkit-details-marker{display:none}
+details.serv>summary .seta{font-size:13px;color:var(--muted);transition:transform .15s;display:inline-block}
+details.serv:not([open])>summary .seta{transform:rotate(-90deg)}
+details.serv:not([open])>summary{padding-bottom:12px}
+.serv .falta-t{font-size:12.5px;font-weight:700;color:var(--bad-ink);background:var(--bad-bg,#fde8e8);border-radius:99px;padding:1px 8px}
+.serv>.bts{display:flex;gap:6px;flex-wrap:wrap;padding:0 16px 12px}
+.abre-todas{display:flex;justify-content:flex-end;margin:-4px 0 8px}
 .prog .trilho{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
 .prog .cheio{height:100%;background:#1e9b4a;border-radius:99px}
 .prog .leg{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:4px}
@@ -702,19 +711,28 @@ dialog h3{margin:0 0 12px;font-size:20px}
     return '<li class="membro"><div class="nome">' + esc(m.nome) + (sub ? "<small>" + sub + "</small>" : "") + '</div><div class="valor">' + valor + '</div><div class="acoes-m">' + bt + "</div></li>";
   }
 
+  /* ✂️ quais assinaturas estão abertas (o aparelho lembra) */
+  var servAb = {};
+  try { servAb = JSON.parse(localStorage.getItem("ass-abertas") || "{}") || {}; } catch (e) { servAb = {}; }
+  function guardarAb() { try { localStorage.setItem("ass-abertas", JSON.stringify(servAb)); } catch (e) {} }
+  document.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("serv") && d.dataset.sv) { if (d.open) servAb[d.dataset.sv] = 1; else delete servAb[d.dataset.sv]; guardarAb(); } }, true);
+  window.addEventListener("beforeprint", function () { document.querySelectorAll("details.serv").forEach(function (d) { d.open = true; }); });
   function cartaoServico(s) {
     var c = doAno()[s.id], ms = c.membros;
     var receber = 0, receb = 0; ms.forEach(function (m) { receber += esperado(m); receb += recebido(m); });
     var pct = receber ? Math.round(receb / receber * 100) : 0, sobra = receber - (c.custo || 0);
     var info = [s.plano, s.vencimento ? (s.cobranca === "mensal" ? "vence todo dia " + s.vencimento : "vence " + s.vencimento) : "", (s.vagas ? ms.length + " de " + s.vagas + " vagas" : ms.length + " pessoas")].filter(Boolean).map(esc).join(" · ");
     var vagas = s.vagas && ms.length < s.vagas ? ' <span class="tag t-ok">' + (s.vagas - ms.length) + " vaga" + (s.vagas - ms.length > 1 ? "s" : "") + "</span>" : "";
-    return '<section class="serv" id="s-' + s.id + '"><div class="cab"><div class="ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div>" +
-      "<h3>" + esc(s.nome) + ' <span class="tag t-' + s.cobranca + '">' + (s.cobranca === "mensal" ? "Mensal" : "Anual") + "</span>" + vagas + "</h3>" +
+    var pend = ms.filter(function (m) { return emAtraso(m) || !m.confirmado; }).length;
+    return '<details class="serv" id="s-' + s.id + '" data-sv="' + s.id + '"' + (servAb[s.id] ? " open" : "") + '><summary class="cab"><div class="ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div>" +
+      "<h3>" + esc(s.nome) + ' <span class="tag t-' + s.cobranca + '">' + (s.cobranca === "mensal" ? "Mensal" : "Anual") + "</span>" + vagas + (pend ? ' <span class="falta-t">⚠️ ' + pend + " pendente" + (pend > 1 ? "s" : "") + "</span>" : "") + "</h3>" +
       '<div class="info">' + info + "</div>" + (s.obs ? '<div class="info">📝 ' + esc(s.obs) + "</div>" : "") + "</div>" +
-      '<div class="bts"><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div>' +
+      '<span class="seta" aria-hidden="true">▾</span>' +
       '<div class="prog"><div class="trilho"><div class="cheio" style="width:' + Math.min(100, pct) + '%"></div></div>' +
       '<div class="leg"><span>Recebido <b>' + reais(receb) + "</b> de " + reais(receber) + " (" + pct + "%)</span><span>Custo " + reais(c.custo) + ' · <b style="color:' + (sobra < 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + (sobra < 0 ? "faltam " + reais(-sobra) : "sobra " + reais(sobra)) + "</b></span></div></div>" +
-      "</div>" + (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:0 16px 14px">Ninguém nesta assinatura ainda.</p>') + "</section>";
+      "</summary>" +
+      '<div class="bts"><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div>' +
+      (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:0 16px 14px">Ninguém nesta assinatura ainda.</p>') + "</details>";
   }
 
   /* Aviso: tem uma renovação sendo preenchida aos poucos */
@@ -762,6 +780,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var servs = servicosDoAno(), grupos = {};
     servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
     var h = painelPendencias() + bannerRascunho() + bannerDesfazer();
+    if (servs.length > 1) { var todas = servs.every(function (s) { return servAb[s.id]; }); h += '<div class="abre-todas"><button class="btn peq" type="button" data-todas="' + (todas ? "fechar" : "abrir") + '">' + (todas ? "▴ Fechar todas" : "▾ Abrir todas") + "</button></div>"; }
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
     });
@@ -1249,6 +1268,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     var d = b.dataset, x;
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); return; }
+    if (d.todas) { servicosDoAno().forEach(function (sv) { if (d.todas === "abrir") servAb[sv.id] = 1; else delete servAb[sv.id]; }); guardarAb(); desenhar(); return; }
     if ("renovar" in d) { abrirRenova(); return; }
     if (d.gravasenha) { gravarSenhas(d.gravasenha); return; }
     if (d.ics) { baixarICS(tarefasSenha().filter(function (x) { return x.s.id === d.ics; })); return; }
@@ -1287,7 +1307,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
     }
     if (d.cad) { var pc = b.closest(".pessoa"); pc.querySelector(".cad-f").hidden = false; pc.querySelector(".cad").hidden = true; pc.querySelector('.cad-f [name="tel"]').focus(); return; }
     if (d.cadfim) { var pf = b.closest(".pessoa"); pf.querySelector(".cad-f").hidden = true; pf.querySelector(".cad").hidden = false; return; }
-    if (d.ir) { aba = "servicos"; desenhar(); var el = $("s-" + d.ir); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
+    if (d.ir) { aba = "servicos"; servAb[d.ir] = 1; guardarAb(); desenhar(); var el = $("s-" + d.ir); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
     if (d.copiar) { copiar(d.copiar, "📋 Login copiado"); return; }
   });
   async function copiar(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (e) { window.prompt("Copie:", t); } }

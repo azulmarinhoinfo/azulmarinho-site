@@ -199,22 +199,22 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   <!-- 📊 Painel -->
   <section id="p-painel" hidden>
     <div class="cards" id="pn-cards"></div>
-    <div class="bloco"><h2>📈 Entrou e saiu no ano <small>verde entrou · vermelho saiu · toque no mês</small></h2><div class="barras" id="pn-barras"></div><div class="meses" id="pn-meses"></div></div>
-    <div class="bloco"><h2>🏢 Caixa de cada empresa <small id="pn-emp-mes"></small></h2><div class="emp" id="pn-emp"></div></div>
+    <div class="bloco" data-recolhe="aberto" data-recolhe-id="ano"><h2>📈 Entrou e saiu no ano <small>verde entrou · vermelho saiu · toque no mês</small></h2><div class="barras" id="pn-barras"></div><div class="meses" id="pn-meses"></div></div>
+    <div class="bloco" data-recolhe="fechado" data-recolhe-id="empresas"><h2>🏢 Caixa de cada empresa <small id="pn-emp-mes"></small></h2><div class="emp" id="pn-emp"></div></div>
     <div class="duasc">
-      <div class="bloco"><h2>📂 Para onde foi o dinheiro <small>saídas do mês</small></h2><div id="pn-cats"></div></div>
-      <div class="bloco"><h2>⏳ Próximas contas <button class="btn peq" type="button" data-ir="lanc">Ver todas</button></h2><ul class="lst" id="pn-prox"></ul></div>
+      <div class="bloco" data-recolhe="fechado" data-recolhe-id="cats"><h2>📂 Para onde foi o dinheiro <small>saídas do mês</small></h2><div id="pn-cats"></div></div>
+      <div class="bloco" data-recolhe="aberto" data-recolhe-id="prox"><h2>⏳ Próximas contas <button class="btn peq" type="button" data-ir="lanc">Ver todas</button></h2><ul class="lst" id="pn-prox"></ul></div>
     </div>
     <div class="duasc">
-      <div class="bloco"><h2>🏦 Contas e cartões <button class="btn peq" type="button" data-ir="contas">Abrir</button></h2><div id="pn-contas"></div></div>
-      <div class="bloco"><h2>🎯 Metas e cofrinhos <button class="btn peq" type="button" data-ir="metas">Abrir</button></h2><div id="pn-metas"></div></div>
+      <div class="bloco" data-recolhe="fechado" data-recolhe-id="contas"><h2>🏦 Contas e cartões <button class="btn peq" type="button" data-ir="contas">Abrir</button></h2><div id="pn-contas"></div></div>
+      <div class="bloco" data-recolhe="fechado" data-recolhe-id="metas"><h2>🎯 Metas e cofrinhos <button class="btn peq" type="button" data-ir="metas">Abrir</button></h2><div id="pn-metas"></div></div>
     </div>
     <p class="dica" id="pn-dica"></p>
   </section>
 
   <!-- 💳 Lançamentos -->
   <section id="p-lanc" hidden>
-    <div class="bloco">
+    <div class="bloco" data-enxuto data-recolhe="aberto" data-recolhe-id="lancar">
       <h2>＋ Lançar</h2>
       <div class="tipo" id="l-tipo"><button type="button" data-t="saida" aria-pressed="true">💸 Saída (paguei / gastei)</button><button type="button" data-t="entrada" aria-pressed="false">💵 Entrada (recebi)</button></div>
       <div class="duas">
@@ -231,7 +231,8 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
         <label class="campo">Categoria<select id="l-cat"></select></label>
         <label class="campo">Subcategoria<select id="l-sub"></select></label>
       </div>
-      <div class="duas">
+      <div data-opc-bar></div>
+      <div class="duas" data-opc="💳 Forma e parcelas">
         <label class="campo">Forma<select id="l-forma"><option value="">—</option><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Boleto</option><option>Transferência</option></select></label>
         <label class="campo">Em quantas vezes<select id="l-parc"><option value="1">À vista (1 vez)</option></select></label>
       </div>
@@ -239,12 +240,12 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       <p class="dica" id="l-parc-d" hidden style="margin-top:-6px"></p>
       <div class="dlg-bts"><span id="l-msg" style="color:var(--bad-ink);font-size:14px;margin-right:auto"></span><button class="btn prim" type="button" id="l-ok">Lançar</button></div>
     </div>
-    <div class="bloco">
+    <div class="bloco" data-recolhe="aberto" data-recolhe-id="aberto">
       <h2>⏳ Em aberto <small id="ab-tot"></small></h2>
       <div class="filtros" id="ab-f"><button type="button" data-f="todos" aria-pressed="true">Tudo</button><button type="button" data-f="entrada" aria-pressed="false">A receber</button><button type="button" data-f="saida" aria-pressed="false">A pagar</button></div>
       <ul class="lst" id="ab-lista"></ul>
     </div>
-    <div class="bloco">
+    <div class="bloco" data-recolhe="aberto" data-recolhe-id="movs">
       <h2>📒 Movimentos do mês <small id="mv-tot"></small></h2>
       <div class="filtros"><select id="mv-emp" aria-label="Empresa"></select><select id="mv-cat" aria-label="Categoria"></select><select id="mv-conta" aria-label="Conta"></select><input id="mv-busca" type="search" placeholder="Buscar" aria-label="Buscar"></div>
       <ul class="lst" id="mv-lista"></ul>
@@ -255,7 +256,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   <section id="p-contas" hidden>
     <div class="barra"><button class="btn prim" type="button" data-nova-conta="banco">＋ Banco</button><button class="btn" type="button" data-nova-conta="cartao">＋ Cartão</button><button class="btn" type="button" data-nova-conta="dinheiro">＋ Dinheiro ou caixinha</button><a class="btn" href="/financeiro/bancos.html">🔄 Puxar dos bancos (Open Finance)</a><button class="btn" type="button" data-transf="">⇄ Transferir ou pagar fatura</button></div>
     <div id="ct-lista"></div>
-    <div class="bloco" style="margin-top:14px"><h2>⇄ Transferências do mês <small>dinheiro que só mudou de conta · não conta como entrada nem saída</small></h2><ul class="lst" id="tr-lista"></ul></div>
+    <div class="bloco" style="margin-top:14px" data-recolhe="fechado" data-recolhe-id="transf"><h2>⇄ Transferências do mês <small>dinheiro que só mudou de conta · não conta como entrada nem saída</small></h2><ul class="lst" id="tr-lista"></ul></div>
     <p class="dica">🔒 Guardo só o nome e os <b>4 últimos números</b> de cada conta e cartão, nunca o número inteiro. O saldo é o saldo inicial (no dia que você escolher) mais tudo o que entrou e saiu por ela depois. O que vem das outras partes do site sem conta escolhida entra na primeira conta da empresa. Mais para frente dá para ligar os bancos e puxar o extrato sozinho.</p>
   </section>
 
@@ -298,6 +299,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 <div class="toast" id="toast" role="status"></div>
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
+<script src="/assets/js/enxuto.js?v=20261222"></script>
 <script>
 (function () {
   "use strict";

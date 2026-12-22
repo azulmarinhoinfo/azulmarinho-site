@@ -104,6 +104,13 @@ dialog::backdrop{background:rgba(8,18,46,.55)}
 dialog form,dialog .in{padding:20px}
 dialog h3{margin:0 0 12px;font-size:20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+/* ✂️ partes do chamado que abrem ao tocar (22/dez) */
+details.vsec{border-top:1px solid var(--line);margin:4px 0 0;padding:2px 0}
+details.vsec>summary{cursor:pointer;list-style:none;padding:10px 0;font-size:15px;font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:center}
+details.vsec>summary::-webkit-details-marker{display:none}
+details.vsec>summary::after{content:"▸";opacity:.5}details.vsec[open]>summary::after{content:"▾"}
+details.vsec>summary small{font-weight:500;color:var(--muted);font-size:13px;margin-left:auto}
+details.vsec>.vsec-in{padding:0 0 8px}
 .campo{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600;min-width:0}
 .campo small{font-weight:400;color:var(--muted)}
 .campo input,.campo textarea,.campo select{font:inherit;font-weight:400;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;min-width:0}
@@ -314,7 +321,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 
 <!-- Novo / editar chamado -->
 <dialog id="dlg-ch">
-  <form id="f-ch" method="dialog">
+  <form id="f-ch" method="dialog" data-enxuto>
     <h3 id="fch-tit">➕ Novo chamado</h3>
     <label class="campo">Cliente
       <select id="fch-cliente"></select>
@@ -333,12 +340,12 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
       <input id="fch-tipo" maxlength="40" placeholder="ex.: Notebook" autocomplete="off">
       <span class="chips" id="fch-tipos"></span>
     </label>
-    <div class="tres">
+    <div class="tres" data-opc="🏷️ Marca e modelo">
       <label class="campo">Marca <input id="fch-marca" maxlength="40" placeholder="ex.: Dell"></label>
       <label class="campo">Modelo <input id="fch-modelo" maxlength="60" placeholder="ex.: Inspiron 15"></label>
       <label class="campo">Nº de série <small>Opcional.</small><input id="fch-serie" maxlength="60"></label>
     </div>
-    <div class="duas">
+    <div class="duas" data-opc="🎒 Veio junto / senha">
       <label class="campo">O que o cliente deixou junto <small>Carregador, bolsa, mouse…</small><input id="fch-acess" maxlength="200" placeholder="ex.: carregador"></label>
       <label class="campo">Senha do aparelho <small>Opcional, para testar.</small><input id="fch-senha" maxlength="60" autocomplete="off"></label>
     </div>
@@ -351,22 +358,23 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     <label class="campo">Defeito relatado / o que o cliente pediu
       <textarea id="fch-defeito" maxlength="2000" placeholder="ex.: Não liga. Caiu café no teclado."></textarea>
     </label>
-    <div class="duas">
+    <div data-opc-bar></div>
+    <div class="duas" data-opc="📅 Previsão e garantia">
       <label class="campo">Previsão de ficar pronto <small>Opcional.</small><input id="fch-prev" type="date"></label>
-      <label class="campo">Garantia (dias) <input id="fch-garantia" type="number" min="0" max="730" value="90" inputmode="numeric"></label>
+      <label class="campo">Garantia (dias) <input id="fch-garantia" type="number" min="0" max="730" value="90" data-padrao="90" inputmode="numeric"></label>
     </div>
     <div id="fch-mais" hidden>
       <label class="campo">Diagnóstico <small>O que foi encontrado.</small><textarea id="fch-diag" maxlength="3000"></textarea></label>
       <label class="campo">Serviço feito <textarea id="fch-servico" maxlength="3000"></textarea></label>
     </div>
-    <div id="fch-valores">
+    <div id="fch-valores" data-opc="💰 Orçamento">
       <h4>💰 Orçamento</h4>
       <div class="campo" style="margin-bottom:4px">Peças e serviços <small>Descrição, quantidade e valor de cada um. Comece a digitar o nome de uma peça do 📦 Estoque para ela sair do estoque sozinha.</small></div>
       <div id="fch-itens"></div>
       <p style="margin:2px 0 10px"><button class="btn peq" type="button" id="fch-mais-item">➕ Peça ou serviço</button></p>
       <div class="duas">
-        <label class="campo">Mão de obra (R$) <input id="fch-mao" inputmode="decimal" placeholder="0,00"></label>
-        <label class="campo">Desconto (R$) <input id="fch-desc" inputmode="decimal" placeholder="0,00"></label>
+        <label class="campo">Mão de obra (R$) <input id="fch-mao" inputmode="decimal" placeholder="0,00" data-padrao="0|0,00"></label>
+        <label class="campo">Desconto (R$) <input id="fch-desc" inputmode="decimal" placeholder="0,00" data-padrao="0|0,00"></label>
       </div>
       <div class="total"><span>Total</span><span id="fch-total">R$ 0,00</span></div>
     </div>
@@ -386,7 +394,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 
 <!-- Novo / editar cliente -->
 <dialog id="dlg-cl">
-  <form id="f-cl" method="dialog">
+  <form id="f-cl" method="dialog" data-enxuto>
     <h3 id="fcl-tit">➕ Novo cliente</h3>
     <div class="escolha duas-op" id="fcl-tipo">
       <button type="button" data-v="pf" aria-pressed="true">👤 Pessoa</button>
@@ -398,19 +406,20 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     <label class="campo" id="fcl-contato-box" hidden>Com quem falar na empresa <input id="fcl-contato" maxlength="60" placeholder="ex.: Maria (financeiro)"></label>
     <div class="duas">
       <label class="campo">WhatsApp / telefone <input id="fcl-tel" maxlength="20" inputmode="tel" placeholder="31 98888-7777"></label>
-      <label class="campo">Outro telefone <small>Opcional.</small><input id="fcl-tel2" maxlength="20" inputmode="tel"></label>
+      <label class="campo" data-opc="📞 Outro telefone">Outro telefone <small>Opcional.</small><input id="fcl-tel2" maxlength="20" inputmode="tel"></label>
     </div>
-    <div class="duas">
+    <div data-opc-bar></div>
+    <div class="duas" data-opc="🪪 Documento e e-mail">
       <label class="campo"><span id="fcl-rot-doc">CPF</span> <small>Opcional.</small><input id="fcl-doc" maxlength="20" inputmode="numeric"></label>
       <label class="campo">E-mail <small>Opcional.</small><input id="fcl-email" type="email" maxlength="120" autocomplete="off"></label>
     </div>
-    <label class="campo">Endereço <small>Rua e número.</small><input id="fcl-end" maxlength="160" placeholder="ex.: Rua das Flores, 120"></label>
-    <div class="duas">
+    <label class="campo" data-opc="📍 Endereço">Endereço <small>Rua e número.</small><input id="fcl-end" maxlength="160" placeholder="ex.: Rua das Flores, 120"></label>
+    <div class="duas" data-opc="📍 Endereço">
       <label class="campo">Bairro <input id="fcl-bairro" maxlength="60"></label>
-      <label class="campo">Cidade <input id="fcl-cidade" maxlength="60" list="dl-cidades" placeholder="Ipatinga"></label>
+      <label class="campo">Cidade <input id="fcl-cidade" maxlength="60" list="dl-cidades" placeholder="Ipatinga" data-padrao="Ipatinga"></label>
     </div>
     <datalist id="dl-cidades"><option value="Ipatinga"><option value="Coronel Fabriciano"><option value="Timóteo"><option value="Santana do Paraíso"></datalist>
-    <label class="campo">Observação <small>Opcional.</small><textarea id="fcl-obs" maxlength="1500"></textarea></label>
+    <label class="campo" data-opc="📝 Observação">Observação <small>Opcional.</small><textarea id="fcl-obs" maxlength="1500"></textarea></label>
     <p class="msg" id="fcl-msg" role="status"></p>
     <div class="acoes">
       <button class="btn" type="button" data-fechar>Cancelar</button>
@@ -421,7 +430,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 
 <!-- Novo / editar atendimento na agenda -->
 <dialog id="dlg-ag">
-  <form id="f-ag" method="dialog">
+  <form id="f-ag" method="dialog" data-enxuto>
     <h3 id="fag-tit">➕ Novo atendimento</h3>
     <div class="tres">
       <label class="campo">Dia <input id="fag-dia" type="date" required></label>
@@ -429,13 +438,14 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
       <label class="campo">Termina <small>Opcional.</small><input id="fag-fim" type="time" step="300"></label>
     </div>
     <label class="campo">Cliente <small>Opcional.</small><select id="fag-cliente"></select></label>
-    <label class="campo">Chamado <small>Opcional.</small><select id="fag-chamado"></select></label>
+    <label class="campo" data-opc="🎫 Chamado">Chamado <small>Opcional.</small><select id="fag-chamado"></select></label>
     <label class="campo">O que vai ser feito
       <input id="fag-titulo" maxlength="120" placeholder="ex.: Visita para ver a rede Wi-Fi" autocomplete="off">
       <span class="chips" id="fag-sugestoes"></span>
     </label>
-    <label class="campo">Endereço <small>Vem do cadastro do cliente; dá para trocar.</small><input id="fag-end" maxlength="160"></label>
-    <label class="campo">Observação <small>Opcional.</small><textarea id="fag-obs" maxlength="1500"></textarea></label>
+    <div data-opc-bar></div>
+    <label class="campo" data-opc="📍 Endereço">Endereço <small>Vem do cadastro do cliente; dá para trocar.</small><input id="fag-end" maxlength="160"></label>
+    <label class="campo" data-opc="📝 Observação">Observação <small>Opcional.</small><textarea id="fag-obs" maxlength="1500"></textarea></label>
     <div id="fag-choque"></div>
     <p class="msg" id="fag-msg" role="status"></p>
     <div class="acoes">
@@ -466,14 +476,14 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 
 <!-- Nova / editar peça do estoque -->
 <dialog id="dlg-est">
-  <form id="f-est" method="dialog">
+  <form id="f-est" method="dialog" data-enxuto>
     <h3 id="fest-tit">➕ Nova peça / produto</h3>
     <label class="campo">Nome <input id="fest-nome" maxlength="100" required placeholder="ex.: SSD 480 GB Kingston" autocomplete="off"></label>
     <label class="campo">Categoria <small>Toque numa categoria ou escreva uma nova (ela passa a aparecer nos botões).</small>
       <input id="fest-cat" maxlength="40" placeholder="ex.: Armazenamento ou uma categoria nova" autocomplete="off">
       <span class="chips" id="fest-cats"></span>
     </label>
-    <label class="campo">Onde fica guardado <small>Opcional.</small><input id="fest-local" maxlength="60" placeholder="ex.: Gaveta 2"></label>
+    <label class="campo" data-opc="📍 Onde fica guardado">Onde fica guardado <small>Opcional.</small><input id="fest-local" maxlength="60" placeholder="ex.: Gaveta 2"></label>
     <div class="duas">
       <label class="campo">Quantidade <input id="fest-qtd" type="number" inputmode="numeric" value="0"></label>
       <label class="campo" data-so-admin>Avisar quando tiver <small>Mínimo.</small><input id="fest-min" type="number" inputmode="numeric" min="0" value="1"></label>
@@ -482,7 +492,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
       <label class="campo">Custo (R$) <small>Quanto você paga.</small><input id="fest-custo" inputmode="decimal" placeholder="0,00"></label>
       <label class="campo">Preço de venda (R$) <input id="fest-preco" inputmode="decimal" placeholder="0,00"></label>
     </div>
-    <label class="campo">Observação <small>Opcional.</small><textarea id="fest-obs" maxlength="1000"></textarea></label>
+    <label class="campo" data-opc="📝 Observação">Observação <small>Opcional.</small><textarea id="fest-obs" maxlength="1000"></textarea></label>
     <p class="msg" id="fest-msg" role="status"></p>
     <div class="acoes">
       <button class="btn perigo esq" type="button" id="fest-apagar" hidden>🗑 Apagar</button>
@@ -564,6 +574,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
 <div class="toast" id="toast" role="status"></div>
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
+<script src="/assets/js/enxuto.js?v=20261222"></script>
 <script>
 (function () {
   var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
@@ -732,6 +743,12 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   }
 
   /* ---------------- Ver um chamado ---------------- */
+  /* ✂️ partes que abrem ao tocar: a escolha fica enquanto a página estiver aberta */
+  var verAb = {};
+  function vsec(k, tit, resumo, corpo) {
+    return '<details class="vsec" data-vsec="' + k + '"' + (verAb[k] ? " open" : "") + "><summary>" + tit + (resumo ? "<small>" + resumo + "</small>" : "") + '</summary><div class="vsec-in">' + corpo + "</div></details>";
+  }
+  document.addEventListener("toggle", function (e) { var d = e.target; if (d.classList && d.classList.contains("vsec")) verAb[d.getAttribute("data-vsec")] = d.open; }, true);
   function verChamado(id) {
     var c = chamado(id); if (!c) return;
     vendo = id;
@@ -740,39 +757,45 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
     var h = '<h3><span class="num" style="font-family:Montserrat,sans-serif">Nº ' + n4(c.num) + '</span><span class="tag e-' + c.status + '">' + NOME[c.status] + "</span></h3>";
     h += '<div class="info"><p><b>' + esc(cl.nome || "(cliente apagado)") + "</b>" + (cl.tipo === "pj" && cl.contato ? " · falar com " + esc(cl.contato) : "") + "</p>" +
       (cl.tel ? "<p>📞 " + esc(cl.tel) + "</p>" : "") + (enderecoCl(cl) ? '<p>📍 <a href="' + esc(mapa(enderecoCl(cl))) + '" target="_blank" rel="noopener">' + esc(enderecoCl(cl)) + "</a></p>" : "") + "</div>";
-    h += '<div class="info"><p><span class="rot">Equipamento</span><br>' + esc(equipTxt(c)) + (e.serie ? " · Série " + esc(e.serie) : "") + "</p>" +
-      (e.acess ? '<p><span class="rot">Veio junto</span><br>' + esc(e.acess) + "</p>" : "") +
-      (e.senha ? '<p><span class="rot">Senha do aparelho</span><br>' + esc(e.senha) + "</p>" : "") +
-      '<p><span class="rot">Onde</span><br>' + ONDE[c.onde || "bancada"] + (c.prev ? " · Previsão " + diaBR(c.prev) : "") + (c.garantia ? " · Garantia " + c.garantia + " dias" : "") + "</p>" +
+    h += '<div class="info"><p><span class="rot">Equipamento</span><br>' + esc(equipTxt(c)) + "</p>" +
+      '<p><span class="rot">Onde</span><br>' + ONDE[c.onde || "bancada"] + (c.prev ? " · Previsão " + diaBR(c.prev) : "") + "</p>" +
       (c.defeito ? '<p><span class="rot">Defeito relatado</span><br><span style="white-space:pre-wrap">' + esc(c.defeito) + "</span></p>" : "") +
       (c.diag ? '<p><span class="rot">Diagnóstico</span><br><span style="white-space:pre-wrap">' + esc(c.diag) + "</span></p>" : "") +
       (c.servico ? '<p><span class="rot">Serviço feito</span><br><span style="white-space:pre-wrap">' + esc(c.servico) + "</span></p>" : "") + "</div>";
+    var maisAp = (e.serie ? '<p><span class="rot">Nº de série</span><br>' + esc(e.serie) + "</p>" : "") +
+      (e.acess ? '<p><span class="rot">Veio junto</span><br>' + esc(e.acess) + "</p>" : "") +
+      (e.senha ? '<p><span class="rot">Senha do aparelho</span><br>' + esc(e.senha) + "</p>" : "") +
+      (c.garantia ? '<p><span class="rot">Garantia</span><br>' + c.garantia + " dias</p>" : "");
+    var etapaH = "<h4>Etapa</h4><div class='etapas'>" + ETAPAS.map(function (s) {
+      return '<button type="button" data-etapa="' + s + '" aria-pressed="' + (c.status === s) + '"' + (podeEtapa ? "" : " disabled") + ">" + NOME[s] + "</button>";
+    }).join("") + "</div>" + (podeEtapa ? "" : "<p class='dica'>🔒 Chamado fechado: só o Farley reabre.</p>");
+    h += etapaH;
+    if (maisAp) h += vsec("aparelho", "🔎 Mais do aparelho", "", '<div class="info">' + maisAp + "</div>");
     if ((c.itens || []).length || c.maoObra || c.desconto) {
-      h += "<h4>💰 Orçamento</h4><table class='tabela'>" + (c.itens || []).map(function (i) { return "<tr><td>" + (i.estId ? "📦 " : "") + esc(i.desc) + (i.qtd > 1 ? " (" + i.qtd + "x " + brl(i.valor) + ")" : "") + "</td><td>" + brl(i.qtd * i.valor) + "</td></tr>"; }).join("") +
+      h += vsec("orc", "💰 Orçamento", brl(tot), "<table class='tabela'>" + (c.itens || []).map(function (i) { return "<tr><td>" + (i.estId ? "📦 " : "") + esc(i.desc) + (i.qtd > 1 ? " (" + i.qtd + "x " + brl(i.valor) + ")" : "") + "</td><td>" + brl(i.qtd * i.valor) + "</td></tr>"; }).join("") +
         (c.maoObra ? "<tr><td>Mão de obra</td><td>" + brl(c.maoObra) + "</td></tr>" : "") + (c.desconto ? "<tr><td>Desconto</td><td>−" + brl(c.desconto) + "</td></tr>" : "") +
-        "<tr class='tot'><td>Total</td><td>" + brl(tot) + "</td></tr></table>";
+        "<tr class='tot'><td>Total</td><td>" + brl(tot) + "</td></tr></table>");
     }
     var pago = D.pagos[c.id] || 0, falta = Math.max(0, Math.round((tot - pago) * 100) / 100);
     if (tot || pago) {
       h += "<h4>💵 Pagamento</h4><div class='info pago'><span>Recebido <b>" + brl(pago) + "</b>" + (tot ? " de " + brl(tot) : "") + (falta && c.status !== "cancelado" ? " · <b style='color:var(--bad-ink)'>Falta " + brl(falta) + "</b>" : tot ? " · <b style='color:var(--ok-ink)'>✅ Quitado</b>" : "") + "</span>" +
         "<button class='btn prim peq' type='button' id='ver-receber'>💵 Recebi</button></div>" +
-        (D.recebidos[c.id] || []).map(function (r) { return "<p class='quem' style='margin:0 0 2px'>💵 " + brl(r.valor) + " em " + diaBR(r.data) + (r.forma ? " · " + esc(r.forma) : "") + " · " + esc(r.autor || "") + "</p>"; }).join("");
+        ((D.recebidos[c.id] || []).length ? vsec("receb", "💵 Recebimentos", (D.recebidos[c.id] || []).length + "", (D.recebidos[c.id] || []).map(function (r) { return "<p class='quem' style='margin:0 0 2px'>💵 " + brl(r.valor) + " em " + diaBR(r.data) + (r.forma ? " · " + esc(r.forma) : "") + " · " + esc(r.autor || "") + "</p>"; }).join("")) : "");
     }
-    h += "<h4>Etapa</h4><div class='etapas'>" + ETAPAS.map(function (s) {
-      return '<button type="button" data-etapa="' + s + '" aria-pressed="' + (c.status === s) + '"' + (podeEtapa ? "" : " disabled") + ">" + NOME[s] + "</button>";
-    }).join("") + "</div>" + (podeEtapa ? "" : "<p class='dica'>🔒 Chamado fechado: só o Farley reabre.</p>");
-    var ms = mensagens(c);
+    var ms = mensagens(c), agora = ms.filter(function (m) { return m.e.indexOf(c.status) >= 0; }), outras = ms.filter(function (m) { return m.e.indexOf(c.status) < 0; });
+    function zap(m, dest) { return '<a class="btn zap peq' + (dest ? " agora" : "") + '" target="_blank" rel="noopener" href="' + esc(linkZap(cl.tel, m.t)) + '">' + m.rot + "</a>"; }
     h += "<h4>📲 Avisar o cliente no WhatsApp</h4>" + (cl.tel ? "" : "<p class='dica'>Este cliente está sem telefone: o WhatsApp abre para você escolher a conversa.</p>") +
-      "<div class='zaps'>" + ms.map(function (m) {
-        return '<a class="btn zap peq' + (m.e.indexOf(c.status) >= 0 ? " agora" : "") + '" target="_blank" rel="noopener" href="' + esc(linkZap(cl.tel, m.t)) + '">' + m.rot + "</a>";
-      }).join("") + "</div><p class='dica'>O botão em destaque é o da etapa atual.</p>";
-    h += "<h4>📝 Anotações</h4>" + ((c.notas || []).length ? c.notas.slice().reverse().map(function (n) {
-      return '<div class="nota"><p>' + esc(n.t) + "</p><small>" + esc(n.quem || "?") + " · " + dataBR(n.em) + " " + horaBR(n.em) + "</small></div>";
-    }).join("") : "<p class='dica'>Nenhuma anotação ainda.</p>") +
+      "<div class='zaps'>" + (agora.length ? agora.map(function (m) { return zap(m, true); }).join("") : "<span class='dica' style='margin:0'>Nenhuma mensagem para esta etapa.</span>") + "</div>" +
+      vsec("zaps", "💬 Outras mensagens", outras.length + "", "<div class='zaps'>" + outras.map(function (m) { return zap(m, false); }).join("") + "</div>");
+    var notas = c.notas || [];
+    h += vsec("notas", "📝 Anotações", notas.length ? notas.length + (notas.length === 1 ? " anotação" : " anotações") : "nenhuma",
+      (notas.length ? notas.slice().reverse().map(function (n) {
+        return '<div class="nota"><p>' + esc(n.t) + "</p><small>" + esc(n.quem || "?") + " · " + dataBR(n.em) + " " + horaBR(n.em) + "</small></div>";
+      }).join("") : "") +
       '<label class="campo" style="margin-top:8px">Nova anotação <textarea id="nota-txt" maxlength="2000" placeholder="ex.: Liguei para o cliente, vai trazer o carregador amanhã."></textarea></label>' +
-      '<p style="margin:0 0 6px"><button class="btn peq" type="button" id="nota-add">➕ Anotar</button></p>';
-    h += "<h4>🕓 Histórico</h4><p class='quem' style='margin:0'>" + (c.etapas || []).map(function (s) { return esc(NOME[s.s] || s.s) + " — " + esc(s.quem || "?") + " em " + dataBR(s.em) + " " + horaBR(s.em); }).join("<br>") + "</p>" +
-      "<p class='quem'>" + historico(c) + "</p>";
+      '<p style="margin:0 0 6px"><button class="btn peq" type="button" id="nota-add">➕ Anotar</button></p>');
+    h += vsec("hist", "🕓 Histórico", "", "<p class='quem' style='margin:0'>" + (c.etapas || []).map(function (s) { return esc(NOME[s.s] || s.s) + " — " + esc(s.quem || "?") + " em " + dataBR(s.em) + " " + horaBR(s.em); }).join("<br>") + "</p>" +
+      "<p class='quem'>" + historico(c) + "</p>");
     h += '<p class="msg" id="ver-msg" role="status"></p><div class="acoes">' +
       (admin() ? '<button class="btn perigo esq" type="button" id="ver-apagar">🗑 Apagar</button>' : "") +
       '<button class="btn" type="button" id="ver-imprimir">🖨️ Comprovante</button>' +
@@ -842,7 +865,7 @@ dialog h4{margin:16px 0 8px;font-size:15px;text-transform:uppercase;letter-spaci
   }
   function linhaItem(i) {
     var d = document.createElement("div"); d.className = "item-linha";
-    d.innerHTML = '<input placeholder="ex.: SSD 480 GB" maxlength="120" data-k="desc"><input inputmode="numeric" placeholder="Qtd" data-k="qtd"><input inputmode="decimal" placeholder="R$ cada" data-k="valor"><button type="button" aria-label="Tirar">✖</button>';
+    d.innerHTML = '<input placeholder="ex.: SSD 480 GB" maxlength="120" data-k="desc"><input inputmode="numeric" placeholder="Qtd" data-k="qtd" data-padrao="1"><input inputmode="decimal" placeholder="R$ cada" data-k="valor"><button type="button" aria-label="Tirar">✖</button>';
     var dsc = d.querySelector('[data-k="desc"]');
     dsc.setAttribute("list", "dl-estoque");
     dsc.value = i ? i.desc : "";
