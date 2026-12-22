@@ -88,7 +88,7 @@ async function tarefasEntre(env, de, ate) {
         if (!c || !Array.isArray(c.itens)) return;
         var tem = Object.assign({}, TEM_PADRAO, c.tem || {});
         c.itens.forEach(function (t) {
-            if (!t || t.feito || t.pis || t.g === "Piscina" || !t.ini || !/^\d{4}-\d{2}-\d{2}$/.test(t.dia || "") || !/^\d{1,2}:\d{2}$/.test(t.ini)) return;
+            if (!t || t.fora || t.feito || t.pis || t.g === "Piscina" || !t.ini || !/^\d{4}-\d{2}-\d{2}$/.test(t.dia || "") || !/^\d{1,2}:\d{2}$/.test(t.ini)) return;
             if (escondida(t, tem)) return;
             var m = momento(t.dia, t.ini);
             if (m < de || m > ate) return;

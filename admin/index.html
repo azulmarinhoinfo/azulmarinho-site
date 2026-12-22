@@ -2845,7 +2845,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     }
     function tarefasVisiveis(ev, c) {
         var tem = itensCompras(ev), cache = {};
-        return c.itens.filter(function (t) { return !itensDesligados(ev, t, tem) && !compraTodaFora(ev, t, cache); });
+        return c.itens.filter(function (t) { return !t.fora && !itensDesligados(ev, t, tem) && !compraTodaFora(ev, t, cache); });
     }
     /* 🚫 Tarefa de comprar algo que não vai ter neste evento (19/dez): ex. "Comprar gelo" com o gelo tirado da lista some daqui.
        Volta sozinha com "↩ Vai ter" no item (aba Compras). */
@@ -5230,6 +5230,7 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 '<div class="pop-cab"><b>' + iconeGrupo(t.g) + " " + esc(t.t) + '</b><button type="button" class="pop-x" data-acao="pop-fechar" aria-label="Fechar">×</button></div>' +
                 '<ul class="pop-lista">' + linhaTarefaHTML(ev, t, a, choques(cronograma(ev).itens), true) + '</ul>' +
                 '<div class="pop-acoes">' + (t.feito ? '<button type="button" class="b" data-acao="tarefa-desfazer" data-id="' + t.id + '">↶ Desfazer ' + (t.naoFez ? '"não fiz"' : '"feita"') + '</button>' : '<button type="button" class="b" data-acao="tarefa-naofiz" data-id="' + t.id + '">✖ Não fiz</button>') +
+                    (t.pis || ehOperador() ? '' : '<button type="button" class="b" data-acao="tarefa-fora" data-id="' + t.id + '">🚫 Não vai ter neste evento</button>') +
                     '<button type="button" class="b" data-acao="pop-lista">📋 Ver na lista</button>' +
                     '<button type="button" class="b cheio" data-acao="pop-fechar">Fechar</button></div>' +
             '</div>';
@@ -5322,7 +5323,8 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                     return '<option value="' + esc(g[0]) + '"' + (g[0] === (t.g || "Outras") ? " selected" : "") + '>' + g[1] + " " + esc(g[0]) + '</option>';
                 }).join("") + '</select></label>' +
             '<label><small>🗒️ Anotação só deste evento (o nome, o dia e os horários você muda direto na linha)</small>' +
-            '<textarea data-tf="nota" data-id="' + t.id + '" placeholder="Ex.: comprar na loja do centro, levar a sacola grande">' + esc(t.nota || "") + '</textarea></label></div>';
+            '<textarea data-tf="nota" data-id="' + t.id + '" placeholder="Ex.: comprar na loja do centro, levar a sacola grande">' + esc(t.nota || "") + '</textarea></label>' +
+            (ehOperador() ? '' : '<button type="button" class="b" data-acao="tarefa-fora" data-id="' + t.id + '" title="Some só deste evento. Os próximos eventos continuam com ela.">🚫 Não vai ter neste evento</button>') + '</div>';
     }
 
     /* Uma linha da lista de tarefas (também usada na janelinha que abre ao tocar na tarefa no calendário) */
@@ -5360,12 +5362,15 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
     function listaTarefasHTML(ev, c, a) {
         COPIAS = {};
         var ch = choques(c.itens), dias = [], porDia = {}, temC = itensCompras(ev);
-        var escD = (c.escondidas || []).filter(function (t) { return itensDesligados(ev, t, temC); }), escF = (c.escondidas || []).filter(function (t) { return escD.indexOf(t) < 0; });
+        var escM = (c.escondidas || []).filter(function (t) { return t.fora; }),
+            escD = (c.escondidas || []).filter(function (t) { return !t.fora && itensDesligados(ev, t, temC); }), escF = (c.escondidas || []).filter(function (t) { return !t.fora && escD.indexOf(t) < 0; });
         var avisoEsc = (escD.length ? '<div class="faixa-aviso esc">🙈 <b>' + plural(escD.length, "tarefa escondida", "tarefas escondidas") + '</b> porque ' +
             (function () { var nomes = {}; escD.forEach(function (t) { (itensDesligados(ev, t, temC) || []).forEach(function (i) { nomes[NOMES_ITEM[i]] = 1; }); }); var l = Object.keys(nomes); return (l.length === 1 ? l[0] + " está desmarcado" : l.join(", ") + " estão desmarcados"); })() +
             ' em <b>Vai ter na festa</b> (aba Compras): ' + escD.map(function (t) { return esc(t.t); }).join(", ") + '. Marque de novo lá e elas voltam.</div>' : "") +
             (escF.length ? '<div class="faixa-aviso esc">🚫 <b>' + plural(escF.length, "tarefa escondida", "tarefas escondidas") + '</b> porque não vai ter neste evento: ' + escF.map(function (t) { return esc(t.t); }).join(", ") +
-                '. Para voltar, toque em <b>↩ Vai ter</b> na aba Compras.</div>' : "");
+                '. Para voltar, toque em <b>↩ Vai ter</b> na aba Compras.</div>' : "") +
+            (escM.length ? '<div class="faixa-aviso esc" data-sem-resumo>🚫 <b>' + plural(escM.length, "tarefa que não vai ter", "tarefas que não vão ter") + '</b> neste evento (o padrão continua igual):' +
+                '<ul class="lista-fora">' + escM.map(function (t) { return '<li>' + esc(t.t) + (ehOperador() ? '' : ' <button type="button" class="b" data-acao="tarefa-vaiter" data-id="' + t.id + '">↩ Vai ter</button>'); }).join("") + '</ul></div>' : "");
         var conta = {};
         FILTROS_TAREFA.forEach(function (f) { conta[f[0]] = c.itens.filter(function (t) { return passaFiltro(t, a, f[0]); }).length; });
         var filtros = '<div class="filtros-tarefas" role="group" aria-label="Quais tarefas mostrar">' + FILTROS_TAREFA.map(function (f) {
@@ -9686,6 +9691,17 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
                 focarTarefa = popTarefa;
                 fecharPop();
                 redesenharTarefas();
+                break;
+
+            case "tarefa-fora":
+            case "tarefa-vaiter":
+                var tfo = ev && !ehOperador() && tarefa(ev, alvo.getAttribute("data-id"));
+                if (tfo) {
+                    var vai = alvo.getAttribute("data-acao") === "tarefa-vaiter";
+                    if (vai) delete tfo.fora; else { tfo.fora = true; delete tarefaEditando[tfo.id]; }
+                    marcarSujo(); fecharPop(); redesenharTarefas();
+                    mostrarBarra(vai ? "↩ \"" + tfo.t + "\" voltou para este evento." : "🚫 \"" + tfo.t + "\" não vai ter neste evento. O padrão continua igual. Para voltar, toque em ↩ Vai ter no aviso do topo das Tarefas.", false, true);
+                }
                 break;
 
             case "tarefa-naofiz":
