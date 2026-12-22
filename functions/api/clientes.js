@@ -102,7 +102,7 @@ export async function onRequest(context) {
     if (acao === "editar") {
         var e = limparCliente(corpo.cliente);
         if (!e.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
-        ["tel", "email", "doc", "end", "nota", "wa"].forEach(function (k) { delete c[k]; });
+        ["tel", "email", "doc", "end", "nota", "wa", "tipo", "resp"].forEach(function (k) { delete c[k]; });
         Object.assign(c, e, { editadoEm: agora });
         await gravarClientes(env, d);
         return um(c.id);

@@ -251,7 +251,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
 <dialog id="dlg">
   <form method="dialog" id="f">
     <h3 id="f-tit">Cliente</h3>
-    <label class="campo">Nome<input id="f-nome" maxlength="80" required autocomplete="off"></label>
+    <div class="filtros" id="f-tipo" style="margin:0 0 10px"><button type="button" data-tipo="pf">👤 Pessoa</button><button type="button" data-tipo="pj">🏢 Empresa</button></div>
+    <label class="campo"><span id="f-nome-n">Nome</span><input id="f-nome" maxlength="80" required autocomplete="off"></label>
     <div class="duas">
       <label class="campo">Telefone<input id="f-tel" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="(31) 99999-9999"></label>
       <label class="campo">E-mail <small>opcional</small><input id="f-email" type="email" maxlength="120"></label>
@@ -262,6 +263,11 @@ details.bloco>summary::-webkit-details-marker{display:none}
     </div>
     <div class="campo" id="f-wa-l">📲 Esse telefone é WhatsApp? <small>celular com 9 já vem marcado como Sim</small>
       <div class="filtros" id="f-wa" style="margin:4px 0 0"><button type="button" data-wa="1">Sim</button><button type="button" data-wa="0">Não</button></div></div>
+    <!-- 🏢 Responsáveis da empresa: nome, cargo, telefone (WhatsApp?) e o que pode pedir -->
+    <div class="campo" id="f-resp-l" hidden>🏢 Responsáveis <small>quem pode pedir serviço e falar pela empresa</small>
+      <div id="f-resp"></div>
+      <button type="button" class="btn peq" id="f-resp-add" style="align-self:flex-start">➕ Responsável</button>
+    </div>
     <label class="campo">Endereço <small>opcional</small><input id="f-end" maxlength="160"></label>
     <label class="campo">Anotação <small>opcional</small><textarea id="f-notaC" maxlength="3000" rows="3"></textarea></label>
     <p id="msg-f"></p>
@@ -334,7 +340,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       if (r.rodando) b.push("▶ em andamento");
       if (r.aReceber) b.push("💵 " + reais(r.aReceber) + " a receber");
       if (r.ultima) b.push("último: " + dataC(r.ultima));
-      return '<button type="button" class="cl" data-c="' + esc(c.id) + '"><b>' + esc(c.nome) + "</b>" + (L.clientes.length && ks.length > 1 ? " <small style=\"display:inline\">" + esc(seg(c.seg).icone) + "</small>" : "") +
+      return '<button type="button" class="cl" data-c="' + esc(c.id) + '"><b>' + (c.tipo === "pj" ? "🏢 " : "") + esc(c.nome) + "</b>" + (L.clientes.length && ks.length > 1 ? " <small style=\"display:inline\">" + esc(seg(c.seg).icone) + "</small>" : "") +
         "<small>" + esc(b.join(" · ") || "Sem tarefas ainda") + "</small></button>";
     }).join("") : '<p class="vazio">' + (L.clientes.length ? "Nenhum cliente com esse nome." : "Nenhum cliente ainda. Toque em ➕ Novo cliente, ou adicione pela tarefa (👤 Cliente).") + "</p>";
     $("at-box").hidden = !L.atend.length;
@@ -376,7 +382,12 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("c-nome").textContent = c.nome;
     var tel = String(c.tel || "").replace(/\D/g, ""), w = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
     $("c-info").innerHTML = [esc(s.icone + " " + s.nome), tel ? (c.wa === false ? '<a href="tel:' + esc(tel) + '">📞 ' + esc(c.tel) + "</a>" : '<a href="https://wa.me/' + esc(w) + '" target="_blank" rel="noopener">📲 ' + esc(c.tel) + "</a>") : "", c.email ? esc(c.email) : "", c.doc ? esc(c.doc) : "", c.end ? "📍 " + esc(c.end) : ""].filter(Boolean).join(" · ") +
-      (c.nota ? '<br><span style="white-space:pre-line">' + esc(c.nota) + "</span>" : "");
+      (c.nota ? '<br><span style="white-space:pre-line">' + esc(c.nota) + "</span>" : "") +
+      (c.tipo === "pj" && (c.resp || []).length ? '<br><b>🏢 Responsáveis:</b>' + c.resp.map(function (r) {
+        var t2 = String(r.tel || "").replace(/\D/g, ""), w2 = t2.length <= 11 ? "55" + t2 : t2;
+        return "<br>• " + esc(r.nome || "?") + (r.cargo ? " (" + esc(r.cargo) + ")" : "") + (t2 ? " " + (r.wa === false ? '<a href="tel:' + esc(t2) + '">📞 ' + esc(r.tel) + "</a>" : '<a href="https://wa.me/' + esc(w2) + '" target="_blank" rel="noopener">📲 ' + esc(r.tel) + "</a>") : "") +
+          (r.pode === "alguns" ? " · pode pedir só: " + esc(r.so) : " · pode pedir tudo");
+      }).join("") : "");
     $("b-ntf").href = linkNova(false); $("b-nag").href = linkNova(true);
     var cards = [["⏳", r.abertas, "pendentes", "#f59e0b"], ["✅", r.feitas, "tarefas concluídas", "#16a34a"], ["✔️", r.passos, "passos feitos", "#0891b2"],
       ["⏱", tempo(r.seg / 60 + r.minPassos), "de trabalho", "#7c3aed"], ["💵", reais(r.recebido), "recebido", "#15803d"], ["⌛", reais(r.aReceber), "a receber", "#dc2626"]];
@@ -403,7 +414,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       else if (e.tipo === "nota") o = "📝 " + esc(e.x).replace(/\n/g, "<br>");
       else if (e.tipo === "status") o = "🚦 " + (e.de ? esc(e.de) + " → " : "") + esc(e.para || "") + "<small>" + esc(e.t) + (e.dur ? " · " + esc(duracao(e.dur)) + " em " + esc(e.de) : "") + "</small>";
       else o = (NOMES[e.tipo] || e.tipo) + "<small>" + esc(e.t) + "</small>";
-      var meta = (e.antes ? "" : hora(e.em)) + (e.min ? " · ⏱ " + tempo(e.min) : "");
+      var meta = (e.antes ? "" : hora(e.em)) + (e.min ? " · ⏱ " + tempo(e.min) : "") + (e.ped && (e.tipo === "criada" || e.tipo === "ligada") ? " · pedido por " + e.ped : "");
       html += '<div class="tl"><span>' + o + (meta ? "<small>" + esc(meta) + "</small>" : "") + '</span><span class="bts">' +
         (e.tipo === "passo" || e.tipo === "nota" ? '<button class="btn peq" type="button" data-ev="' + esc(e.id) + '" aria-label="Tempo gasto">⏱</button>' : "") + "</span></div>";
     });
@@ -486,9 +497,42 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("f-nome").value = c.nome || ""; $("f-tel").value = c.tel || ""; $("f-email").value = c.email || ""; $("f-doc").value = c.doc || ""; $("f-end").value = c.end || ""; $("f-notaC").value = c.nota || "";
     $("f-seg").innerHTML = SEGS.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === (c.seg || "informatica") ? " selected" : "") + ">" + esc(s.icone + " " + s.nome) + "</option>"; }).join("");
     fWa = typeof c.wa === "boolean" ? c.wa : null; pintarWa();
+    fTipo = c.tipo === "pj" ? "pj" : "pf"; fResp = (c.resp || []).map(function (r) { return Object.assign({}, r); }); pintarTipo();
     $("f-apagar").hidden = !edId; $("msg-f").textContent = "";
     $("dlg").showModal();
   }
+  /* 🏢 Pessoa ou empresa; empresa tem responsáveis (nome, cargo, telefone, WhatsApp?, o que pode pedir) */
+  var fTipo = "pf", fResp = [];
+  var IST = 'style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%"';
+  function pintarTipo() {
+    $("f-tipo").querySelectorAll("[data-tipo]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.tipo === fTipo)); });
+    $("f-nome-n").textContent = fTipo === "pj" ? "Nome da empresa" : "Nome";
+    $("f-resp-l").hidden = fTipo !== "pj";
+    if (fTipo === "pj" && !fResp.length) fResp.push({ nome: "", cargo: "", tel: "" });
+    desenharResp();
+  }
+  function desenharResp() {
+    $("f-resp").innerHTML = fResp.map(function (r, k) {
+      var w = typeof r.wa === "boolean" ? r.wa : String(r.tel || "").replace(/\D/g, "").length >= 10 ? celular(r.tel) : null;
+      return '<div style="border:1px solid var(--line);border-radius:12px;padding:8px;margin:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px;font-weight:400">' +
+        '<input data-r="nome" data-k="' + k + '" maxlength="60" placeholder="Nome" value="' + esc(r.nome || "") + '" ' + IST + ">" +
+        '<input data-r="cargo" data-k="' + k + '" maxlength="40" placeholder="Cargo (ex.: Financeiro)" value="' + esc(r.cargo || "") + '" ' + IST + ">" +
+        '<input data-r="tel" data-k="' + k + '" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="Telefone" value="' + esc(r.tel || "") + '" ' + IST + ">" +
+        '<div class="filtros" style="margin:0"><small>📲 WhatsApp?</small><button type="button" data-rwa="1" data-k="' + k + '" aria-pressed="' + (w === true) + '">Sim</button><button type="button" data-rwa="0" data-k="' + k + '" aria-pressed="' + (w === false) + '">Não</button></div>' +
+        '<select data-r="pode" data-k="' + k + '" ' + IST + '><option value="">Pode pedir todos os serviços</option><option value="alguns"' + (r.pode === "alguns" ? " selected" : "") + '>Pode pedir só alguns…</option></select>' +
+        '<input data-r="so" data-k="' + k + '" maxlength="200" placeholder="Quais? Ex.: Impressora, Suporte" value="' + esc(r.so || "") + '" ' + IST + (r.pode === "alguns" ? "" : " hidden") + ">" +
+        '<button type="button" class="btn peq perigo" data-rx="' + k + '" style="grid-column:1/-1;justify-self:end">🗑 Tirar</button></div>';
+    }).join("");
+  }
+  $("f-tipo").addEventListener("click", function (e) { var b = e.target.closest("[data-tipo]"); if (b) { fTipo = b.dataset.tipo; pintarTipo(); } });
+  $("f-resp-add").addEventListener("click", function () { fResp.push({ nome: "", cargo: "", tel: "" }); desenharResp(); });
+  $("f-resp").addEventListener("input", function (e) { var el = e.target.closest("[data-r]"); if (!el) return; fResp[+el.dataset.k][el.dataset.r] = el.value; if (el.dataset.r === "tel" && typeof fResp[+el.dataset.k].wa !== "boolean") desenharResp2(+el.dataset.k); });
+  $("f-resp").addEventListener("change", function (e) { var el = e.target.closest("[data-r=pode]"); if (el) { fResp[+el.dataset.k].pode = el.value; desenharResp(); } });
+  function desenharResp2(k) { var r = fResp[k], w = String(r.tel || "").replace(/\D/g, "").length >= 10 ? celular(r.tel) : null; $("f-resp").querySelectorAll('[data-rwa][data-k="' + k + '"]').forEach(function (b) { b.setAttribute("aria-pressed", String(w !== null && (b.dataset.rwa === "1") === w)); }); }
+  $("f-resp").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rwa]"); if (b) { fResp[+b.dataset.k].wa = b.dataset.rwa === "1"; desenharResp(); return; }
+    b = e.target.closest("[data-rx]"); if (b) { fResp.splice(+b.dataset.rx, 1); desenharResp(); }
+  });
   var fWa = null;
   function celular(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d.length === 11 && d[2] === "9"; }
   function waAtual() { return fWa !== null ? fWa : String($("f-tel").value).replace(/\D/g, "").length >= 10 ? celular($("f-tel").value) : null; }
@@ -502,6 +546,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     e.preventDefault();
     var cl = { id: edId, nome: $("f-nome").value, tel: $("f-tel").value, email: $("f-email").value, doc: $("f-doc").value, end: $("f-end").value, nota: $("f-notaC").value, seg: $("f-seg").value };
     if (waAtual() !== null) cl.wa = waAtual();
+    if (fTipo === "pj") { cl.tipo = "pj"; cl.resp = fResp; }
     $("f-ok").disabled = true;
     api("/api/clientes", { acao: edId ? "editar" : "novo", id: edId, cliente: cl }).then(function (d) {
       $("dlg").close();

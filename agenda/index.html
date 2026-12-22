@@ -633,11 +633,20 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       </div>
       <!-- Cliente novo: mais dados (só o nome é obrigatório) -->
       <div id="tf-cli-mais" hidden style="margin-top:8px;font-weight:400;display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <div class="chips" id="tf-cli-tipo" style="margin:0;grid-column:1/-1"><button type="button" data-ctipo="pf" aria-pressed="true">👤 Pessoa</button><button type="button" data-ctipo="pj" aria-pressed="false">🏢 Empresa</button></div>
         <input id="tf-cli-tel" type="tel" inputmode="tel" autocomplete="off" name="tel-cliente" maxlength="20" placeholder="Telefone (31) 9…" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%">
         <div class="chips" id="tf-cli-wa" style="margin:0;align-items:center"><small>📲 WhatsApp?</small><button type="button" data-wa="1">Sim</button><button type="button" data-wa="0">Não</button></div>
         <input id="tf-cli-doc" maxlength="30" autocomplete="off" placeholder="CPF ou CNPJ (opcional)" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%">
         <input id="tf-cli-end" maxlength="160" autocomplete="off" placeholder="Endereço (opcional)" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%">
+        <div id="tf-cli-resp" hidden style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px">
+          <small style="grid-column:1/-1">🏢 Responsável (mais responsáveis e o que cada um pode pedir em 👥 Clientes)</small>
+          <input id="tf-cli-rn" maxlength="60" autocomplete="off" placeholder="Nome" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%">
+          <input id="tf-cli-rc" maxlength="40" autocomplete="off" placeholder="Cargo" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%">
+          <input id="tf-cli-rt" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="Telefone" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0;width:100%">
+        </div>
       </div>
+      <!-- 🏢 Empresa: quem pediu o serviço -->
+      <div id="tf-ped" hidden style="margin-top:6px;font-weight:400"><small>🙋 Quem pediu</small><div class="chips" id="tf-ped-c" style="margin-top:2px"></div><div id="tf-ped-av" style="font-size:13px;margin-top:4px"></div></div>
       <datalist id="dl-cli"></datalist>
     </div>
     <!-- 🚦 Status (22/dez): aparece com cliente ou em subcategoria de atendimento/cliente (ou pelo botão 🚦 Status).
@@ -1555,6 +1564,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("tf-min").value = x.min || "";
     cliSel = ehAdmin() && x.cliId ? x.cliId : ""; $("tf-cli-in").hidden = true; desenharCli();
     stSel = stAntes = x.st || ""; desenharSt();
+    pedSel = x.pedPor || ""; desenharPed();
     respSel = x.resp || "admin";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
@@ -1722,10 +1732,34 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       ? '<b>👤 ' + esc(cliNome(cliSel) || "Cliente") + '</b> <a class="btn peq" href="/clientes/#c=' + esc(cliSel) + '">📜 Histórico</a> <button type="button" class="btn peq" id="tf-cli-tr">🔁 Trocar</button> <button type="button" class="btn peq" id="tf-cli-tira" aria-label="Tirar o cliente">✕</button>'
       : '<button type="button" class="btn peq" id="tf-cli-add">➕ Adicionar cliente</button>';
     $("dl-cli").innerHTML = CLI.map(function (c) { return '<option value="' + esc(c.nome) + '">'; }).join("");
+    desenharPed();
   }
+  /* 🏢 Empresa cliente: escolher quem pediu; avisa se essa pessoa só pode pedir alguns serviços */
+  var pedSel = "";
+  function cliObj() { return CLI.filter(function (x) { return x.id === cliSel; })[0] || null; }
+  function desenharPed() {
+    var c = cliObj(), rs = c && c.tipo === "pj" ? (c.resp || []).filter(function (r) { return r.nome; }) : [];
+    $("tf-ped").hidden = !rs.length;
+    if (!rs.length) { $("tf-ped-c").innerHTML = ""; $("tf-ped-av").innerHTML = ""; return; }
+    $("tf-ped-c").innerHTML = rs.map(function (r) { return '<button type="button" data-ped="' + esc(r.nome) + '" aria-pressed="' + (normal(r.nome) === normal(pedSel)) + '">' + esc(r.nome) + (r.cargo ? " · " + esc(r.cargo) : "") + "</button>"; }).join("");
+    var r = rs.filter(function (x) { return normal(x.nome) === normal(pedSel); })[0], av = "";
+    if (r && r.pode === "alguns") {
+      var palavras = String(r.so || "").split(/[,;]+/).map(normal).filter(Boolean), sc = lista($("tf-lista").value);
+      var sub = (sc.subs || []).filter(function (x) { return x.id === $("tf-subcat").value; })[0];
+      var txt = normal($("tf-t").value + " " + (sub ? sub.nome : "") + " " + pagItens.map(function (i) { return i.d; }).join(" "));
+      var bate = palavras.some(function (p) { return txt.indexOf(p) >= 0; });
+      av = '<span style="color:' + (bate ? "var(--muted)" : "var(--bad-ink)") + '">' + (bate ? "ℹ️ " : "⚠️ ") + esc(r.nome) + (r.cargo ? " (" + esc(r.cargo) + ")" : "") + " pode pedir só: " + esc(r.so) + (bate ? "" : ". Este serviço parece não estar na lista.") + "</span>";
+    }
+    $("tf-ped-av").innerHTML = av;
+  }
+  $("tf-ped-c").addEventListener("click", function (e) { var b = e.target.closest("[data-ped]"); if (b) { pedSel = normal(pedSel) === normal(b.dataset.ped) ? "" : b.dataset.ped; desenharPed(); } });
+  $("tf-t").addEventListener("change", function () { if (!$("tf-ped").hidden) desenharPed(); });
+  /* Pessoa ou empresa no cadastro rápido */
+  var cliTipo = "pf";
+  $("tf-cli-tipo").addEventListener("click", function (e) { var b = e.target.closest("[data-ctipo]"); if (!b) return; cliTipo = b.dataset.ctipo; $("tf-cli-tipo").querySelectorAll("[data-ctipo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.ctipo === cliTipo)); }); $("tf-cli-resp").hidden = cliTipo !== "pj"; });
   $("tf-cli-v").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
-    if (b.id === "tf-cli-tira") { cliSel = ""; desenharCli(); opcVis(); return; }
+    if (b.id === "tf-cli-tira") { cliSel = ""; pedSel = ""; desenharCli(); opcVis(); return; }
     abrirCliIn("", "");
   });
   /* Cliente: escolher da lista ou cadastrar um novo (nome; telefone, WhatsApp sim/não, CPF/CNPJ e endereço opcionais) */
@@ -1733,6 +1767,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function abrirCliIn(nome, tel) {
     $("tf-cli-in").hidden = false; $("tf-cli-nome").value = nome || "";
     $("tf-cli-tel").value = tel || ""; $("tf-cli-doc").value = ""; $("tf-cli-end").value = ""; cliWa = null; pintarWa();
+    cliTipo = "pf"; $("tf-cli-tipo").querySelectorAll("[data-ctipo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.ctipo === "pf")); }); $("tf-cli-resp").hidden = true;
+    $("tf-cli-rn").value = $("tf-cli-rc").value = $("tf-cli-rt").value = "";
     $("tf-cli-mais").hidden = !nome; $("tf-cli-ok").textContent = nome ? "✓ Cadastrar" : "✓ OK";
     opcAb.cli = true; opcVis();
     (cliCarregado ? Promise.resolve() : carregarCli()).then(function () { desenharCli(); });
@@ -1757,6 +1793,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if ($("tf-cli-mais").hidden) { $("tf-cli-mais").hidden = false; $("tf-cli-ok").textContent = "✓ Cadastrar"; $("tf-cli-tel").focus(); return; }
     var l = lista($("tf-lista").value), seg = (window.SEGMENTOS || []).filter(function (s) { return l && (s.id === l.id || normal(s.nome) === normal(l.nome)); })[0];
     var novoC = { nome: nm, tel: $("tf-cli-tel").value, doc: $("tf-cli-doc").value, end: $("tf-cli-end").value, seg: seg ? seg.id : "informatica" };
+    if (cliTipo === "pj") { novoC.tipo = "pj"; if ($("tf-cli-rn").value.trim() || $("tf-cli-rt").value.trim()) novoC.resp = [{ nome: $("tf-cli-rn").value, cargo: $("tf-cli-rc").value, tel: $("tf-cli-rt").value }]; }
     if (cliWa !== null) novoC.wa = cliWa;
     $("tf-cli-ok").disabled = true;
     fetch("/api/clientes", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "novo", cliente: novoC }) })
@@ -1811,9 +1848,18 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     var el = $("tf-pag-cli-st"), nm = $("tf-pag-cli").value.trim();
     if (!ehAdmin() || pagTipo === "pagar" || !nm) { el.innerHTML = ""; return; }
     var c = cliPorNome(nm);
-    if (c && cliSel === c.id) el.innerHTML = '<span style="color:var(--ok-ink)">👤 Tarefa e pagamento ligados ao cliente ' + esc(c.nome) + "</span>";
+    if (c && cliSel === c.id) el.innerHTML = '<span style="color:var(--ok-ink)">👤 Tarefa e pagamento ligados ao cliente ' + esc(c.nome) + "</span>" + telsCli(c);
     else if (c) el.innerHTML = '<button type="button" class="btn peq" id="tf-pag-ligar">👤 Ligar a tarefa ao cliente ' + esc(c.nome) + "</button>";
     else el.innerHTML = '<button type="button" class="btn peq" id="tf-pag-cad">➕ Cadastrar "' + esc(nm) + '" como cliente</button>';
+  }
+  /* 📲 Para qual telefone cobrar: o da empresa ou o de um responsável */
+  function telsCli(c) {
+    var ops = [];
+    if (c.tel) ops.push({ n: c.tipo === "pj" ? "🏢 Empresa" : "👤 " + c.nome.split(" ")[0], t: c.tel, wa: c.wa });
+    (c.tipo === "pj" ? c.resp || [] : []).forEach(function (r) { if (r.tel) ops.push({ n: r.nome + (r.cargo ? " · " + r.cargo : ""), t: r.tel, wa: r.wa }); });
+    if (ops.length < 2) return "";
+    var atual = String($("tf-pag-tel").value).replace(/\D/g, "");
+    return '<div class="chips" style="margin-top:4px"><small>Cobrar em:</small>' + ops.map(function (o) { return '<button type="button" data-ptel="' + esc(o.t) + '" aria-pressed="' + (String(o.t).replace(/\D/g, "") === atual) + '">' + (o.wa === false ? "📞 " : "📲 ") + esc(o.n) + "</button>"; }).join("") + "</div>";
   }
   function ligarCli(c) {
     cliSel = c.id; desenharCli(); opcAb.cli = true; opcVis();
@@ -1836,6 +1882,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("tf-fin").addEventListener("change", function () { if (this.checked) pagDoCli(); });
   $("tf-pag-cli-st").addEventListener("click", function (e) {
     var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.ptel) { $("tf-pag-tel").value = b.dataset.ptel; pagCliSt(); return; }
     if (b.id === "tf-pag-ligar") { var c = cliPorNome($("tf-pag-cli").value); if (c) ligarCli(c); return; }
     /* Nome novo no Quem paga: abre o cadastro do cliente (lá em cima, no 👤 Cliente) já com nome e telefone */
     if (b.id === "tf-pag-cad") { abrirCliIn($("tf-pag-cli").value.trim(), $("tf-pag-tel").value); try { $("tf-cli-l").scrollIntoView({ block: "center" }); } catch (er) {} }
@@ -2035,6 +2082,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
       outras: outras.filter(function (o) { return !(o.lista === $("tf-lista").value && o.subcat === $("tf-subcat").value); }), min: +$("tf-min").value || 0 };
     if (ehAdmin()) t.cliId = cliSel;
     t.st = stSel;
+    var cPed = cliObj();
+    if (ehAdmin() && cPed && pedSel && (cPed.resp || []).some(function (r) { return normal(r.nome) === normal(pedSel); })) t.pedPor = pedSel;
     if (rp === "datas") {
       if (!repDatas.length) { $("tf-msg").textContent = "Escolha as datas em que a tarefa repete."; return null; }
       t.repDatas = repDatas.slice();
