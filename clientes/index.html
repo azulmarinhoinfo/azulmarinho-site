@@ -409,7 +409,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var pg = h.filter(function (e) { return e.tipo === "pago"; }), ar = [];
     C.tarefas.forEach(function (t) {
       var p = t.pag || {}; if (p.tipo === "pagar") return;
-      if (p.v && !p.pg) ar.push({ t: t.t, v: p.v });
+      if (p.v && !p.pg) ar.push({ t: t.t + ((p.itens || []).length ? " · " + p.itens.map(function (i) { return i.d + (i.v ? " " + reais(i.v) : ""); }).join(" + ") : ""), v: p.v });
       (t.sub || []).forEach(function (x) { if (x.v && !x.pg) ar.push({ t: t.t + " · " + x.t, v: x.v }); });
     });
     $("c-pag-b").hidden = !pg.length && !ar.length;

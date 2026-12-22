@@ -695,13 +695,18 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     <div id="tf-pag-box" class="caixa-in" hidden>
       <div class="escolha" id="tf-pag-tipo" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><button type="button" data-ptipo="receber" aria-pressed="true">💵 A receber</button><button type="button" data-ptipo="pagar" aria-pressed="false">💸 A pagar</button></div>
       <div class="duas">
-        <label class="campo"><span id="tf-pag-cli-n">Quem paga</span><input id="tf-pag-cli" maxlength="60" placeholder="Ex.: cliente, Nayane, escola"></label>
-        <label class="campo" id="tf-pag-tel-l">WhatsApp <small>para cobrar</small><input id="tf-pag-tel" inputmode="tel" maxlength="20" placeholder="(11) 99999-9999"></label>
+        <label class="campo"><span id="tf-pag-cli-n">Quem paga</span><input id="tf-pag-cli" name="quem-paga" maxlength="60" list="dl-cli" autocomplete="off" placeholder="Escolha o cliente ou escreva"></label>
+        <label class="campo" id="tf-pag-tel-l">WhatsApp <small>para cobrar</small><input id="tf-pag-tel" name="whats-cobrar" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="(31) 99999-9999"></label>
       </div>
+      <!-- 👥 22/dez: "Quem paga" busca nos clientes; escolher liga a tarefa e o pagamento ao cliente (ou cadastra um novo) -->
+      <div id="tf-pag-cli-st" style="margin:-6px 0 10px;font-size:13.5px"></div>
       <div class="duas">
-        <label class="campo">Valor (R$)<input id="tf-pag-v" inputmode="decimal" placeholder="Ex.: 350,00"></label>
+        <label class="campo"><span id="tf-pag-v-n">Valor (R$)</span><input id="tf-pag-v" inputmode="decimal" placeholder="Ex.: 350,00"></label>
         <label class="campo">Área do caixa<select id="tf-pag-area"></select></label>
       </div>
+      <!-- 🧾 22/dez: descrever os valores em itens (ex.: 2 serviços); o Valor vira a soma -->
+      <div id="tf-pag-itens"></div>
+      <button type="button" class="btn peq" id="tf-pag-item-add" style="margin-bottom:10px">🧾 Descrever os valores</button>
       <div class="pag-st" id="tf-pag-st"></div>
       <p class="dica" id="tf-pag-dica"></p>
     </div>
@@ -1559,6 +1564,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     pagTipo = pg.tipo === "pagar" ? "pagar" : "receber"; pintarTipo();
     $("tf-pag-cli").value = pg.cli || ""; $("tf-pag-tel").value = pg.tel || ""; $("tf-pag-v").value = pg.v ? String(pg.v).replace(".", ",") : "";
     $("tf-pag-area").innerHTML = opsArea(pg.area || areaDoGrupo(x.lista)); pagSt();
+    pagItens = (pg.itens || []).map(function (i) { return { d: i.d || "", v: i.v ? String(i.v).replace(".", ",") : "" }; }); desenharItens(); pagCliSt();
     passos = (x.sub || []).map(function (s) { var p = { t: s.t, f: s.f }; ["dia", "ini", "min", "v", "tel", "cli", "area", "ref", "pg"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); p.det = !!(s.dia || s.min); return p; }); desenharPassos();
     $("tf-priv").checked = !!x.privada && respSel !== "ambos"; privVis();
     $("tf-apagar").hidden = !t || !podeApagar(t);
@@ -1685,7 +1691,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function carregarCli() {
     if (!ehAdmin()) return Promise.resolve();
     return fetch("/api/clientes", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.clientes) { CLI = d.clientes; cliCarregado = true; } }).catch(function () {});
+      .then(function (d) { if (d && d.clientes) { CLI = d.clientes; cliCarregado = true; if ($("dlg-tf").open) { desenharCli(); pagCliSt(); } } }).catch(function () {});
   }
   function cliNome(id) { var c = CLI.filter(function (x) { return x.id === id; })[0]; return c ? c.nome : ""; }
   function cliSugere() {
@@ -1709,18 +1715,87 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function escolherCli() {
     var nm = $("tf-cli-nome").value.trim(); if (!nm) return;
     var c = CLI.filter(function (x) { return normal(x.nome) === normal(nm); })[0];
-    if (c) { cliSel = c.id; $("tf-cli-in").hidden = true; desenharCli(); opcVis(); return; }
+    if (c) { cliSel = c.id; $("tf-cli-in").hidden = true; desenharCli(); opcVis(); pagDoCli(); return; }
     var l = lista($("tf-lista").value), seg = (window.SEGMENTOS || []).filter(function (s) { return l && (s.id === l.id || normal(s.nome) === normal(l.nome)); })[0];
     $("tf-cli-ok").disabled = true;
     fetch("/api/clientes", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "novo", cliente: { nome: nm, seg: seg ? seg.id : "informatica" } }) })
       .then(function (r) { return r.json(); }).then(function (d) {
         if (!d || !d.id) throw new Error((d && d.erro) || "Não consegui cadastrar o cliente.");
         if (!CLI.some(function (x) { return x.id === d.id; })) CLI.push(d.cliente);
-        cliSel = d.id; $("tf-cli-in").hidden = true; desenharCli(); opcVis(); toast(d.ja ? "👤 Cliente escolhido" : "👤 Cliente cadastrado");
+        cliSel = d.id; $("tf-cli-in").hidden = true; desenharCli(); opcVis(); pagDoCli(); toast(d.ja ? "👤 Cliente escolhido" : "👤 Cliente cadastrado");
       }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-cli-ok").disabled = false; });
   }
   $("tf-cli-ok").addEventListener("click", escolherCli);
   $("tf-cli-nome").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); escolherCli(); } });
+  /* 🧾 Itens do pagamento (22/dez): descrição + valor de cada um; o Valor da tarefa vira a soma */
+  var pagItens = [];
+  function somaItens() { return Math.round(pagItens.reduce(function (a, i) { return a + (numBR(i.v) || 0); }, 0) * 100) / 100; }
+  function desenharItens() {
+    $("tf-pag-itens").innerHTML = pagItens.map(function (i, k) {
+      return '<div style="display:grid;grid-template-columns:1fr 110px auto;gap:6px;margin-bottom:6px"><input data-pi="d" data-k="' + k + '" maxlength="80" placeholder="Ex.: Formatação" value="' + esc(i.d) + '" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0">' +
+        '<input data-pi="v" data-k="' + k + '" inputmode="decimal" placeholder="R$" value="' + esc(i.v) + '" style="font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0">' +
+        '<button type="button" class="btn peq" data-pix="' + k + '" aria-label="Tirar item">✕</button></div>';
+    }).join("");
+    var tem = pagItens.length > 0;
+    $("tf-pag-v").readOnly = tem; $("tf-pag-v-n").textContent = tem ? "Total (soma dos itens)" : "Valor (R$)";
+    if (tem) $("tf-pag-v").value = somaItens() ? String(somaItens().toFixed(2)).replace(".", ",") : "";
+    $("tf-pag-item-add").textContent = tem ? "➕ Item" : "🧾 Descrever os valores";
+  }
+  $("tf-pag-item-add").addEventListener("click", function () {
+    if (!pagItens.length && numBR($("tf-pag-v").value)) pagItens.push({ d: "", v: $("tf-pag-v").value });
+    pagItens.push({ d: "", v: "" }); desenharItens();
+    var ins = $("tf-pag-itens").querySelectorAll('[data-pi="d"]'); if (ins.length) ins[pagItens[0].d ? ins.length - 1 : 0].focus();
+  });
+  $("tf-pag-itens").addEventListener("input", function (e) {
+    var el = e.target.closest("[data-pi]"); if (!el) return;
+    pagItens[+el.dataset.k][el.dataset.pi] = el.value;
+    if (el.dataset.pi === "v") { var s = somaItens(); $("tf-pag-v").value = s ? String(s.toFixed(2)).replace(".", ",") : ""; }
+  });
+  $("tf-pag-itens").addEventListener("click", function (e) { var b = e.target.closest("[data-pix]"); if (b) { pagItens.splice(+b.dataset.pix, 1); desenharItens(); } });
+  /* 👥 "Quem paga" ligado aos clientes: escolher da lista liga a tarefa ao cliente e puxa o WhatsApp do cadastro */
+  function cliPorNome(nm) { nm = normal(nm); return nm ? CLI.filter(function (x) { return normal(x.nome) === nm; })[0] || null : null; }
+  function pagCliSt() {
+    var el = $("tf-pag-cli-st"), nm = $("tf-pag-cli").value.trim();
+    if (!ehAdmin() || pagTipo === "pagar" || !nm) { el.innerHTML = ""; return; }
+    var c = cliPorNome(nm);
+    if (c && cliSel === c.id) el.innerHTML = '<span style="color:var(--ok-ink)">👤 Tarefa e pagamento ligados ao cliente ' + esc(c.nome) + "</span>";
+    else if (c) el.innerHTML = '<button type="button" class="btn peq" id="tf-pag-ligar">👤 Ligar a tarefa ao cliente ' + esc(c.nome) + "</button>";
+    else el.innerHTML = '<button type="button" class="btn peq" id="tf-pag-cad">➕ Cadastrar "' + esc(nm) + '" como cliente</button>';
+  }
+  function ligarCli(c) {
+    cliSel = c.id; desenharCli(); opcAb.cli = true; opcVis();
+    $("tf-pag-cli").value = c.nome;
+    if (!$("tf-pag-tel").value.trim() && c.tel) $("tf-pag-tel").value = c.tel;
+    pagCliSt();
+  }
+  /* Escolheu o cliente na tarefa: o 💰 Quem paga vem preenchido (se estiver vazio) */
+  function pagDoCli() {
+    var c = CLI.filter(function (x) { return x.id === cliSel; })[0]; if (!c || pagTipo === "pagar") return;
+    if (!$("tf-pag-cli").value.trim()) $("tf-pag-cli").value = c.nome;
+    if (!$("tf-pag-tel").value.trim() && c.tel) $("tf-pag-tel").value = c.tel;
+    pagCliSt();
+  }
+  $("tf-pag-cli").addEventListener("change", function () {
+    var c = cliPorNome(this.value);
+    if (c && !cliSel && pagTipo !== "pagar" && ehAdmin()) ligarCli(c); else pagCliSt();
+  });
+  $("tf-pag-cli").addEventListener("input", pagCliSt);
+  $("tf-fin").addEventListener("change", function () { if (this.checked) pagDoCli(); });
+  $("tf-pag-cli-st").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.id === "tf-pag-ligar") { var c = cliPorNome($("tf-pag-cli").value); if (c) ligarCli(c); return; }
+    if (b.id === "tf-pag-cad") {
+      var l = lista($("tf-lista").value), seg = (window.SEGMENTOS || []).filter(function (s) { return l && (s.id === l.id || normal(s.nome) === normal(l.nome)); })[0];
+      b.disabled = true;
+      fetch("/api/clientes", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "novo", cliente: { nome: $("tf-pag-cli").value.trim(), tel: $("tf-pag-tel").value, seg: seg ? seg.id : "informatica" } }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (!d || !d.id) throw new Error((d && d.erro) || "Não consegui cadastrar o cliente.");
+          if (!CLI.some(function (x) { return x.id === d.id; })) CLI.push(d.cliente);
+          ligarCli(d.cliente); toast("👤 Cliente cadastrado e ligado à tarefa");
+        }).catch(function (er) { b.disabled = false; $("tf-msg").textContent = er.message; });
+    }
+  });
+
   /* 🚦 Status (22/dez): numa tarefa que já tem status, trocar conclui esta e cria outra igual com o status novo
      (o histórico do cliente guarda a troca e quanto tempo ficou em cada um). Finalizado só conclui. */
   var stSel = "", stAntes = "";
@@ -1934,7 +2009,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (ehAdmin()) {
       var pv = numBR($("tf-pag-v").value), pc = $("tf-pag-cli").value.trim();
       if ($("tf-pag-v").value.trim() && !pv) { $("tf-msg").textContent = "O valor do pagamento não ficou certo. Ex.: 350,00"; return null; }
-      if ($("tf-fin").checked && (pv || pc)) { t.pag = { v: pv, cli: pc, tel: $("tf-pag-tel").value.replace(/\D/g, ""), area: $("tf-pag-area").value }; if (pagTipo === "pagar") t.pag.tipo = "pagar"; }
+      var itsL = pagItens.filter(function (i) { return i.d.trim() || String(i.v).trim(); });
+      if (itsL.some(function (i) { return String(i.v).trim() && !numBR(i.v); })) { $("tf-msg").textContent = "Um dos valores dos itens não ficou certo. Ex.: 150,00"; return null; }
+      if ($("tf-fin").checked && (pv || pc || itsL.length)) { t.pag = { v: pv, cli: pc, tel: $("tf-pag-tel").value.replace(/\D/g, ""), area: $("tf-pag-area").value }; if (pagTipo === "pagar") t.pag.tipo = "pagar"; if (itsL.length) t.pag.itens = itsL.map(function (i) { return { d: i.d.trim(), v: numBR(i.v) || 0 }; }); }
       if (atual && atual.pag && atual.pag.ref && t.pag) t.pag.ref = atual.pag.ref;
     } else if (atual && atual.pag) t.pag = atual.pag;
     return t;
@@ -2001,7 +2078,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   $("tf-pag-tipo").addEventListener("click", function (e) {
     var b = e.target.closest("[data-ptipo]"); if (!b || b.dataset.ptipo === pagTipo) return;
     if ((atual && atual.pag && atual.pag.pg) || passos.some(function (s) { return s.pg; })) { alert("Esta tarefa já tem valor no 💰 Caixa. Desfaça antes de trocar entre receber e pagar."); return; }
-    pagTipo = b.dataset.ptipo; pintarTipo(); pagSt(); desenharPassos();
+    pagTipo = b.dataset.ptipo; pintarTipo(); pagSt(); desenharPassos(); pagCliSt();
   });
   function pagSt() {
     var p = atual && atual.pag, pg = pagTipo === "pagar";
@@ -2009,9 +2086,12 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     $("tf-pag-st").innerHTML = !atual ? "" : partes && !(p && p.pg) ? '<span class="dica" style="margin:0">💡 Em partes: marque cada passo com ' + (pg ? "💸 quando pagar." : "💰 quando receber.") + "</span>" : p && p.pg ? '<span class="ok">✓ ' + (pg ? "Pago " : "Recebido ") + esc(reais(p.v)) + " em " + esc(dm(p.pg)) + '</span><button class="btn peq" type="button" id="tf-pag-desf">↩️ Desfazer</button>'
       : '<button class="btn peq" type="button" id="tf-pag-rec">✓ ' + (pg ? "Paguei" : "Recebi") + "</button>" + (pg ? "" : '<button class="btn peq" type="button" id="tf-pag-cob">📲 Cobrar no WhatsApp</button>');
   }
-  function cobrar(tel, cli, v, oque) {
+  function cobrar(tel, cli, v, oque, itens) {
     if (!(v > 0)) { $("tf-msg").textContent = "Escreva o valor para cobrar."; return; }
-    window.open(linkWhats(tel, textoCob(cli, v, String(oque || "").replace(/^[^\wÀ-ÿ]+/, ""))), "_blank", "noopener");
+    var txC = textoCob(cli, v, String(oque || "").replace(/^[^\wÀ-ÿ]+/, ""));
+    var lis = (itens || []).filter(function (i) { return i.d.trim(); }).map(function (i) { return "• " + i.d.trim() + (numBR(i.v) ? ": " + reais(numBR(i.v)) : ""); });
+    if (lis.length) txC = txC.replace("\n\n", "\n\n" + lis.join("\n") + "\n\n");
+    window.open(linkWhats(tel, txC), "_blank", "noopener");
   }
   /* Salva o formulário (para o servidor ter os valores) e depois registra o recebimento */
   function salvarEReceber(i, receber, valorTxt) {
@@ -2041,7 +2121,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     salvarEReceber(i, receber, s.v);
   }
   $("tf-pag-st").addEventListener("click", function (e) {
-    if (e.target.id === "tf-pag-cob") return cobrar($("tf-pag-tel").value, $("tf-pag-cli").value, numBR($("tf-pag-v").value), $("tf-t").value);
+    if (e.target.id === "tf-pag-cob") return cobrar($("tf-pag-tel").value, $("tf-pag-cli").value, numBR($("tf-pag-v").value), $("tf-t").value, pagItens);
     if (e.target.id === "tf-pag-rec") {
       var v = numBR($("tf-pag-v").value);
       var qn = $("tf-pag-cli").value.trim();
@@ -3058,7 +3138,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if ((qc && ehAdmin()) || qt) {
       try { history.replaceState(null, "", location.pathname + (SEG ? "?seg=" + encodeURIComponent(SEG.id) : "") + "#tarefas"); } catch (e) {}
       trocarAba("tarefas");
-      if (qt) { var tq = acharTf(qt); if (tq) abrirTf(tq); else toast("Essa tarefa não existe mais"); return; }
+      if (qt) { return cliP.then(function () { var tq = acharTf(qt); if (tq) abrirTf(tq); else toast("Essa tarefa não existe mais"); }); }
       var lq = D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral";
       return cliP.then(function () {
         abrirTf(null, Object.assign({ lista: lq, subcat: q.get("sub") || "", cliId: qc }, q.get("ag") ? { ag: { dia: hojeISO(), ini: "", fim: "" } } : {}));
