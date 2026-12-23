@@ -2682,6 +2682,14 @@ dialog h3{margin:0 0 12px;font-size:20px}
   $("d-cob").addEventListener("close", function () { if (seqCob) { seqCob = null; desenhar(); } });
 
   /* ---------- 📋 Pendências viram tarefa na agenda (uma vez por ano cada uma) ---------- */
+  /* 🔑 Senhas, links e e-mails: só depois do pagamento (Farley, 23/dez/2026). Em dezembro e até 14/jan, prazo 15/jan. */
+  var PEND_DEPOIS_PAGTO = ["senhas", "links", "emails", "troca"];
+  function dia15Renovacao(hoje) {
+    var y = +hoje.slice(0, 4), m = +hoje.slice(5, 7), d = +hoje.slice(8, 10);
+    if (m === 12) return (y + 1) + "-01-15";
+    if (m === 1 && d < 15) return y + "-01-15";
+    return "";
+  }
   var pendEnviando = false;
   async function pendParaAgenda() {
     var l = pendencias(); if (!l || pendEnviando) return;
@@ -2692,8 +2700,9 @@ dialog h3{margin:0 0 12px;font-size:20px}
     for (var i = 0; i < novas.length; i++) {
       var x = novas[i];
       try {
+        var hojeP = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
         var r = await fetch("/api/agenda", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ acao: "nova", tarefa: { t: "📺 " + x.t, lista: "assinaturas", prio: 2, prazo: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10), nota: "Pendência de Minhas assinaturas: " + location.origin + "/assinaturas/", origem: { tipo: "assinatura", id: "pend" + x.k } } }) });
+          body: JSON.stringify({ acao: "nova", tarefa: { t: "📺 " + x.t, lista: "assinaturas", prio: 2, prazo: (PEND_DEPOIS_PAGTO.indexOf(x.k) >= 0 && dia15Renovacao(hojeP)) || hojeP, nota: "Pendência de Minhas assinaturas: " + location.origin + "/assinaturas/", origem: { tipo: "assinatura", id: "pend" + x.k } } }) });
         if (r.ok) { pa[x.k] = a; feitas++; }
       } catch (e) {}
     }

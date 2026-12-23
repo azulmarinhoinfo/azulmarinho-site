@@ -47,7 +47,8 @@ import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
-    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos
+    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos,
+    dia15Renovacao, adiarSenhasAssin
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -202,6 +203,15 @@ export async function onRequest(context) {
     if (ehAdmin && !(dados.feitos || {}).assinAnuais) {
         semearAssinaturas(dados, autor);
         dados.feitos = Object.assign({}, dados.feitos, { assinAnuais: Date.now() });
+        await salvar();
+    }
+    /* Uma vez só (Farley, 23/dez/2026): senhas, links e e-mails das assinaturas ficam para 15/jan, depois que o pagamento cai.
+       Antes de gravar, guarda como as tarefas estavam em "agenda:backup:assinJan15". */
+    if (ehAdmin && !(dados.feitos || {}).assinJan15) {
+        var alvo15 = dia15Renovacao(hojeBrasilia());
+        var copias15 = adiarSenhasAssin(dados, alvo15);
+        if (copias15.length) await env.DADOS.put("agenda:backup:assinJan15", JSON.stringify({ em: Date.now(), alvo: alvo15, tarefas: copias15 }));
+        dados.feitos = Object.assign({}, dados.feitos, { assinJan15: Date.now(), assinJan15N: copias15.length });
         await salvar();
     }
     /* 💰 Todo mês, a partir do dia 10 (Farley, 16/dez/2026): a tarefa "Pagamentos pendentes" com um passo por pessoa devendo
