@@ -10,6 +10,9 @@
      POST { acao: "apagar", id }            apaga um cartão
      POST { acao: "mover", id, dir }        sobe (-1) ou desce (1) um cartão
      POST { acao: "importar", servicos }    primeira vez: grava as anotações trazidas (só com a lista vazia)
+     POST { acao: "juntar", lote, servicos } acrescenta um lote novo de anotações (uma vez por lote, 23/dez/2026):
+                                            cartão novo entra no fim; se já existe um cartão com o mesmo nome,
+                                            nada dele muda, só ganha o "Para que serve" se estava vazio
      POST { acao: "painel", url }           endereço https do painel do Home Assistant ("" tira)
    O endereço do painel (com o IP da VPS) também fica só no KV, nunca no código.
    Cartão: { id, icone, nome, sub, campos: [{ r: rótulo, v: valor, t: "texto"|"link"|"senha"|"codigo" }], notas }
@@ -53,7 +56,24 @@ async function gravar(env, d) {
     d.atualizado = new Date().toISOString();
     await env.DADOS.put(CHAVE, JSON.stringify(d));
 }
-function resposta(d) { return json({ servicos: d.servicos, vazio: !d.servicos.length, painel: d.painel || "", atualizado: d.atualizado || "" }); }
+function resposta(d) { return json({ servicos: d.servicos, vazio: !d.servicos.length, painel: d.painel || "", lotes: d.lotes || [], atualizado: d.atualizado || "" }); }
+
+/* Nome sem acento, sem emoji e em minúsculas, para achar o cartão que já existe. */
+function chaveNome(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
+
+/* Junta um lote novo sem apagar nem mudar o que já está anotado. */
+function juntar(d, lista) {
+    var novos = 0, resumos = 0;
+    (Array.isArray(lista) ? lista : []).slice(0, 80).forEach(function (bruto) {
+        var it = limpar(bruto), ch = chaveNome((bruto && bruto.chave) || it.nome);
+        var achou = ch && d.servicos.filter(function (x) { return chaveNome(x.nome).indexOf(ch) === 0; })[0];
+        if (achou) { if (!achou.sub && it.sub) { achou.sub = it.sub; resumos++; } return; }
+        if (d.servicos.length >= 80) return;
+        while (d.servicos.some(function (x) { return x.id === it.id; })) it.id = it.id + "-2";
+        d.servicos.push(it); novos++;
+    });
+    return { novos: novos, resumos: resumos };
+}
 
 export async function onRequest(context) {
     var env = context.env, request = context.request;
@@ -92,6 +112,17 @@ export async function onRequest(context) {
         if (d.servicos.length) return json({ erro: "As anotações já estão aqui." }, 409);
         if (!Array.isArray(c.servicos) || !c.servicos.length) return json({ erro: "Nada para trazer." }, 400);
         d.servicos = c.servicos.slice(0, 80).map(limpar);
+        await gravar(env, d);
+        return resposta(d);
+    }
+    if (c.acao === "juntar") {
+        var lote = linha(c.lote, 20);
+        if (!/^[0-9a-z-]{4,20}$/.test(lote)) return json({ erro: "Lote inválido." }, 400);
+        d.lotes = Array.isArray(d.lotes) ? d.lotes : [];
+        if (d.lotes.indexOf(lote) >= 0) return json({ erro: "Esses acessos já foram trazidos." }, 409);
+        if (!Array.isArray(c.servicos) || !c.servicos.length) return json({ erro: "Nada para trazer." }, 400);
+        juntar(d, c.servicos);
+        d.lotes.push(lote);
         await gravar(env, d);
         return resposta(d);
     }

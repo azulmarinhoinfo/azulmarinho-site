@@ -188,7 +188,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .ed-campo input,.ed-campo select{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
 @media (max-width:600px){.ed-campo{grid-template-columns:1fr 1fr}.ed-campo input[data-k="v"]{grid-column:1/-1;grid-row:2}}
 .imp{border:2px dashed var(--ciano)}
-#msg-a,#msg-i,#msg-p{color:var(--bad-ink);font-size:14px;min-height:1em}
+#msg-a,#msg-i,#msg-p,#msg-j{color:var(--bad-ink);font-size:14px;min-height:1em}
 .atalhos{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 14px}
 .atalhos a{font-weight:700;font-size:15px;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--line);border-left:5px solid var(--ciano);border-radius:14px;padding:10px 14px;display:inline-flex;align-items:center;gap:6px}
 .atalhos a:hover{border-color:var(--ciano)}
@@ -205,6 +205,18 @@ details.srv:not([open]) .sub{margin-bottom:0}
 .ha-frame{display:block;width:100%;height:min(78vh,900px);min-height:420px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .ha-cfg{display:flex;gap:6px;flex-wrap:wrap}
 .ha-cfg input{flex:1 1 260px;font:inherit;font-size:15px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+/* 📘 Guia (23/dez/2026): o que é cada acesso, o que o site faz, dicas de segurança */
+.guia>summary{list-style:none;cursor:pointer}
+.guia>summary::-webkit-details-marker{display:none}
+.guia>summary h2 .seta{display:inline-block;transition:transform .2s;color:var(--muted);font-size:14px;margin-right:4px}
+.guia[open]>summary h2 .seta{transform:rotate(90deg)}
+.guia details{border-top:1px solid var(--line);padding:6px 0}
+.guia details>summary{cursor:pointer;font-weight:700;font-size:15.5px;padding:4px 0}
+.guia ul{list-style:none;margin:4px 0 6px;padding:0}
+.guia li{padding:6px 0;border-top:1px dashed var(--line);font-size:14.5px}
+.guia li:first-child{border-top:0}
+.guia li b{display:block}
+.guia li span{color:var(--muted)}
 </style>
 </head>
 <body data-pagina="automacao" data-sem-whats>
@@ -236,6 +248,68 @@ details.srv:not([open]) .sub{margin-bottom:0}
       <iframe class="ha-frame" id="p-frame" title="Painel do Home Assistant" allow="fullscreen; clipboard-write" referrerpolicy="no-referrer"></iframe>
       <p class="dica">Na primeira vez, entre com o usuário do Home Assistant (a senha está no Kaspersky). Se o painel não abrir aqui, toque em ↗ Abrir em outra aba.</p>
     </div>
+  </section>
+
+  <details class="bloco guia" id="guia">
+    <summary><h2><span><span class="seta">▶</span>📘 Guia: o que é cada coisa</span><small>atualizado em 23/dez/2026</small></h2></summary>
+    <p class="dica" style="margin-top:0">Toda senha fica no <b>Kaspersky Password Manager</b>. Os endereços e usuários estão nos cartões mais abaixo.</p>
+    <details>
+      <summary>🔑 Cada acesso em uma frase</summary>
+      <ul>
+        <li><b>🔐 Kaspersky Password Manager</b><span>O cofre de todas as senhas. É a única senha que você precisa decorar.</span></li>
+        <li><b>🏢 Contabo</b><span>Empresa onde você aluga e paga a VPS. No painel dela você vê se a VPS está ligada, reinicia e troca a senha do root.</span></li>
+        <li><b>🖥️ VPS</b><span>O computador alugado que fica ligado 24 horas e roda os serviços abaixo.</span></li>
+        <li><b>⌨️ SSH (root)</b><span>Entrada pelo PowerShell com controle total da VPS. Use só para ler o arquivo de credenciais ou quando o Claude pedir.</span></li>
+        <li><b>📄 Arquivo de credenciais</b><span>Arquivo dentro da VPS com as senhas e chaves da Evolution e do n8n. Copie para o Kaspersky.</span></li>
+        <li><b>🐳 Portainer</b><span>Painel para ver, ligar, desligar e reiniciar os programas da VPS sem digitar comandos.</span></li>
+        <li><b>🏠 Home Assistant</b><span>Comanda luzes, piscina e aparelhos do Smart Life, com painéis e automações.</span></li>
+        <li><b>🔒 Caddy</b><span>Põe o cadeado (https) nos endereços da VPS e tranca o que pede usuário e senha antes. Não tem tela.</span></li>
+        <li><b>💬 Evolution API</b><span>Liga os números de WhatsApp ao site e ao n8n. Nenhum número ligado ainda.</span></li>
+        <li><b>🔁 n8n</b><span>Monta as automações: quando algo acontece no site, ele faz o resto (ex.: mandar os convites do evento).</span></li>
+        <li><b>🤖 Claude Code na VPS</b><span>O Claude que trabalha dentro da VPS e instala ou ajusta os serviços quando você pede.</span></li>
+        <li><b>🌐 Site Azul Marinho</b><span>O seu site. Entrando pelo 🔑 Entrar você vê a Rotina, o Financeiro, os Clientes, os eventos e esta página.</span></li>
+        <li><b>⚽ Loja Sports</b><span>A loja de camisas, num site à parte, com painel próprio.</span></li>
+        <li><b>☁️ Cloudflare</b><span>Põe o site no ar, guarda os dados e as fotos e cuida do domínio. As senhas secretas do site ficam lá.</span></li>
+        <li><b>🐙 GitHub</b><span>Guarda o código do site e da loja. É público: nunca coloque senha em arquivo lá.</span></li>
+        <li><b>🇧🇷 Registro.br</b><span>Onde o domínio azulmarinhoinfo.com.br é registrado e renovado.</span></li>
+        <li><b>🏦 Meu Pluggy</b><span>Liga os bancos ao 💰 Financeiro pelo Open Finance, para os gastos entrarem sozinhos.</span></li>
+      </ul>
+    </details>
+    <details>
+      <summary>🧭 O que o site faz</summary>
+      <ul>
+        <li><b>🏠 Página principal</b><span>Vitrine com o próximo evento, camisas da Sports e os serviços.</span></li>
+        <li><b>💻 Informática</b><span>Serviços para clientes. Dentro dela, os 🎫 Atendimentos (chamados, orçamento, estoque e caixa) e os 👥 Clientes.</span></li>
+        <li><b>👥 Clientes</b><span>Cadastro, histórico automático de cada cliente, status, pagamentos e um link para o cliente acompanhar (desligado até você ligar).</span></li>
+        <li><b>🎉 Eventos</b><span>Página de cada evento com convite e confirmação pelo link. No painel: convidados, tarefas e a Padronização do Dia 1 ao Dia 26.</span></li>
+        <li><b>📋 Rotina</b><span>Tarefas e agenda de tudo (sua e da Nayane), com repetição, aviso no celular e calendário no iPhone. Cada segmento tem os seus ✅ Tarefas e 📅 Agenda.</span></li>
+        <li><b>💰 Financeiro</b><span>Contas, cartões, empresas, metas, empréstimos e compras do mês. Puxa os bancos pelo Meu Pluggy.</span></li>
+        <li><b>📺 Assinaturas</b><span>Quem paga o quê, lembretes do ano e pendências. Só você vê.</span></li>
+        <li><b>⚡ Volt e 🛡️ Vigia</b><span>Páginas dos serviços de Elétrica e Automação e de Segurança e Câmeras.</span></li>
+        <li><b>🏠 Casa e 🏊 Piscina</b><span>Tarefas da casa, a piscina (passo a passo, casa de máquinas, 3D) e esta Automação.</span></li>
+        <li><b>⚽ Sports</b><span>Loja de camisas em site à parte. Vendas e parcelas entram na Rotina e no Financeiro.</span></li>
+        <li><b>🔑 Entrar</b><span>Um login para o site todo: você é o administrador e a Nayane é operadora, com menos permissões.</span></li>
+        <li><b>📱 App</b><span>Dá para instalar o site como app no celular (Safari › Compartilhar › Adicionar à Tela de Início).</span></li>
+      </ul>
+    </details>
+    <details>
+      <summary>🛡️ Para ficar mais seguro</summary>
+      <ul>
+        <li><b>Verificação em 2 etapas</b><span>Ligue no Kaspersky, Cloudflare, GitHub, Contabo e Registro.br. Quem entra nesses entra em tudo.</span></li>
+        <li><b>Senha do root</b><span>Troque por uma longa no painel da Contabo e guarde no Kaspersky. Depois, o Claude pode trocar a senha por uma chave SSH.</span></li>
+        <li><b>Endereços sem cadeado</b><span>O Home Assistant ainda abre também pela porta 8123, sem cadeado. O Claude pode fechar essa porta e deixar só o endereço https.</span></li>
+        <li><b>Nada de senha no chat</b><span>Não cole senha, token ou print com senha. Se colar sem querer, troque a senha.</span></li>
+        <li><b>Cópia de segurança</b><span>A Contabo faz uma cópia (snapshot) da VPS. Vale ter uma antes de cada mudança grande.</span></li>
+      </ul>
+    </details>
+  </details>
+
+  <section class="bloco imp" id="juntar" hidden>
+    <h2>📥 Trazer os acessos novos (23/dez)</h2>
+    <p class="dica" style="margin-top:0">Cole o código que o Claude mandou no chat em 23/dez. Entram os cartões que faltam (Contabo, SSH, Evolution, n8n, Caddy, Cloudflare, GitHub, Registro.br, Meu Pluggy, Kaspersky, site e loja). Os cartões que você já tem não mudam; só ganham o resumo se estavam sem. Só precisa fazer uma vez.</p>
+    <div class="campo"><input id="j-cod" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <p id="msg-j"></p>
+    <button class="btn prim" type="button" id="j-ok">📥 Trazer</button>
   </section>
 
   <div id="carregando" class="vazio">Carregando…</div>
@@ -291,11 +365,16 @@ details.srv:not([open]) .sub{margin-bottom:0}
      O repositório do site é público, por isso nada daqui fica legível sem o código. */
   var TRANCADO = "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";
 
+  /* Acessos novos (23/dez/2026), trancados do mesmo jeito: abrem com o código novo que o Claude mandou no chat. */
+  var LOTE = "2026-12-23";
+  var TRANCADO2 = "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";
+
   function receber(d) {
     if (d.erro) throw new Error(d.erro);
     S = d.servicos || [];
     $("carregando").hidden = true; $("erro").hidden = true;
     $("importar").hidden = !d.vazio;
+    $("juntar").hidden = !!d.vazio || (d.lotes || []).indexOf(LOTE) >= 0;
     PAINEL = d.painel || "";
     desenhar(); desenharPainel();
   }
@@ -464,21 +543,33 @@ details.srv:not([open]) .sub{margin-bottom:0}
     var b = new Uint8Array(15); for (var j = 0; j < 15; j++) b[j] = parseInt(bits.slice(j * 8, j * 8 + 8), 2);
     return b;
   }
-  $("i-ok").addEventListener("click", function () {
-    var k = chaveDoCodigo($("i-cod").value);
-    if (!k) { $("msg-i").textContent = "Código incompleto. Confira se colou os 24 caracteres."; return; }
-    if (!window.crypto || !crypto.subtle) { $("msg-i").textContent = "Este navegador não consegue abrir. Tente pelo Safari ou Chrome."; return; }
-    var bin = atob(TRANCADO), raw = new Uint8Array(bin.length);
+  function abrirTrancado(blob, cod) {
+    var k = chaveDoCodigo(cod);
+    if (!k) return Promise.reject(new Error("Código incompleto. Confira se colou os 24 caracteres."));
+    if (!window.crypto || !crypto.subtle) return Promise.reject(new Error("Este navegador não consegue abrir. Tente pelo Safari ou Chrome."));
+    var bin = atob(blob), raw = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
-    $("i-ok").disabled = true; $("msg-i").textContent = "";
-    crypto.subtle.digest("SHA-256", k)
+    return crypto.subtle.digest("SHA-256", k)
       .then(function (h) { return crypto.subtle.importKey("raw", h, "AES-GCM", false, ["decrypt"]); })
       .then(function (ck) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, ck, raw.slice(12)); })
-      .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); }, function () { throw new Error("Código errado. Confira e tente de novo."); })
+      .then(function (pt) { return JSON.parse(new TextDecoder().decode(pt)); }, function () { throw new Error("Código errado. Confira e tente de novo."); });
+  }
+  $("i-ok").addEventListener("click", function () {
+    $("i-ok").disabled = true; $("msg-i").textContent = "";
+    abrirTrancado(TRANCADO, $("i-cod").value)
       .then(function (lista) { return post({ acao: "importar", servicos: lista }); })
       .then(function () { toast("📥 Anotações trazidas"); $("i-cod").value = ""; })
       .catch(function (er) { $("msg-i").textContent = er.message; })
       .then(function () { $("i-ok").disabled = false; });
+  });
+  $("j-ok").addEventListener("click", function () {
+    $("j-ok").disabled = true; $("msg-j").textContent = "";
+    var antes = S.length;
+    abrirTrancado(TRANCADO2, $("j-cod").value)
+      .then(function (lista) { return post({ acao: "juntar", lote: LOTE, servicos: lista }); })
+      .then(function () { toast("📥 " + (S.length - antes) + " cartões novos"); $("j-cod").value = ""; })
+      .catch(function (er) { $("msg-j").textContent = er.message; })
+      .then(function () { $("j-ok").disabled = false; });
   });
 
   carregar();
