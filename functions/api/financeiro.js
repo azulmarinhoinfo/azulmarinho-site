@@ -20,6 +20,7 @@
      POST { acao: "apagarEmp", id }     apaga (parcelas em aberto somem; as pagas ficam)
      POST { acao: "pagarEmp", id, v, dia, conta, obs }   pagamento avulso (empréstimo com pessoa ou adiantar)
      POST { acao: "quitarEmp", id, quitado: true|false }
+     Empréstimo sem parcelas ganha uma tarefa no grupo Financeiro da agenda (sem data ou com o prazo); quitado → feita.
    O GET também manda "emprestimos": o resumo de cada um (pagas, faltam, próxima parcela, juros...).
    O GET também manda "sobra": o que sobrou nos 3 meses antes e o limite para metas e compras (lib/fin-config.js sobraMetas).
    Lançar, marcar pago e apagar lançamentos continuam em /api/agenda (lancar, pagoLanc, apagarLanc),
@@ -27,11 +28,11 @@
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
-import { lerDados, hojeBrasilia } from "../../lib/agenda.js";
+import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho } from "../../lib/bancos.js";
-import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin } from "../../lib/emprestimos.js";
+import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
 import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,6 +45,17 @@ export async function onRequest(context) {
     if (soAdmin(acesso)) return json({ erro: "🔒 O Financeiro é só do Farley.", codigo: "operador" }, 403);
     if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
     var hoje = hojeBrasilia(), cfg = await lerFin(env);
+    /* 📋 Empréstimo sem parcelas → tarefa no grupo Financeiro da agenda (lib/emprestimos.js tarefaEmp) */
+    async function tarefasEmp(lista, cx, apagar) {
+        var todosC = cx.lanc.map(function (l) { return { fonte: "caixa", origem: l.origem || "", id: l.id, v: l.v, dia: l.dia, pago: l.pago !== false }; });
+        var rs = resumoEmp(cfg, todosC, hoje), dados = await lerDados(env), mudou = false;
+        lista.forEach(function (e) {
+            var r = rs.itens.filter(function (x) { return x.id === e.id; })[0];
+            if (tarefaEmp(dados, e, r, limparTarefa, novoId, acesso.nome || "Farley", apagar)) mudou = true;
+        });
+        if (mudou) await gravar(env, CH_DADOS, dados);
+        return mudou;
+    }
 
     async function tudo(mes) {
         if (!MES_OK.test(mes || "")) mes = hoje.slice(0, 7);
@@ -56,6 +68,9 @@ export async function onRequest(context) {
         return json(Object.assign(r, { cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {
+        /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
+        var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && !e.tarefa && !temParcelas(e); });
+        if (semT.length) try { await tarefasEmp(semT, await lerCaixa(env)); await gravarFin(env, cfg); } catch (e) {}
         /* 🏦 Bancos (lib/bancos.js): puxa os movimentos de novo por trás se o último puxão tem mais de 6 horas */
         if (context.waitUntil) context.waitUntil(puxarSeVelho(env));
         return tudo(url.searchParams.get("mes"));
@@ -174,7 +189,7 @@ export async function onRequest(context) {
         if (ie >= 0) le[ie] = em; else le.push(em);
         garantirCatEmp(cfg);
         var cxe = await lerCaixa(env); sincronizarEmp(cxe, em, cfg, acesso.nome || "Farley");
-        await gravarCaixa(env, cxe); await gravarFin(env, cfg);
+        await gravarCaixa(env, cxe); await tarefasEmp([em], cxe); await gravarFin(env, cfg);
         return tudo(mes);
     }
     if (c.acao === "apagarEmp" || c.acao === "quitarEmp" || c.acao === "pagarEmp") {
@@ -188,7 +203,7 @@ export async function onRequest(context) {
             if (!la) return json({ erro: "Escreva o valor." }, 400);
             garantirCatEmp(cfg); cxq.lanc.push(la);
         }
-        await gravarCaixa(env, cxq); await gravarFin(env, cfg);
+        await gravarCaixa(env, cxq); await tarefasEmp([eq], cxq, c.acao === "apagarEmp"); await gravarFin(env, cfg);
         return tudo(mes);
     }
     if (c.acao === "editarLanc") {
