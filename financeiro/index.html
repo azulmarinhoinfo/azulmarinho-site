@@ -191,6 +191,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     <button type="button" role="tab" data-aba="contas" aria-selected="false">🏦 Contas</button>
     <button type="button" role="tab" data-aba="empresas" aria-selected="false">🏢 Empresas</button>
     <button type="button" role="tab" data-aba="metas" aria-selected="false">🎯 Metas</button>
+    <button type="button" role="tab" data-aba="emprest" aria-selected="false">🏦 Empréstimos</button>
     <button type="button" role="tab" data-aba="cats" aria-selected="false">📂 Categorias</button>
   </nav>
   <div id="carregando" class="vazio" style="margin-top:20px">Carregando…</div>
@@ -286,6 +287,14 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     <p class="dica">🛍️ Produto: algo para comprar à vista (celular, bicicleta, móvel). 🏠 Meta grande: casa, carro, viagem. 🛟 Reserva: dinheiro para emergência. 🐷 Cofrinho: guardar aos poucos, sem valor certo. Escolha quanto guardar por mês e eu calculo quando você chega. Guardou mais ou menos num mês? Só anote em ＋ Guardar: o prazo se ajusta sozinho. O dinheiro guardado continua no saldo do banco, mas aparece como reservado.</p>
   </section>
 
+  <!-- 🏦 Empréstimos (23/dez/2026): banco ou financeira (parcelas fixas) e pessoa (parente, amigo) -->
+  <section id="p-emprest" hidden>
+    <div class="cards" id="ep-cards"></div>
+    <div class="barra"><button class="btn prim" type="button" data-novo-emprest="banco">＋ 🏦 Banco ou financeira</button><button class="btn" type="button" data-novo-emprest="pessoa">＋ 🤝 Pessoa (parente, amigo)</button></div>
+    <div id="ep-lista"></div>
+    <p class="dica">🏦 Banco ou financeira: empréstimo pessoal, consignado, financiamento, FGTS, cooperativa. Tem parcelas fixas: escreva quantas, o valor e quando vence a 1ª. 🤝 Pessoa: quem te emprestou e se combinou parcelas ou vai pagando quando der. Os juros, se não souber, eu calculo pelas parcelas.</p>
+  </section>
+
   <!-- 📂 Categorias -->
   <section id="p-cats" hidden>
     <div class="barra"><button class="btn prim" type="button" data-nova-cat="saida">＋ Categoria de gasto</button><button class="btn" type="button" data-nova-cat="entrada">＋ Categoria de entrada</button></div>
@@ -367,9 +376,10 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     $("carregando").hidden = true; $("erro").hidden = true;
     $("tit-mes").textContent = nomeMes(mes);
     [].forEach.call(document.querySelectorAll(".abas button"), function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
-    ["painel", "lanc", "contas", "empresas", "metas", "cats"].forEach(function (a) { $("p-" + a).hidden = a !== aba; });
+    if (!$("p-" + aba)) aba = "painel";
+    ["painel", "lanc", "contas", "empresas", "metas", "emprest", "cats"].forEach(function (a) { $("p-" + a).hidden = a !== aba; });
     try { localStorage.setItem("fin:pref", JSON.stringify({ aba: aba })); } catch (e) {}
-    ({ painel: dPainel, lanc: dLanc, contas: dContas, empresas: dEmpresas, metas: dMetas, cats: dCats })[aba]();
+    ({ painel: dPainel, lanc: dLanc, contas: dContas, empresas: dEmpresas, metas: dMetas, emprest: dEmprest, cats: dCats })[aba]();
   }
   function card(cor, v, t, classe) { return '<div style="--cor:' + cor + '"><b' + (classe ? ' class="' + classe + '"' : "") + ">" + esc(reais(v)) + "</b><span>" + t + "</span></div>"; }
   function mesAtual() { return F.meses.filter(function (x) { return x.mes === mes; })[0] || { ent: 0, sai: 0 }; }
@@ -381,7 +391,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/?seg=financeiro&tf=' + encodeURIComponent(x.tarefa) + '#tarefas">Abrir</a>';
     else if (x.link) acoes = '<a class="btn peq" href="' + esc(x.link) + '">Abrir</a>';
     var quando = x.dia ? dm(x.dia) + (aberto && x.atrasado ? " · ⚠️ atrasado" : "") : "sem data";
-    var info = [quando, x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", FONTES[x.fonte] || x.fonte].filter(Boolean);
+    var info = [quando, x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", /^emp:/.test(x.origem || "") ? "empréstimo" : FONTES[x.fonte] || x.fonte].filter(Boolean);
     return '<li' + (aberto && x.atrasado ? ' class="atr"' : "") + '><span class="v ' + (sai ? "s" : "e") + '">' + (sai ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "") +
       "<small>" + esc(info.join(" · ")) + "</small></span>" + (acoes ? '<span class="acoes">' + acoes + "</span>" : "") + "</li>";
   }
@@ -407,7 +417,8 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
       card(res < 0 ? "#dc2626" : "#16a34a", res, "📊 Resultado do mês", res < 0 ? "s" : "e") + card("#0b7fb0", F.aReceber, "⏳ A receber até o fim do mês") + card("#f59e0b", F.aPagar, "⏳ A pagar até o fim do mês") +
-      (P.aPagarFaturas ? card("#7C3AED", P.aPagarFaturas, "💳 Faturas a pagar") : P.dividaCartoes ? card("#7C3AED", P.dividaCartoes, "💳 Devo nos cartões") : "");
+      (P.aPagarFaturas ? card("#7C3AED", P.aPagarFaturas, "💳 Faturas a pagar") : P.dividaCartoes ? card("#7C3AED", P.dividaCartoes, "💳 Devo nos cartões") : "") +
+      (F.emprestimos && F.emprestimos.devo ? card("#b91c1c", F.emprestimos.devo, "🏦 Falta pagar de empréstimos") : "");
     var mx = Math.max.apply(null, F.meses.map(function (x) { return Math.max(x.ent, x.sai); }).concat([1]));
     $("pn-barras").innerHTML = F.meses.map(function (x) {
       var t = nomeMes(x.mes) + ": entrou " + reais(x.ent) + ", saiu " + reais(x.sai);
@@ -907,6 +918,118 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     }, null, cp && cp.tipo === "cartao" ? "Paguei" : "Transferir");
   }
 
+  /* ---------- 🏦 Empréstimos (23/dez/2026): banco ou financeira (parcelas fixas) e pessoa (parente, amigo) ---------- */
+  var MODAL = { pessoal: "Empréstimo pessoal", consignado: "Consignado (desconta do pagamento)", financiamento: "Financiamento (carro, moto, casa)", fgts: "Antecipação do FGTS", cooperativa: "Cooperativa (Sicoob e outras)", outro: "Outro" };
+  var FORMA_E = { debito: "Débito automático na conta", boleto: "Boleto", pix: "Pix", desconto: "Desconta do pagamento" };
+  function emps() { return cfg().emprestimos || []; }
+  function emprest(id) { return emps().filter(function (e) { return e.id === id; })[0]; }
+  function resE(id) { return ((F.emprestimos || {}).itens || []).filter(function (r) { return r.id === id; })[0] || {}; }
+  function pct(v) { return String(Math.round(v * 100) / 100).replace(".", ","); }
+  function mesAno(d) { return d ? MESES[+d.slice(5, 7) - 1].toLowerCase() + "/" + d.slice(0, 4) : ""; }
+  function dEmprest() {
+    var R = F.emprestimos || { itens: [], devo: 0, porMes: 0, noMes: 0, ativos: 0 };
+    $("ep-cards").innerHTML = card("#dc2626", R.devo, "💸 Falta pagar (todos)", "s") + card("#f59e0b", R.porMes, "📅 Parcelas por mês") + card("#0b7fb0", R.noMes, "🗓️ Parcelas em " + MESES[+hojeISO().slice(5, 7) - 1]);
+    var at = emps().filter(function (e) { return !e.quitado; }), qt = emps().filter(function (e) { return e.quitado; });
+    $("ep-lista").innerHTML = (at.length ? at.map(cardEmp).join("") : '<div class="vazio">Nenhum empréstimo ainda. Escolha acima se é de banco ou de uma pessoa.</div>') +
+      (qt.length ? '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">✓ Quitados (' + qt.length + ")</summary>" + qt.map(function (e) {
+        var r = resE(e.id);
+        return '<div class="meta-c"><h3><span>' + esc((e.tipo === "pessoa" ? "🤝 " : "🏦 ") + e.nome) + "</span><span>" + esc(reais(r.pago)) + "</span></h3><p>Quitado em " + esc(dm(e.quitado) + "/" + e.quitado.slice(0, 4)) +
+          '</p><div class="bts"><button class="btn peq" type="button" data-reabrir-emprest="' + esc(e.id) + '">↩ Reabrir</button><button class="btn peq" type="button" data-ed-emprest="' + esc(e.id) + '">✏️ Mudar</button></div></div>';
+      }).join("") + "</details>" : "");
+  }
+  function cardEmp(e) {
+    var r = resE(e.id), c = conta(e.conta), l = [], bts = [];
+    l.push((e.tipo === "pessoa" ? "Com " : "") + (e.credor || "—") + (e.tipo === "banco" ? " · " + (MODAL[e.modalidade] || "Empréstimo") : ""));
+    if (r.parcelado) {
+      if (r.atrasadas && r.atrasadas.length) l.push("⚠️ " + (r.atrasadas.length === 1 ? "1 parcela atrasada" : r.atrasadas.length + " parcelas atrasadas") + " (desde " + dm(r.atrasadas[0].dia) + ")");
+      if (r.proxima) l.push("Próxima: parcela " + r.proxima.k + " de " + e.n + ", " + reais(r.proxima.v) + " em " + dm(r.proxima.dia) + "/" + r.proxima.dia.slice(0, 4));
+      l.push("Pagas " + r.pagas + " de " + e.n + " (" + reais(r.pago) + ") · faltam " + r.restantes + " (" + reais(r.falta) + ")");
+      l.push("Última parcela em " + mesAno(r.fim));
+      if (e.valor) l.push("Recebeu " + reais(e.valor) + " e paga " + reais(r.total) + " no total: " + reais(r.custo) + " de juros e taxas");
+      if (r.juros) l.push("Juros: " + pct(r.juros) + "% ao mês" + (r.jurosCalc ? " (calculado pelas parcelas)" : "") + (e.cet ? " · CET " + pct(e.cet) + "% ao ano" : ""));
+      if (r.quitarHoje && r.juros) l.push("Para quitar hoje: cerca de " + reais(r.quitarHoje) + " (estimado; peça o valor certo ao " + (e.tipo === "pessoa" ? "credor" : "banco") + ")");
+      if (r.proxima) bts.push('<button class="btn peq prim" type="button" data-pago="' + esc((r.atrasadas && r.atrasadas[0] || r.proxima).id) + '">✓ Paguei a parcela ' + (r.atrasadas && r.atrasadas[0] || r.proxima).k + "</button>");
+      bts.push('<button class="btn peq" type="button" data-pagar-emprest="' + esc(e.id) + '">💸 Pagar outro valor</button>');
+    } else {
+      l.push("Combinou devolver " + reais(r.total) + " · já devolveu " + reais(r.pago) + " · falta " + reais(r.falta));
+      if (e.prazo) l.push((r.atrasado ? "⚠️ Prazo passou: " : "Prazo: ") + dm(e.prazo) + "/" + e.prazo.slice(0, 4));
+      if (e.pegou) l.push("Pegou em " + dm(e.pegou) + "/" + e.pegou.slice(0, 4));
+      bts.push('<button class="btn peq prim" type="button" data-pagar-emprest="' + esc(e.id) + '">💸 Paguei</button>');
+    }
+    var pg = [e.forma ? FORMA_E[e.forma] : "", c ? nomeConta(c) : ""].filter(Boolean).join(" · ");
+    if (pg) l.push("Paga por: " + pg);
+    if (e.obs) l.push(e.obs);
+    bts.push('<button class="btn peq" type="button" data-ed-emprest="' + esc(e.id) + '">✏️ Mudar</button><button class="btn peq" type="button" data-quitar-emprest="' + esc(e.id) + '">✓ Quitado</button>');
+    var h = r.historico || [];
+    return '<div class="meta-c"><h3><span>' + esc((e.tipo === "pessoa" ? "🤝 " : "🏦 ") + e.nome) + "</span><span>falta " + esc(reais(r.falta)) + "</span></h3>" +
+      '<div class="t"><i style="width:' + (r.pct || 0) + '%"></i></div><p><b>' + (r.pct || 0) + "% pago</b></p>" + l.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") +
+      (h.length ? '<details><summary style="cursor:pointer;font-size:14px;margin-top:6px">Pagamentos lançados (' + h.length + ")</summary>" + h.map(function (p) { return "<p>" + esc(dm(p.dia) + "/" + p.dia.slice(0, 4) + " · " + (p.k ? "parcela " + p.k : "avulso") + " · " + reais(p.v)) + "</p>"; }).join("") + "</details>" : "") +
+      '<div class="bts">' + bts.join("") + "</div></div>";
+  }
+  function dlgEmprest(e, tipo) {
+    e = e || { tipo: tipo, empresa: "pessoal", jaPagas: 0 };
+    var pes = e.tipo === "pessoa", parc = !pes || e.n > 0 || !e.id;
+    var opsF = '<option value="">—</option>' + Object.keys(FORMA_E).map(function (k) { return '<option value="' + k + '"' + (e.forma === k ? " selected" : "") + ">" + FORMA_E[k] + "</option>"; }).join("");
+    var corpo = '<div class="duas">' + campo("Nome <small>(apelido)</small>", inp("e-nome", e.nome, ' maxlength="60" placeholder="' + (pes ? "Ex.: Empréstimo do tio" : "Ex.: Consignado BB") + '"')) +
+        campo(pes ? "Quem emprestou" : "Banco ou financeira", inp("e-cred", e.credor, ' maxlength="60" placeholder="' + (pes ? "Ex.: João" : "Ex.: Banco do Brasil") + '" required')) + "</div>" +
+      (pes ? "" : campo("Tipo", '<select id="e-mod">' + Object.keys(MODAL).map(function (k) { return '<option value="' + k + '"' + (e.modalidade === k ? " selected" : "") + ">" + MODAL[k] + "</option>"; }).join("") + "</select>")) +
+      '<div class="duas">' + campo("Quanto recebeu (R$)", inp("e-valor", e.valor ? String(e.valor).replace(".", ",") : "", ' inputmode="decimal" placeholder="Ex.: 5.000,00"')) + campo("Dia que pegou", inp("e-pegou", e.pegou || "", ' type="date"')) + "</div>" +
+      (pes ? campo("Como vai devolver", '<select id="e-modo"><option value="parc"' + (parc ? " selected" : "") + '>Em parcelas combinadas</option><option value="livre"' + (parc ? "" : " selected") + ">Vou pagando quando der</option></select>") : "") +
+      '<div id="e-parc"' + (parc ? "" : " hidden") + '><div class="duas">' + campo("Nº de parcelas", inp("e-n", e.n || "", ' inputmode="numeric" maxlength="3" placeholder="Ex.: 24"')) + campo("Valor da parcela (R$)", inp("e-parcela", e.parcela ? String(e.parcela).replace(".", ",") : "", ' inputmode="decimal" placeholder="Ex.: 289,90"')) + "</div>" +
+        '<div class="duas">' + campo("Vence a 1ª parcela em", inp("e-ini", e.ini || "", ' type="date"')) + campo("Já pagou quantas <small>(antes de lançar aqui)</small>", inp("e-ja", e.jaPagas || "", ' inputmode="numeric" maxlength="3" placeholder="0"')) + "</div>" +
+        '<p class="dica" id="e-dica" style="margin-top:-6px"></p></div>' +
+      '<div id="e-livre"' + (parc ? " hidden" : "") + '><div class="duas">' + campo("Combinou devolver (R$) <small>(vazio = o mesmo)</small>", inp("e-dev", e.devolver ? String(e.devolver).replace(".", ",") : "", ' inputmode="decimal"')) + campo("Prazo <small>(opcional)</small>", inp("e-prazo", e.prazo || "", ' type="date"')) + "</div></div>" +
+      '<div class="duas">' + campo("Como paga", '<select id="e-forma">' + opsF + "</select>") + campo("Sai de qual conta", '<select id="e-conta">' + opsConta(e.conta, e.empresa, "— escolher depois —") + "</select>") + "</div>" +
+      campo("Empresa (caixa)", '<select id="e-emp">' + opsEmp(e.empresa) + "</select>") +
+      '<details' + (e.juros || e.cet || e.obs ? " open" : "") + '><summary style="cursor:pointer;margin:4px 0 8px">＋ Juros e anotação</summary>' +
+        (pes ? campo("Juros (% ao mês) <small>(se tiver)</small>", inp("e-juros", e.juros ? pct(e.juros) : "", ' inputmode="decimal"')) :
+          '<div class="duas">' + campo("Juros (% ao mês)", inp("e-juros", e.juros ? pct(e.juros) : "", ' inputmode="decimal" placeholder="vazio = eu calculo"')) + campo("CET (% ao ano)", inp("e-cet", e.cet ? pct(e.cet) : "", ' inputmode="decimal" placeholder="está no contrato"')) + "</div>") +
+        campo("Anotação", inp("e-obs", e.obs, ' maxlength="300"')) + "</details>" +
+      '<p class="dica">Cada parcela que falta vira uma conta a pagar no dia do vencimento: aparece em ⏳ Em aberto, na agenda e, com o banco ligado, é marcada como paga sozinha quando o débito cai. As parcelas já pagas antes não mexem no saldo.</p>';
+    abrirDlg(e.id ? "✏️ " + e.nome : pes ? "＋ 🤝 Empréstimo com pessoa" : "＋ 🏦 Empréstimo de banco", corpo, function () {
+      var livre = pes && val("e-modo") === "livre";
+      var item = { id: e.id, tipo: pes ? "pessoa" : "banco", nome: val("e-nome"), credor: val("e-cred"), modalidade: val("e-mod"), valor: numBR(val("e-valor")), pegou: val("e-pegou"),
+        n: livre ? 0 : parseInt(val("e-n"), 10) || 0, parcela: livre ? 0 : numBR(val("e-parcela")), ini: livre ? "" : val("e-ini"), jaPagas: livre ? 0 : parseInt(val("e-ja"), 10) || 0,
+        devolver: livre ? numBR(val("e-dev")) : 0, prazo: livre ? val("e-prazo") : "", forma: val("e-forma"), conta: val("e-conta"), empresa: val("e-emp"),
+        juros: numBR(val("e-juros")), cet: numBR(val("e-cet")), obs: val("e-obs") };
+      if (!item.credor.trim()) throw new Error(pes ? "Escreva quem emprestou." : "Escreva o banco ou a financeira.");
+      if (!livre && (!item.n || !item.parcela)) throw new Error("Escreva o nº de parcelas e o valor de cada uma.");
+      if (!livre && !item.ini) throw new Error("Escolha o dia que vence a 1ª parcela.");
+      if (livre && !item.valor && !item.devolver) throw new Error("Escreva quanto pegou emprestado.");
+      if (item.jaPagas > item.n) throw new Error("Já pagas não pode passar do nº de parcelas.");
+      return post({ acao: "salvarEmp", item: item }).then(function () { return e.id ? "✓ Empréstimo mudado" : "✓ Empréstimo lançado"; });
+    }, e.id ? function () { return post({ acao: "apagarEmp", id: e.id }); } : null, e.id ? "Salvar" : "Lançar");
+    function dica() {
+      var n = parseInt(val("e-n"), 10) || 0, p = numBR(val("e-parcela")), v = numBR(val("e-valor")), ja = parseInt(val("e-ja"), 10) || 0, el = $("e-dica"); if (!el) return;
+      if (!n || !p) { el.textContent = ""; return; }
+      var t = n * p, s = n + " × " + reais(p) + " = " + reais(t) + " no total";
+      if (v && t > v) { var i = taxaJS(v, p, n); s += " · " + reais(t - v) + " de juros e taxas" + (i ? " (≈ " + pct(i) + "% ao mês)" : ""); }
+      if (val("e-ini")) { var u = new Date(Date.UTC(+val("e-ini").slice(0, 4), +val("e-ini").slice(5, 7) - 1 + n - 1, 1)).toISOString().slice(0, 7); s += " · última em " + mesAno(u + "-01"); }
+      if (ja) s += " · faltam " + Math.max(0, n - ja) + " (" + reais(Math.max(0, n - ja) * p) + ")";
+      el.textContent = s;
+    }
+    ["e-n", "e-parcela", "e-valor", "e-ja", "e-ini"].forEach(function (id) { var el = $(id); if (el) el.addEventListener("input", dica); });
+    if ($("e-modo")) $("e-modo").addEventListener("change", function () { $("e-parc").hidden = this.value === "livre"; $("e-livre").hidden = this.value !== "livre"; });
+    $("e-emp").addEventListener("change", function () { $("e-conta").innerHTML = opsConta($("e-conta").value, this.value, "— escolher depois —"); });
+    dica();
+  }
+  function taxaJS(pv, pmt, n) {
+    if (!(pv > 0 && pmt > 0 && n > 0) || pmt * n <= pv + 0.01) return 0;
+    var lo = 0, hi = 1; for (var k = 0; k < 100; k++) { var i = (lo + hi) / 2; if (pmt * (1 - Math.pow(1 + i, -n)) / i > pv) lo = i; else hi = i; }
+    return Math.round(lo * 10000) / 100;
+  }
+  function dlgPagarEmp(e) {
+    var r = resE(e.id), sug = r.parcelado ? (r.proxima ? r.proxima.v : 0) : r.falta;
+    var corpo = '<div class="duas">' + campo("Valor (R$)", inp("pe-v", sug ? String(sug).replace(".", ",") : "", ' inputmode="decimal" required')) + campo("Dia", inp("pe-dia", hojeISO(), ' type="date"')) + "</div>" +
+      campo("Saiu de qual conta", '<select id="pe-conta">' + opsConta(e.conta, e.empresa, "— a primeira da empresa —") + "</select>") +
+      campo("Anotação <small>(opcional)</small>", inp("pe-obs", "", ' maxlength="60" placeholder="' + (r.parcelado ? "Ex.: adiantei parcelas" : "Ex.: Pix para o João") + '"')) +
+      (r.parcelado ? '<p class="dica">Para a parcela do mês, use ✓ Paguei a parcela. Aqui é para um valor fora das parcelas (adiantar ou amortizar). Se o banco tirou parcelas do fim, mude o nº de parcelas em ✏️ Mudar.</p>' : "");
+    abrirDlg("💸 Pagar · " + e.nome, corpo, function () {
+      var v = numBR(val("pe-v")); if (!v) throw new Error("Escreva o valor.");
+      return post({ acao: "pagarEmp", id: e.id, v: v, dia: val("pe-dia"), conta: val("pe-conta"), obs: val("pe-obs") }).then(function () { return "💸 Pagamento lançado"; });
+    }, null, "Paguei");
+  }
+
   /* ---------- Cliques ---------- */
   document.querySelector(".abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenhar(); } });
   document.querySelector(".mesnav").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (!b || !F) return; carregar(+b.dataset.m === 0 ? hojeISO().slice(0, 7) : maisMes(mes, +b.dataset.m)); });
@@ -950,6 +1073,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     else if (d.desguardar) { var pr = d.desguardar.split("|"); if (confirm("Apagar este registro do cofrinho?")) post({ acao: "desguardar", id: pr[0], h: pr[1] }).catch(function (er) { toast("⚠️ " + er.message); }); }
     else if (d.novaCat) dlgCat(null, d.novaCat);
     else if (d.edCat) dlgCat(cat(d.edCat));
+    else if (d.novoEmprest) dlgEmprest(null, d.novoEmprest);
+    else if (d.edEmprest) { var ee = emprest(d.edEmprest); if (ee) dlgEmprest(ee); }
+    else if (d.pagarEmprest) { var ep = emprest(d.pagarEmprest); if (ep) dlgPagarEmp(ep); }
+    else if (d.quitarEmprest) { var eqt = emprest(d.quitarEmprest); if (eqt && confirm("Marcar \"" + eqt.nome + "\" como quitado?\n\nAs parcelas que ainda estavam em aberto saem das contas a pagar. O que já foi pago fica no histórico.")) post({ acao: "quitarEmp", id: eqt.id, quitado: true }).then(function () { toast("🎉 Empréstimo quitado!"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
+    else if (d.reabrirEmprest) post({ acao: "quitarEmp", id: d.reabrirEmprest, quitado: false }).then(function () { toast("Empréstimo reaberto"); }).catch(function (er) { toast("⚠️ " + er.message); });
     else if (d.f) { abF = d.f; dLanc(); }
   });
   ["mv-emp", "mv-cat", "mv-conta"].forEach(function (id) { $(id).addEventListener("change", dLanc); });
@@ -991,7 +1119,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   });
 
   var q = new URLSearchParams(location.search);
-  if (/^(painel|lanc|contas|empresas|metas|cats)$/.test(location.hash.slice(1))) aba = location.hash.slice(1);
+  if (/^(painel|lanc|contas|empresas|metas|emprest|cats)$/.test(location.hash.slice(1))) aba = location.hash.slice(1);
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>

@@ -15,6 +15,12 @@
      POST { acao: "comprei", id, v, dia } / { acao: "descomprar", id }
      POST { acao: "concluirMeta", id, feita: true|false }
      POST { acao: "regra", item: { pct, empresas, avisoDias, nomeCompras } }
+   🏦 Empréstimos (23/dez/2026, lib/emprestimos.js):
+     POST { acao: "salvarEmp", item }   cria ou muda (refaz as parcelas em aberto no caixa geral)
+     POST { acao: "apagarEmp", id }     apaga (parcelas em aberto somem; as pagas ficam)
+     POST { acao: "pagarEmp", id, v, dia, conta, obs }   pagamento avulso (empréstimo com pessoa ou adiantar)
+     POST { acao: "quitarEmp", id, quitado: true|false }
+   O GET também manda "emprestimos": o resumo de cada um (pagas, faltam, próxima parcela, juros...).
    O GET também manda "sobra": o que sobrou nos 3 meses antes e o limite para metas e compras (lib/fin-config.js sobraMetas).
    Lançar, marcar pago e apagar lançamentos continuam em /api/agenda (lancar, pagoLanc, apagarLanc),
    que também cuida das tarefas ligadas a eles. Responde sempre o mês inteiro de novo.
@@ -25,6 +31,7 @@ import { lerDados, hojeBrasilia } from "../../lib/agenda.js";
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho } from "../../lib/bancos.js";
+import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin } from "../../lib/emprestimos.js";
 import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -45,7 +52,8 @@ export async function onRequest(context) {
         /* 🎯 o que sobrou nos 3 meses antes: em janeiro a março, as assinaturas recebidas do ano anterior também contam */
         var anoAnt = maisMesF(mes, -3).slice(0, 4);
         if (anoAnt !== mes.slice(0, 4)) try { todosS = todosS.concat((await movsAssinaturas(env, anoAnt)).movs.filter(function (x) { return x.resumoMes; })); } catch (e) {}
-        return json(Object.assign(r, { cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS }));
+        emListaFin(cfg);
+        return json(Object.assign(r, { cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {
         /* 🏦 Bancos (lib/bancos.js): puxa os movimentos de novo por trás se o último puxão tem mais de 6 horas */
@@ -157,10 +165,36 @@ export async function onRequest(context) {
         await gravarCaixa(env, cxp);
         return tudo(mes);
     }
+    /* 🏦 Empréstimos */
+    if (c.acao === "salvarEmp") {
+        var le = emListaFin(cfg), em = limparEmp(c.item, cfg);
+        if (em.erro) return json({ erro: em.erro }, 400);
+        var ie = le.map(function (x) { return x.id; }).indexOf(em.id);
+        if (ie < 0 && le.length >= 40) return json({ erro: "Chegou no máximo de empréstimos." }, 400);
+        if (ie >= 0) le[ie] = em; else le.push(em);
+        garantirCatEmp(cfg);
+        var cxe = await lerCaixa(env); sincronizarEmp(cxe, em, cfg, acesso.nome || "Farley");
+        await gravarCaixa(env, cxe); await gravarFin(env, cfg);
+        return tudo(mes);
+    }
+    if (c.acao === "apagarEmp" || c.acao === "quitarEmp" || c.acao === "pagarEmp") {
+        var lq = emListaFin(cfg), eq = lq.filter(function (x) { return x.id === c.id; })[0];
+        if (!eq) return json({ erro: "Esse empréstimo não existe mais." }, 404);
+        var cxq = await lerCaixa(env);
+        if (c.acao === "apagarEmp") { cfg.emprestimos = lq.filter(function (x) { return x !== eq; }); tirarAbertasEmp(cxq, eq.id); }
+        else if (c.acao === "quitarEmp") { eq.quitado = c.quitado ? hoje : ""; sincronizarEmp(cxq, eq, cfg, acesso.nome || "Farley"); }
+        else {
+            var la = lancAvulsoEmp(eq, cfg, c, acesso.nome || "Farley");
+            if (!la) return json({ erro: "Escreva o valor." }, 400);
+            garantirCatEmp(cfg); cxq.lanc.push(la);
+        }
+        await gravarCaixa(env, cxq); await gravarFin(env, cfg);
+        return tudo(mes);
+    }
     if (c.acao === "editarLanc") {
         var x = c.lanc || {}, cx = await lerCaixa(env), lc = cx.lanc.filter(function (l) { return l.id === x.id; })[0];
         if (!lc) return json({ erro: "Esse lançamento não existe mais." }, 404);
-        if (lc.origem && x.v !== undefined && valor(x.v) !== lc.v) return json({ erro: "Esse valor veio de uma tarefa: mude por ela." }, 400);
+        if (lc.origem && x.v !== undefined && valor(x.v) !== lc.v) return json({ erro: /^emp:/.test(lc.origem) ? "Esse valor vem do empréstimo: mude pela aba 🏦 Empréstimos." : "Esse valor veio de uma tarefa: mude por ela." }, 400);
         if (x.v !== undefined && valor(x.v)) lc.v = valor(x.v);
         if (DIA_OK.test(x.dia || "")) lc.dia = x.dia;
         ["desc", "cli", "forma"].forEach(function (k) { if (x[k] !== undefined) lc[k] = String(x[k]).replace(/\s+/g, " ").trim().slice(k === "desc" ? 120 : 60); });

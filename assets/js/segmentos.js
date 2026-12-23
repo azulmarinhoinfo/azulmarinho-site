@@ -62,7 +62,7 @@ window.SEG_RESTRITO = {
     eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true]],
     sports: [["/sports/admin/", "🛒", "Painel da loja"]],
     piscina: [["/casa/", "🏠", "Casa", true]],
-    financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"]],
+    financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
     automacao: [["/automacao/", "🤖", "Automação da casa", true]],
     casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
 };
