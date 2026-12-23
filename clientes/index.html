@@ -246,7 +246,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <div class="cards" id="c-painel"></div>
     <section class="bloco"><h2>⏳ Pendente <small id="c-pend-n"></small></h2>
       <!-- Tarefa sem data: o cliente marca o dia depois; fica aqui (e na Rotina) para não esquecer -->
-      <div class="addbar"><input id="c-tsd" maxlength="200" placeholder="➕ Tarefa sem data (o cliente marca o dia depois)" autocomplete="off"><button class="btn" type="button" id="c-tsd-ok">Adicionar</button></div>
+      <div class="addbar"><input id="c-tsd" maxlength="200" placeholder="➕ Pendência sem data (o cliente marca o dia depois)" autocomplete="off"><button class="btn" type="button" id="c-tsd-ok">Abrir tarefa</button></div>
       <div id="c-pend"></div></section>
     <!-- 🗂️ Espaço do cliente -->
     <details class="bloco" id="c-proj-b"><summary>📁 Projetos <small id="c-proj-n"></small></summary><div id="c-proj" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-proj">➕ Projeto</button></details>
@@ -524,14 +524,10 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("c-fot").innerHTML = lf.length ? miniaturas(lf) : '<p class="vazio" style="grid-column:1/-1">Nenhuma foto ainda.</p>';
   }
   $("c-fot-cat").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { catF = b.dataset.cat; desenharEspaco(); } });
-  /* Tarefa sem data */
+  /* Pendência sem data (23/dez): abre o formulário completo da tarefa (todas as opções), já com o título, o grupo e o cliente, sem dia */
   function addTsd() {
-    var tx = $("c-tsd").value.trim(); if (!tx) return;
-    var gs = grupoSub(), tf = { t: tx, cliId: C.cliente.id };
-    if (gs.lista) tf.lista = gs.lista; if (gs.sub) tf.subcat = gs.sub;
-    $("c-tsd-ok").disabled = true;
-    api("/api/agenda", { acao: "nova", tarefa: tf }).then(function () { $("c-tsd").value = ""; toast("✓ Tarefa sem data adicionada"); return abrirCli(C.cliente.id); })
-      .catch(function (er) { toast(er.message); }).then(function () { $("c-tsd-ok").disabled = false; });
+    var tx = $("c-tsd").value.trim();
+    location.href = linkNova(false).replace("#tarefas", "") + (tx ? "&t=" + encodeURIComponent(tx) : "") + "#tarefas";
   }
   $("c-tsd-ok").addEventListener("click", addTsd);
   $("c-tsd").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addTsd(); } });
