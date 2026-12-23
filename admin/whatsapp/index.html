@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<title>WhatsApp automático</title>
+<!--
+  📲 WhatsApp automático dos eventos (só o administrador). Liga, testa e mostra o que saiu.
+  Os dados ficam no KV (zap:config, zap:fila, zap:estado) pela /api/admin/zap. Explicação completa em lib/zap.js.
+  Nenhum endereço da VPS aparece aqui: quem chama o site é o n8n.
+-->
+<style>
+:root{--fundo:#eef2f8;--cartao:#fff;--texto:#14213d;--suave:#5b6785;--linha:#d9e0ec;--marinho:#0F1F47;--ciano:#00ADEF;
+  --verde:#13804b;--verde-f:#e3f5ea;--verm:#c0392b;--verm-f:#fbe7e4;--amar:#9a6700;--amar-f:#fff4d6}
+@media (prefers-color-scheme:dark){:root{--fundo:#0b1224;--cartao:#141d35;--texto:#e8edf7;--suave:#9aa6c2;--linha:#26314f;
+  --verde:#4cc38a;--verde-f:#123826;--verm:#ff7b6b;--verm-f:#3d1915;--amar:#f2c14e;--amar-f:#3a2e0d}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--fundo);color:var(--texto);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:40px}
+header{background:var(--marinho);color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:19px}
+header a{color:#cfe3ff;font-size:14px;text-decoration:none}
+main{max-width:720px;margin:0 auto;padding:12px 16px}
+.cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:14px;padding:14px;margin:12px 0}
+h2{font-size:17px;margin:0 0 8px}
+.ajuda{font-size:14px;color:var(--suave);margin:6px 0}
+.modos{display:flex;gap:8px;flex-wrap:wrap}
+.modos button{flex:1;min-width:120px;font:inherit;font-weight:600;border:2px solid var(--linha);background:var(--cartao);color:var(--texto);border-radius:12px;padding:10px}
+.modos button.on[data-m=desligado]{border-color:var(--suave);background:var(--fundo)}
+.modos button.on[data-m=teste]{border-color:var(--amar);background:var(--amar-f);color:var(--amar)}
+.modos button.on[data-m=ligado]{border-color:var(--verde);background:var(--verde-f);color:var(--verde)}
+label{display:block;font-size:14px;margin:10px 0 4px;color:var(--suave)}
+input[type=text],input[type=tel],input[type=time],input[type=number],input[type=password]{font:inherit;padding:9px;border-radius:10px;border:1px solid var(--linha);background:var(--fundo);color:var(--texto);width:100%}
+.linha{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.linha input{flex:1;min-width:120px}
+.bt{font:inherit;font-size:15px;font-weight:600;border-radius:10px;border:0;padding:9px 12px;background:var(--ciano);color:#fff;cursor:pointer}
+.bt.leve{background:transparent;color:var(--ciano);border:1px solid var(--linha)}
+.tipos label{display:flex;gap:8px;align-items:center;color:var(--texto);margin:6px 0}
+.ok{color:var(--verde);font-weight:600}
+.erro{color:var(--verm);font-weight:600}
+.msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--marinho);color:#fff;padding:10px 16px;border-radius:12px;font-size:15px;max-width:92vw;display:none;z-index:9}
+.msg.erro{background:var(--verm);color:#fff}
+.passos{margin:6px 0 0 0;padding-left:22px}
+.passos li{margin:4px 0}
+.passos li.feito{color:var(--suave);text-decoration:line-through}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
+.chave{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--fundo);padding:8px;border-radius:8px;margin:6px 0}
+.selo{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--amar-f);color:var(--amar);margin-left:4px}
+</style>
+</head>
+<body>
+<header><a href="/admin/">← Painel dos eventos</a><h1>📲 WhatsApp automático</h1></header>
+<main id="app"><p class="ajuda">Carregando...</p></main>
+<div class="msg" id="msg"></div>
+<script>
+(function () {
+    "use strict";
+    var app = document.getElementById("app"), D = null, CHAVE_NOVA = "";
+    var NOMES = { convite: "💌 Convite", cobrar: "🙋 Pedido de confirmação", lembrete: "🔔 Lembrete (véspera)", agradecer: "💙 Agradecimento" };
+    function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+    function quando(q) { if (!q) return ""; var p = q.split("T"), d = p[0].split("-"); return d[2] + "/" + d[1] + (p[1] ? " às " + p[1] : ""); }
+    function aviso(t, erro) {
+        var m = document.getElementById("msg");
+        m.textContent = t; m.className = "msg" + (erro ? " erro" : ""); m.style.display = "block";
+        clearTimeout(aviso.t); aviso.t = setTimeout(function () { m.style.display = "none"; }, erro ? 6000 : 3000);
+    }
+    function api(corpo) {
+        return fetch("/api/admin/zap", { method: corpo ? "POST" : "GET", credentials: "same-origin", cache: "no-store",
+            headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo ? JSON.stringify(corpo) : undefined })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; }); });
+    }
+    function carregar() {
+        api().then(function (d) {
+            if (d._status === 401 || d.codigo === "senha" || d.codigo === "sem-login") {
+                app.innerHTML = '<div class="cartao"><p>Entre primeiro no <a href="/admin/">painel dos eventos</a> e depois volte aqui.</p></div>'; return;
+            }
+            if (d._status !== 200) { app.innerHTML = '<div class="cartao erro">' + esc(d.erro || "Erro " + d._status) + '</div>'; return; }
+            D = d; desenhar();
+        }).catch(function () { app.innerHTML = '<div class="cartao erro">Sem internet. Tente de novo.</div>'; });
+    }
+    function desenhar() {
+        var c = D.config, tem = D.temChave;
+        var temFila = Object.keys(D.fila || {}).some(function (k) { return Object.keys(D.fila[k].porModo || {}).length; });
+        var testou = (D.log || []).some(function (l) { return l.teste && l.ok; });
+        var passos = [
+            [false, "Pegar o chip do número só para os eventos (não use o seu número pessoal)."],
+            [testou, "Conectar o número na Evolution (ler o QR code com esse WhatsApp)."],
+            [tem, "Gravar a chave do n8n aqui embaixo."],
+            [testou, "Pôr no 🧪 Teste e mandar um exemplo: chega só no seu número."],
+            [c.modo === "ligado", "Ligar: aí as mensagens vão para os convidados."]
+        ];
+        var h = '';
+        h += '<div class="cartao"><h2>Como está</h2><div class="modos">' +
+            ['desligado', 'teste', 'ligado'].map(function (m) {
+                return '<button type="button" data-acao="modo" data-m="' + m + '" class="' + (c.modo === m ? "on" : "") + '">' +
+                    (m === "desligado" ? "⏸️ Desligado" : m === "teste" ? "🧪 Teste" : "✅ Ligado") + '</button>';
+            }).join("") + '</div>' +
+            '<p class="ajuda">' + (c.modo === "desligado" ? "Nada sai para ninguém." :
+                c.modo === "teste" ? "Tudo vai <b>só para o seu número</b>, com TESTE no começo, um exemplo de cada tipo por evento." :
+                "As mensagens saem sozinhas para os convidados, na hora de cada tarefa do evento.") + '</p>' +
+            '<p class="ajuda">As mensagens são as mesmas que o painel já monta. Cada uma sai na hora da tarefa do evento: <b>Enviar o convite</b>, <b>Confirmar presenças</b>, <b>Lembrete</b> e <b>Agradecer</b>. Quem já recebeu ou já respondeu pelo link fica de fora.</p></div>';
+
+        h += '<div class="cartao"><h2>Para ligar</h2><ol class="passos">' + passos.map(function (p) { return '<li class="' + (p[0] ? "feito" : "") + '">' + p[1] + '</li>'; }).join("") + '</ol></div>';
+
+        h += '<div class="cartao"><h2>🧪 Teste</h2>' +
+            '<label for="num">Seu número de WhatsApp (recebe os testes)</label>' +
+            '<div class="linha"><input id="num" type="tel" inputmode="tel" placeholder="31 9 9999-9999" value="' + esc(c.numeroTeste) + '"><button class="bt" data-acao="salvar-num">Gravar</button></div>' +
+            '<div class="linha" style="margin-top:10px"><button class="bt" data-acao="exemplo"' + (temFila ? "" : " disabled") + '>Mandar um exemplo agora</button>' +
+            '<button class="bt leve" data-acao="testar-de-novo">Testar de novo</button></div>' +
+            '<p class="ajuda">O exemplo manda um de cada tipo do próximo evento para o seu número' + (D.exemplos ? ' (' + D.exemplos + ' esperando o n8n)' : '') + '. O n8n passa a cada 10 minutos.</p></div>';
+
+        h += '<div class="cartao"><h2>Quando e o quê</h2>' +
+            '<div class="linha"><div style="flex:1"><label for="de">Começa às</label><input id="de" type="time" value="' + esc(c.de) + '"></div>' +
+            '<div style="flex:1"><label for="ate">Para às</label><input id="ate" type="time" value="' + esc(c.ate) + '"></div>' +
+            '<div style="flex:1"><label for="vez">Por vez (a cada 10 min)</label><input id="vez" type="number" min="1" max="10" value="' + esc(c.porVez) + '"></div></div>' +
+            '<div class="tipos">' + Object.keys(NOMES).map(function (m) {
+                return '<label><input type="checkbox" data-tipo="' + m + '"' + (c.tipos[m] !== false ? " checked" : "") + '> ' + NOMES[m] + '</label>';
+            }).join("") + '</div>' +
+            '<p class="ajuda">Com uma pausa de quase 1 minuto entre uma mensagem e outra, para o WhatsApp não bloquear o número.</p>' +
+            '<button class="bt" data-acao="salvar-cfg">Gravar</button></div>';
+
+        h += '<div class="cartao"><h2>🔑 Chave do n8n</h2>' +
+            '<p>' + (tem ? '<span class="ok">✅ Chave gravada.</span>' : '<span class="erro">Falta a chave.</span>') + ' É o que deixa só o seu n8n pegar as mensagens.</p>' +
+            (CHAVE_NOVA ? '<div class="chave">' + esc(CHAVE_NOVA) + '</div><button class="bt leve" data-acao="copiar">Copiar</button>' : '') +
+            '<label for="ch">Colar a chave (está no arquivo de credenciais da VPS)</label>' +
+            '<div class="linha"><input id="ch" type="password" autocomplete="off"><button class="bt" data-acao="gravar-chave">Gravar</button></div>' +
+            '<div class="linha" style="margin-top:8px">' + (tem ? '<button class="bt leve" data-acao="ver-chave">Mostrar a chave</button>' : '') +
+            '<button class="bt leve" data-acao="nova-chave">' + (tem ? "Trocar por uma nova" : "Criar uma chave") + '</button></div></div>';
+
+        var fila = D.fila || {}, evs = Object.keys(fila).sort(function (a, b) { return (fila[a].data || "").localeCompare(fila[b].data || ""); });
+        h += '<div class="cartao"><h2>📋 Na fila</h2>' + (evs.length ? evs.map(function (ev) {
+            var f = fila[ev], ms = Object.keys(f.porModo || {});
+            return '<p><b>' + esc(f.titulo) + '</b>' + (f.data ? ' · ' + quando(f.data) : '') + '</p>' +
+                (ms.length ? '<table>' + ms.map(function (m) { var x = f.porModo[m]; return '<tr><td>' + (NOMES[m] || m) + '</td><td>' + x.n + (x.n === 1 ? ' pessoa' : ' pessoas') + '</td><td>a partir de ' + quando(x.quando) + '</td></tr>'; }).join("") + '</table>'
+                    : '<p class="ajuda">Nada para mandar.</p>');
+        }).join("") : '<p class="ajuda">Ainda vazia. Ela é montada quando você abre o painel dos eventos (depois de gravar a chave).</p>') + '</div>';
+
+        var log = D.log || [];
+        h += '<div class="cartao"><h2>📜 O que saiu</h2>' + (D.falhas ? '<p class="erro">' + D.falhas + ' mensagem(ns) falharam 3 vezes. <button class="bt leve" data-acao="tirar-falhas">Tentar de novo</button></p>' : '') +
+            (log.length ? '<table>' + log.map(function (l) {
+                return '<tr><td>' + quando(l.em) + '</td><td>' + (NOMES[l.tipo] || esc(l.tipo)) + (l.teste ? '<span class="selo">teste</span>' : '') + '</td><td>' + esc(l.nome) + '</td><td>' +
+                    (l.ok ? '<span class="ok">✓</span>' : '<span class="erro">✗ ' + esc(l.erro || "") + '</span>') + '</td></tr>';
+            }).join("") + '</table>' : '<p class="ajuda">Nada ainda.</p>') + '</div>';
+        app.innerHTML = h;
+    }
+    function gravar(corpo, ok) {
+        return api(corpo).then(function (d) {
+            if (d._status !== 200) { aviso(d.erro || "Erro " + d._status, true); return null; }
+            if (ok) aviso(ok);
+            return d;
+        }).catch(function () { aviso("Sem internet. Tente de novo.", true); });
+    }
+    app.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-acao]");
+        if (!b || !D) return;
+        var a = b.getAttribute("data-acao");
+        if (a === "modo") {
+            var m = b.getAttribute("data-m");
+            if (m === "ligado" && !confirm("Ligar de verdade? As mensagens vão sair sozinhas para os convidados.")) return;
+            gravar({ acao: "config", modo: m }, m === "desligado" ? "Desligado ✓" : m === "teste" ? "Modo teste ✓" : "Ligado ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "salvar-num") {
+            gravar({ acao: "config", numeroTeste: document.getElementById("num").value }, "Número gravado ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "salvar-cfg") {
+            var tipos = {};
+            app.querySelectorAll("[data-tipo]").forEach(function (x) { tipos[x.getAttribute("data-tipo")] = x.checked; });
+            gravar({ acao: "config", de: document.getElementById("de").value, ate: document.getElementById("ate").value,
+                porVez: +document.getElementById("vez").value, tipos: tipos }, "Gravado ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "gravar-chave") {
+            var v = document.getElementById("ch").value.trim();
+            if (!v) return aviso("Cole a chave no campo.", true);
+            gravar({ acao: "chave", chave: v }, "Chave gravada ✓").then(function (d) { if (d) { CHAVE_NOVA = ""; carregar(); } });
+        } else if (a === "nova-chave") {
+            if (D.temChave && !confirm("Trocar a chave? O n8n para de funcionar até receber a nova.")) return;
+            gravar({ acao: "chave" }, "Chave criada ✓").then(function (d) { if (d && d.chave) { CHAVE_NOVA = d.chave; carregar(); } });
+        } else if (a === "ver-chave") {
+            fetch("/api/admin/zap?chave=1", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })
+                .then(function (d) { CHAVE_NOVA = d.chave || ""; desenhar(); });
+        } else if (a === "copiar") {
+            (navigator.clipboard ? navigator.clipboard.writeText(CHAVE_NOVA) : Promise.reject()).then(function () { aviso("Copiada ✓"); }, function () { aviso("Segure o dedo na chave para copiar.", true); });
+        } else if (a === "exemplo") {
+            gravar({ acao: "exemplo" }).then(function (d) { if (d) { aviso("📤 " + d.n + " exemplo(s) de " + d.titulo + " vão para o seu número em até 10 minutos."); carregar(); } });
+        } else if (a === "testar-de-novo") {
+            gravar({ acao: "testar-de-novo" }, "Pronto: o teste recomeça ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "tirar-falhas") {
+            gravar({ acao: "tirar-falhas" }, "Vou tentar de novo ✓").then(function (d) { if (d) carregar(); });
+        }
+    });
+    carregar();
+})();
+</script>
+</body>
+</html>

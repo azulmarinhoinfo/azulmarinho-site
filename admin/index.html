@@ -1919,7 +1919,7 @@ a.ini-t{ text-decoration:none; }
             return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; return d; });
         })
         .then(function (d) {
-            if (d._status === 200) return iniciar(d);
+            if (d._status === 200) { var ini0 = iniciar(d); setTimeout(zapIniciar, 1200); return ini0; }
             if (d.codigo === "senha") return telaSenha();
             if (d.codigo === "sem-login") {
                 avisoConfig("Falta ligar o login do painel",
@@ -2224,6 +2224,7 @@ a.ini-t{ text-decoration:none; }
                 (antes ? '<p class="ini-aviso">⚠️ ' + plural(antes, "tarefa está", "tarefas estão") + ' antes do Dia 1. Arraste para um dia da padronização.</p>' : '') +
                 '<div class="ini-acoes"><button class="b cheio pequeno" data-acao="ini-padrao">Abrir a padronização</button></div>', "", ""));
         }
+        if (admin) cards.push(zapCartaoIni());      // 📲 WhatsApp automático
 
         /* 📅 Agenda e tarefas: próximos 7 dias */
         var fim7 = somarDias(a.dia, 6);
@@ -11446,6 +11447,7 @@ a.ini-t{ text-decoration:none; }
             estado.versao = d.versao;
             baseSalva = enviado;
             estado.eventos.forEach(function (ev) { if (ev.id !== atual) { delete ev._novo; delete ev._ini; } });
+            if (!ehOperador()) zapDepoisDeSalvar();
             sujo = mudancas !== mudouAte;
             /* Operador(a): o servidor só guardou o que as regras deixam; traz de volta como ficou salvo (e o que o administrador mudou) */
             if (d.recarregar) juntarComServidor().catch(function () {});
@@ -11465,6 +11467,115 @@ a.ini-t{ text-decoration:none; }
             if (salvarDeNovo) { var s = salvarDeNovo; salvarDeNovo = null; salvar(s); }
             else if (sujo && !digitando()) agendarSalvar(700);
         });
+    }
+
+
+    /* ---------------- 📲 WhatsApp automático (Farley, 23/dez/2026) ----------------
+       As mensagens que o painel já monta (convite, pedido de confirmação, lembrete e agradecimento)
+       saem sozinhas por um número próprio, pelo n8n + Evolution na VPS. Aqui o painel só:
+       1) monta a fila com os textos de cada convidado e a hora de cada um (a da tarefa do evento)
+          e grava em /api/admin/zap (só quando mudou);
+       2) ao abrir, marca nos convidados o que já saiu sozinho (Convidado, pedido, lembrado, agradecido).
+       Ligar, testar e ver o que saiu: página /admin/whatsapp/. Explicação completa em lib/zap.js.
+       Começa DESLIGADO: nada sai para ninguém até o Farley ligar lá. */
+    var ZAP = { cfg: null, temChave: false, ultimo: "" };
+    var ZAP_TAREFA = {
+        convite: [/enviar (o )?convite/, -21, "19:00"],
+        cobrar: [/confirmar presenc/, -5, "19:00"],
+        lembrete: [/lembrete|lembrar/, -1, "12:00"],
+        agradecer: [/agradec/, 1, "19:00"]
+    };
+    function zapIniciar() {
+        if (ehOperador()) return;
+        fetch("/api/admin/zap", { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d || !d.config) return;
+                ZAP.cfg = d.config; ZAP.temChave = !!d.temChave;
+                var n = zapAplicarMarcas(d.marcas || {});
+                if (n) {
+                    marcarSujo();
+                    mostrarBarra("📲 " + plural(n, "mensagem saiu", "mensagens saíram") + " sozinho pelo WhatsApp: já marquei nos convidados.", false);
+                } else zapMandarFila();
+                if (!atual) redesenharSeguro();
+            }).catch(function () {});
+    }
+    /* O que o n8n já mandou vira marca no convidado (igual a quando você manda pelo botão) */
+    function zapAplicarMarcas(marcas) {
+        var n = 0;
+        Object.keys(marcas).forEach(function (id) {
+            var ev = evento(id), lista = estado.convidados[id] || [];
+            if (!ev) return;
+            Object.keys(marcas[id] || {}).forEach(function (c) {
+                var p = porCodigo(lista, c), m = marcas[id][c] || {};
+                if (!p) return;
+                Object.keys(m).forEach(function (k) {
+                    var dia = String(m[k] || "").slice(0, 10) || agora().dia;
+                    if (k === "convite" && !p.enviado) { p.enviado = true; marcarFamiliaConvidada(ev, p); n++; }
+                    else if (k === "cobrar" && !p.cobrado) { p.cobrado = dia; n++; }
+                    else if (k === "agradecer" && !p.agradecido) { p.agradecido = dia; n++; }
+                    else if (k.indexOf("lembrete:") === 0) {
+                        var dl = k.slice(9) || dia;
+                        if (!(p.lembrado && p.lembrado >= dl)) { p.lembrado = dl; n++; }
+                    }
+                });
+            });
+        });
+        return n;
+    }
+    function zapMontarFila() {
+        var a = agora(), tipos = (ZAP.cfg && ZAP.cfg.tipos) || {};
+        var agoraTxt = a.dia + "T" + dois(Math.floor(a.min / 60)) + ":" + dois(a.min % 60);
+        var fila = {}, semCodigo = false;
+        estado.eventos.forEach(function (ev) {
+            if (!ev || !ev.id || ev.rascunho || ev._novo || !/^\d{4}-\d{2}-\d{2}$/.test(ev.data || "")) return;
+            if (difDias(ev.data, a.dia) < -8) return;
+            var itensT = (estado.tarefas[ev.id] && estado.tarefas[ev.id].itens) || [];
+            var hora = {};
+            Object.keys(ZAP_TAREFA).forEach(function (m) {
+                var z = ZAP_TAREFA[m], t = itensT.filter(function (x) { return x && x.dia && z[0].test(chaveNome(x.t)); })[0];
+                hora[m] = { dia: t ? t.dia : somarDias(ev.data, z[1]), ini: (t && /^\d{2}:\d{2}$/.test(t.ini || "") ? t.ini : z[2]) };
+            });
+            var ate = {
+                convite: ev.data + "T00:00", cobrar: ev.data + "T00:00",
+                lembrete: somarDias(hora.lembrete.dia, 1) + "T00:00", agradecer: somarDias(ev.data, 8) + "T00:00"
+            };
+            var itens = [];
+            (estado.convidados[ev.id] || []).forEach(function (p) {
+                if (!p || !String(p.nome || "").trim() || !numero(p.whats)) return;
+                if (!p.c) { p.c = novoCodigo(); semCodigo = true; return; }
+                var respondeu = p.confirmado || p.naoVai;
+                var por = function (modo, texto) {
+                    if (tipos[modo] === false || ate[modo] <= agoraTxt) return;
+                    itens.push({ c: p.c, nome: String(p.nome).trim(), modo: modo, dia: hora[modo].dia, quando: hora[modo].dia + "T" + hora[modo].ini, ate: ate[modo], texto: texto() });
+                };
+                if (!p.enviado && !respondeu) por("convite", function () { return textoConvite(ev, p); });
+                if (!respondeu && !p.cobrado) por("cobrar", function () { return textoCobranca(ev, p); });
+                if (!p.naoVai && !(p.lembrado && p.lembrado >= hora.lembrete.dia)) por("lembrete", function () { return textoLembrete(ev, p, hora.lembrete.dia); });
+                if (!p.naoVai && !p.agradecido) por("agradecer", function () { return textoAgradecer(ev, p); });
+            });
+            fila[ev.id] = { titulo: ev.titulo || "", data: ev.data, itens: itens };
+        });
+        if (semCodigo) { marcarSujo(); return null; }      // os códigos novos salvam primeiro; a fila vai depois
+        return fila;
+    }
+    function zapMandarFila() {
+        if (!ZAP.cfg || !ZAP.temChave || ehOperador()) return;
+        var f;
+        try { f = zapMontarFila(); } catch (e) { if (window.console) console.error("WhatsApp automático:", e); return; }
+        if (!f) return;
+        var s = JSON.stringify(f);
+        if (s === ZAP.ultimo) return;
+        ZAP.ultimo = s;
+        fetch("/api/admin/zap", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "fila", fila: f }) })
+            .then(function (r) { if (!r.ok) ZAP.ultimo = ""; }, function () { ZAP.ultimo = ""; });
+    }
+    function zapDepoisDeSalvar() { setTimeout(zapMandarFila, 300); }
+    function zapCartaoIni() {
+        var c = ZAP ? ZAP.cfg : null, estado2 = !c ? "convites, lembretes e agradecimentos saindo sozinhos" :
+            c.modo === "ligado" ? "✅ ligado: as mensagens saem sozinhas" : c.modo === "teste" ? "🧪 em teste: só para o seu número" : "desligado";
+        return cartaoIni("zap", "📲", "WhatsApp automático", "", estado2,
+            '<div class="ini-acoes"><a class="b cheio pequeno" href="/admin/whatsapp/">Abrir</a></div>', "", "");
     }
 
     document.getElementById("salvar").addEventListener("click", function () { salvar(false); });
