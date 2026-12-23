@@ -206,17 +206,21 @@ details.srv:not([open]) .sub{margin-bottom:0}
 .ha-cfg{display:flex;gap:6px;flex-wrap:wrap}
 .ha-cfg input{flex:1 1 260px;font:inherit;font-size:15px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 /* 📘 Guia (23/dez/2026): o que é cada acesso, o que o site faz, dicas de segurança */
-.guia>summary{list-style:none;cursor:pointer}
-.guia>summary::-webkit-details-marker{display:none}
-.guia>summary h2 .seta{display:inline-block;transition:transform .2s;color:var(--muted);font-size:14px;margin-right:4px}
-.guia[open]>summary h2 .seta{transform:rotate(90deg)}
-.guia details{border-top:1px solid var(--line);padding:6px 0}
-.guia details>summary{cursor:pointer;font-weight:700;font-size:15.5px;padding:4px 0}
-.guia ul{list-style:none;margin:4px 0 6px;padding:0}
-.guia li{padding:6px 0;border-top:1px dashed var(--line);font-size:14.5px}
-.guia li:first-child{border-top:0}
+.guia ul{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}
+.guia li{padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:14.5px}
 .guia li b{display:block}
 .guia li span{color:var(--muted)}
+/* Guias da página (23/dez/2026): cada assunto na sua guia, sem rolagem longa */
+.guias{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;background:var(--bg);padding:8px 0;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.guias::-webkit-scrollbar{display:none}
+.guias button{flex:0 0 auto;font:inherit;font-weight:700;font-size:14.5px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.guias button:hover{border-color:var(--ciano)}
+.guias button[aria-selected="true"]{border-color:var(--ciano);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(0,173,239,.18)}
+.guias button small{font-weight:600;color:var(--muted);font-size:12.5px;margin-left:2px}
+.aba-intro{margin:0 0 12px;color:var(--muted);font-size:14.5px}
+.acoes-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:0 0 12px}
+.acoes-l .filtros{margin:0}
+@media (min-width:901px){.guias{justify-content:flex-start}}
 </style>
 </head>
 <body data-pagina="automacao" data-sem-whats>
@@ -230,6 +234,20 @@ details.srv:not([open]) .sub{margin-bottom:0}
 </header>
 <main class="wrap">
   <nav class="atalhos" id="atalhos" aria-label="Atalhos" hidden></nav>
+
+  <div class="guias" id="guias" role="tablist" aria-label="Guias da Automação">
+    <button type="button" role="tab" data-aba="casa" aria-controls="aba-casa">🏠 Painel da casa</button>
+    <button type="button" role="tab" data-aba="acessos" aria-controls="aba-acessos">🔑 Acessos <small id="n-acessos"></small></button>
+    <button type="button" role="tab" data-aba="guia" aria-controls="aba-guia">📘 O que é cada um</button>
+    <button type="button" role="tab" data-aba="site" aria-controls="aba-site">🧭 O que o site faz</button>
+    <button type="button" role="tab" data-aba="seguranca" aria-controls="aba-seguranca">🛡️ Segurança</button>
+    <button type="button" role="tab" data-aba="trazer" aria-controls="aba-trazer" hidden>📥 Trazer</button>
+  </div>
+
+  <div id="carregando" class="vazio">Carregando…</div>
+  <div id="erro" class="aviso erro" hidden></div>
+
+  <div role="tabpanel" id="aba-casa" data-painel="casa" hidden>
   <section class="bloco" id="painel" hidden>
     <h2><span>🏠 Painel da casa</span><span class="bts" id="p-bts" hidden>
       <button class="btn peq" type="button" id="p-rec">↻ Recarregar</button>
@@ -250,12 +268,13 @@ details.srv:not([open]) .sub{margin-bottom:0}
     </div>
   </section>
 
-  <details class="bloco guia" id="guia">
-    <summary><h2><span><span class="seta">▶</span>📘 Guia: o que é cada coisa</span><small>atualizado em 23/dez/2026</small></h2></summary>
-    <p class="dica" style="margin-top:0">Toda senha fica no <b>Kaspersky Password Manager</b>. Os endereços e usuários estão nos cartões mais abaixo.</p>
-    <details>
-      <summary>🔑 Cada acesso em uma frase</summary>
-      <ul>
+  </div>
+
+  <div role="tabpanel" id="aba-guia" data-painel="guia" hidden>
+  <section class="bloco guia" id="guia">
+    <h2><span>🔑 Cada acesso em uma frase</span><small>atualizado em 23/dez/2026</small></h2>
+    <p class="dica" style="margin-top:0">Toda senha fica no <b>Kaspersky Password Manager</b>. Os endereços e usuários estão na guia <b>🔑 Acessos</b>.</p>
+    <ul>
         <li><b>🔐 Kaspersky Password Manager</b><span>O cofre de todas as senhas. É a única senha que você precisa decorar.</span></li>
         <li><b>🏢 Contabo</b><span>Empresa onde você aluga e paga a VPS. No painel dela você vê se a VPS está ligada, reinicia e troca a senha do root.</span></li>
         <li><b>🖥️ VPS</b><span>O computador alugado que fica ligado 24 horas e roda os serviços abaixo.</span></li>
@@ -274,10 +293,13 @@ details.srv:not([open]) .sub{margin-bottom:0}
         <li><b>🇧🇷 Registro.br</b><span>Onde o domínio azulmarinhoinfo.com.br é registrado e renovado.</span></li>
         <li><b>🏦 Meu Pluggy</b><span>Liga os bancos ao 💰 Financeiro pelo Open Finance, para os gastos entrarem sozinhos.</span></li>
       </ul>
-    </details>
-    <details>
-      <summary>🧭 O que o site faz</summary>
-      <ul>
+  </section>
+  </div>
+
+  <div role="tabpanel" id="aba-site" data-painel="site" hidden>
+  <section class="bloco guia">
+    <h2><span>🧭 O que o site faz</span></h2>
+    <ul>
         <li><b>🏠 Página principal</b><span>Vitrine com o próximo evento, camisas da Sports e os serviços.</span></li>
         <li><b>💻 Informática</b><span>Serviços para clientes. Dentro dela, os 🎫 Atendimentos (chamados, orçamento, estoque e caixa) e os 👥 Clientes.</span></li>
         <li><b>👥 Clientes</b><span>Cadastro, histórico automático de cada cliente, status, pagamentos e um link para o cliente acompanhar (desligado até você ligar).</span></li>
@@ -291,18 +313,23 @@ details.srv:not([open]) .sub{margin-bottom:0}
         <li><b>🔑 Entrar</b><span>Um login para o site todo: você é o administrador e a Nayane é operadora, com menos permissões.</span></li>
         <li><b>📱 App</b><span>Dá para instalar o site como app no celular (Safari › Compartilhar › Adicionar à Tela de Início).</span></li>
       </ul>
-    </details>
-    <details>
-      <summary>🛡️ Para ficar mais seguro</summary>
-      <ul>
+  </section>
+  </div>
+
+  <div role="tabpanel" id="aba-seguranca" data-painel="seguranca" hidden>
+  <section class="bloco guia">
+    <h2><span>🛡️ Para ficar mais seguro</span></h2>
+    <ul>
         <li><b>Verificação em 2 etapas</b><span>Ligue no Kaspersky, Cloudflare, GitHub, Contabo e Registro.br. Quem entra nesses entra em tudo.</span></li>
         <li><b>Senha do root</b><span>Troque por uma longa no painel da Contabo e guarde no Kaspersky. Depois, o Claude pode trocar a senha por uma chave SSH.</span></li>
         <li><b>Endereços sem cadeado</b><span>O Home Assistant ainda abre também pela porta 8123, sem cadeado. O Claude pode fechar essa porta e deixar só o endereço https.</span></li>
         <li><b>Nada de senha no chat</b><span>Não cole senha, token ou print com senha. Se colar sem querer, troque a senha.</span></li>
         <li><b>Cópia de segurança</b><span>A Contabo faz uma cópia (snapshot) da VPS. Vale ter uma antes de cada mudança grande.</span></li>
       </ul>
-    </details>
-  </details>
+  </section>
+  </div>
+
+  <div role="tabpanel" id="aba-trazer" data-painel="trazer" hidden>
 
   <section class="bloco imp" id="juntar" hidden>
     <h2>📥 Trazer os acessos novos (23/dez)</h2>
@@ -312,9 +339,6 @@ details.srv:not([open]) .sub{margin-bottom:0}
     <button class="btn prim" type="button" id="j-ok">📥 Trazer</button>
   </section>
 
-  <div id="carregando" class="vazio">Carregando…</div>
-  <div id="erro" class="aviso erro" hidden></div>
-
   <section class="bloco imp" id="importar" hidden>
     <h2>📥 Trazer as anotações que o Claude já fez</h2>
     <p class="dica" style="margin-top:0">Cole aqui o código que o Claude mandou no chat. As anotações (VPS, Home Assistant, Portainer, Claude Code e próximos passos) entram de uma vez. Só precisa fazer isso uma vez.</p>
@@ -323,8 +347,18 @@ details.srv:not([open]) .sub{margin-bottom:0}
     <button class="btn prim" type="button" id="i-ok">📥 Trazer</button>
   </section>
 
+  </div>
+
+  <div role="tabpanel" id="aba-acessos" data-painel="acessos" hidden>
+  <p class="aba-intro">Endereços, usuários e anotações de cada serviço. Toque no nome para abrir. Senha fica no Kaspersky.</p>
+  <div class="acoes-l">
+    <div class="filtros" id="filtros" role="group" aria-label="Mostrar"></div>
+    <button class="btn peq" type="button" id="todos-ab">▾ Abrir todos</button>
+  </div>
   <div id="lista"></div>
   <div class="barra"><button class="btn prim" type="button" id="novo">＋ Novo serviço</button></div>
+  </div>
+
   <p class="dica">Só você (administrador) vê esta página. Os dados ficam guardados no servidor do site, nunca num arquivo aberto. Se escrever uma senha num campo de senha, o site troca por "Kaspersky" sozinho.</p>
 </main>
 
@@ -376,9 +410,9 @@ details.srv:not([open]) .sub{margin-bottom:0}
     $("importar").hidden = !d.vazio;
     $("juntar").hidden = !!d.vazio || (d.lotes || []).indexOf(LOTE) >= 0;
     PAINEL = d.painel || "";
-    desenhar(); desenharPainel();
+    desenhar(); desenharPainel(); arrumarGuias(!!d.vazio);
   }
-  function falhar(e) { $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir: " + e.message; }
+  function falhar(e) { if (!carregou) { carregou = true; mostrarAba(abaInicial() || "acessos", false); } $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir: " + e.message; }
   function carregar() { return fetch("/api/automacao", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber).catch(falhar); }
   function post(corpo) {
     return fetch("/api/automacao", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
@@ -412,20 +446,97 @@ details.srv:not([open]) .sub{margin-bottom:0}
     $("atalhos").hidden = !lst.length;
     $("atalhos").innerHTML = lst.map(function (a) { return '<a href="' + esc(a.u) + '" target="_blank" rel="noopener noreferrer">' + esc(a.n) + (a.sub ? " <small>" + esc(a.sub) + "</small>" : "") + " ↗</a>"; }).join("");
   }
+  /* ---------- Guias da página ---------- */
+  var ABAS = ["casa", "acessos", "guia", "site", "seguranca", "trazer"], ABA = "", carregou = false;
+  function abaVisivel(a) { var b = document.querySelector('#guias [data-aba="' + a + '"]'); return !!b && !b.hidden; }
+  function mostrarAba(a, lembrar) {
+    if (ABAS.indexOf(a) < 0 || !abaVisivel(a)) a = "acessos";
+    ABA = a;
+    Array.prototype.forEach.call(document.querySelectorAll("#guias [data-aba]"), function (b) {
+      var sel = b.dataset.aba === a; b.setAttribute("aria-selected", String(sel)); b.tabIndex = sel ? 0 : -1;
+      if (sel && b.scrollIntoView && lembrar) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-painel]"), function (p) { p.hidden = p.dataset.painel !== a; });
+    if (lembrar) {
+      try { localStorage.setItem("auto-aba", a); } catch (e) {}
+      try { history.replaceState(null, "", "#" + a); } catch (e) {}
+    }
+  }
+  function abaInicial() {
+    var h = (location.hash || "").slice(1); if (ABAS.indexOf(h) >= 0) return h;
+    try { var l = localStorage.getItem("auto-aba"); if (ABAS.indexOf(l) >= 0) return l; } catch (e) {}
+    return "";
+  }
+  function arrumarGuias(vazio) {
+    var tz = document.querySelector('#guias [data-aba="trazer"]');
+    tz.hidden = $("importar").hidden && $("juntar").hidden;
+    $("n-acessos").textContent = S.length ? "(" + S.length + ")" : "";
+    if (!carregou) { carregou = true; var a = abaInicial(); mostrarAba(vazio ? "trazer" : (a || (PAINEL ? "casa" : "acessos")), false); }
+    else if (!abaVisivel(ABA)) mostrarAba("acessos", true);
+  }
+  $("guias").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) mostrarAba(b.dataset.aba, true); });
+  $("guias").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    var vis = ABAS.filter(abaVisivel), i = vis.indexOf(ABA);
+    var n = vis[(i + (e.key === "ArrowRight" ? 1 : vis.length - 1)) % vis.length];
+    mostrarAba(n, true); var b = document.querySelector('#guias [data-aba="' + n + '"]'); if (b) b.focus();
+  });
+  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (ABAS.indexOf(h) >= 0 && h !== ABA) mostrarAba(h, true); });
+
+  /* Grupos dos cartões de acesso (só para filtrar; a ordem continua a mesma). */
+  var GRUPOS = [
+    { k: "casa", n: "🏠 Casa", re: /home ?assistant|smart ?life|tuya|alexa|ewelink/i },
+    { k: "whats", n: "💬 WhatsApp", re: /evolution|n8n|whats/i },
+    { k: "servidor", n: "🖥️ VPS", re: /contabo|\bvps\b|ssh|root|portainer|caddy|credenc|claude code|docker/i },
+    { k: "site", n: "🌐 Site e loja", re: /cloudflare|github|registro|site|loja|sports|dom[ií]nio|pluggy/i },
+    { k: "outros", n: "🔐 Outros", re: /.*/ }
+  ];
+  var FILTRO = "todos";
+  try { FILTRO = localStorage.getItem("auto-filtro") || "todos"; } catch (e) {}
+  function grupo(s) {
+    var i, t = [s.nome || "", s.sub || ""];
+    for (var j = 0; j < t.length; j++) for (i = 0; i < GRUPOS.length - 1; i++) if (GRUPOS[i].re.test(t[j])) return GRUPOS[i].k;
+    return "outros";
+  }
+  function desenharFiltros() {
+    var n = { todos: S.length };
+    S.forEach(function (s) { var g = grupo(s); n[g] = (n[g] || 0) + 1; });
+    if (FILTRO !== "todos" && !n[FILTRO]) FILTRO = "todos";
+    var lst = [{ k: "todos", n: "Todos" }].concat(GRUPOS.filter(function (g) { return n[g.k]; }));
+    $("filtros").hidden = S.length < 2;
+    $("filtros").innerHTML = lst.map(function (g) { return '<button type="button" data-f="' + g.k + '" aria-pressed="' + (g.k === FILTRO) + '">' + esc(g.n) + " " + n[g.k] + "</button>"; }).join("");
+  }
+  $("filtros").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-f]"); if (!b) return;
+    FILTRO = b.dataset.f; try { localStorage.setItem("auto-filtro", FILTRO); } catch (er) {}
+    desenhar();
+  });
+  function botaoTodos() {
+    var ds = $("lista").querySelectorAll("details.srv"), aberto = Array.prototype.some.call(ds, function (d) { return d.open; });
+    $("todos-ab").hidden = !ds.length; $("todos-ab").textContent = aberto ? "▴ Fechar todos" : "▾ Abrir todos";
+  }
+  $("todos-ab").addEventListener("click", function () {
+    var ds = $("lista").querySelectorAll("details.srv"), abrir = !Array.prototype.some.call(ds, function (d) { return d.open; });
+    Array.prototype.forEach.call(ds, function (d) { d.open = abrir; });
+    botaoTodos();
+  });
+
   function desenhar() {
-    atalhos();
-    if (!S.length) { $("lista").innerHTML = $("importar").hidden ? '<p class="vazio">Nenhum serviço ainda. Toque em ＋ Novo serviço.</p>' : ""; return; }
-    var ab = abertos();
+    atalhos(); desenharFiltros();
+    if (!S.length) { $("lista").innerHTML = $("importar").hidden ? '<p class="vazio">Nenhum serviço ainda. Toque em ＋ Novo serviço.</p>' : '<p class="vazio">Ainda não há cartões. Use a guia 📥 Trazer.</p>'; botaoTodos(); return; }
+    var ab = abertos(), todos = FILTRO === "todos";
     $("lista").innerHTML = S.map(function (s, i) {
+      if (!todos && grupo(s) !== FILTRO) return "";
       var aberto = ab ? ab.indexOf(s.id) >= 0 : i === 0;
       return '<details class="srv" data-id="' + esc(s.id) + '"' + (aberto ? " open" : "") + '><summary><h2><span><span class="seta">▶</span>' + esc(s.icone) + " " + esc(s.nome) + '</span><span class="bts">' +
-        (i > 0 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="-1" aria-label="Subir">▲</button>' : "") +
-        (i < S.length - 1 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="1" aria-label="Descer">▼</button>' : "") +
+        (todos && i > 0 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="-1" aria-label="Subir">▲</button>' : "") +
+        (todos && i < S.length - 1 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="1" aria-label="Descer">▼</button>' : "") +
         '<button class="btn peq" type="button" data-editar="' + esc(s.id) + '">✏️ Editar</button></span></h2>' +
         (s.sub ? '<p class="sub">' + esc(s.sub) + "</p>" : "") + "</summary>" +
         (s.campos.length ? '<div class="cps">' + s.campos.map(function (c) { return "<div><span>" + esc(c.r) + "</span><b>" + valor(c) + "</b></div>"; }).join("") + "</div>" : "") +
         (s.notas ? '<div class="notas">' + esc(s.notas) + "</div>" : "") + "</details>";
     }).join("");
+    botaoTodos();
   }
 
   $("lista").addEventListener("click", function (e) {
@@ -442,7 +553,11 @@ details.srv:not([open]) .sub{margin-bottom:0}
   });
 
   $("lista").addEventListener("toggle", function () {
-    try { localStorage.setItem("auto-abertos", JSON.stringify(Array.prototype.filter.call($("lista").querySelectorAll("details.srv"), function (d) { return d.open; }).map(function (d) { return d.dataset.id; }))); } catch (e) {}
+    var vis = {}, ab = abertos() || [], novos = [];
+    Array.prototype.forEach.call($("lista").querySelectorAll("details.srv"), function (d) { vis[d.dataset.id] = 1; if (d.open) novos.push(d.dataset.id); });
+    ab.forEach(function (id) { if (!vis[id]) novos.push(id); });
+    try { localStorage.setItem("auto-abertos", JSON.stringify(novos)); } catch (e) {}
+    botaoTodos();
   }, true);
 
   /* ---------- 🏠 Painel do Home Assistant ---------- */
