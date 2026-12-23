@@ -283,10 +283,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <label class="campo">Telefone<input id="f-tel" type="tel" inputmode="tel" autocomplete="off" maxlength="20" placeholder="(31) 99999-9999"></label>
       <label class="campo">E-mail <small>opcional</small><input id="f-email" type="email" maxlength="120"></label>
     </div>
-    <div class="duas">
-      <label class="campo">CPF ou CNPJ <small>opcional</small><input id="f-doc" maxlength="30"></label>
-      <label class="campo">Segmento<select id="f-seg"></select></label>
-    </div>
+    <label class="campo">CPF ou CNPJ <small>opcional</small><input id="f-doc" maxlength="30"></label>
+    <div class="campo">Segmentos <small>pode marcar mais de um; o primeiro é o principal</small>
+      <div class="filtros" id="f-seg" style="margin:4px 0 0"></div></div>
     <div class="campo" id="f-wa-l">📲 Esse telefone é WhatsApp? <small>celular com 9 já vem marcado como Sim</small>
       <div class="filtros" id="f-wa" style="margin:4px 0 0"><button type="button" data-wa="1">Sim</button><button type="button" data-wa="0">Não</button></div></div>
     <!-- 🏢 Responsáveis da empresa: nome, cargo, telefone (WhatsApp?) e o que pode pedir -->
@@ -370,6 +369,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function stInfo(id) { return (window.STATUS || []).filter(function (x) { return x.id === id; })[0] || null; }
   function hojeISO() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
   var SEGS = (window.SEGMENTOS || []).filter(function (s) { return !/^(financeiro|automacao)$/.test(s.id); });
+  /* Todos os segmentos do cliente (cliente antigo só tem seg) */
+  function segsDe(c) { return c && Array.isArray(c.segs) && c.segs.length ? c.segs : [(c && c.seg) || "informatica"]; }
   function seg(id) { return SEGS.filter(function (s) { return s.id === id; })[0] || SEGS[0] || { id: "informatica", nome: "Informática", icone: "💻" }; }
 
   var L = { clientes: [], atend: [] }, C = null, segF = "todos";
@@ -384,18 +385,18 @@ details.bloco>summary::-webkit-details-marker{display:none}
     return api("/api/clientes").then(function (d) { L = d; $("carregando").hidden = true; desenharLista(); }).catch(falhar);
   }
   function desenharLista() {
-    var usados = {}; L.clientes.forEach(function (c) { usados[c.seg || "informatica"] = 1; });
+    var usados = {}; L.clientes.forEach(function (c) { segsDe(c).forEach(function (k) { usados[k] = 1; }); });
     var ks = Object.keys(usados);
     $("segs").innerHTML = ks.length > 1 ? ['<button type="button" data-seg="todos" aria-pressed="' + (segF === "todos") + '">Todos</button>'].concat(ks.map(function (k) { var s = seg(k); return '<button type="button" data-seg="' + esc(k) + '" aria-pressed="' + (segF === k) + '">' + esc(s.icone + " " + s.nome) + "</button>"; })).join("") : "";
     var q = normal($("q").value);
-    var l = L.clientes.filter(function (c) { return (segF === "todos" || (c.seg || "informatica") === segF) && (!q || normal([c.nome, c.tel, c.email, c.doc].join(" ")).indexOf(q) >= 0); });
+    var l = L.clientes.filter(function (c) { return (segF === "todos" || segsDe(c).indexOf(segF) >= 0) && (!q || normal([c.nome, c.tel, c.email, c.doc].join(" ")).indexOf(q) >= 0); });
     $("lista").innerHTML = l.length ? l.map(function (c) {
       var r = c.resumo || {}, b = [];
       if (r.abertas) b.push("⏳ " + r.abertas + (r.abertas > 1 ? " pendentes" : " pendente"));
       if (r.rodando) b.push("▶ em andamento");
       if (r.aReceber) b.push("💵 " + reais(r.aReceber) + " a receber");
       if (r.ultima) b.push("último: " + dataC(r.ultima));
-      return '<button type="button" class="cl" data-c="' + esc(c.id) + '"><b>' + (c.tipo === "pj" ? "🏢 " : "") + esc(c.nome) + "</b>" + (L.clientes.length && ks.length > 1 ? " <small style=\"display:inline\">" + esc(seg(c.seg).icone) + "</small>" : "") +
+      return '<button type="button" class="cl" data-c="' + esc(c.id) + '"><b>' + (c.tipo === "pj" ? "🏢 " : "") + esc(c.nome) + "</b>" + (L.clientes.length && ks.length > 1 ? " <small style=\"display:inline\">" + esc(segsDe(c).map(function (k) { return seg(k).icone; }).join(" ")) + "</small>" : "") +
         "<small>" + esc(b.join(" · ") || "Sem tarefas ainda") + "</small></button>";
     }).join("") : '<p class="vazio">' + (L.clientes.length ? "Nenhum cliente com esse nome." : "Nenhum cliente ainda. Toque em ➕ Novo cliente, ou adicione pela tarefa (👤 Cliente).") + "</p>";
     $("at-box").hidden = !L.atend.length;
@@ -436,7 +437,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var c = C.cliente, r = C.resumo, s = seg(c.seg);
     $("c-nome").textContent = c.nome;
     var tel = String(c.tel || "").replace(/\D/g, ""), w = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
-    $("c-info").innerHTML = [esc(s.icone + " " + s.nome), tel ? (c.wa === false ? '<a href="tel:' + esc(tel) + '">📞 ' + esc(c.tel) + "</a>" : '<a href="https://wa.me/' + esc(w) + '" target="_blank" rel="noopener">📲 ' + esc(c.tel) + "</a>") : "", c.email ? esc(c.email) : "", c.doc ? esc(c.doc) : "", c.end ? "📍 " + esc(c.end) : ""].filter(Boolean).join(" · ") +
+    $("c-info").innerHTML = [esc(segsDe(c).map(function (k) { var x = seg(k); return x.icone + " " + x.nome; }).join(", ")), tel ? (c.wa === false ? '<a href="tel:' + esc(tel) + '">📞 ' + esc(c.tel) + "</a>" : '<a href="https://wa.me/' + esc(w) + '" target="_blank" rel="noopener">📲 ' + esc(c.tel) + "</a>") : "", c.email ? esc(c.email) : "", c.doc ? esc(c.doc) : "", c.end ? "📍 " + esc(c.end) : ""].filter(Boolean).join(" · ") +
       (c.nota ? '<br><span style="white-space:pre-line">' + esc(c.nota) + "</span>" : "") +
       (c.tipo === "pj" && (c.resp || []).length ? '<br><b>🏢 Responsáveis:</b>' + c.resp.map(function (r) {
         var t2 = String(r.tel || "").replace(/\D/g, ""), w2 = t2.length <= 11 ? "55" + t2 : t2;
@@ -686,7 +687,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     edId = c ? c.id : ""; c = c || { seg: segF !== "todos" ? segF : "informatica" };
     $("f-tit").textContent = edId ? "✏️ Cliente" : "➕ Novo cliente";
     $("f-nome").value = c.nome || ""; $("f-tel").value = c.tel || ""; $("f-email").value = c.email || ""; $("f-doc").value = c.doc || ""; $("f-end").value = c.end || ""; $("f-notaC").value = c.nota || "";
-    $("f-seg").innerHTML = SEGS.map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === (c.seg || "informatica") ? " selected" : "") + ">" + esc(s.icone + " " + s.nome) + "</option>"; }).join("");
+    fSegs = segsDe(c).slice(); pintarSegs();
     fWa = typeof c.wa === "boolean" ? c.wa : null; pintarWa();
     fTipo = c.tipo === "pj" ? "pj" : "pf"; fResp = (c.resp || []).map(function (r) { return Object.assign({}, r); }); pintarTipo();
     $("f-apagar").hidden = !edId; $("msg-f").textContent = "";
@@ -727,6 +728,15 @@ details.bloco>summary::-webkit-details-marker{display:none}
   var fWa = null;
   function celular(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d.length === 11 && d[2] === "9"; }
   function waAtual() { return fWa !== null ? fWa : String($("f-tel").value).replace(/\D/g, "").length >= 10 ? celular($("f-tel").value) : null; }
+  /* 🏷 Segmentos do cliente: toque marca/desmarca; fica pelo menos um */
+  var fSegs = [];
+  function pintarSegs() { $("f-seg").innerHTML = SEGS.map(function (s) { var i = fSegs.indexOf(s.id); return '<button type="button" data-sg="' + esc(s.id) + '" aria-pressed="' + (i >= 0) + '">' + esc(s.icone + " " + s.nome) + (i === 0 && fSegs.length > 1 ? " ★" : "") + "</button>"; }).join(""); }
+  $("f-seg").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-sg]"); if (!b) return;
+    var i = fSegs.indexOf(b.dataset.sg);
+    if (i >= 0) { if (fSegs.length > 1) fSegs.splice(i, 1); } else fSegs.push(b.dataset.sg);
+    pintarSegs();
+  });
   function pintarWa() { var w = waAtual(); $("f-wa").querySelectorAll("[data-wa]").forEach(function (b) { b.setAttribute("aria-pressed", w === null ? "false" : String((b.dataset.wa === "1") === w)); }); }
   $("f-tel").addEventListener("input", pintarWa);
   $("f-wa").addEventListener("click", function (e) { var b = e.target.closest("[data-wa]"); if (b) { fWa = b.dataset.wa === "1"; pintarWa(); } });
@@ -735,7 +745,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   $("f-cancel").addEventListener("click", function () { $("dlg").close(); });
   $("f").addEventListener("submit", function (e) {
     e.preventDefault();
-    var cl = { id: edId, nome: $("f-nome").value, tel: $("f-tel").value, email: $("f-email").value, doc: $("f-doc").value, end: $("f-end").value, nota: $("f-notaC").value, seg: $("f-seg").value };
+    var cl = { id: edId, nome: $("f-nome").value, tel: $("f-tel").value, email: $("f-email").value, doc: $("f-doc").value, end: $("f-end").value, nota: $("f-notaC").value, seg: fSegs[0], segs: fSegs.slice() };
     if (waAtual() !== null) cl.wa = waAtual();
     if (fTipo === "pj") { cl.tipo = "pj"; cl.resp = fResp; }
     $("f-ok").disabled = true;
