@@ -2008,6 +2008,7 @@ a.ini-t{ text-decoration:none; }
         if (semContrato >= 0) cxMudou = true;
         seguro("fornecedores padrão", function () { estado.eventos.forEach(function (e) { if (trazerPadrao(e)) cxMudou = true; }); });
         if (tar13 && !ehOperador()) cxMudou = true;
+        if (!ehOperador() && seguro("padrão no Dia 1", padraoNoDia1, false)) cxMudou = true;
         window.EVENTOS = estado.eventos;
 
         var quem = document.getElementById("quem");
@@ -2160,6 +2161,19 @@ a.ini-t{ text-decoration:none; }
             : '<p class="ini-vazio">👍 Nenhuma tarefa de Eventos para fazer.</p>';
         topo += '<div class="ini-acoes"><a class="b pequeno" href="/agenda/?seg=eventos#tarefas">✅ Abrir as tarefas de Eventos</a></div>';
         return { num: l.length, linha: (sem.length ? sem.length + " sem data" : "") + (sem.length && com.length ? " · " : "") + (com.length ? com.length + " com data" : "") || "nenhuma para fazer", topo: topo };
+    }
+    /* 23/dez (Farley: "essas 7 tarefas, coloque tudo no dia 1"): no padrão guardado, as tarefas de mais de 25 dias antes
+       da festa vão para o Dia 1 (25 dias antes), com o mesmo horário. Uma vez só; os eventos que já existem não mudam. */
+    function padraoNoDia1() {
+        var aj = estado.ajustes = estado.ajustes || {};
+        if (aj.migr && aj.migr.dia1) return false;
+        var n = 0;
+        [estado.tarefasPadrao, estado.tarefasPadraoSabado].forEach(function (pd) {
+            if (!Array.isArray(pd)) return;
+            pd.forEach(function (x) { if (Array.isArray(x) && +x[2] < 1 - PAD_DIAS) { x[2] = 1 - PAD_DIAS; n++; } });
+        });
+        aj.migr = Object.assign({}, aj.migr, { dia1: true });
+        return true;
     }
     function inicioHTML() {
         carregarRotinaIni();
@@ -4774,13 +4788,13 @@ a.ini-t{ text-decoration:none; }
     /* Cronograma padrão: [grupo, tarefa, dias em relação ao evento (-1 = véspera, 0 = dia da festa), início, fim].
        Com número no lugar do horário: início = minutos antes (-) do horário do evento e fim = duração em minutos. */
     var TAREFAS_PADRAO = [
-        ["Planejamento", "Criar notificação do evento", -30, "18:30", "19:00"],
-        ["Planejamento", "Definir data, horário e local", -30, "19:00", "20:00"],
-        ["Planejamento", "Definir tema", -30, "20:00", "21:00"],
-        ["Planejamento", "Escolher o que vai ter na festa (aba Compras)", -30, "21:00", "21:30"],
-        ["Planejamento", "Concluir os detalhes do evento", -29, "19:00", "19:30"],
-        ["Convites", "Fazer novo convite", -28, "20:00", "21:30"],
-        ["Convites", "Selecionar os convidados", -26, "19:00", "20:30"],
+        ["Planejamento", "Criar notificação do evento", -25, "18:30", "19:00"],
+        ["Planejamento", "Definir data, horário e local", -25, "19:00", "20:00"],
+        ["Planejamento", "Definir tema", -25, "20:00", "21:00"],
+        ["Planejamento", "Escolher o que vai ter na festa (aba Compras)", -25, "21:00", "21:30"],
+        ["Planejamento", "Concluir os detalhes do evento", -25, "19:00", "19:30"],
+        ["Convites", "Fazer novo convite", -25, "20:00", "21:30"],
+        ["Convites", "Selecionar os convidados", -25, "19:00", "20:30"],
         ["Convites", "Criar o grupo do WhatsApp", -25, "20:00", "20:30"],
         ["Convites", "Enviar o convite", -21, "19:00", "20:30"],
         ["Encomendas", "Encomendar lembrancinhas", -20, "19:00", "19:30"],
