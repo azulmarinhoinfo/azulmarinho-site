@@ -158,6 +158,10 @@ window.ICONES = {
     if (!window.SEGMENTOS && !sozinho && window.fetch) {
         var sg = document.createElement("script"); sg.src = "/assets/js/segmentos.js"; document.body.appendChild(sg);
     }
+    /* 📅 Nova tarefa / Nova agenda abre o formulário por cima da página, sem sair para a Rotina (/assets/js/agenda-aqui.js) */
+    if (!window.agendaAqui && !sozinho && location.pathname.indexOf("/agenda/") !== 0) {
+        var aq = document.createElement("script"); aq.src = "/assets/js/agenda-aqui.js?v=20261223"; document.body.appendChild(aq);
+    }
 
     var rodape = document.getElementById("rodape");
     if (rodape) {

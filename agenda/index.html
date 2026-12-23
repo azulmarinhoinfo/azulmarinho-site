@@ -12,6 +12,7 @@
 <title>Rotina: tarefas e agenda | Azul Marinho</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<script>/* 📅 Aberta por cima de outra página (assets/js/agenda-aqui.js): só o formulário */ if (/[?&]aqui=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("aqui");</script>
 <style>
 :root{
   --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
@@ -468,6 +469,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .sub-ed button{border:0;background:none;font-size:17px;cursor:pointer;color:var(--bad-ink)}
 @media (max-width:760px){.pn-grade{grid-template-columns:1fr}.resumo.r5{grid-template-columns:repeat(3,1fr)}.resumo.r5>div:nth-child(n+4){grid-column:span 1}}
 @media (max-width:560px){.escolha.quatro{grid-template-columns:1fr 1fr}.tf .bts .btn-ag{font-size:12px;padding:4px 7px}}
+/* 📅 Agenda aqui mesmo: dentro da janela de outra página (Clientes, Eventos...) só aparece o formulário */
+html.aqui, html.aqui body { background: transparent !important; }
+html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important; }
 </style>
 </head>
 <body data-pagina="agenda" data-sem-whats>
@@ -928,6 +932,9 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; if (g.verNaoFiz === false) verNaoFiz = false; if (g.agNaoFiz === false) agNaoFiz = false; if (g.agFeitas === false) agFeitas = false; } catch (e) {}
   /* 📋 Agenda e tarefas de um segmento (/agenda/?seg=eventos): a MESMA agenda, mostrando só o que é do segmento.
      Lista dos segmentos em /assets/js/segmentos.js. O grupo do segmento é criado sozinho se ainda não existir. */
+  /* 📅 Aberta por cima de outra página (Farley, 23/dez/2026): salvou ou fechou a tarefa, avisa a página e ela fecha a janela */
+  var AQUI = document.documentElement.classList.contains("aqui"), aquiViu = false, aquiAcabou = false;
+  function aquiFim() { if (!AQUI || aquiAcabou) return; aquiAcabou = true; try { parent.postMessage({ agendaAqui: "fechou" }, location.origin); } catch (e) {} }
   var grupoMain = grupo;
   var SEG = (window.SEGMENTOS || []).filter(function (s) { return s.id === new URLSearchParams(location.search).get("seg"); })[0] || null;
   if (SEG) { SEG = Object.assign({ gid: "" }, SEG); grupo = "todas"; }   /* "Todas" = tudo do segmento (inclusive 🏠 Casa › Piscina, 💰 área) */
@@ -1020,6 +1027,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
   function aviso(t, erro) { $("aviso").innerHTML = t ? '<div class="aviso' + (erro ? " erro" : "") + '">' + esc(t) + "</div>" : ""; }
   /* Com "desfazer": mostra o botão ↩ Desfazer por 8 segundos */
   var tt; function toast(t, desfazer) {
+    if (AQUI) try { parent.postMessage({ agendaAqui: "aviso", t: String(t) }, location.origin); } catch (e) {}
     var el = $("toast"); el.textContent = t; el.classList.toggle("com-desf", !!desfazer);
     if (desfazer) { var b = document.createElement("button"); b.type = "button"; b.className = "desf"; b.textContent = "↩ Desfazer"; b.onclick = function () { el.classList.remove("on", "com-desf"); clearTimeout(tt); desfazer(); }; el.appendChild(b); }
     el.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("on", "com-desf"); }, desfazer ? 8000 : 2600);
@@ -3222,6 +3230,19 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (b && confirm("Trocar o link? Quem assinou o link antigo para de receber a agenda (terá que assinar o novo).")) mandar({ acao: "icsNovo", quem: b.dataset.icsNovo }, "🔄 Link novo criado");
   });
 
+  if (AQUI) {
+    var aquiOlho = new MutationObserver(function () {
+      if (document.querySelector("dialog[open]") && !aquiViu) { aquiViu = true; try { parent.postMessage({ agendaAqui: "aberto" }, location.origin); } catch (e) {} }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("dialog"), function (d) { aquiOlho.observe(d, { attributes: true, attributeFilter: ["open"] }); });
+    /* Fechou a tarefa (e nenhuma outra janela, como "Só esta vez / Todas", ficou aberta): volta para a página */
+    Array.prototype.forEach.call(document.querySelectorAll("dialog"), function (d) {
+      d.addEventListener("close", function () {
+        setTimeout(function () { if (aquiViu && !document.querySelector("dialog[open]")) aquiFim(); }, 350);
+      });
+    });
+  }
+
   /* =========================================================
      Começo
      ========================================================= */
@@ -3291,7 +3312,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     trocarAba("tarefas");
     if (ja) { toast("Essa tarefa já está aqui: abra e mude o horário"); abrirAg(ja); return; }
     abrirTf(null, { t: nova, nota: q.get("nota") || "", lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : "geral", ag: { dia: hojeISO(), ini: "", fim: "" } });
-  });
+  }).then(function () { if (AQUI && !document.querySelector("dialog[open]")) setTimeout(aquiFim, 2600); }, function () { if (AQUI) setTimeout(aquiFim, 2600); });
   /* Volta para a página depois de um tempo: atualiza (a Nayane pode ter mudado algo) */
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]")) carregar(); });
 })();

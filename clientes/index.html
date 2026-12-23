@@ -572,13 +572,20 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var tx = $("c-tsd").value.trim(), gs = grupoSub(), g = (C.listas || []).filter(function (l) { return l.id === gs.lista; })[0];
     var sc = g ? (g.subs || []).filter(function (x) { return /client/.test(normal(x.nome)); })[0] : null;
     var ir = function (subId) {
-      location.href = "/agenda/?seg=" + encodeURIComponent(gs.seg) + "&cli=" + encodeURIComponent(C.cliente.id) + (gs.lista ? "&lista=" + encodeURIComponent(gs.lista) : "") +
+      var end = "/agenda/?seg=" + encodeURIComponent(gs.seg) + "&cli=" + encodeURIComponent(C.cliente.id) + (gs.lista ? "&lista=" + encodeURIComponent(gs.lista) : "") +
         (subId ? "&sub=" + encodeURIComponent(subId) : "") + (tx ? "&t=" + encodeURIComponent(tx) : "") + "#tarefas";
+      /* 📅 Abre o formulário aqui mesmo, por cima da página (sem sair para a Rotina) */
+      if (window.agendaAqui) { $("c-tsd-ok").disabled = false; $("c-tsd").value = ""; window.agendaAqui(end); } else location.href = end;
     };
     if (sc || !g) return ir(sc ? sc.id : gs.sub);
     $("c-tsd-ok").disabled = true;
     api("/api/agenda", { acao: "novaSub", lista: g.id, nome: "Clientes" }).then(function (d) { ir(d.novaSub || gs.sub); }).catch(function () { ir(gs.sub); });
   }
+  /* Salvou ou fechou a tarefa na janela (assets/js/agenda-aqui.js): atualiza o cliente sem sair do lugar */
+  window.addEventListener("agenda-aqui-fechou", function () {
+    if (!C || !C.cliente || $("v-cli").hidden) return;
+    api("/api/clientes?id=" + encodeURIComponent(C.cliente.id)).then(function (d) { C = d; desenharCli(); }).catch(function () {});
+  });
   $("c-tsd-ok").addEventListener("click", addTsd);
   $("c-tsd").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addTsd(); } });
   /* Rede interna */
