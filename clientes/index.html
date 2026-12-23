@@ -525,9 +525,18 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
   $("c-fot-cat").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { catF = b.dataset.cat; desenharEspaco(); } });
   /* Pendência sem data (23/dez): abre o formulário completo da tarefa (todas as opções), já com o título, o grupo e o cliente, sem dia */
+  /* Vai para a lista de Tarefas no grupo do segmento do cliente (Informática = Azul Marinho), na subcategoria "Clientes"
+     (criada sozinha se não existir): pendência de cliente que ainda não tem data */
   function addTsd() {
-    var tx = $("c-tsd").value.trim();
-    location.href = linkNova(false).replace("#tarefas", "") + (tx ? "&t=" + encodeURIComponent(tx) : "") + "#tarefas";
+    var tx = $("c-tsd").value.trim(), gs = grupoSub(), g = (C.listas || []).filter(function (l) { return l.id === gs.lista; })[0];
+    var sc = g ? (g.subs || []).filter(function (x) { return /client/.test(normal(x.nome)); })[0] : null;
+    var ir = function (subId) {
+      location.href = "/agenda/?seg=" + encodeURIComponent(gs.seg) + "&cli=" + encodeURIComponent(C.cliente.id) + (gs.lista ? "&lista=" + encodeURIComponent(gs.lista) : "") +
+        (subId ? "&sub=" + encodeURIComponent(subId) : "") + (tx ? "&t=" + encodeURIComponent(tx) : "") + "#tarefas";
+    };
+    if (sc || !g) return ir(sc ? sc.id : gs.sub);
+    $("c-tsd-ok").disabled = true;
+    api("/api/agenda", { acao: "novaSub", lista: g.id, nome: "Clientes" }).then(function (d) { ir(d.novaSub || gs.sub); }).catch(function () { ir(gs.sub); });
   }
   $("c-tsd-ok").addEventListener("click", addTsd);
   $("c-tsd").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); addTsd(); } });
