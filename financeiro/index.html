@@ -378,7 +378,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     var sai = x.tipo === "saida", acoes = "", c = conta(x.conta) || null, e = empresa(empDe(x));
     if (x.fonte === "caixa") acoes = (aberto ? '<button class="btn peq" type="button" data-pago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
       '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button><button class="btn peq" type="button" data-apagar-lanc="' + esc(x.id) + '" aria-label="Apagar">🗑️</button>';
-    else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/#tarefas">Abrir</a>';
+    else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/?seg=financeiro&tf=' + encodeURIComponent(x.tarefa) + '#tarefas">Abrir</a>';
     else if (x.link) acoes = '<a class="btn peq" href="' + esc(x.link) + '">Abrir</a>';
     var quando = x.dia ? dm(x.dia) + (aberto && x.atrasado ? " · ⚠️ atrasado" : "") : "sem data";
     var info = [quando, x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", FONTES[x.fonte] || x.fonte].filter(Boolean);

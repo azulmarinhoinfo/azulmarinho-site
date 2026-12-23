@@ -942,7 +942,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
     if (!SEG) return true;
     if (!t) return false;
     if (SEG.gid && emGrupo(t, SEG.gid)) return true;
-    if ((SEG.areas || []).indexOf(t.area || "") >= 0) return true;
+    /* 💰 da tarefa (t.pag) e dos passos: a área conta para o segmento; no 💰 Financeiro (dinheiro: true) toda tarefa com valor entra */
+    var areas = [(t.pag && t.pag.area) || ""].concat((t.sub || []).map(function (s) { return s.area || ""; }));
+    if (areas.some(function (a) { return a && (SEG.areas || []).indexOf(a) >= 0; })) return true;
+    if (SEG.dinheiro && ((t.pag && t.pag.v > 0) || (t.sub || []).some(function (s) { return s.v > 0; }))) return true;
     var l = lista(t.lista), sc = (l.subs || []).filter(function (x) { return x.id === t.subcat; })[0];
     return !!(sc && normSeg(sc.nome) === normSeg(SEG.nome));
   }

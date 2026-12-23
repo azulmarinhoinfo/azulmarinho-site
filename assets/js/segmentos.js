@@ -22,6 +22,7 @@
        fontes  = o que vem de outras páginas para a agenda dele
        areas   = área do 💰 Financeiro da tarefa
        admin   = true: só o administrador vê
+       dinheiro = true: toda tarefa com 💰 valor também é do segmento (Financeiro)
        vende   = true: vende peças/serviços → botão 🧾 Nota (emissores oficiais, /nota/)
        volta   = página do segmento (botão ← Voltar)
    ========================================================= */
@@ -31,7 +32,7 @@ window.SEGMENTOS = [
     { id: "sports", vende: true, nome: "Sports", titulo: "Azul Marinho Sports", icone: "👕", cor: "#EA580C", paginas: ["sports"], fontes: ["sports"], areas: ["camisas"], volta: "/sports/" },
     { id: "piscina", nome: "Piscina", titulo: "Piscina", icone: "🌊", cor: "#0891B2", paginas: ["piscina"], fontes: ["piscina"], areas: ["piscinas"], volta: "/piscina/" },
     { id: "assinaturas", nome: "Assinaturas", titulo: "Azul Marinho Assinaturas", icone: "📺", cor: "#0F766E", paginas: ["assinaturas"], fontes: ["assinatura"], areas: ["assinaturas"], admin: true, volta: "/assinaturas/" },
-    { id: "financeiro", nome: "Financeiro", titulo: "Financeiro", icone: "💰", cor: "#16A34A", paginas: ["financeiro"], fontes: ["financeiro"], areas: [], admin: true, volta: "/financeiro/" },
+    { id: "financeiro", nome: "Financeiro", titulo: "Financeiro", icone: "💰", cor: "#16A34A", paginas: ["financeiro"], fontes: ["financeiro"], areas: [], dinheiro: true, admin: true, volta: "/financeiro/" },
     /* ⚡ Azul Marinho Volt = Elétrica e Automação (22/dez/2026). Continua com o id "automacao" para não perder o grupo de tarefas que já existia;
        a 🤖 Automação da casa (/automacao/, só o administrador) é uma parte dele. */
     { id: "automacao", vende: true, nome: "Automação", titulo: "Azul Marinho Volt", icone: "⚡", cor: "#CA8A04", paginas: ["eletrica", "automacao"], fontes: [], areas: ["eletrica"], volta: "/eletrica/" },
