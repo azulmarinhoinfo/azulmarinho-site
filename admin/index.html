@@ -11559,15 +11559,35 @@ a.ini-t{ text-decoration:none; }
         if (semCodigo) { marcarSujo(); return null; }      // os códigos novos salvam primeiro; a fila vai depois
         return fila;
     }
+    /* Exemplo para o botão "Mandar um exemplo agora" mesmo sem evento futuro: os 4 textos do próximo evento
+       (ou do último, se nenhum está marcado), com um convidado de mentira "Farley" e sem código de confirmação
+       (tocar em Vou/Não vou no teste não marca ninguém). Vai só para o número de teste. */
+    function zapExemplo() {
+        var hoje = agora().dia;
+        var evs = estado.eventos.filter(function (e) { return e && e.id && !e.rascunho && !e._novo && /^\d{4}-\d{2}-\d{2}$/.test(e.data || ""); });
+        if (!evs.length) return null;
+        var futuros = evs.filter(function (e) { return e.data >= hoje; }).sort(function (a, b) { return a.data.localeCompare(b.data); });
+        var ev = futuros[0] || evs.sort(function (a, b) { return b.data.localeCompare(a.data); })[0];
+        var p = { nome: "Farley" };
+        var tl = somarDias(ev.data, -1);
+        return { ev: ev.id, titulo: ev.titulo || "", data: ev.data, itens: [
+            { modo: "convite", nome: "Farley", texto: textoConvite(ev, p) },
+            { modo: "cobrar", nome: "Farley", texto: textoCobranca(ev, p) },
+            { modo: "lembrete", nome: "Farley", texto: textoLembrete(ev, p, tl) },
+            { modo: "agradecer", nome: "Farley", texto: textoAgradecer(ev, p) }
+        ] };
+    }
     function zapMandarFila() {
         if (!ZAP.cfg || !ZAP.temChave || ehOperador()) return;
         var f;
         try { f = zapMontarFila(); } catch (e) { if (window.console) console.error("WhatsApp automático:", e); return; }
         if (!f) return;
-        var s = JSON.stringify(f);
+        var ex = null;
+        try { ex = zapExemplo(); } catch (e) {}
+        var s = JSON.stringify([f, ex]);
         if (s === ZAP.ultimo) return;
         ZAP.ultimo = s;
-        fetch("/api/admin/zap", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "fila", fila: f }) })
+        fetch("/api/admin/zap", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "fila", fila: f, exemplo: ex }) })
             .then(function (r) { if (!r.ok) ZAP.ultimo = ""; }, function () { ZAP.ultimo = ""; });
     }
     function zapDepoisDeSalvar() { setTimeout(zapMandarFila, 300); }

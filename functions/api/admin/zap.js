@@ -4,14 +4,14 @@
      GET ?chave=1                          também devolve a chave do n8n (para copiar)
      POST { acao: "config", ... }          modo (desligado | teste | ligado), numeroTeste, de, ate, porVez, tipos
      POST { acao: "chave", chave }         grava a chave colada; sem chave, cria uma nova
-     POST { acao: "fila", fila }           o painel grava a fila montada (só grava se mudou)
+     POST { acao: "fila", fila, exemplo }  o painel grava a fila montada e o exemplo (só grava se mudou)
      POST { acao: "exemplo", ev }          manda agora um exemplo de cada tipo para o número de teste
      POST { acao: "testar-de-novo" }       esquece os exemplos já mandados no modo teste
      POST { acao: "tirar-falhas" }         tenta de novo o que falhou 3 vezes
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../../lib/acesso.js";
-import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, MODOS, lerJSON, configPadrao, estadoPadrao, novaChave, agoraBR } from "../../../lib/zap.js";
+import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, CHAVE_EXEMPLO, MODOS, lerJSON, configPadrao, estadoPadrao, novaChave, agoraBR } from "../../../lib/zap.js";
 
 var ID_EV = /^[a-z0-9][a-z0-9-]{0,79}$/;
 var QUANDO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -78,6 +78,7 @@ export async function onRequestGet(context) {
         marcas: est.marcas,
         log: est.log.slice(-150).reverse(),
         exemplos: est.extra.length,
+        temExemplo: !!(await p.kv.get(CHAVE_EXEMPLO)),
         falhas: Object.keys(est.falhas).filter(function (k) { return est.falhas[k] >= 3; }).length,
         agora: agoraBR()
     };
@@ -120,6 +121,16 @@ export async function onRequestPost(context) {
     if (acao === "fila") {
         var fila = limparFila(corpo.fila);
         if (!fila) return json({ erro: "Fila inválida." }, 400);
+        /* Exemplo (textos com um convidado de mentira, para o teste funcionar mesmo sem evento futuro) */
+        var ex = corpo.exemplo && typeof corpo.exemplo === "object" && Array.isArray(corpo.exemplo.itens) ? {
+            titulo: txt(corpo.exemplo.titulo, 120), data: txt(corpo.exemplo.data, 10),
+            itens: corpo.exemplo.itens.filter(function (it) { return it && MODOS.indexOf(it.modo) >= 0 && String(it.texto || "").trim(); })
+                .slice(0, 4).map(function (it) { return { modo: it.modo, nome: txt(it.nome, 80), texto: txt(it.texto, 4000) }; })
+        } : null;
+        if (ex && ex.itens.length) {
+            var exAntes = await p.kv.get(CHAVE_EXEMPLO);
+            if (exAntes !== JSON.stringify(ex)) await p.kv.put(CHAVE_EXEMPLO, JSON.stringify(ex));
+        }
         var em = agoraBR();
         var antes = await lerJSON(p.kv, CHAVE_FILA, {}) || {};
         var igual = function (a, b) { return JSON.stringify((a || {}).itens || []) === JSON.stringify((b || {}).itens || []) && (a || {}).titulo === (b || {}).titulo; };
@@ -141,16 +152,17 @@ export async function onRequestPost(context) {
         var f = await lerJSON(p.kv, CHAVE_FILA, {}) || {};
         var ev = ID_EV.test(corpo.ev || "") && f[corpo.ev] ? corpo.ev : Object.keys(f).filter(function (k) { return (f[k].itens || []).length; })
             .sort(function (a, b) { return (f[a].data || "").localeCompare(f[b].data || ""); })[0];
-        if (!ev) return json({ erro: "Ainda não tem mensagem montada. Abra o painel dos eventos uma vez para montar a fila." }, 400);
+        var fonte = ev ? f[ev] : await lerJSON(p.kv, CHAVE_EXEMPLO, null);
+        if (!fonte || !(fonte.itens || []).length) return json({ erro: "Ainda não tem exemplo montado. Abra o painel dos eventos uma vez e volte aqui." }, 400);
         var vistos = {}, n = 0;
-        (f[ev].itens || []).forEach(function (it) {
+        (fonte.itens || []).forEach(function (it) {
             if (vistos[it.modo]) return;
             vistos[it.modo] = 1; n++;
-            est.extra.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ev: ev, modo: it.modo, nome: it.nome, texto: it.texto });
+            est.extra.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ev: ev || "exemplo", modo: it.modo, nome: it.nome, texto: it.texto });
         });
         est.extra = est.extra.slice(-12);
         await p.kv.put(CHAVE_ESTADO, JSON.stringify(est));
-        return json({ ok: true, n: n, titulo: f[ev].titulo || ev });
+        return json({ ok: true, n: n, titulo: fonte.titulo || ev || "evento" });
     }
 
     if (acao === "testar-de-novo") {

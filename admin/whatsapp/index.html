@@ -37,6 +37,7 @@ input[type=text],input[type=tel],input[type=time],input[type=number],input[type=
 .linha input{flex:1;min-width:120px}
 .bt{font:inherit;font-size:15px;font-weight:600;border-radius:10px;border:0;padding:9px 12px;background:var(--ciano);color:#fff;cursor:pointer}
 .bt.leve{background:transparent;color:var(--ciano);border:1px solid var(--linha)}
+.bt:disabled{opacity:.45;cursor:not-allowed}
 .tipos label{display:flex;gap:8px;align-items:center;color:var(--texto);margin:6px 0}
 .ok{color:var(--verde);font-weight:600}
 .erro{color:var(--verm);font-weight:600}
@@ -85,11 +86,12 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
         var c = D.config, tem = D.temChave;
         var temFila = Object.keys(D.fila || {}).some(function (k) { return Object.keys(D.fila[k].porModo || {}).length; });
         var testou = (D.log || []).some(function (l) { return l.teste && l.ok; });
+        var podeExemplo = temFila || D.temExemplo;
         var passos = [
-            [false, "Pegar o chip do número só para os eventos (não use o seu número pessoal)."],
-            [testou, "Conectar o número na Evolution (ler o QR code com esse WhatsApp)."],
+            [testou, "Conectar o número dos eventos na Evolution (ler o QR code no celular desse número)."],
             [tem, "Gravar a chave do n8n aqui embaixo."],
-            [testou, "Pôr no 🧪 Teste e mandar um exemplo: chega só no seu número."],
+            [!!c.numeroTeste, "Gravar um número de teste diferente do número dos eventos."],
+            [testou, "Pôr no 🧪 Teste e mandar um exemplo: chega só no número de teste."],
             [c.modo === "ligado", "Ligar: aí as mensagens vão para os convidados."]
         ];
         var h = '';
@@ -108,9 +110,12 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
         h += '<div class="cartao"><h2>🧪 Teste</h2>' +
             '<label for="num">Seu número de WhatsApp (recebe os testes)</label>' +
             '<div class="linha"><input id="num" type="tel" inputmode="tel" placeholder="31 9 9999-9999" value="' + esc(c.numeroTeste) + '"><button class="bt" data-acao="salvar-num">Gravar</button></div>' +
-            '<div class="linha" style="margin-top:10px"><button class="bt" data-acao="exemplo"' + (temFila ? "" : " disabled") + '>Mandar um exemplo agora</button>' +
+            '<div class="linha" style="margin-top:10px"><button class="bt" data-acao="exemplo"' + (podeExemplo ? "" : " disabled") + '>Mandar um exemplo agora</button>' +
             '<button class="bt leve" data-acao="testar-de-novo">Testar de novo</button></div>' +
-            '<p class="ajuda">O exemplo manda um de cada tipo do próximo evento para o seu número' + (D.exemplos ? ' (' + D.exemplos + ' esperando o n8n)' : '') + '. O n8n passa a cada 10 minutos.</p></div>';
+            (podeExemplo ? '' : '<p class="erro">Ainda não tem exemplo montado. Abra o <a href="/admin/">painel dos eventos</a> uma vez e volte aqui.</p>') +
+            (D.exemplos ? '<p class="ok">⏳ ' + D.exemplos + ' exemplo(s) esperando o n8n (ele passa a cada 10 minutos).</p>' : '') +
+            '<p class="ajuda">O exemplo manda as 4 mensagens (convite, pedido de confirmação, lembrete e agradecimento) para o seu número de teste, com o nome "Farley". ' +
+            (temFila ? 'Usa o próximo evento.' : 'Como não tem evento futuro com convidados, usa o último evento só para mostrar os textos.') + ' Vem uma por minuto, depois que o n8n passa (a cada 10 minutos).</p></div>';
 
         h += '<div class="cartao"><h2>Quando e o quê</h2>' +
             '<div class="linha"><div style="flex:1"><label for="de">Começa às</label><input id="de" type="time" value="' + esc(c.de) + '"></div>' +
@@ -130,13 +135,13 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             '<div class="linha" style="margin-top:8px">' + (tem ? '<button class="bt leve" data-acao="ver-chave">Mostrar a chave</button>' : '') +
             '<button class="bt leve" data-acao="nova-chave">' + (tem ? "Trocar por uma nova" : "Criar uma chave") + '</button></div></div>';
 
-        var fila = D.fila || {}, evs = Object.keys(fila).sort(function (a, b) { return (fila[a].data || "").localeCompare(fila[b].data || ""); });
+        var fila = D.fila || {}, evs = Object.keys(fila).filter(function (k) { return Object.keys(fila[k].porModo || {}).length; }).sort(function (a, b) { return (fila[a].data || "").localeCompare(fila[b].data || ""); });
         h += '<div class="cartao"><h2>📋 Na fila</h2>' + (evs.length ? evs.map(function (ev) {
             var f = fila[ev], ms = Object.keys(f.porModo || {});
             return '<p><b>' + esc(f.titulo) + '</b>' + (f.data ? ' · ' + quando(f.data) : '') + '</p>' +
                 (ms.length ? '<table>' + ms.map(function (m) { var x = f.porModo[m]; return '<tr><td>' + (NOMES[m] || m) + '</td><td>' + x.n + (x.n === 1 ? ' pessoa' : ' pessoas') + '</td><td>a partir de ' + quando(x.quando) + '</td></tr>'; }).join("") + '</table>'
                     : '<p class="ajuda">Nada para mandar.</p>');
-        }).join("") : '<p class="ajuda">Ainda vazia. Ela é montada quando você abre o painel dos eventos (depois de gravar a chave).</p>') + '</div>';
+        }).join("") : '<p class="ajuda">Nada na fila: não tem evento futuro com convidados que tenham WhatsApp. Quando você criar um evento e cadastrar convidados, as mensagens aparecem aqui.</p>') + '</div>';
 
         var log = D.log || [];
         h += '<div class="cartao"><h2>📜 O que saiu</h2>' + (D.falhas ? '<p class="erro">' + D.falhas + ' mensagem(ns) falharam 3 vezes. <button class="bt leve" data-acao="tirar-falhas">Tentar de novo</button></p>' : '') +
