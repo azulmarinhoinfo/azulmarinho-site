@@ -113,7 +113,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .meta-c h3{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .meta-c .t{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 4px}
 .meta-c .t i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#22c55e);border-radius:99px}
-.meta-c p{margin:2px 0;font-size:14px;color:var(--muted)}
+.meta-c p{margin:2px 0;font-size:14px;color:var(--muted);white-space:pre-line}
 .meta-c .bts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .chk{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 12px;font-size:14.5px}
 .chk label{display:flex;gap:6px;align-items:center;font-weight:500}
@@ -965,7 +965,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     }
     var pg = [e.forma ? FORMA_E[e.forma] : "", c ? nomeConta(c) : ""].filter(Boolean).join(" · ");
     if (pg) l.push((rec ? "Recebe por: " : "Paga por: ") + pg);
-    if (e.obs) l.push(e.obs);
+    if (e.obs) l.push("📝 " + e.obs);
     bts.push('<button class="btn peq" type="button" data-ed-emprest="' + esc(e.id) + '">✏️ Mudar</button><button class="btn peq" type="button" data-quitar-emprest="' + esc(e.id) + '">✓ Quitado</button>');
     var h = r.historico || [];
     return '<div class="meta-c"><h3><span>' + esc(icE(e) + e.nome) + "</span><span>" + (rec ? "falta receber " : "falta ") + esc(reais(r.falta)) + "</span></h3>" +
@@ -989,10 +989,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       '<div id="e-livre"' + (parc ? " hidden" : "") + '><div class="duas">' + campo("Combinado de volta (R$) <small>(vazio = o mesmo)</small>", inp("e-dev", e.devolver ? String(e.devolver).replace(".", ",") : "", ' inputmode="decimal"')) + campo("Prazo <small>(opcional: vira a data da tarefa)</small>", inp("e-prazo", e.prazo || "", ' type="date"')) + "</div></div>" +
       '<div class="duas">' + campo('<span id="e-forma-t">' + (rec ? "Como recebe" : "Como paga") + "</span>", '<select id="e-forma">' + opsF + "</select>") + campo('<span id="e-conta-t">' + (rec ? "Entra em qual conta" : "Sai de qual conta") + "</span>", '<select id="e-conta">' + opsConta(e.conta, e.empresa, "— escolher depois —") + "</select>") + "</div>" +
       campo("Empresa (caixa)", '<select id="e-emp">' + opsEmp(e.empresa) + "</select>") +
-      '<details' + (e.juros || e.cet || e.obs ? " open" : "") + '><summary style="cursor:pointer;margin:4px 0 8px">＋ Juros e anotação</summary>' +
+      campo("📝 Anotação <small>(contrato, combinado, o que quiser lembrar)</small>", '<textarea id="e-obs" maxlength="1000" rows="3" style="width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)" placeholder="Ex.: combinamos devolver depois do 13º; contrato nº no app do banco">' + esc(e.obs || "") + "</textarea>") +
+      '<details' + (e.juros || e.cet ? " open" : "") + '><summary style="cursor:pointer;margin:4px 0 8px">＋ Juros</summary>' +
         (pes ? campo("Juros (% ao mês) <small>(se tiver)</small>", inp("e-juros", e.juros ? pct(e.juros) : "", ' inputmode="decimal"')) :
           '<div class="duas">' + campo("Juros (% ao mês)", inp("e-juros", e.juros ? pct(e.juros) : "", ' inputmode="decimal" placeholder="vazio = eu calculo"')) + campo("CET (% ao ano)", inp("e-cet", e.cet ? pct(e.cet) : "", ' inputmode="decimal" placeholder="está no contrato"')) + "</div>") +
-        campo("Anotação", inp("e-obs", e.obs, ' maxlength="300"')) + "</details>" +
+        "</details>" +
       '<p class="dica">Com parcelas: cada uma que falta vira uma conta a pagar (ou a receber) no dia do vencimento, em ⏳ Em aberto e na agenda; com o banco ligado, é marcada sozinha quando o dinheiro passa. As já pagas antes não mexem no saldo. Sem parcelas: vira uma tarefa no grupo Financeiro da agenda, sem data (ou com o prazo).</p>';
     abrirDlg(e.id ? "✏️ " + e.nome : rec ? "＋ 💵 Emprestei para alguém" : pes ? "＋ 🤝 Empréstimo com pessoa" : "＋ 🏦 Empréstimo de banco", corpo, function () {
       var livre = pes && val("e-modo") === "livre", ladoV = pes ? val("e-lado") : "devo";
