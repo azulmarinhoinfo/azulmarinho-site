@@ -96,6 +96,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .lst .d small{display:block;color:var(--muted);font-size:12.5px}
 .lst .acoes{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .lst li.atr .d small{color:var(--bad-ink)}
+.abas{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin;margin:0 0 12px;padding:2px 0 6px;border-bottom:2px solid var(--line)}
+.abas button{flex:0 0 auto;font:inherit;font-size:14px;font-weight:600;white-space:nowrap;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:12px;cursor:pointer}
+.abas button small{font-weight:500;color:var(--muted);margin-left:3px}
+.abas button[aria-selected="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.abas button[aria-selected="true"] small{color:#fff;opacity:.85}
 .filtros{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;align-items:center}
 .filtros button{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 11px;border-radius:999px;cursor:pointer}
 .filtros button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -244,32 +249,44 @@ details.bloco>summary::-webkit-details-marker{display:none}
       </div>
     </div>
     <div class="cards" id="c-painel"></div>
-    <section class="bloco"><h2>⏳ Pendente <small id="c-pend-n"></small></h2>
+    <!-- Guias: cada assunto do cliente numa guia (escolha fica guardada) -->
+    <div class="abas" id="c-abas" role="tablist">
+      <button type="button" role="tab" data-aba="pend">⏳ Pendente<small data-n="c-pend-n"></small></button>
+      <button type="button" role="tab" data-aba="proj">📁 Projetos<small data-n="c-proj-n"></small></button>
+      <button type="button" role="tab" data-aba="eq">🖥️ Equipamentos<small data-n="c-eq-n"></small></button>
+      <button type="button" role="tab" data-aba="rede">🌐 Rede<small></small></button>
+      <button type="button" role="tab" data-aba="fot">📷 Fotos<small data-n="c-fot-n"></small></button>
+      <button type="button" role="tab" data-aba="hist">📜 Histórico<small></small></button>
+      <button type="button" role="tab" data-aba="pag">💰 Pagamentos<small></small></button>
+      <button type="button" role="tab" data-aba="ch">💻 Chamados<small></small></button>
+      <button type="button" role="tab" data-aba="ac">🔗 Acesso<small></small></button>
+    </div>
+    <section class="bloco" data-painel="pend"><h2>⏳ Pendente <small id="c-pend-n"></small></h2>
       <!-- Tarefa sem data: o cliente marca o dia depois; fica aqui (e na Rotina) para não esquecer -->
       <div class="addbar"><input id="c-tsd" maxlength="200" placeholder="➕ Pendência sem data (o cliente marca o dia depois)" autocomplete="off"><button class="btn" type="button" id="c-tsd-ok">Abrir tarefa</button></div>
       <div id="c-pend"></div></section>
     <!-- 🗂️ Espaço do cliente -->
-    <details class="bloco" id="c-proj-b"><summary>📁 Projetos <small id="c-proj-n"></small></summary><div id="c-proj" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-proj">➕ Projeto</button></details>
-    <details class="bloco" id="c-eq-b"><summary>🖥️ Equipamentos e inventário <small id="c-eq-n"></small></summary><div id="c-eq" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-eq">➕ Equipamento</button></details>
-    <details class="bloco" id="c-rede-b"><summary>🌐 Rede interna <small id="c-rede-n"></small></summary>
-      <label class="campo" style="margin-top:8px">Especificações <small>provedor, plano, IP fixo, roteador, switches, faixa de IPs, nome do Wi-Fi… Senha não: fica no Kaspersky.</small><textarea id="c-rede" rows="6" maxlength="6000"></textarea></label>
+    <section class="bloco" id="c-proj-b" data-painel="proj"><h2>📁 Projetos <small id="c-proj-n"></small></h2><div id="c-proj" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-proj">➕ Projeto</button></section>
+    <section class="bloco" id="c-eq-b" data-painel="eq"><h2>🖥️ Equipamentos e inventário <small id="c-eq-n"></small></h2><div id="c-eq" style="margin-top:8px"></div><button class="btn peq" type="button" id="b-eq">➕ Equipamento</button></section>
+    <section class="bloco" id="c-rede-b" data-painel="rede"><h2>🌐 Rede interna <small id="c-rede-n"></small></h2>
+      <label class="campo" style="margin-top:0">Especificações <small>provedor, plano, IP fixo, roteador, switches, faixa de IPs, nome do Wi-Fi… Senha não: fica no Kaspersky.</small><textarea id="c-rede" rows="6" maxlength="6000"></textarea></label>
       <button class="btn peq" type="button" id="b-rede">Salvar</button>
       <div class="galeria" id="c-rede-f"></div>
-      <label class="btn peq">📷 Foto da rede<input type="file" accept="image/*" multiple hidden data-up="rede"></label></details>
-    <details class="bloco" id="c-fot-b"><summary>📷 Fotos <small id="c-fot-n"></small></summary>
-      <div class="filtros" id="c-fot-cat" style="margin-top:8px"></div>
+      <label class="btn peq">📷 Foto da rede<input type="file" accept="image/*" multiple hidden data-up="rede"></label></section>
+    <section class="bloco" id="c-fot-b" data-painel="fot"><h2>📷 Fotos <small id="c-fot-n"></small></h2>
+      <div class="filtros" id="c-fot-cat"></div>
       <div class="galeria" id="c-fot"></div>
-      <label class="btn peq">➕ Fotos<input type="file" accept="image/*" multiple hidden data-up=""></label> <small id="c-fot-st" class="dica"></small></details>
-    <section class="bloco"><h2>📜 Histórico <small>do mais novo para o mais antigo</small></h2><div id="c-hist"></div></section>
-    <section class="bloco" id="c-pag-b" hidden><h2>💰 Pagamentos</h2><div id="c-pag"></div></section>
-    <section class="bloco" id="c-ch-b" hidden><h2>💻 Chamados nos Atendimentos</h2><div id="c-ch"></div></section>
-    <details class="bloco" id="c-acesso">
-      <summary>🔗 Acesso do cliente <small id="c-ac-st" style="font-weight:500;color:var(--muted)"></small></summary>
+      <label class="btn peq">➕ Fotos<input type="file" accept="image/*" multiple hidden data-up=""></label> <small id="c-fot-st" class="dica"></small></section>
+    <section class="bloco" data-painel="hist"><h2>📜 Histórico <small>do mais novo para o mais antigo</small></h2><div id="c-hist"></div></section>
+    <section class="bloco" id="c-pag-b" data-painel="pag"><h2>💰 Pagamentos</h2><div id="c-pag"></div></section>
+    <section class="bloco" id="c-ch-b" data-painel="ch"><h2>💻 Chamados nos Atendimentos</h2><div id="c-ch"></div></section>
+    <section class="bloco" id="c-acesso" data-painel="ac">
+      <h2>🔗 Acesso do cliente <small id="c-ac-st"></small></h2>
       <p class="dica">Um link só deste cliente para ele ver o que você fez. Fica <b>desligado</b> até você ligar, e ele vê só o que estiver marcado abaixo.</p>
       <label class="liga"><input type="checkbox" id="ac-lig"> Acesso ligado</label>
       <div class="chk" id="ac-ver"></div>
       <div id="ac-link"></div>
-    </details>
+    </section>
   </section>
 </main>
 
@@ -486,16 +503,38 @@ details.bloco>summary::-webkit-details-marker{display:none}
       if (p.v && !p.pg) ar.push({ t: t.t + ((p.itens || []).length ? " · " + p.itens.map(function (i) { return i.d + (i.v ? " " + reais(i.v) : ""); }).join(" + ") : "") + (ex ? " · " + ex : ""), v: p.v });
       (t.sub || []).forEach(function (x) { if (x.v && !x.pg) ar.push({ t: t.t + " · " + x.t, v: x.v }); });
     });
-    $("c-pag-b").hidden = !pg.length && !ar.length;
+    $("c-pag-b").dataset.vazio = !pg.length && !ar.length ? "1" : "";
     $("c-pag").innerHTML = ar.map(function (x) { return '<div class="tl"><span>⌛ ' + esc(x.t) + "<small>a receber</small></span><b>" + esc(reais(x.v)) + "</b></div>"; }).join("") +
       pg.map(function (e) { return '<div class="tl"><span>✓ ' + esc(e.t) + (e.p ? " · " + esc(e.p) : "") + "<small>recebido em " + esc(dataC(e.em)) + "</small></span><b>" + esc(reais(e.v)) + "</b></div>"; }).join("");
     /* Chamados dos Atendimentos */
-    $("c-ch-b").hidden = !(C.chamados || []).length;
+    $("c-ch-b").dataset.vazio = !(C.chamados || []).length ? "1" : "";
     $("c-ch").innerHTML = (C.chamados || []).map(function (x) { return '<div class="tl"><span>Nº ' + esc(String(x.num || "").padStart(4, "0")) + " · " + esc(x.equip || "Equipamento") + "<small>" + esc(x.defeito) + "</small></span><small>" + esc(x.status || "") + "<br>" + esc(dataC(x.em)) + "</small></div>"; }).join("") +
       '<p style="margin:8px 0 0"><a class="btn peq" href="/atendimentos/">Abrir os Atendimentos</a></p>';
     desenharAcesso();
     desenharEspaco();
   }
+  /* ---------- 🗂️ Guias do cliente ---------- */
+  var abaCli = "pend";
+  try { abaCli = localStorage.getItem("cli-aba") || "pend"; } catch (e) {}
+  function abas() {
+    var ps = document.querySelectorAll("#v-cli [data-painel]"), vazio = {};
+    ps.forEach(function (p) { if (p.dataset.vazio) vazio[p.dataset.painel] = 1; });
+    if (vazio[abaCli] || !document.querySelector('#v-cli [data-painel="' + abaCli + '"]')) abaCli = "pend";
+    ps.forEach(function (p) { p.hidden = p.dataset.painel !== abaCli; });
+    document.querySelectorAll("#c-abas [data-aba]").forEach(function (b) {
+      var a = b.dataset.aba, n = b.querySelector("small");
+      b.hidden = !!vazio[a];
+      b.setAttribute("aria-selected", a === abaCli ? "true" : "false");
+      if (n && n.dataset.n) n.textContent = $(n.dataset.n).textContent;
+    });
+  }
+  $("c-abas").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-aba]"); if (!b) return;
+    abaCli = b.dataset.aba;
+    try { localStorage.setItem("cli-aba", abaCli); } catch (er) {}
+    abas();
+    if (b.scrollIntoView) b.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
   /* ---------- 🗂️ Espaço do cliente ---------- */
   var ST_P = { ideia: "💡 Ideia", andamento: "🛠️ Em andamento", pausado: "⏸ Pausado", feito: "✅ Feito" };
   var CATS = { geral: "📷 Geral", rede: "🌐 Rede", equip: "🖥️ Equipamentos", projeto: "📁 Projetos" };
@@ -523,6 +562,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("c-fot-cat").innerHTML = Object.keys(usadas).length > 1 ? ['<button type="button" data-cat="todas" aria-pressed="' + (catF === "todas") + '">Todas</button>'].concat(Object.keys(CATS).filter(function (k) { return usadas[k]; }).map(function (k) { return '<button type="button" data-cat="' + k + '" aria-pressed="' + (catF === k) + '">' + CATS[k] + " " + usadas[k] + "</button>"; })).join("") : "";
     var lf = e.fotos.filter(function (f) { return catF === "todas" || f.cat === catF; }).slice().reverse();
     $("c-fot").innerHTML = lf.length ? miniaturas(lf) : '<p class="vazio" style="grid-column:1/-1">Nenhuma foto ainda.</p>';
+    abas();
   }
   $("c-fot-cat").addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { catF = b.dataset.cat; desenharEspaco(); } });
   /* Pendência sem data (23/dez): abre o formulário completo da tarefa (todas as opções), já com o título, o grupo e o cliente, sem dia */
