@@ -277,6 +277,8 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     <div id="mt-avisos"></div>
     <div class="barra">
       <button class="btn prim" type="button" data-nova-meta="produto">＋ Produto</button>
+      <button class="btn" type="button" data-nova-meta="servico">＋ Serviço ou curso</button>
+      <button class="btn" type="button" data-nova-meta="lazer">＋ Viagem e lazer</button>
       <button class="btn" type="button" data-nova-meta="grande">＋ Meta grande</button>
       <button class="btn" type="button" data-nova-meta="reserva">＋ Reserva</button>
       <button class="btn" type="button" data-nova-meta="cofrinho">＋ Cofrinho</button>
@@ -287,7 +289,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       <div id="mt-compras"></div>
     </div>
     <div id="mt-lista"></div>
-    <p class="dica">🛍️ Produto: algo para comprar à vista (celular, bicicleta, móvel). 🏠 Meta grande: casa, carro, viagem. 🛟 Reserva: dinheiro para emergência. 🐷 Cofrinho: guardar aos poucos, sem valor certo. Escolha quanto guardar por mês e eu calculo quando você chega. Guardou mais ou menos num mês? Só anote em ＋ Guardar: o prazo se ajusta sozinho. O dinheiro guardado continua no saldo do banco, mas aparece como reservado.</p>
+    <p class="dica">🛍️ Produto: algo para comprar à vista (celular, bicicleta, móvel). 🎓 Serviço ou curso: autoescola, curso, tratamento, conserto. ✈️ Viagem e lazer: viagem, passeio, festa. 🏠 Meta grande: casa, carro. 🛟 Reserva: dinheiro para emergência. 🐷 Cofrinho: guardar aos poucos, sem valor certo. Escolha quanto guardar por mês e eu calculo quando você chega. Guardou mais ou menos num mês? Só anote em ＋ Guardar: o prazo se ajusta sozinho. O dinheiro guardado continua no saldo do banco, mas aparece como reservado.</p>
   </section>
 
   <!-- 🏦 Empréstimos (23/dez/2026): banco ou financeira (parcelas fixas) e pessoa (parente, amigo) -->
@@ -596,9 +598,9 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   }
 
   /* ---------- 🎯 Metas (21/dez/2026) ---------- */
-  var GRUPOS_M = [["reserva", "🛟 Reserva de emergência"], ["produto", "🛍️ Produtos"], ["grande", "🏠 Metas grandes"], ["cofrinho", "🐷 Cofrinhos"]];
-  var NOVO_M = { produto: ["🛍️", "Ex.: Bicicleta", "＋ Produto"], grande: ["🏠", "Ex.: Casa própria, carro, viagem", "＋ Meta grande"], reserva: ["🛟", "Reserva de emergência", "＋ Reserva de emergência"], cofrinho: ["🐷", "Ex.: Presentes de Natal", "＋ Cofrinho"] };
-  var GRUPO_UM = { reserva: "🛟 Reserva de emergência", produto: "🛍️ Produto", grande: "🏠 Meta grande (casa, carro, viagem)", cofrinho: "🐷 Cofrinho" };
+  var GRUPOS_M = [["reserva", "🛟 Reserva de emergência"], ["produto", "🛍️ Produtos"], ["servico", "🎓 Serviços e cursos"], ["lazer", "✈️ Viagens e lazer"], ["grande", "🏠 Metas grandes"], ["cofrinho", "🐷 Cofrinhos"]];
+  var NOVO_M = { produto: ["🛍️", "Ex.: Bicicleta", "＋ Produto"], servico: ["🎓", "Ex.: Autoescola, curso de inglês", "＋ Serviço ou curso"], lazer: ["✈️", "Ex.: Viagem para a praia", "＋ Viagem e lazer"], grande: ["🏠", "Ex.: Casa própria, carro", "＋ Meta grande"], reserva: ["🛟", "Reserva de emergência", "＋ Reserva de emergência"], cofrinho: ["🐷", "Ex.: Presentes de Natal", "＋ Cofrinho"] };
+  var GRUPO_UM = { reserva: "🛟 Reserva de emergência", produto: "🛍️ Produto", servico: "🎓 Serviço ou curso (autoescola, curso, tratamento)", lazer: "✈️ Viagem e lazer (viagem, passeio, festa)", grande: "🏠 Meta grande (casa, carro)", cofrinho: "🐷 Cofrinho" };
   function grupoDe(m) { return m.tipo === "cofrinho" ? "cofrinho" : m.grupo || (/reserva|emerg/i.test(m.nome) ? "reserva" : m.alvo >= 10000 ? "grande" : "produto"); }
   function S() { return F.sobra || { limite: 0, base: 0, temHist: 0, metasMes: 0, comprasMes: 0, planejado: 0, feito: 0, pct: 50 }; }
   function mesTxt(m) { return m ? MESES_L[+m.slice(5) - 1].toLowerCase() + " de " + m.slice(0, 4) : ""; }
@@ -656,6 +658,14 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       else if (n > 60) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ". Pense em juntar primeiro uma entrada e comparar com financiamento ou consórcio, sempre olhando os juros."); }
       else dicas.push("Prazo bom para uma meta grande.");
       dicas.push("Deixe esse dinheiro rendendo com resgate fácil (Tesouro Selic ou CDB que pague 100% do CDI ou mais), não parado na conta.");
+    } else if (d.grupo === "servico") {
+      if (n <= 12) dicas.push("Boa: em " + emMeses(n) + " você paga à vista. Curso e autoescola costumam dar desconto à vista ou no Pix: pergunte antes de fechar.");
+      else if (n <= 24) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ". Veja se dá para guardar mais por mês, ou começar pagando uma parte e o resto em parcelas sem juros."); }
+      else { sobe(2); dicas.push("Vai levar " + emMeses(n) + ". O preço do serviço pode subir até lá: guarde mais por mês ou procure uma opção mais em conta."); }
+    } else if (d.grupo === "lazer") {
+      if (n <= 12) dicas.push("Boa: em " + emMeses(n) + " você vai sem dívida. Para viagem, compre passagem e hospedagem com antecedência e fuja de feriado e férias escolares.");
+      else if (n <= 24) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ". Escolha a data em Quero até, para eu dizer quanto guardar por mês."); }
+      else { sobe(2); dicas.push("Vai levar " + emMeses(n) + ". Pense num destino ou passeio mais em conta, ou guarde mais por mês."); }
     } else if (d.grupo === "reserva") {
       if (s.reservaSug && d.alvo < s.reservaSug) { sobe(1); dicas.push("Pelos seus gastos (média " + reais(s.saiMedia) + " por mês), sugiro uma reserva de pelo menos " + reais(s.reservaSug) + " (3 meses)."); }
       if (n > 24) { sobe(1); dicas.push("Vai levar " + emMeses(n) + ": tente colocar mais nela no começo."); }
@@ -726,7 +736,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     var hist = (mt.hist || []).slice(-5).reverse();
     return '<div class="meta-c"><h3><span>' + esc(mt.ic + " " + mt.nome) + "</span><span>" + esc(reais(p.guardado)) + "</span></h3>" +
       (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%"></i></div><p><b>' + p.pct + "%</b></p>" : "") + linhas.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") +
-      (mt.link ? '<p><a href="' + esc(mt.link) + '" target="_blank" rel="noopener noreferrer">🔗 Ver o produto</a></p>' : "") +
+      (mt.link ? '<p><a href="' + esc(mt.link) + '" target="_blank" rel="noopener noreferrer">🔗 ' + (g === "produto" ? "Ver o produto" : "Abrir o link") + "</a></p>" : "") +
       (dica && a.titulo ? '<p class="aval-l" style="color:' + ["var(--ok-ink)", "var(--warn-ink)", "var(--bad-ink)"][a.nv] + '">💡 ' + esc(dica) + "</p>" : "") +
       (hist.length ? "<p>Últimos: " + hist.map(function (h) { return esc(dm(h.dia) + " " + (h.v < 0 ? "tirou " : "") + reais(Math.abs(h.v))) + ' <button class="btn peq" type="button" data-desguardar="' + esc(mt.id + "|" + h.id) + '" aria-label="Apagar este registro" style="padding:0 6px">×</button>'; }).join(" · ") + "</p>" : "") +
       '<div class="bts">' + (p.chegou ? '<button class="btn prim peq" type="button" data-concluir="' + esc(mt.id) + '">✓ Concluir</button>' : '<button class="btn prim peq" type="button" data-guardar="' + esc(mt.id) + '">＋ Guardar</button>') +
@@ -839,7 +849,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       '<div id="m-aval"></div>' +
       (s.limite > 0 ? '<p class="dica" style="margin-top:4px">Cabem ' + esc(reais(Math.max(0, livreMetas(m.id ? m : null)))) + " por mês no limite (" + s.pct + "% do que sobra).</p>" : "") +
       '<div class="duas">' + campo("Quero até <small>(opcional)</small>", inp("m-prazo", m.prazo, ' type="date"')) + campo("Onde fica guardado", '<select id="m-conta"><option value="">—</option>' + bancos.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === m.conta ? " selected" : "") + ">" + esc(nomeConta(c)) + "</option>"; }).join("") + "</select>") + "</div>" +
-      campo("Link do produto <small>(opcional)</small>", inp("m-link", m.link, ' type="url" maxlength="400" placeholder="https://..."')) +
+      campo("Link <small>(opcional: produto, escola, hotel...)</small>", inp("m-link", m.link, ' type="url" maxlength="400" placeholder="https://..."')) +
       campo("Lembrete na agenda no dia <small>(todo mês, enquanto faltar guardar · vazio = sem lembrete)</small>", inp("m-dia", m.id ? (m.diaGuardar || "") : 5, ' inputmode="numeric" maxlength="2" placeholder="Ex.: 5"')) +
       campo("Ideias e anotações", '<textarea id="m-obs" maxlength="300">' + esc(m.obs || "") + "</textarea>");
     abrirDlg(m.id ? "✏️ " + m.nome : (NOVO_M[g] || NOVO_M.produto)[2], corpo, function () {
