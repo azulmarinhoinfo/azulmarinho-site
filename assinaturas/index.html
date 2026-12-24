@@ -535,6 +535,8 @@ dialog h3{margin:0 0 12px;font-size:20px}
   var $ = function (id) { return document.getElementById(id); };
   var abas = ["servicos", "pessoas", "falta", "acessos", "caixa"];
   if (abas.indexOf(location.hash.slice(1)) >= 0) aba = location.hash.slice(1);
+  /* Atalhos da 🔐 e da Minha conta (/entrar/) abrem a aba certa mesmo com a página já aberta */
+  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (abas.indexOf(h) >= 0 && h !== aba) { aba = h; desenhar(); window.scrollTo(0, 0); } });
 
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2600); }

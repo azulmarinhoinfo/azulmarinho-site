@@ -2,13 +2,14 @@
    /api/atendimentos — sistema de atendimentos da Informática (página /atendimentos/)
    Precisa do login do site (🔑 Entrar). Admin (Farley) faz tudo; operador(a) só adiciona.
 
-     GET   { clientes, chamados, agenda, eventos, contatos, papel, eu, ics }  (ics: código do link do calendário, admin e operador)
+     GET   { clientes, chamados, agenda, eventos, contatos, papel, eu, ics, tipos }  (ics: código do link do calendário, admin e operador)
      POST  { acao, ... }
        Clientes:   "novoCliente" {cliente}   "editarCliente" {cliente}   "apagarCliente" {id} (só admin, sem chamados)
        Chamados:   "novoChamado" {chamado, cliente?}  (cliente = cadastro novo na mesma hora)
                    "editarChamado" {chamado}  (admin: todos; operador: só os que criou)
                    "etapa" {id, status}       (todos; só o admin reabre um entregue/cancelado)
-                   "nota" {id, t}             (todos: anotação com quem e quando)
+                   "nota" {id, t}             (todos: anotação com quem, quando e em qual etapa)
+                   Todo chamado vira tarefa em /agenda/ (💻 Informática › Chamados, lib/atendimentos-tarefas.js).
                    "apagarChamado" {id}       (só admin)
        Agenda:     "novoAgenda" {item}   "editarAgenda" {item} (admin e operador: todos — a Nayane ajuda a organizar a agenda)
                    "feitoAgenda" {id, feito} (todos)   "apagarAgenda" {id} (só admin)
@@ -29,8 +30,9 @@ import { conferirAcesso, json } from "../../lib/acesso.js";
 import {
     CH_CLIENTES, CH_CHAMADOS, CH_CONTADOR, CH_AGENDA, CH_CONFIG, ID_OK, ETAPAS,
     novoId, ler, gravar, limparCliente, limparChamado, limparAgenda, tarefasDosEventos, hojeBrasilia,
-    CH_ESTOQUE, CH_MOVS, CH_CAIXA, limparEstoque, limparLanc, baixarEstoque, totalChamado, catsDoCaixa
+    CH_ESTOQUE, CH_MOVS, CH_CAIXA, limparEstoque, limparLanc, baixarEstoque, totalChamado, guardarTipo, catsDoCaixa
 } from "../../lib/atendimentos.js";
+import { sincronizarTarefas } from "../../lib/atendimentos-tarefas.js";
 import { atualizarContatos, tudoQueExiste, paraPagina, lerContatos } from "../../lib/contatos.js";
 
 var MAX = 5000;
@@ -62,7 +64,9 @@ export async function onRequest(context) {
     var caixa = await ler(env, CH_CAIXA, { saldoInicial: 0, lancs: [] });
     if (!Array.isArray(caixa.lancs)) caixa.lancs = [];
 
-    async function resposta(extra) {
+    async function resposta(extra, apagado) {
+        /* 📋 todo chamado vira tarefa na /agenda/ (grava só se mudou; erro aqui não atrapalha os atendimentos) */
+        try { await sincronizarTarefas(env, chamados, clientes, agenda, apagado); } catch (e) {}
         var cts = (await lerContatos(env.DADOS)) || [];
         if (!config.ics) { config.ics = novoCodigo(); await gravar(env, CH_CONFIG, config); }
         /* Quanto cada chamado já recebeu (todos veem); o caixa e o custo das peças, só o admin */
@@ -78,7 +82,7 @@ export async function onRequest(context) {
             caixa: ehAdmin ? Object.assign({}, caixa, { cats: catsDoCaixa(caixa) }) : null,
             eventos: await tarefasDosEventos(env, hojeBrasilia()),
             contatos: paraPagina(cts), papel: papel, eu: eu,
-            ics: config.ics || ""
+            ics: config.ics || "", tipos: Array.isArray(config.tipos) ? config.tipos : []
         }, extra || {}));
     }
     if (request.method === "GET") return resposta();
@@ -161,6 +165,7 @@ export async function onRequest(context) {
         var n = (parseInt(await env.DADOS.get(CH_CONTADOR), 10) || 0) + 1;
         n = Math.max(n, chamados.reduce(function (m, c) { return Math.max(m, c.num || 0); }, 0) + 1);
         await env.DADOS.put(CH_CONTADOR, String(n));
+        if (guardarTipo(config, ch.equip.tipo)) await gravar(env, CH_CONFIG, config);
         carimboNovo(ch); ch.num = n; ch.status = "aberto";
         ch.etapas = [{ s: "aberto", em: agora, quem: autor }]; ch.notas = [];
         custos(ch);
@@ -179,6 +184,8 @@ export async function onRequest(context) {
             agenda.forEach(function (a) { if (a.chamadoId === c.id) a.chamadoId = ""; });
             await gravar(env, CH_AGENDA, agenda);
             await baixa(c, null, c);          /* as peças voltam para o estoque */
+            await gravar(env, CH_CHAMADOS, chamados);
+            return resposta(null, c.id);      /* a tarefa aberta dele na /agenda/ sai junto */
         } else if (acao === "etapa") {
             var s = String(corpo.status || "");
             if (ETAPAS.indexOf(s) < 0) return json({ erro: "Etapa inválida." }, 400);
@@ -191,7 +198,7 @@ export async function onRequest(context) {
         } else if (acao === "nota") {
             var t = String(corpo.t || "").replace(/\r/g, "").trim().slice(0, 2000);
             if (!t) return json({ erro: "Escreva a anotação." }, 400);
-            (c.notas = c.notas || []).push({ t: t, em: agora, quem: autor, por: eu });
+            (c.notas = c.notas || []).push({ t: t, em: agora, quem: autor, por: eu, s: c.status });
             if (c.notas.length > 200) c.notas = c.notas.slice(-200);
         } else {
             if (!meu(c)) return json(SO_DELE, 403);
@@ -205,6 +212,7 @@ export async function onRequest(context) {
                 if (v) i.custo = v.custo;
             });
             Object.assign(c, ed); carimboEdit(c);
+            if (guardarTipo(config, ed.equip.tipo)) await gravar(env, CH_CONFIG, config);
             custos(c);
             if (ed.itens) await baixa(antesItens, c, c);
         }
@@ -301,7 +309,7 @@ export async function onRequest(context) {
         var cl = clientes.find(function (x) { return x.id === chamados[pr].clienteId; });
         rc.desc = "Chamado Nº " + String(chamados[pr].num).padStart(4, "0") + (cl ? " — " + cl.nome : "");
         carimboNovo(rc); caixa.lancs.push(rc);
-        (chamados[pr].notas = chamados[pr].notas || []).push({ t: "💵 Recebido " + rc.valor.toFixed(2).replace(".", ",") + (rc.forma ? " (" + rc.forma + ")" : ""), em: agora, quem: autor, por: eu });
+        (chamados[pr].notas = chamados[pr].notas || []).push({ t: "💵 Recebido " + rc.valor.toFixed(2).replace(".", ",") + (rc.forma ? " (" + rc.forma + ")" : ""), em: agora, quem: autor, por: eu, s: chamados[pr].status });
         await gravar(env, CH_CAIXA, caixa); await gravar(env, CH_CHAMADOS, chamados);
         return resposta();
     }
