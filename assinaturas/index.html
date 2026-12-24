@@ -1185,6 +1185,27 @@ details.ag-como li{margin:4px 0}
     return '<div class="ag-it data">' + rotDia(x.dia) + '<div class="x"><b>' + esc(x.t) + "</b>" + (x.sub ? "<small>" + esc(x.sub) + "</small>" : "") + "</div>" +
       (vence ? "" : '<span class="tag t-cinza">automático</span>') + "</div>";
   }
+  /* 💰 Cada pessoa devendo, com o dia de cobrar dela (passo da tarefa 💰 Pagamentos pendentes). Mudou o dia na agenda, muda aqui. */
+  function cobrancasAg() {
+    if (!AG) return [];
+    var s = sel && servico(sel), r = [];
+    (AG.tarefas || []).forEach(function (t) {
+      if (t.feito || !t.origem || t.origem.tipo !== "pagamentos") return;
+      (t.sub || []).forEach(function (p) {
+        if (p.f || p.pg || !/^as:/.test(p.ref || "")) return;
+        if (s && !contem(normA(p.t), s.nome)) return;
+        r.push({ t: t, p: p, dia: p.dia || t.prazo || "" });
+      });
+    });
+    return r.sort(function (a, b) { return (a.dia || "9") < (b.dia || "9") ? -1 : 1; });
+  }
+  function linhaCob(x) {
+    var hj = (AG && AG.hoje) || isoDia(new Date()), cls = x.dia && x.dia < hj ? " atras" : x.dia === hj ? " hoje" : "";
+    var txt = String(x.p.t).replace(/^📺\s*/, ""), nome = txt.split(" — ")[0], o = txt.split(" — ").slice(1).join(" — ").replace(/^assinaturas:\s*/, "");
+    return '<div class="ag-it' + cls + '">' + rotDia(x.dia) + '<div class="x"><b>📲 Cobrar ' + esc(nome) + "</b>" + (x.p.v ? ' <span class="tag t-cinza">' + reais(x.p.v) + "</span>" : "") +
+      (cls === " atras" ? ' <span class="tag t-bad">atrasada</span>' : "") + "<small>" + esc(o) + " · " + esc(x.t.t) + "</small></div>" +
+      '<button type="button" class="btn peq" data-abrirtf="' + esc(x.t.id) + '">Abrir</button></div>';
+  }
   function senhasAg() { return tarefasSenha().filter(function (x) { return !sel || x.s.id === sel; }); }
   function linhaSenha(x) {
     return '<div class="ag-it atras">' + rotDia("") + '<div class="x"><b>🔐 Trocar a senha: ' + esc((x.s.icone || "") + " " + x.s.nome) + "</b><small>" + esc(x.motivos.join(" · ")) + "</small></div>" +
@@ -1214,6 +1235,8 @@ details.ag-como li{margin:4px 0}
     var h = botoesAg();
     h += '<p class="dica">' + (s ? "Só o que é de <b>" + esc(s.nome) + "</b> (etiqueta ou nome na tarefa), mais o prazo e a renovação, que valem para todas." : "Tudo das assinaturas. Para ver só uma, escolha em <b>📺 Ver</b>.") +
       " É a mesma agenda da Rotina: o que mudar aqui muda lá, e no calendário do iPhone.</p>";
+    var cobs = cobrancasAg();
+    if (cobs.length) h += '<h2 class="grupo-t">💰 Cobranças marcadas (' + cobs.length + ")</h2>" + '<p class="dica" style="margin-top:-4px">Cada pessoa tem o dia dela na agenda. Pediu outro prazo? Arraste na agenda para o dia combinado (ou mude no passo da tarefa). Pagou: marque na tarefa ou aqui em 💰 Pagou, e ela sai das duas.</p>' + cobs.map(linhaCob).join("");
     h += '<h2 class="grupo-t">✅ Tarefas abertas (' + (abertas.length + sen.length) + ")</h2>" +
       (abertas.length || sen.length ? sen.map(linhaSenha).join("") + abertas.map(linhaTf).join("") : '<p class="vazio">Nenhuma tarefa aberta' + (s ? " de " + esc(s.nome) : "") + " ✓</p>");
     /* Próximos 60 dias na frente; o resto do ano fica recolhido (as mensais repetem todo mês) */
@@ -1226,7 +1249,7 @@ details.ag-como li{margin:4px 0}
       "<li><b>Todo ano</b>: 01/11 mandar a renovação · 15/12 tirar quem não respondeu · 05/01 e 10/01 cobranças · 13/01 cobrar atrasados · 15/01 mandar links e senhas.</li>" +
       "<li><b>Na agenda</b>: o prazo de resposta (15/12), a renovação (10/01) e o <b>vencimento de cada assinatura</b> (as que vencem no dia da renovação aparecem junto com ela, sem repetir).</li>" +
       "<li><b>Pendências</b> do quadro 📋 (senhas, links, e-mails) viram tarefa no grupo 📺 Assinaturas.</li>" +
-      "<li><b>Todo dia 10</b>: a tarefa 💰 Pagamentos pendentes, um passo por pessoa devendo. Marcou o passo, fica pago aqui e entra no Caixa.</li>" +
+      "<li><b>Todo dia 10</b>: a tarefa 💰 Pagamentos pendentes, um passo por pessoa devendo, e cada pessoa aparece na agenda nesse dia. Mudou o dia de uma pessoa, só ela muda; no mês seguinte ela não entra de novo enquanto estiver aberta. Pagou (na tarefa ou aqui), sai da tarefa e da agenda e entra no Caixa.</li>" +
       "<li><b>Tarefa de uma assinatura</b>: escolha a assinatura em 📺 Ver e aperte ➕ Nova tarefa. Ela leva a etiqueta com o nome dela.</li></ul></details>";
     return h;
   }
