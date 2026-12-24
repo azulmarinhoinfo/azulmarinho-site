@@ -1,11 +1,11 @@
 /* =========================================================
    POST /api/ia/pedido — a IA do WhatsApp (n8n na VPS) entrega aqui o pedido de atendimento que colheu.
-   Cabeçalho x-ia-chave: a chave da página /pedidos/ (⚙️ Ajustes › Chave da IA). Sem a chave certa, nada.
+   Cabeçalho x-ia-chave: a chave da 💬 Central do WhatsApp (/whatsapp/) (⚙️ Ajustes › Chave da IA). Sem a chave certa, nada.
    Corpo (JSON; só "nome" ou "telefone" e "servico" são obrigatórios):
      { segmento: "informatica" | "volt" | "vigia" | "sports" | "assinaturas" | "eventos"  (ou como o cliente falou),
        nome, telefone, servico, tipo: "casa" | "empresa", empresa_nome?, endereco, bairro, cidade,
        dias: "segunda ou quarta" (texto ou lista), turno: "manhã" | "tarde" | "noite", obs, id_externo? }
-   Resposta: { ok, id, novo }  — NUNCA devolve horários do Farley: quem marca o horário é ele, pela página /pedidos/.
+   Resposta: { ok, id, novo }  — NUNCA devolve horários do Farley: quem marca o horário é ele, pela 💬 Central do WhatsApp (/whatsapp/).
    O mesmo id_externo (ou o mesmo telefone pedindo o mesmo serviço em 12 horas) atualiza o pedido em vez de criar outro.
    lib/pedidos.js explica tudo.
    ========================================================= */

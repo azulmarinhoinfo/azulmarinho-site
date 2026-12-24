@@ -87,11 +87,11 @@ window.SEG_GERAL = [
 });
 window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
 
-/* 📥 Pedidos de atendimento da IA do WhatsApp (24/dez/2026, só o administrador): os de cada empresa (/pedidos/?seg=<id>) e todos (/pedidos/) */
-[["informatica", "Pedidos da IA (Informática)"], ["seguranca", "Pedidos da IA (Vigia)"], ["automacao", "Pedidos da IA (Volt)"], ["sports", "Pedidos da IA (Sports)"], ["assinaturas", "Pedidos da IA (Assinaturas)"], ["eventos", "Pedidos da IA (Eventos)"]].forEach(function (x) {
-    (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/pedidos/?seg=" + x[0], "📥", x[1], true]);
+/* 💬 Central do WhatsApp (24/dez/2026, só o administrador): pedidos da IA, serviços e preços, taxas e ajustes; de cada empresa (/whatsapp/?seg=<id>) e de todas (/whatsapp/) */
+[["informatica", "WhatsApp da Informática"], ["seguranca", "WhatsApp do Vigia"], ["automacao", "WhatsApp do Volt"], ["sports", "WhatsApp da Sports"], ["assinaturas", "WhatsApp das Assinaturas"], ["eventos", "WhatsApp dos Eventos"]].forEach(function (x) {
+    (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/whatsapp/?seg=" + x[0], "💬", x[1], true]);
 });
-window.SEG_GERAL.splice(2, 0, ["/pedidos/", "📥", "Pedidos da IA", true]);
+window.SEG_GERAL.splice(2, 0, ["/whatsapp/", "💬", "Central do WhatsApp", true]);
 
 /* Botões flutuantes (canto de baixo, à esquerda), só para quem entrou (o login do 🔑 Entrar vale para o site todo):
      ✅ Tarefas e 📅 Agenda do segmento (nas páginas de segmento) e 🔐 (em todas as páginas do portal),

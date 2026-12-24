@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Azul Marinho">
-<title>Pedidos de atendimento | Azul Marinho</title>
+<title>Central do WhatsApp | Azul Marinho</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -244,13 +244,13 @@ details.bloco>summary::-webkit-details-marker{display:none}
 @media (max-width:560px){.tab .pr{width:84px}.tab .ob{display:none}}
 </style>
 </head>
-<body data-pagina="pedidos" data-sem-whats>
+<body data-pagina="whatsapp" data-sem-whats>
 <div id="topo"></div>
 <header class="hero">
   <div class="wrap">
     <nav id="h-volta" class="h-volta" aria-label="Voltar"></nav>
-    <h1 id="h-tit">📥 Pedidos de atendimento</h1>
-    <p>O que a IA do WhatsApp colheu de cada cliente. Toque em 🕒 Horários livres, escolha um horário seu e a mensagem já sai pronta para você enviar. A IA nunca vê os seus horários.</p>
+    <h1 id="h-tit">💬 Central do WhatsApp</h1>
+    <p>Tudo do atendimento pelo WhatsApp num lugar só, de todas as empresas. Em 📥 Pedidos fica o que a IA colheu de cada cliente. Toque em 🕒 Horários livres, escolha um horário seu e a mensagem já sai pronta para você enviar. A IA nunca vê os seus horários.</p>
   </div>
 </header>
 <main class="wrap">
@@ -317,6 +317,11 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <div class="barra"><button class="btn peq" type="button" id="aj-ver">👁 Mostrar</button><button class="btn peq" type="button" id="aj-copiar">📋 Copiar</button><button class="btn peq perigo" type="button" id="aj-trocar">🔁 Criar chave</button></div>
     </div>
     <div class="bloco">
+      <h2>🤖 WhatsApp automático <small>H4 (empresas) e Bob (eventos)</small></h2>
+      <p style="font-size:14px">Cobranças, confirmação de visita, convites e lembretes que saem sozinhos ficam na página própria deles.</p>
+      <div class="barra"><a class="btn peq" href="/admin/whatsapp/">🤖 Abrir o WhatsApp automático</a></div>
+    </div>
+    <div class="bloco">
       <h2>🤖 O que o fluxo do n8n chama</h2>
       <p style="font-size:14px"><b>1. Mandar o pedido</b> (quando a IA terminar de colher): <code>POST https://azulmarinhoinfo.com.br/api/ia/pedido</code>, cabeçalho <code>x-ia-chave</code> = a chave acima, corpo JSON:</p>
       <div class="cod">{ "segmento": "volt", "nome": "Maria", "telefone": "31999998888",
@@ -370,7 +375,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 <script>(function () {
   var m = { informatica: "clientes", seguranca: "seguranca", automacao: "eletrica", sports: "sports", assinaturas: "assinaturas", eventos: "eventos" };
   var sg = (location.search.match(/[?&]seg=([a-z]+)/) || [])[1];
-  document.write('<script src="/assets/js/segmentos.js?v=20261224p" data-seg="' + (m[sg] || "pedidos") + '"><\/script>');
+  document.write('<script src="/assets/js/segmentos.js?v=20261224p" data-seg="' + (m[sg] || "whatsapp") + '"><\/script>');
 })();</script>
 <script>
 (function () {
@@ -418,7 +423,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
   /* ---------- Topo ---------- */
   (function () {
     var nav = $("h-volta"), s = { informatica: ["/informatica/", "💻 Informática"], seguranca: ["/seguranca/", "🛡️ Vigia"], automacao: ["/eletrica/", "⚡ Volt"], sports: ["/sports/", "👕 Sports"], assinaturas: ["/assinaturas/", "📺 Assinaturas"], eventos: ["/admin/", "🎉 Eventos"] }[SEG_Q];
-    nav.innerHTML = (s ? '<a class="volta" href="' + s[0] + '">← ' + esc(s[1]) + "</a>" : '<a class="volta" href="/">← Início</a>') + '<a href="/agenda/">📋 Rotina</a><a href="/rotas/">🗺️ Rotas</a>';
+    nav.innerHTML = (s ? '<a class="volta" href="' + s[0] + '">← ' + esc(s[1]) + "</a>" : '<a class="volta" href="/">← Início</a>') + '<a href="/admin/whatsapp/">🤖 WhatsApp automático</a><a href="/agenda/">📋 Rotina</a><a href="/rotas/">🗺️ Rotas</a>';
+    if (s) $("h-tit").textContent = "💬 Central do WhatsApp · " + s[1].replace(/^\S+\s/, "");
   })();
 
   /* ---------- Abas ---------- */
