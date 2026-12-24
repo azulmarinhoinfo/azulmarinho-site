@@ -169,6 +169,8 @@ dialog h3{margin:0 0 12px;font-size:20px;display:flex;gap:10px;align-items:cente
 .resumo-rota .nums span{color:var(--muted);font-size:14px}
 .resumo-rota .botoes{display:flex;flex-wrap:wrap;gap:8px}
 .saida{font-size:14px;color:var(--muted);margin:2px 0 10px}
+#base-mapa{height:min(42vh,320px);border-radius:12px;border:1px solid var(--line);margin:8px 0 4px;z-index:0}
+.bm-bts{display:flex;gap:8px;flex-wrap:wrap}
 #mapa{height:min(52vh,420px);border-radius:16px;border:1px solid var(--line);margin:0 0 12px;background:var(--brand-soft);z-index:0}
 .pin{width:30px;height:30px;border-radius:50%;color:#fff;font:800 14px/26px Inter,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)}
 .pin.feito{opacity:.55}
@@ -262,8 +264,11 @@ dialog h3{margin:0 0 12px;font-size:20px;display:flex;gap:10px;align-items:cente
   <div class="in">
     <h3>🏠 Ponto de partida</h3>
     <p class="dica">De onde a rota sai quando o celular não diz onde você está (ou quando você escolhe sair daqui). Também é para onde a rota volta, se marcar.</p>
-    <label class="campo">Endereço de saída <small>Casa ou escritório.</small><input id="base-end" maxlength="200" placeholder="ex.: Rua ..., 100, Bairro, Belo Horizonte"></label>
-    <label class="campo">Cidade padrão <small>Endereço sem cidade é procurado nesta.</small><input id="base-cidade" maxlength="80" placeholder="Belo Horizonte, MG"></label>
+    <label class="campo">Endereço de saída <small>Casa ou escritório. É só o nome que aparece; o ponto que vale é o do mapa.</small><input id="base-end" maxlength="200" placeholder="ex.: Rua ..., 100, Bairro, Cidade"></label>
+    <div class="bm-bts"><button class="btn" type="button" id="base-procurar">🔎 Procurar no mapa</button><button class="btn" type="button" id="base-aqui">📱 Onde estou agora</button></div>
+    <div id="base-mapa" aria-label="Mapa do ponto de partida"></div>
+    <p class="dica" id="base-pos">Toque no mapa ou arraste o 📍 até o lugar exato de saída (seu e dos entregadores).</p>
+    <label class="campo">Cidade padrão <small>Endereço sem cidade é procurado nesta.</small><input id="base-cidade" maxlength="80" placeholder="ex.: Ipatinga, MG"></label>
     <p class="msg" id="base-msg" role="status"></p>
     <div class="acoes"><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn prim" type="button" id="base-ok">💾 Salvar</button></div>
   </div>
@@ -689,18 +694,52 @@ dialog h3{margin:0 0 12px;font-size:20px;display:flex;gap:10px;align-items:cente
       .catch(function (e) { $("add-msg").textContent = e.message; }).then(function () { $("add-ok").disabled = false; });
   };
 
-  /* ⚙️ Ponto de partida */
+  /* ⚙️ Ponto de partida — 📍 marcado no mapa (Farley, 24/dez/2026: "não estou conseguindo achar o meu endereço...
+     um botão com mapa e eu definir no mapa onde que fica"). Tocar no mapa ou arrastar o pino; o ponto (lat/lon) fica só no KV. */
+  var bMapa = null, bPino = null, bPos = null;
+  function posTexto() { $("base-pos").textContent = bPos ? "📍 Ponto marcado (" + bPos.lat.toFixed(5) + ", " + bPos.lon.toFixed(5) + "). Toque no mapa ou arraste o pino para ajustar." : "Toque no mapa ou arraste o 📍 até o lugar exato de saída (seu e dos entregadores)."; }
+  function marcar(lat, lon, centrar) {
+    bPos = { lat: lat, lon: lon };
+    if (!bPino) { bPino = L.marker([lat, lon], { draggable: true }).addTo(bMapa); bPino.on("dragend", function () { var p = bPino.getLatLng(); bPos = { lat: p.lat, lon: p.lng }; posTexto(); }); }
+    else bPino.setLatLng([lat, lon]);
+    if (centrar) bMapa.setView([lat, lon], 17);
+    posTexto();
+  }
   function abrirBase() {
     $("base-end").value = (D.base && D.base.end) || ""; $("base-cidade").value = D.cidade || ""; $("base-msg").textContent = "";
     $("dlg-base").showModal();
+    if (!window.L) { $("base-mapa").textContent = "O mapa não carregou. Verifique a internet."; return; }
+    if (!bMapa) {
+      bMapa = L.map("base-mapa", { scrollWheelZoom: true });
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(bMapa);
+      bMapa.on("click", function (e) { marcar(e.latlng.lat, e.latlng.lng, false); });
+    }
+    bPos = null; if (bPino) { bMapa.removeLayer(bPino); bPino = null; }
+    if (D.base && D.base.lat != null) marcar(D.base.lat, D.base.lon, true);
+    else { bMapa.setView([-19.47, -42.55], 12); posTexto(); }   // Vale do Aço, até ele marcar
+    setTimeout(function () { bMapa.invalidateSize(); }, 80);
   }
+  $("base-procurar").onclick = function () {
+    var end = $("base-end").value.trim(); if (!end) { $("base-msg").textContent = "Escreva o endereço ou toque direto no mapa."; return; }
+    $("base-msg").textContent = "📍 Procurando…";
+    geocodificar(end).then(function (g) {
+      if (!g) { $("base-msg").textContent = "Não achei. Toque no mapa no lugar certo (pode aproximar com os dedos)."; return; }
+      $("base-msg").textContent = "Achei perto daqui: confira e arraste o pino se precisar."; marcar(g.lat, g.lon, true);
+    }).catch(function (e) { $("base-msg").textContent = e.message; });
+  };
+  $("base-aqui").onclick = function () {
+    if (!navigator.geolocation) { $("base-msg").textContent = "Este aparelho não diz onde está."; return; }
+    $("base-msg").textContent = "📱 Vendo onde você está…";
+    navigator.geolocation.getCurrentPosition(function (p) { $("base-msg").textContent = "Marquei onde você está agora: confira o pino."; marcar(p.coords.latitude, p.coords.longitude, true); },
+      function () { $("base-msg").textContent = "Não consegui ver onde você está. Toque no mapa."; }, { enableHighAccuracy: true, timeout: 15000 });
+  };
   $("base-ok").onclick = function () {
     var end = $("base-end").value.trim(), b = $("base-ok");
-    b.disabled = true; $("base-msg").textContent = end ? "📍 Procurando no mapa…" : "";
-    (end ? geocodificar(end) : Promise.resolve(null)).then(function (g) {
-      if (end && !g) { $("base-msg").textContent = "Não achei esse endereço no mapa. Escreva com bairro e cidade."; return; }
-      return api({ acao: "base", end: end, lat: g && g.lat, lon: g && g.lon, cidade: $("base-cidade").value }).then(function () { $("dlg-base").close(); toast("🏠 Ponto de partida salvo"); desenhar(); });
-    }).catch(function (e) { $("base-msg").textContent = e.message; }).then(function () { b.disabled = false; });
+    if (!bPos && end) { $("base-msg").textContent = "Marque o ponto no mapa (toque nele ou use 🔎 Procurar)."; return; }
+    b.disabled = true;
+    api({ acao: "base", end: end || (bPos ? "Ponto marcado no mapa" : ""), lat: bPos && bPos.lat, lon: bPos && bPos.lon, cidade: $("base-cidade").value })
+      .then(function () { $("dlg-base").close(); toast("🏠 Ponto de partida salvo"); desenhar(); })
+      .catch(function (e) { $("base-msg").textContent = e.message; }).then(function () { b.disabled = false; });
   };
 
   pegarAqui();
