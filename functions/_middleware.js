@@ -23,6 +23,11 @@
 
 import { conferirAcesso } from "../lib/acesso.js";
 import { paginaSenha } from "../lib/piscina-trava.js";
+import { talvezGas } from "../lib/gasolina.js";
+
+/* ⛽ Gasolina da ANP toda semana, sem precisar abrir as Taxas (24/dez/2026): no máximo 1 olhada por hora em cada
+   instância, em qualquer acesso; a busca roda depois da resposta (waitUntil) e não atrasa nada. */
+var olhouGas = 0;
 
 async function rotear(context) {
     var url = new URL(context.request.url);
@@ -115,6 +120,10 @@ var PROTECOES = {
 };
 
 export async function onRequest(context) {
+    if (Date.now() - olhouGas > 3600000 && context.waitUntil && context.env && context.env.DADOS) {
+        olhouGas = Date.now();
+        try { context.waitUntil(talvezGas(context.env).catch(function () {})); } catch (e) {}
+    }
     var res = await rotear(context);
     if (!res || res.status === 101) return res;
     var faltam = Object.keys(PROTECOES).filter(function (k) { return !res.headers.has(k); });
