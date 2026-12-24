@@ -1,0 +1,53 @@
+/* =========================================================
+   /api/zap/atendimento — o n8n (IA do WhatsApp) conversa com a Central. Cabeçalho x-ia-chave
+   (a mesma chave do /api/ia/pedido, em 💬 Central do WhatsApp › ⚙ Gestão › Ajustes).
+
+   GET  ?numero=5531999998888[&instancia=jarvis]
+        → { humano, status, fila, agente }   humano = true: alguém do site assumiu (ou o cliente está na fila
+          esperando um humano) → a IA NÃO deve responder. Sem conversa aberta: humano = false.
+   POST { numero, instancia?, nome?, fila: "informatica" | "vigia" | "volt" | "sports" | "assinaturas" (ou o assunto como o cliente disse),
+          humano?: true }
+        → marca a fila da conversa pelo assunto que o cliente escolheu; humano: true = "quero falar com uma pessoa":
+          a conversa vai para a fila como "aguardando" e aparece no painel de Atendimento.
+   Nunca devolve horários nem mensagens.
+   ========================================================= */
+
+import { json } from "../../../lib/acesso.js";
+import { lerConfig } from "../../../lib/pedidos.js";
+import { lerCfg, banco, convAberta, novaConv, evento, filaDe, soNumero, chaveConfere, agora } from "../../../lib/zap-central.js";
+
+async function base(context) {
+    var env = context.env;
+    if (!env.DADOS) return { r: json({ erro: "sem KV" }, 503) };
+    var pc = await lerConfig(env);
+    if (!chaveConfere(context.request.headers.get("x-ia-chave"), pc.chave)) return { r: json({ erro: "Chave errada." }, 401) };
+    var db = await banco(env);
+    if (!db) return { r: json({ erro: "O banco do WhatsApp (ZAPDB) ainda não está ligado ao site." }, 503) };
+    return { env: env, db: db };
+}
+
+export async function onRequestGet(context) {
+    var b = await base(context); if (b.r) return b.r;
+    var u = new URL(context.request.url), numero = soNumero(u.searchParams.get("numero"));
+    if (!numero) return json({ erro: "Falta o número." }, 400);
+    var c = await convAberta(b.db, numero, (u.searchParams.get("instancia") || "").slice(0, 60));
+    if (!c) return json({ humano: false, status: "", fila: "", agente: "" });
+    return json({ humano: c.status === "humano" || c.status === "aguardando", status: c.status, fila: c.fila || "", agente: c.agente ? "pessoa" : "" });
+}
+
+export async function onRequestPost(context) {
+    var b = await base(context); if (b.r) return b.r;
+    var corpo; try { corpo = await context.request.json(); } catch (e) { return json({ erro: "JSON inválido." }, 400); }
+    var numero = soNumero(corpo.numero || corpo.telefone), inst = String(corpo.instancia || "").slice(0, 60);
+    if (!numero) return json({ erro: "Falta o número." }, 400);
+    var cfg = await lerCfg(b.env), fila = filaDe(cfg, corpo.fila || corpo.assunto || corpo.segmento);
+    var c = await convAberta(b.db, numero, inst);
+    if (!c) c = await novaConv(b.db, { inst: inst, numero: numero, nome: String(corpo.nome || "").slice(0, 80), fila: fila, status: "ia" });
+    var sets = [], vals = [c.id], t = agora();
+    if (fila && fila !== c.fila) { sets.push("fila = ?" + (vals.push(fila))); await evento(b.db, c.id, "fila", "IA", fila); }
+    if (corpo.nome && !c.nome) sets.push("nome = ?" + (vals.push(String(corpo.nome).slice(0, 80))));
+    if (corpo.humano && c.status === "ia") { sets.push("status = 'aguardando'", "aguardando_desde = ?" + (vals.push(t))); await evento(b.db, c.id, "pediu_humano", "IA", ""); }
+    if (sets.length) { sets.push("atualizada = ?" + (vals.push(t))); await b.db.prepare("UPDATE conversas SET " + sets.join(", ") + " WHERE id = ?1").bind(...vals).run(); }
+    var d = await b.db.prepare("SELECT status, fila FROM conversas WHERE id = ?1").bind(c.id).first();
+    return json({ ok: true, status: d.status, fila: d.fila || "", humano: d.status === "humano" || d.status === "aguardando" });
+}

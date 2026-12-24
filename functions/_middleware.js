@@ -86,7 +86,7 @@ async function rotear(context) {
     if (caminho === "/whatsapp" || caminho.indexOf("/whatsapp/") === 0) {
         var acessoP = await conferirAcesso(context.request, context.env);
         if (acessoP.erro) return paginaSenha(acessoP.codigo === "sem-login", { titulo: "Central do WhatsApp", icone: "💬", aberto: "" });
-        if (acessoP.papel === "operador") return paginaSenha(false, { titulo: "Central do WhatsApp", icone: "💬", aberto: "", soAdmin: true });
+        /* A Nayane (operador) entra para atender as filas dela; a Gestão só aparece para o administrador (a API confere) */
     }
     if (caminho === "/clientes" || caminho.indexOf("/clientes/") === 0) {
         var acessoC = await conferirAcesso(context.request, context.env);
