@@ -1,5 +1,5 @@
 /* =========================================================
-   /api/pedidos — 📥 Pedidos de atendimento da IA (página /pedidos/, só o administrador). lib/pedidos.js explica tudo.
+   /api/pedidos — 📥 Pedidos de atendimento da IA (💬 Central do WhatsApp (/whatsapp/), só o administrador). lib/pedidos.js explica tudo.
 
      GET   { pedidos, config, servicos, segs, regioes, base, clientes, geo }
      POST  { acao, ... }  (toda resposta devolve o estado inteiro, igual ao GET; "horarios" devolve só os horários)

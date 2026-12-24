@@ -79,11 +79,14 @@ async function rotear(context) {
         if (acessoX.erro) return paginaSenha(acessoX.codigo === "sem-login", { titulo: "Automação", icone: "🤖", aberto: "" });
         if (acessoX.papel === "operador") return paginaSenha(false, { titulo: "Automação", icone: "🤖", aberto: "", soAdmin: true });
     }
-    /* 📥 Pedidos de atendimento da IA (24/dez/2026): só o administrador, como os Clientes */
+    /* 💬 Central do WhatsApp (24/dez/2026): só o administrador, como os Clientes. O endereço antigo /pedidos/ vem para cá. */
     if (caminho === "/pedidos" || caminho.indexOf("/pedidos/") === 0) {
+        return Response.redirect(new URL("/whatsapp/" + url.search, url).toString(), 302);
+    }
+    if (caminho === "/whatsapp" || caminho.indexOf("/whatsapp/") === 0) {
         var acessoP = await conferirAcesso(context.request, context.env);
-        if (acessoP.erro) return paginaSenha(acessoP.codigo === "sem-login", { titulo: "Pedidos de atendimento", icone: "📥", aberto: "" });
-        if (acessoP.papel === "operador") return paginaSenha(false, { titulo: "Pedidos de atendimento", icone: "📥", aberto: "", soAdmin: true });
+        if (acessoP.erro) return paginaSenha(acessoP.codigo === "sem-login", { titulo: "Central do WhatsApp", icone: "💬", aberto: "" });
+        if (acessoP.papel === "operador") return paginaSenha(false, { titulo: "Central do WhatsApp", icone: "💬", aberto: "", soAdmin: true });
     }
     if (caminho === "/clientes" || caminho.indexOf("/clientes/") === 0) {
         var acessoC = await conferirAcesso(context.request, context.env);
