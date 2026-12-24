@@ -94,11 +94,12 @@ window.ICONES = {
                       '<li><a href="#infraestrutura">Infraestrutura</a></li>' +
                       '<li><a href="#contato">Contato</a></li>'
                     : '<li><a href="' + base + '/"' + ativo("inicio") + '>Início</a></li>' +
+                      /* Ordem (Farley, 24/dez/2026): Informática, Vigia, Volt, Sports, Assinaturas (só o administrador, entra logo depois da Sports) e Eventos */
                       '<li>' + selo(base + "/informatica/", I.power, "Informática", seloAtivo("informatica")) + '</li>' +
-                      '<li>' + selo(base + "/eventos/", I.festa, "Eventos", seloAtivo("eventos")) + '</li>' +
-                      '<li>' + selo(base + "/eletrica/", I.raio, "Volt", seloAtivo("eletrica")) + '</li>' +
-                      '<li>' + selo(base + "/seguranca/", I.lente, "Vigia", seloAtivo("seguranca")) + '</li>') +
+                      '<li>' + selo(base + "/seguranca/", I.lente, "Vigia", seloAtivo("seguranca")) + '</li>' +
+                      '<li>' + selo(base + "/eletrica/", I.raio, "Volt", seloAtivo("eletrica")) + '</li>') +
                     '<li>' + linkSports + '</li>' +
+                    (cliente ? "" : '<li>' + selo(base + "/eventos/", I.festa, "Eventos", seloAtivo("eventos")) + '</li>') +
                     (cliente ? "" : '<li><a href="/entrar/" class="menu-entrar" id="menu-entrar"' + ativo("entrar") + '>🔑 Entrar</a></li>') +
                 '</ul>' +
             '</div></header>');
@@ -146,7 +147,7 @@ window.ICONES = {
                         lsa.innerHTML = selo("/assinaturas/", I.play, "Assinaturas", seloAtivo("assinaturas"));
                         ls.parentNode.parentNode.insertBefore(lsa, ls.parentNode.nextSibling);
                     }
-                    icone("/clientes/", "👥", "Clientes", "Clientes: histórico de cada cliente", ["clientes"]);
+                    /* 👥 Clientes saiu daqui (24/dez/2026): cada segmento tem os clientes dele (/clientes/?seg=<id>, botão dentro da página do segmento) */
                     icone("/financeiro/", "💰", "Financeiro", "Financeiro", ["financeiro"]);
                     icone("/casa/", "🏠", "Casa", "Casa: piscina e automação da casa", ["casa", "piscina", "automacao"]);
                 }
@@ -170,10 +171,10 @@ window.ICONES = {
                 '<div class="logo-rodape">' + (cliente ? '<img src="/logo.png" alt="Azul Marinho">' : logoGrupo) + '</div>' +
                 '<nav>' + (sozinho && !cliente ? "" : (cliente ? "" :
                     '<a href="' + base + '/informatica/">Informática</a>' +
-                    '<a href="' + base + '/eventos/">Eventos</a>' +
-                    '<a href="' + base + '/eletrica/">Volt: Elétrica e Automação</a>' +
-                    '<a href="' + base + '/seguranca/">Vigia: Segurança e Câmeras</a>') +
-                    '<a href="' + sportsHref + '">Azul Marinho Sports</a>') +
+                    '<a href="' + base + '/seguranca/">Vigia: Segurança e Câmeras</a>' +
+                    '<a href="' + base + '/eletrica/">Volt: Elétrica e Automação</a>') +
+                    '<a href="' + sportsHref + '">Azul Marinho Sports</a>' +
+                    (cliente ? "" : '<a href="' + base + '/eventos/">Eventos</a>')) +
                 '</nav>' +
                 '<p><a href="' + A.linkWhats() + '" target="_blank" rel="noopener">' + A.telefone + '</a> • ' +
                     '<a href="mailto:' + A.email + '">' + A.email + '</a> • ' +

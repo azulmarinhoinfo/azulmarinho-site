@@ -5,6 +5,7 @@
      POST { acao, ... }
        "novo"    {cliente, atId?}     cadastra (atId = trazer do cadastro dos Atendimentos)
        "editar"  {cliente}            muda nome, telefone, e-mail, documento, endereço, anotação, segmento
+       "addSeg"  {id, seg}            põe o cliente em mais um segmento (achado na busca de outro segmento)
        "apagar"  {id}                 apaga o cliente e o histórico (as tarefas ficam, sem cliente)
        "nota"    {id, x, dia?}        anotação no histórico ("liguei", "levei o micro")
        "gasto"   {id, ev, min}        ⏱ tempo gasto num item do histórico (min = 0 tira)
@@ -101,6 +102,14 @@ export async function onRequest(context) {
     var c = achar(String(corpo.id || (corpo.cliente && corpo.cliente.id) || ""));
     if (!c) return json({ erro: "Esse cliente não existe mais. Atualize a página." }, 404);
 
+    /* ➕ Pôr o cliente em mais um segmento (24/dez/2026): achou na busca de outro segmento e adicionou a este. Não muda nada mais. */
+    if (acao === "addSeg") {
+        var sg = String(corpo.seg || "");
+        if (!ID_OK.test(sg)) return json({ erro: "Segmento inválido." }, 400);
+        var ss = Array.isArray(c.segs) && c.segs.length ? c.segs.slice() : [c.seg || "informatica"];
+        if (ss.indexOf(sg) < 0 && ss.length < 12) { ss.push(sg); c.segs = ss; c.seg = ss[0]; c.editadoEm = agora; await gravarClientes(env, d); }
+        return json({ ok: true, cliente: c });
+    }
     if (acao === "editar") {
         var e = limparCliente(corpo.cliente);
         if (!e.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
