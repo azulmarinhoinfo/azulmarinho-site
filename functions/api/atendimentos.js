@@ -24,7 +24,7 @@
                    "novoLanc"/"editarLanc"/"apagarLanc" {lanc}, "saldoInicial" {valor} (só admin)
                    lanc.clienteId = cliente ligado (opcional, mesmo sem chamado). Categoria nova escrita no lançamento
                    entra sozinha na lista. "cats" {tipo, lista, renomear?:[{de,para}]} muda a lista de categorias (só admin)
-       O operador recebe o estoque sem custo e não recebe o caixa (só quanto cada chamado já recebeu).
+       O operador (Nayane) VÊ tudo, custos e caixa inclusive (Farley 24/dez), mas não muda valores nem o caixa.
    Nome, telefone e e-mail dos clientes também vão para o cadastro único "contatos" (lib/contatos.js).
    Toda resposta devolve o estado inteiro, igual ao GET.
    ========================================================= */
@@ -82,12 +82,12 @@ export async function onRequest(context) {
         caixa.lancs.forEach(function (l) { if (l.tipo === "entrada" && l.chamadoId) pagos[l.chamadoId] = Math.round(((pagos[l.chamadoId] || 0) + l.valor) * 100) / 100; });
         var recebidos = {};
         caixa.lancs.forEach(function (l) { if (l.tipo === "entrada" && l.chamadoId) (recebidos[l.chamadoId] = recebidos[l.chamadoId] || []).push({ id: l.id, valor: l.valor, data: l.data, forma: l.forma, autor: l.autor }); });
-        var est = ehAdmin ? estoque : estoque.map(function (e) { var o = Object.assign({}, e); delete o.custo; return o; });
-        var chs = ehAdmin ? chamados : chamados.map(function (c) { return Object.assign({}, c, { itens: (c.itens || []).map(function (i) { var o = Object.assign({}, i); delete o.custo; return o; }) }); });
+        var est = estoque;   /* 24/dez: a Nayane VÊ os valores (custos e caixa); só não edita (Farley) */
+        var chs = chamados;
         return json(Object.assign({
             ok: true, emp: emp, clientes: clientes, chamados: chs, agenda: agenda,
             estoque: est, movs: movs.slice(-400), pagos: pagos, recebidos: recebidos,
-            caixa: ehAdmin ? Object.assign({}, caixa, { cats: catsDoCaixa(caixa) }) : null,
+            caixa: Object.assign({}, caixa, { cats: catsDoCaixa(caixa) }),
             eventos: await tarefasDosEventos(env, hojeBrasilia()),
             contatos: paraPagina(cts), papel: papel, eu: eu,
             ics: config.ics || "", tipos: Array.isArray(config.tipos) ? config.tipos : []

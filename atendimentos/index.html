@@ -373,10 +373,10 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     <div class="ini-kpis" id="ini-kpis"><div class="vazio" style="grid-column:1/-1">Carregando…</div></div>
     <div class="ini-grade">
       <div class="ini-cartao largo" id="ini-pend"></div>
-      <div class="ini-cartao" id="ini-g-dinheiro" data-so-admin hidden></div>
+      <div class="ini-cartao" id="ini-g-dinheiro"></div>
       <div class="ini-cartao" id="ini-g-chamados"></div>
       <div class="ini-cartao" id="ini-etapas"></div>
-      <div class="ini-cartao" id="ini-cats" data-so-admin hidden></div>
+      <div class="ini-cartao" id="ini-cats"></div>
       <div class="ini-cartao" id="ini-tipos"></div>
       <div class="ini-cartao" id="ini-clientes"></div>
       <div class="ini-cartao" id="ini-agenda"></div>
@@ -426,9 +426,9 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     <div id="lista-est"></div>
   </section>
 
-  <!-- ===== Caixa (só admin) ===== -->
+  <!-- ===== Caixa (a Nayane vê, só o Farley lança e muda; 24/dez) ===== -->
   <section id="sec-caixa" hidden>
-    <div class="barra">
+    <div class="barra" data-so-admin>
       <button class="btn prim" id="b-entrada" type="button">➕ Entrada</button>
       <button class="btn" id="b-saida" type="button">➖ Saída / despesa</button>
       <button class="btn" id="b-cats" type="button">🏷️ Categorias</button>
@@ -888,7 +888,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
   function trocarAba(a) {
     aba = a;
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
-    if ((a === "caixa" || a === "casa") && !admin()) a = aba = "chamados";
+    if (a === "casa" && !admin()) a = aba = "chamados";
     if (a === "casa") abrirCasa();
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
     ABAS.forEach(function (k) { $("sec-" + k).hidden = k !== a; });
@@ -911,16 +911,16 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     $("dl-contatos").innerHTML = D.contatos.map(function (c) { return '<option value="' + esc(c.nome) + '">' + esc(c.tel || "") + "</option>"; }).join("");
     trocarAba(aba);
     var abaCx = document.querySelector('[data-aba="caixa"]');
-    abaCx.hidden = !admin();
+    abaCx.hidden = false;   /* 24/dez: a Nayane vê o caixa (só ver) */
     document.querySelector('[data-aba="casa"]').hidden = !admin();
     $("aba-n-casa").textContent = EM.casaSub;
-    document.querySelector(".abas").style.setProperty("--n", admin() ? 7 : 5);
+    document.querySelector(".abas").style.setProperty("--n", admin() ? 7 : 6);
     document.querySelector(".abas").classList.toggle("sete", admin());
     document.querySelectorAll("[data-so-admin]").forEach(function (e) { e.hidden = !admin(); });
     $("dl-estoque").innerHTML = D.estoque.map(function (e) { return '<option value="' + esc(e.nome) + '">' + "Tem " + (e.qtd || 0) + (e.preco ? " · " + brl(e.preco) : "") + "</option>"; }).join("");
     var baixos = D.estoque.filter(function (e) { return (e.qtd || 0) <= (e.min || 0) && (e.min || 0) > 0; }).length;
     $("aba-n-estoque").textContent = baixos ? "⚠️ " + baixos + " acabando" : D.estoque.length + (D.estoque.length === 1 ? " item" : " itens");
-    desenharChamados(); desenharClientes(); desenharAgenda(); desenharEstoque(); if (admin()) desenharCaixa();
+    desenharChamados(); desenharClientes(); desenharAgenda(); desenharEstoque(); desenharCaixa();
     desenharInicio();
     if (abrirCh) { var qual = abrirCh; abrirCh = ""; if (chamado(qual)) verChamado(qual); }
   }
@@ -1440,13 +1440,13 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     h += "<h4>🎫 Chamados (" + chs.length + ")</h4>" + (chs.length ? chs.map(function (x) {
       return '<button type="button" class="card" data-verch="' + esc(x.id) + '"><div class="l1"><span class="num">Nº ' + n4(x.num) + '</span><span class="tag e-' + x.status + '">' + NOME[x.status] + "</span></div><div class='sub'>" + esc(equipTxt(x)) + " · " + dataBR(x.criadoEm) + (total(x) ? " · " + brl(total(x)) : "") + "</div></button>";
     }).join("") : "<p class='dica'>Nenhum chamado ainda.</p>");
-    /* 💵 Pagamentos deste cliente no caixa (só o Farley vê o caixa): direto pelo cliente ou pelos chamados dele */
-    if (admin() && D.caixa) {
+    /* 💵 Pagamentos deste cliente no caixa (a Nayane também vê): direto pelo cliente ou pelos chamados dele */
+    if (D.caixa) {
       var lsCl = (D.caixa.lancs || []).filter(function (l) { return clienteDoLanc(l) === c.id; }).sort(function (a, b) { return b.data.localeCompare(a.data); });
       var totE = lsCl.reduce(function (a, l) { return a + (l.tipo === "entrada" ? l.valor : 0); }, 0);
       h += "<h4>💵 Pagamentos (" + lsCl.length + ")" + (totE ? " · recebido " + brl(totE) : "") + "</h4>" + lsCl.map(function (l) {
         return '<button type="button" class="lanc" data-lancv="' + esc(l.id) + '"><span class="d">' + diaCurto(l.data) + "/" + l.data.slice(2, 4) + '</span><span class="t">' + esc(l.desc || l.cat) + "<small>" + esc([l.cat, l.forma].filter(Boolean).join(" · ")) + '</small></span><span class="v ' + (l.tipo === "entrada" ? "e" : "s") + '">' + (l.tipo === "entrada" ? "+ " : "− ") + brl(l.valor) + "</span></button>";
-      }).join("") + '<div class="mini"><button class="btn peq" type="button" data-cl="pagou">💵 Registrar pagamento (sem chamado)</button></div>';
+      }).join("") + (admin() ? '<div class="mini"><button class="btn peq" type="button" data-cl="pagou">💵 Registrar pagamento (sem chamado)</button></div>' : "");
     }
     h += "<p class='quem'>" + historico(c) + "</p><div class='acoes'>" +
       (admin() ? '<button class="btn perigo esq" type="button" data-cl="apagar">🗑 Apagar</button>' : "") +
@@ -1704,7 +1704,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     $("lista-est").innerHTML = l.map(function (e) {
       var det = (e.cat ? '<span class="tag t-cinza">' + esc(e.cat) + "</span>" : "") +
         (e.preco ? '<span class="tag t-ok">Venda ' + brl(e.preco) + "</span>" : "") +
-        (admin() && e.custo ? '<span class="tag t-warn">Custo ' + brl(e.custo) + "</span>" : "") +
+        (e.custo ? '<span class="tag t-warn">Custo ' + brl(e.custo) + "</span>" : "") +
         (e.local ? '<span class="tag t-cinza">📍 ' + esc(e.local) + "</span>" : "") +
         (baixo(e) ? '<span class="tag t-urg">⚠️ Acabando (mínimo ' + e.min + ")</span>" : "");
       return '<div class="ag est' + (baixo(e) ? " baixo" : "") + '"><div class="qtd">' + (e.qtd || 0) + "<small>em estoque</small></div>" +
@@ -1924,6 +1924,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
   $("flanc-cl-sug").onclick = function (e) { var b = e.target.closest("[data-cl]"); if (b) { lancCl = b.getAttribute("data-cl"); mostrarClLanc(false); } };
   $("flanc-cl-ok").onclick = function (e) { if (e.target.closest("[data-semcl]")) { lancCl = ""; mostrarClLanc(false); $("flanc-cl-busca").focus(); } };
   function abrirLanc(l, tipo, clienteId) {
+    if (!admin()) { toast("🔒 Só o Farley lança ou muda o caixa."); return; }
     editLanc = l ? l.id : null; tipo = l ? l.tipo : tipo || "entrada";
     $("flanc-tit").textContent = l ? "✏️ Editar lançamento" : tipo === "entrada" ? "➕ Entrada" : "➖ Saída / despesa";
     escolher($("flanc-tipo"), tipo);
@@ -2014,8 +2015,8 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
   };
 
   /* ================= 🏠 INÍCIO: painel geral da Informática (Farley, 24/dez/2026) =================
-     Tudo calculado com o que a página já recebe do servidor. Valores em R$ só para o administrador:
-     a operadora não recebe o caixa nem os custos, e aqui só vê quantidades. */
+     Tudo calculado com o que a página já recebe do servidor. Desde 24/dez a operadora (Nayane)
+     também vê os valores (Farley: "ela pode ver os valores"); o que muda é só o que ela pode editar. */
   var COR_E = "#1497d0", COR_S = "#cc7a12", COR_N = "#7a5cc7";
   function ultimaMexida(c) {
     var t = c.criadoEm || 0;
@@ -2061,9 +2062,9 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
   function curto(v) { return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace(".", ",") + " mil" : String(Math.round(v)); }
 
   function desenharInicio() {
-    var h = hoje(), m = h.slice(0, 7), mAnt = mesMais(m, -1), adm = admin();
+    var h = hoje(), m = h.slice(0, 7), mAnt = mesMais(m, -1), adm = true;   /* 24/dez: a Nayane vê todos os valores (Farley) */
     var p = h.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]), hr = new Date().getHours();
-    $("ini-ola").textContent = (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") + (adm ? ", Farley" : "") + "! 👋";
+    $("ini-ola").textContent = (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") + (admin() ? ", Farley" : "") + "! 👋";
     $("ini-data").textContent = SEMANA[dt.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ", " + diaBR(h) + " · " + LOJA;
     var abertos = D.chamados.filter(function (c) { return !FECHADO[c.status]; });
     var prontos = D.chamados.filter(function (c) { return c.status === "pronto"; });
