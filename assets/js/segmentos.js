@@ -78,6 +78,12 @@ window.SEG_GERAL = [
     ["/casa/", "🏠", "Casa", true]
 ];
 
+/* 🗺️ Rotas do dia (24/dez/2026): a parte de rotas de cada empresa (/rotas/?seg=<id>) e a geral (/rotas/), na 🔐 Área da equipe */
+[["informatica", "Rotas da Informática"], ["seguranca", "Rotas do Vigia"], ["automacao", "Rotas do Volt"], ["sports", "Rotas da Sports"], ["eventos", "Rotas dos eventos"]].forEach(function (x) {
+    (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/rotas/?seg=" + x[0], "🗺️", x[1]]);
+});
+window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
+
 /* Botões flutuantes (canto de baixo, à esquerda), só para quem entrou (o login do 🔑 Entrar vale para o site todo):
      ✅ Tarefas e 📅 Agenda do segmento (nas páginas de segmento) e 🔐 (em todas as páginas do portal),
      que abre as partes só da equipe daquela página, os atalhos de sempre e Sair.
