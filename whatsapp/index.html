@@ -361,6 +361,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   <section id="a-taxas" hidden>
     <div class="bloco">
       <h2>🚚 Taxas de entrega e deslocamento <small>em branco = ainda sem valor</small></h2>
+      <p style="font-size:14px;margin:0 0 8px">Cada taxa é de <b>uma viagem</b>: você sai, vai até o cliente e volta. Buscar num dia e entregar em outro são 2 viagens: na mensagem pronta do pedido, escolha "Buscar e entregar" e a taxa dobra sozinha.</p>
       <p id="tx-base" style="font-size:14px"></p>
       <div class="barra" style="margin-top:0"><button class="btn peq" type="button" id="tx-marcar">📍 Marcar ponto de partida</button></div>
       <div class="duas">
@@ -373,7 +374,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       </div>
       <p id="tx-sug-aviso" class="aviso" hidden>💡 Os custos e o mínimo vieram preenchidos com sugestões. Mude o que quiser e toque em 💾 Salvar (ou 🧮 Calcular, que também guarda).</p>
       <div class="barra"><button class="btn prim" type="button" id="tx-calc">🧮 Calcular pelo caminho</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
-      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa 🚗 / 🏍️ (R$)</th></tr></thead><tbody id="tx-l"></tbody></table>
+      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa 🚗 / 🏍️ (R$) <small>1 viagem</small></th></tr></thead><tbody id="tx-l"></tbody></table>
       <h3 style="font-size:15px;margin:14px 0 4px">Regiões suas <small style="font-weight:400;color:var(--muted)">ex.: "Ipatinga - Ideal" (cidade - bairro); valem antes da cidade</small></h3>
       <table class="tab"><tbody id="tx-x"></tbody></table>
       <div class="barra"><button class="btn peq" type="button" id="tx-mais">➕ Região</button><button class="btn prim" type="button" id="tx-salvar">💾 Salvar</button></div>
@@ -638,7 +639,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function textoMsg(p, h, e, comTaxa) {
     var s = segN(p.seg), reg = h.regiao, taxa = "";
     var tv = reg ? (veic(reg, e) === "m" ? reg.vm : reg.v) : null;
-    if (comTaxa && tv != null) taxa = " A taxa de deslocamento para " + reg.nome + " é de " + reais(tv) + ".";
+    /* 🔁 Buscar e entregar = 2 viagens: a taxa dobra (Farley, 24/dez/2026) */
+    if (tv != null && e.duas) tv = tv * 2;
+    if (comTaxa && tv != null) taxa = " A taxa de deslocamento para " + reg.nome + " é de " + reais(tv) + (e.duas ? " (buscar e entregar, 2 viagens)" : "") + ".";
     var nome = String(p.nome || "").trim().split(/\s+/)[0] || "tudo bem";
     return String(D.config.modelo || "").replace(/\{nome\}/g, nome).replace(/\{empresa\}/g, s.nome || s.curto).replace(/\{servico\}/g, String(p.servico || "").replace(/\s+/g, " ").trim())
       .replace(/\{data\}/g, dataLonga(e.dia)).replace(/\{hora\}/g, e.ini).replace(/\{regiao\}/g, reg ? reg.nome : "").replace(/\{taxa\}/g, taxa);
@@ -649,7 +652,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var temTaxa = h.regiao && (h.regiao.v != null || h.regiao.vm != null), ambos = temTaxa && h.regiao.v != null && h.regiao.vm != null;
     return '<div class="msgbox"><b style="font-size:14px">✉️ Mensagem para ' + esc(p.nome || "o cliente") + " · " + esc(dataCurta(e.dia) + " às " + e.ini) + "</b>" +
       '<textarea data-msg>' + esc(e.txt != null ? e.txt : textoMsg(p, h, e, temTaxa && e.taxa !== false)) + "</textarea>" +
-      (temTaxa ? '<label class="ck"><input type="checkbox" data-taxa' + (e.taxa !== false ? " checked" : "") + "> Incluir a taxa (" + reais(veic(h.regiao, e) === "m" ? h.regiao.vm : h.regiao.v) + ")" +
+      (temTaxa ? '<label class="ck"><input type="checkbox" data-taxa' + (e.taxa !== false ? " checked" : "") + "> Incluir a taxa (" + reais((veic(h.regiao, e) === "m" ? h.regiao.vm : h.regiao.v) * (e.duas ? 2 : 1)) + ")" +
+        ' <select data-duas aria-label="Viagens"><option value=""' + (!e.duas ? " selected" : "") + '>Só uma visita</option><option value="1"' + (e.duas ? " selected" : "") + ">Buscar e entregar (2 viagens)</option></select>" +
         (ambos ? ' <select data-veic aria-label="Carro ou moto"><option value="c"' + (veic(h.regiao, e) === "c" ? " selected" : "") + '>🚗 carro</option><option value="m"' + (veic(h.regiao, e) === "m" ? " selected" : "") + ">🏍️ moto</option></select>" : "") + "</label>" : "") +
       '<div class="bts"><button class="btn peq" type="button" data-a="copiar">📋 Copiar</button>' +
       (p.tel ? '<button class="btn peq prim" type="button" data-a="whats">📲 Abrir no WhatsApp</button>' : "") +
@@ -672,6 +676,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var id = t.closest(".ped").dataset.id; if (ESC[id]) ESC[id].txt = t.value;
   });
   $("lista").addEventListener("change", function (e) {
+    var sd = e.target.closest("[data-duas]");
+    if (sd) { var idd = sd.closest(".ped").dataset.id; ESC[idd].duas = !!sd.value; ESC[idd].txt = null; repintar(idd); return; }
     var sv = e.target.closest("[data-veic]");
     if (sv) { var idv = sv.closest(".ped").dataset.id; ESC[idv].veic = sv.value; ESC[idv].txt = null; repintar(idv); return; }
     var c = e.target.closest("[data-taxa]"); if (!c) return;
