@@ -8,6 +8,11 @@
      POST { acao: "exemplo", ev }          manda agora um exemplo de cada tipo para o número de teste
      POST { acao: "testar-de-novo" }       esquece os exemplos já mandados no modo teste
      POST { acao: "tirar-falhas" }         tenta de novo o que falhou 3 vezes
+   🎄 Lista avulsa para todos os contatos (lib/zap-avulsa.js; GET devolve "avulsa"):
+     POST { acao: "avulsa-montar" }        monta a lista parada (não envia nada)
+     POST { acao: "avulsa-tirar", k, tirar } tira ou põe de volta um contato
+     POST { acao: "avulsa-liberar", liberar } libera (só com { confirmar: "ENVIAR" }) ou pausa
+     POST { acao: "avulsa-apagar" }
    💼 Jarvis (empresas, lib/zap-jarvis.js):
      GET devolve também jarvis: { config, plano (o que vai sair nos próximos 35 dias), log, exemplos, falhas, testou }
      POST { acao: "jarvis-config", ... }   modo, numeroTeste, de, ate, dias, porVez, porDia, tipos
@@ -19,6 +24,8 @@
 import { conferirAcesso, json, soAdmin } from "../../../lib/acesso.js";
 import { CH_JCFG, CH_JEST, NUMERO_AGENTE, configJarvis, estadoJarvis, planoJarvis, exemplosJarvis } from "../../../lib/zap-jarvis.js";
 import { lerDados as lerAssin } from "../../../lib/assinaturas.js";
+import { lerContatos, atualizarContatos, tudoQueExiste } from "../../../lib/contatos.js";
+import { CH_AV, avulsaPadrao, montarAvulsa } from "../../../lib/zap-avulsa.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, CHAVE_EXEMPLO, MODOS, lerJSON, configPadrao, estadoPadrao, novaChave, agoraBR } from "../../../lib/zap.js";
 
 var ID_EV = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -92,6 +99,7 @@ export async function onRequestGet(context) {
     };
     if (url.searchParams.get("chave") === "1") resp.chave = cfg.chave;
     resp.numeros = NUMERO_AGENTE;
+    resp.avulsa = avulsaPadrao(await lerJSON(p.kv, CH_AV, null));
     try {
         var cj = configJarvis(await lerJSON(p.kv, CH_JCFG, null)), ej = estadoJarvis(await lerJSON(p.kv, CH_JEST, null));
         var hoje = resp.agora.slice(0, 10), ate = new Date(Date.now() - 3 * 3600000 + 35 * 86400000).toISOString().slice(0, 10);
@@ -115,6 +123,7 @@ export async function onRequestPost(context) {
     var cfg = configPadrao(await lerJSON(p.kv, CHAVE_CONFIG, null));
 
     if (/^jarvis-/.test(acao || "")) return jarvisPost(p.kv, corpo, acao, cfg);
+    if (/^avulsa-/.test(acao || "")) return avulsaPost(p.kv, corpo, acao, cfg);
 
     if (acao === "config") {
         var novo = configPadrao(Object.assign({}, cfg, {
@@ -249,6 +258,42 @@ async function jarvisPost(kv, corpo, acao, cfgSexta) {
     if (acao === "jarvis-tirar-falhas") {
         ej.falhas = {};
         await kv.put(CH_JEST, JSON.stringify(ej));
+        return json({ ok: true });
+    }
+    return json({ erro: "Ação desconhecida." }, 400);
+}
+
+/* 🎄 Lista avulsa: montar, conferir e liberar (nada sai sem o Farley escrever ENVIAR) */
+async function avulsaPost(kv, corpo, acao, cfg) {
+    var a = avulsaPadrao(await lerJSON(kv, CH_AV, null));
+    if (acao === "avulsa-montar") {
+        if (a && a.liberado) return json({ erro: "A lista está liberada. Pause antes de montar de novo." }, 400);
+        var contatos = (await lerContatos(kv)) || await atualizarContatos(kv, [], function () { return tudoQueExiste(kv); });
+        var cj = configJarvis(await lerJSON(kv, CH_JCFG, null));
+        var fora = [NUMERO_AGENTE.sexta, NUMERO_AGENTE.jarvis, cfg.numeroTeste, cj.numeroTeste];
+        var m = montarAvulsa(contatos, fora, a);
+        await kv.put(CH_AV, JSON.stringify(m.lista));
+        return json({ ok: true, resumo: m.resumo });
+    }
+    if (!a) return json({ erro: "Monte a lista primeiro." }, 400);
+    if (acao === "avulsa-tirar") {
+        var it = a.itens.filter(function (x) { return x.k === String(corpo.k || ""); })[0];
+        if (!it) return json({ erro: "Contato não está na lista." }, 400);
+        it.tirado = corpo.tirar !== false;
+        await kv.put(CH_AV, JSON.stringify(a));
+        return json({ ok: true });
+    }
+    if (acao === "avulsa-liberar") {
+        if (corpo.liberar) {
+            if (String(corpo.confirmar || "").trim().toUpperCase() !== "ENVIAR") return json({ erro: "Para liberar, escreva ENVIAR." }, 400);
+            a.liberado = true; a.liberadoEm = agoraBR();
+        } else a.liberado = false;
+        await kv.put(CH_AV, JSON.stringify(a));
+        return json({ ok: true });
+    }
+    if (acao === "avulsa-apagar") {
+        if (a.liberado) return json({ erro: "Pause antes de apagar." }, 400);
+        await kv.delete(CH_AV);
         return json({ ok: true });
     }
     return json({ erro: "Ação desconhecida." }, 400);

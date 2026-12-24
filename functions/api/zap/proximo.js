@@ -15,6 +15,7 @@ import { json as jsonBase } from "../../../lib/acesso.js";
 import { CH_JCFG, CH_JEST, NOME_J, configJarvis, estadoJarvis, planoJarvis, mandadasHoje, pausa, diaDaSemana, ehFeriado } from "../../../lib/zap-jarvis.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, NOME_MODO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao,
     numero, agoraBR, chaveConfere, idItem, chaveMarca, chaveTeste } from "../../../lib/zap.js";
+import { CH_AV, avulsaPadrao, pegarAvulsa } from "../../../lib/zap-avulsa.js";
 
 async function respostasDo(kv, ev) {
     var r = {}, cursor;
@@ -75,6 +76,13 @@ async function sexta(context, kv, cfg) {
     est.extra.slice(0, cfg.porVez).forEach(function (x) {
         saida.push({ id: "extra|" + x.id, numero: cfg.numeroTeste, texto: paraTeste(x, x.nome, x.num), nome: x.nome, tipo: x.modo });
     });
+
+    /* 🎄 Lista avulsa para todos os contatos (lib/zap-avulsa.js): só no ✅ Ligado e depois do Farley liberar; horário próprio */
+    if (cfg.modo === "ligado") {
+        var av = avulsaPadrao(await lerJSON(kv, CH_AV, null));
+        var deAv = pegarAvulsa(av, cfg.porVez - saida.length, agora);
+        if (deAv.length) { await kv.put(CH_AV, JSON.stringify(av)); saida = saida.concat(deAv); }
+    }
 
     if (hora < cfg.de || hora >= cfg.ate) return json({ modo: cfg.modo, itens: saida, motivo: saida.length ? "" : "fora do horário" });
 

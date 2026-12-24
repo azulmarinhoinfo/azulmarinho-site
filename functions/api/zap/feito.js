@@ -6,6 +6,7 @@
 
 import { json } from "../../../lib/acesso.js";
 import { CH_JEST, estadoJarvis, marcaFeito } from "../../../lib/zap-jarvis.js";
+import { CH_AV, avulsaPadrao, marcarAvulsa } from "../../../lib/zap-avulsa.js";
 import { CHAVE_CONFIG, CHAVE_ESTADO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao, agoraBR, chaveConfere, chaveMarca, chaveTeste } from "../../../lib/zap.js";
 
 function txt(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001F]/g, " ").trim().slice(0, max); }
@@ -32,8 +33,26 @@ export async function onRequestPost(context) {
         if (!lista.length) return json({ ok: true, gravados: gravadosJ });
     }
 
+    /* 🎄 Lista avulsa (id "avulsa|lista|contato"): marca na própria lista e registra no log da Sexta-feira */
+    var doAv = lista.filter(function (r) { return r && typeof r.id === "string" && r.id.indexOf("avulsa|") === 0; });
+    lista = lista.filter(function (r) { return doAv.indexOf(r) < 0; });
+    var regAv = [];
+    if (doAv.length) {
+        var av = avulsaPadrao(await lerJSON(kv, CH_AV, null));
+        doAv.slice(0, 50).forEach(function (r) {
+            var ok = r.ok === true || r.ok === "true";
+            var m = marcarAvulsa(av, r.id, ok, r.erro);
+            if (!m) return;
+            var reg = { em: agoraBR(), nome: m.nome, tipo: "avulsa", ok: ok, teste: false };
+            if (!ok) reg.erro = txt(r.erro, 200) || "falhou";
+            regAv.push(reg);
+        });
+        if (regAv.length) await kv.put(CH_AV, JSON.stringify(av));
+    }
+
     var est = estadoPadrao(await lerJSON(kv, CHAVE_ESTADO, null));
     var agora = agoraBR(), feitos = 0;
+    regAv.forEach(function (reg) { est.log.push(reg); feitos++; });
     lista.slice(0, 50).forEach(function (r) {
         if (!r || typeof r.id !== "string") return;
         var ok = r.ok === true || r.ok === "true";
