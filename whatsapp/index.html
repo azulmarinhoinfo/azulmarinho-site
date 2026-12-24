@@ -371,6 +371,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
         <label class="campo">Valor mínimo (R$) <small>a menor taxa; vale no seu bairro</small><input id="tx-min" inputmode="decimal" placeholder="ex.: 10,00"></label>
         <label class="campo">Seu bairro <small>e a cidade dele</small><span style="display:flex;gap:6px"><input id="tx-bairro" maxlength="60" placeholder="Bairro"><input id="tx-cidade" maxlength="60" placeholder="Cidade"></span></label>
       </div>
+      <p id="tx-sug-aviso" class="aviso" hidden>💡 Os custos e o mínimo vieram preenchidos com sugestões. Mude o que quiser e toque em 💾 Salvar (ou 🧮 Calcular, que também guarda).</p>
       <div class="barra"><button class="btn prim" type="button" id="tx-calc">🧮 Calcular pelo caminho</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
       <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa 🚗 / 🏍️ (R$)</th></tr></thead><tbody id="tx-l"></tbody></table>
       <h3 style="font-size:15px;margin:14px 0 4px">Regiões suas <small style="font-weight:400;color:var(--muted)">ex.: "Ipatinga - Ideal" (cidade - bairro); valem antes da cidade</small></h3>
@@ -804,8 +805,13 @@ details.bloco>summary::-webkit-details-marker{display:none}
       : "🏠 Marque o seu ponto de saída no mapa para calcular as taxas.";
     $("tx-marcar").textContent = D.base && D.base.lat != null ? "📍 Mudar o ponto de partida" : "📍 Marcar ponto de partida";
     if (novo) {   // os campos só voltam ao que está salvo quando a aba abre de novo (não apaga o que está sendo digitado)
-      [["tx-km", "custoKm"], ["tx-cmin", "custoMin"], ["tx-kmm", "custoKmMoto"], ["tx-cminm", "custoMinMoto"], ["tx-min", "minimo"]].forEach(function (x) { $(x[0]).value = campoV(c[x[1]]); });
-      $("tx-bairro").value = c.meuBairro || ""; $("tx-cidade").value = c.minhaCidade || "";
+      /* 💡 Campo vazio começa com uma sugestão (Farley, 24/dez/2026: "eu não sei os valores certos"); ele muda e salva */
+      var SUG = { custoKm: 1, custoMin: 0.5, custoKmMoto: 0.35, custoMinMoto: 0.5, minimo: 10 }, usou = false;
+      [["tx-km", "custoKm"], ["tx-cmin", "custoMin"], ["tx-kmm", "custoKmMoto"], ["tx-cminm", "custoMinMoto"], ["tx-min", "minimo"]].forEach(function (x) {
+        var v = c[x[1]]; if (v == null) { v = SUG[x[1]]; usou = true; } $(x[0]).value = campoV(v);
+      });
+      $("tx-bairro").value = c.meuBairro || ""; $("tx-cidade").value = c.minhaCidade || (usou ? "Santana do Paraíso" : "");
+      $("tx-sug-aviso").hidden = !usou;
     }
     var cust = { c: [numBR($("tx-km").value), numBR($("tx-cmin").value)], m: [numBR($("tx-kmm").value), numBR($("tx-cminm").value)] }, mn = numBR($("tx-min").value);
     function sug(k, t) {
