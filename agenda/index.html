@@ -1030,7 +1030,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     piscina: { nome: "Piscina", ic: "🌊", cor: "#0891B2" },
     assinatura: { nome: "Assinaturas", ic: "📺", cor: "#7C3AED" },
     sports: { nome: "Sports", ic: "👕", cor: "#EA580C" },
-    financeiro: { nome: "Financeiro", ic: "💰", cor: "#16A34A" }
+    financeiro: { nome: "Financeiro", ic: "💰", cor: "#16A34A" },
+    zap: { nome: "WhatsApp automático", ic: "🤖", cor: "#0F766E" }
   };
   /* 💰 Áreas do caixa */
   var AREAS = { eventos: { ic: "🎉", n: "Eventos", cor: "#DB2777" }, camisas: { ic: "👕", n: "Camisas", cor: "#EA580C" }, assinaturas: { ic: "📺", n: "Assinaturas", cor: "#7C3AED" },
@@ -1060,8 +1061,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 
   function ehAdmin() { return D.papel === "admin"; }
   function nomePessoa(id) { if (id === "ambos") return "Os dois"; var p = D.pessoas.filter(function (x) { return x.id === id; })[0]; return p ? p.nome : (id === "admin" ? "Farley" : id); }
-  function corPessoa(id) { if (id === "ambos") return "#7C3AED"; var i = D.pessoas.map(function (p) { return p.id; }).indexOf(id); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
-  function seloPessoa(id) { return '<span class="pes" style="--pc:' + corPessoa(id) + '">' + (id === "ambos" ? "👥" : "👤") + " " + esc(nomePessoa(id)) + "</span>"; }
+  function corPessoa(id) { if (id === "ambos") return "#7C3AED"; if (id === "jarvis") return "#0F766E"; if (id === "sexta") return "#C2410C"; var i = D.pessoas.map(function (p) { return p.id; }).indexOf(id); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
+  function seloPessoa(id) { return '<span class="pes" style="--pc:' + corPessoa(id) + '">' + (id === "ambos" ? "👥" : id === "jarvis" || id === "sexta" ? "🤖" : "👤") + " " + esc(nomePessoa(id)) + "</span>"; }
   function lista(id) { return D.listas.filter(function (l) { return l.id === id; })[0] || { id: "geral", nome: "Geral", icone: "📥", cor: "#00ADEF" }; }
 
   /* ---------------- Datas ---------------- */
@@ -1696,7 +1697,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (ops.indexOf(respSel) < 0) ops.unshift(respSel);
     $("tf-resp").style.gridTemplateColumns = "repeat(" + Math.min(ops.length, 3) + ",1fr)";
     $("tf-resp").innerHTML = ops.map(function (id) { return '<button type="button" data-r="' + esc(id) + '"' + (podeResp ? "" : " disabled") + ">" + (id === "ambos" ? "👥 Os dois" : "👤 " + esc(nomePessoa(id))) + "</button>"; }).join("");
-    $("tf-resp-dica").textContent = respSel === "ambos" || D.pessoas.length > 1 ? "👥 Os dois: aparece na agenda do Farley e da Nayane ao mesmo tempo." : "";
+    $("tf-resp-dica").textContent = respSel === "jarvis" || respSel === "sexta" ? "🤖 " + nomePessoa(respSel) + ": fica na agenda dele para você acompanhar. O que ele manda sozinho está em 📲 WhatsApp automático." : respSel === "ambos" || D.pessoas.length > 1 ? "👥 Os dois: aparece na agenda do Farley e da Nayane ao mesmo tempo." : "";
     marcarResp();
     prioSel = x.prio || 0; marcarPrio();
     $("tf-flag").checked = !!x.flag;

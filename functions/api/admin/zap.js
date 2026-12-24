@@ -8,9 +8,17 @@
      POST { acao: "exemplo", ev }          manda agora um exemplo de cada tipo para o número de teste
      POST { acao: "testar-de-novo" }       esquece os exemplos já mandados no modo teste
      POST { acao: "tirar-falhas" }         tenta de novo o que falhou 3 vezes
+   💼 Jarvis (empresas, lib/zap-jarvis.js):
+     GET devolve também jarvis: { config, plano (o que vai sair nos próximos 35 dias), log, exemplos, falhas, testou }
+     POST { acao: "jarvis-config", ... }   modo, numeroTeste, de, ate, dias, porVez, porDia, tipos
+                                           (✅ ligado só com { confirmar: "LIGAR" } e depois de um teste que chegou)
+     POST { acao: "jarvis-exemplo" }       manda agora as 4 mensagens de exemplo (dados de mentira) para o número de teste
+     POST { acao: "jarvis-testar-de-novo" } / { acao: "jarvis-tirar-falhas" }
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../../lib/acesso.js";
+import { CH_JCFG, CH_JEST, NUMERO_AGENTE, configJarvis, estadoJarvis, planoJarvis, exemplosJarvis } from "../../../lib/zap-jarvis.js";
+import { lerDados as lerAssin } from "../../../lib/assinaturas.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, CHAVE_EXEMPLO, MODOS, lerJSON, configPadrao, estadoPadrao, novaChave, agoraBR } from "../../../lib/zap.js";
 
 var ID_EV = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -83,6 +91,18 @@ export async function onRequestGet(context) {
         agora: agoraBR()
     };
     if (url.searchParams.get("chave") === "1") resp.chave = cfg.chave;
+    resp.numeros = NUMERO_AGENTE;
+    try {
+        var cj = configJarvis(await lerJSON(p.kv, CH_JCFG, null)), ej = estadoJarvis(await lerJSON(p.kv, CH_JEST, null));
+        var hoje = resp.agora.slice(0, 10), ate = new Date(Date.now() - 3 * 3600000 + 35 * 86400000).toISOString().slice(0, 10);
+        var plano = (await planoJarvis(context.env, hoje, ate, cj)).map(function (x) {
+            return { id: x.id, tipo: x.tipo, quando: x.quando, ate: x.ate, nome: x.nome, num: x.num, v: x.v, oque: x.oque, venc: x.venc, empresa: x.empresa,
+                texto: x.texto, semNumero: !!x.semNumero, feito: ej.marcas[x.id] || "" };
+        });
+        resp.jarvis = { config: cj, plano: plano.slice(0, 300), total: plano.length, log: ej.log.slice(-150).reverse(), exemplos: ej.extra.length,
+            falhas: Object.keys(ej.falhas).filter(function (k) { return ej.falhas[k] >= 3; }).length,
+            testou: ej.log.some(function (l) { return l.teste && l.ok; }) };
+    } catch (e) { resp.jarvis = { erro: "Não consegui montar a lista do Jarvis: " + String(e && e.message || e).slice(0, 120) }; }
     return json(resp);
 }
 
@@ -93,6 +113,8 @@ export async function onRequestPost(context) {
     try { corpo = await context.request.json(); } catch (e) { return json({ erro: "Dados inválidos." }, 400); }
     var acao = corpo && corpo.acao;
     var cfg = configPadrao(await lerJSON(p.kv, CHAVE_CONFIG, null));
+
+    if (/^jarvis-/.test(acao || "")) return jarvisPost(p.kv, corpo, acao, cfg);
 
     if (acao === "config") {
         var novo = configPadrao(Object.assign({}, cfg, {
@@ -178,5 +200,56 @@ export async function onRequestPost(context) {
         return json({ ok: true });
     }
 
+    return json({ erro: "Ação desconhecida." }, 400);
+}
+
+/* 💼 Jarvis: configurar e testar (nada vai para cliente sem o Farley ligar escrevendo LIGAR) */
+async function jarvisPost(kv, corpo, acao, cfgSexta) {
+    var cj = configJarvis(await lerJSON(kv, CH_JCFG, null));
+    var ej = estadoJarvis(await lerJSON(kv, CH_JEST, null));
+    if (acao === "jarvis-config") {
+        var novo = configJarvis(Object.assign({}, cj, {
+            modo: corpo.modo !== undefined ? corpo.modo : cj.modo,
+            numeroTeste: corpo.numeroTeste !== undefined ? corpo.numeroTeste : cj.numeroTeste,
+            de: corpo.de || cj.de, ate: corpo.ate || cj.ate,
+            dias: Array.isArray(corpo.dias) ? corpo.dias : cj.dias,
+            porVez: corpo.porVez || cj.porVez, porDia: corpo.porDia || cj.porDia,
+            tipos: corpo.tipos && typeof corpo.tipos === "object" ? corpo.tipos : cj.tipos
+        }));
+        if (novo.modo !== "desligado" && !cfgSexta.chave) return json({ erro: "Primeiro grave a chave do n8n (embaixo, em 🔑 Chave do n8n)." }, 400);
+        if (novo.numeroTeste && novo.numeroTeste === NUMERO_AGENTE.jarvis) return json({ erro: "O número de teste não pode ser o do próprio Jarvis (31 98883-6857). Use o seu pessoal." }, 400);
+        if (novo.modo === "teste" && !novo.numeroTeste) return json({ erro: "Para o modo Teste, coloque o seu número de WhatsApp." }, 400);
+        if (novo.de >= novo.ate) return json({ erro: "O horário de começar tem que ser antes do de parar." }, 400);
+        if (!novo.dias.length) return json({ erro: "Escolha pelo menos um dia da semana." }, 400);
+        if (novo.modo === "ligado" && cj.modo !== "ligado") {
+            if (!ej.log.some(function (l) { return l.teste && l.ok; })) return json({ erro: "Antes de ligar, faça pelo menos um teste que chegou no seu número." }, 400);
+            if (String(corpo.confirmar || "").trim().toUpperCase() !== "LIGAR") return json({ erro: "Para ligar de verdade, escreva LIGAR." }, 400);
+            novo.ligadoEm = agoraBR();
+        }
+        if (novo.modo !== "ligado") novo.ligadoEm = "";
+        await kv.put(CH_JCFG, JSON.stringify(novo));
+        return json({ ok: true, config: novo });
+    }
+    if (acao === "jarvis-exemplo") {
+        if (cj.modo === "desligado") return json({ erro: "Ponha o Jarvis no 🧪 Teste primeiro." }, 400);
+        if (!cj.numeroTeste) return json({ erro: "Falta o seu número de teste." }, 400);
+        var as = null; try { as = await lerAssin({ DADOS: kv }); } catch (e) {}
+        var ex = exemplosJarvis(agoraBR().slice(0, 10), as && as.pix && as.pix.chave ? as.pix : null);
+        ex.forEach(function (x) { ej.extra.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tipo: x.tipo, nome: x.nome, texto: x.texto }); });
+        ej.extra = ej.extra.slice(-12);
+        await kv.put(CH_JEST, JSON.stringify(ej));
+        return json({ ok: true, n: ex.length });
+    }
+    if (acao === "jarvis-testar-de-novo") {
+        ej.teste = {};
+        Object.keys(ej.falhas).forEach(function (k) { if (/^jarvis\|teste\|/.test(k)) delete ej.falhas[k]; });
+        await kv.put(CH_JEST, JSON.stringify(ej));
+        return json({ ok: true });
+    }
+    if (acao === "jarvis-tirar-falhas") {
+        ej.falhas = {};
+        await kv.put(CH_JEST, JSON.stringify(ej));
+        return json({ ok: true });
+    }
     return json({ erro: "Ação desconhecida." }, 400);
 }

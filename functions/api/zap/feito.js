@@ -5,6 +5,7 @@
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
+import { CH_JEST, estadoJarvis, marcaFeito } from "../../../lib/zap-jarvis.js";
 import { CHAVE_CONFIG, CHAVE_ESTADO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao, agoraBR, chaveConfere, chaveMarca, chaveTeste } from "../../../lib/zap.js";
 
 function txt(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001F]/g, " ").trim().slice(0, max); }
@@ -17,6 +18,19 @@ export async function onRequestPost(context) {
     var corpo;
     try { corpo = await context.request.json(); } catch (e) { return json({ erro: "Dados inválidos." }, 400); }
     var lista = Array.isArray(corpo && corpo.resultados) ? corpo.resultados : [corpo];
+
+    /* 💼 Jarvis (id "jarvis|..."): estado próprio, para não misturar com a Sexta-feira */
+    var doJarvis = lista.filter(function (r) { return r && typeof r.id === "string" && r.id.indexOf("jarvis|") === 0; });
+    lista = lista.filter(function (r) { return doJarvis.indexOf(r) < 0; });
+    var gravadosJ = 0;
+    if (doJarvis.length) {
+        var estJ = estadoJarvis(await lerJSON(kv, CH_JEST, null));
+        doJarvis.slice(0, 50).forEach(function (r) {
+            if (marcaFeito(estJ, r.id, r.ok === true || r.ok === "true", r.erro, { nome: txt(r.nome, 60), tipo: txt(r.tipo, 20) })) gravadosJ++;
+        });
+        if (gravadosJ) { estJ.log = estJ.log.slice(-300); await kv.put(CH_JEST, JSON.stringify(estJ)); }
+        if (!lista.length) return json({ ok: true, gravados: gravadosJ });
+    }
 
     var est = estadoPadrao(await lerJSON(kv, CHAVE_ESTADO, null));
     var agora = agoraBR(), feitos = 0;
@@ -54,8 +68,8 @@ export async function onRequestPost(context) {
         est.log.push(reg);
         feitos++;
     });
-    if (!feitos) return json({ ok: true, nada: true });
+    if (!feitos) return json(gravadosJ ? { ok: true, gravados: gravadosJ } : { ok: true, nada: true });
     est.log = est.log.slice(-300);
     await kv.put(CHAVE_ESTADO, JSON.stringify(est));
-    return json({ ok: true, gravados: feitos });
+    return json({ ok: true, gravados: feitos + gravadosJ });
 }
