@@ -28,9 +28,15 @@
 .cx .e{ font-size:34px; line-height:1; flex:none; }
 .cx b{ display:block; color:var(--marinho); font-family:"Montserrat",sans-serif; font-size:19px; margin-bottom:4px; }
 .cx span{ font-size:15px; color:var(--texto-claro); line-height:1.45; }
-.cx-sub{ margin:34px 0 14px; font-family:"Montserrat",sans-serif; color:var(--marinho); font-size:18px; }
-@media (max-width:900px){ .cx-grade{ grid-template-columns:1fr 1fr; } }
-@media (max-width:560px){ .cx-grade{ grid-template-columns:1fr; } .casa-topo{ padding:34px 0 38px; } }
+.cx-sub{ margin:38px 0 14px; font-family:"Montserrat",sans-serif; color:var(--marinho); font-size:18px; }
+.cx-cinco{ grid-template-columns:repeat(5, 1fr); gap:14px; }
+.cx-cinco .cx{ flex-direction:column; gap:10px; padding:18px 16px; }
+@media (max-width:1000px){ .cx-cinco{ grid-template-columns:repeat(3, 1fr); } }
+@media (max-width:700px){ .cx-cinco{ grid-template-columns:1fr 1fr; } }
+/* Tarefas, Agenda e Financeiro ficam sempre lado a lado: no celular viram cartões compactos */
+@media (max-width:700px){ .cx-tres{ gap:8px; } .cx-tres .cx{ flex-direction:column; align-items:center; text-align:center; gap:6px; padding:14px 6px; border-left-width:1px; border-top:5px solid var(--c); }
+    .cx-tres .cx span:not(.e){ display:none; } .cx-tres .cx b{ font-size:15px; margin:0; } .cx-tres .cx .e{ font-size:28px; } }
+@media (max-width:560px){ .casa-topo{ padding:34px 0 38px; } }
 </style>
 </head>
 <body data-pagina="casa" data-sem-whats>
@@ -39,22 +45,28 @@
 <section class="casa-topo">
     <div class="wrap">
         <h1>🏠 Casa</h1>
-        <p>O que é da sua casa e não de clientes: piscina, automação e redes da casa e as tarefas da casa.</p>
+        <p>O que é da sua casa e não de clientes: em cima a organização (tarefas, agenda e financeiro), embaixo o Volt, a automação, as redes, a piscina e o Vigia da casa.</p>
     </div>
 </section>
 
-<section class="secao" style="padding-top:40px">
+<section class="secao" style="padding-top:34px">
     <div class="wrap">
-        <div class="cx-grade">
-            <a class="cx" href="/piscina/" style="--c:#0891B2"><span class="e">🌊</span><div><b>Piscina</b><span>Plano de 15 dias, medição, doses, casa de máquinas e o diário.</span></div></a>
-            <a class="cx" href="/automacao/" style="--c:#CA8A04"><span class="e">🤖</span><div><b>Automação e redes</b><span>Painel do Home Assistant, VPS, Portainer e os acessos da casa.</span></div></a>
-            <a class="cx" href="/agenda/?seg=casa#tarefas" style="--c:#16A34A"><span class="e">✅</span><div><b>Tarefas da casa</b><span>Manutenção, consertos e compras da casa.</span></div></a>
+        <!-- Guia de cima (Farley, 24/dez/2026): Tarefas, Agenda e Financeiro sempre lado a lado, também no celular. -->
+        <h2 class="cx-sub" style="margin-top:0">📋 Organização</h2>
+        <div class="cx-grade cx-tres">
+            <a class="cx" href="/agenda/?seg=casa#tarefas" style="--c:#16A34A"><span class="e">✅</span><div><b>Tarefas</b><span>Manutenção, consertos e compras da casa.</span></div></a>
+            <a class="cx" href="/agenda/?seg=casa#agenda" style="--c:#16A34A"><span class="e">📅</span><div><b>Agenda</b><span>O que está marcado para a casa e a piscina.</span></div></a>
+            <a class="cx" href="/financeiro/" style="--c:#16A34A"><span class="e">💰</span><div><b>Financeiro</b><span>Contas, lançamentos e o painel do dinheiro.</span></div></a>
         </div>
-        <h2 class="cx-sub">Agenda</h2>
-        <div class="cx-grade">
-            <a class="cx" href="/agenda/?seg=casa#agenda" style="--c:#16A34A"><span class="e">📅</span><div><b>Agenda da casa</b><span>O que está marcado para a casa e para a piscina.</span></div></a>
-            <a class="cx" href="/agenda/?seg=piscina#tarefas" style="--c:#0891B2"><span class="e">🧪</span><div><b>Tarefas da piscina</b><span>Só as tarefas e a agenda da piscina.</span></div></a>
-            <a class="cx" href="/eletrica/" style="--c:#CA8A04"><span class="e">⚡</span><div><b>Azul Marinho Volt</b><span>A empresa de elétrica e automação (página para clientes).</span></div></a>
+        <!-- Guia de baixo (Farley, 24/dez/2026), nesta ordem: Volt, Automação, Redes, Piscina. O Vigia entra no fim.
+             Volt, Redes e Vigia abrem a guia da casa de cada empresa (a última guia de cada uma). -->
+        <h2 class="cx-sub">🏠 Coisas da casa</h2>
+        <div class="cx-grade cx-cinco">
+            <a class="cx" href="/atendimentos/?emp=volt#casa" style="--c:#CA8A04"><span class="e">⚡</span><div><b>Volt</b><span>Elétrica e automação da casa.</span></div></a>
+            <a class="cx" href="/automacao/" style="--c:#CA8A04"><span class="e">🤖</span><div><b>Automação</b><span>Home Assistant, VPS, Portainer, n8n e os acessos.</span></div></a>
+            <a class="cx" href="/atendimentos/#casa" style="--c:#0F1F47"><span class="e">🌐</span><div><b>Redes</b><span>Internet, Wi-Fi e equipamentos de rede da casa.</span></div></a>
+            <a class="cx" href="/piscina/" style="--c:#0891B2"><span class="e">🌊</span><div><b>Piscina</b><span>Plano, medição, diário, casa de máquinas e as tarefas da piscina.</span></div></a>
+            <a class="cx" href="/atendimentos/?emp=vigia#casa" style="--c:#7C3AED"><span class="e">🛡️</span><div><b>Vigia</b><span>Câmeras e segurança da casa.</span></div></a>
         </div>
     </div>
 </section>
