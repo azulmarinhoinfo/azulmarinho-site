@@ -736,22 +736,35 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function pintarServicos() {
     if (!svSeg) svSeg = D.segs[fSeg || SEG_Q] ? (fSeg || SEG_Q) : "informatica";
     $("sv-segs").innerHTML = Object.keys(D.segs).map(function (s) { return '<button type="button" data-svs="' + s + '" aria-pressed="' + (s === svSeg) + '">' + esc(D.segs[s].ic + " " + D.segs[s].curto) + "</button>"; }).join("");
+    /* 📺 Assinaturas e 👕 Sports: os preços vêm das páginas delas (só mostrar) */
+    var auto = svSeg === "assinaturas" || svSeg === "sports";
+    $("sv-mais").hidden = $("sv-salvar").hidden = auto;
+    if (auto) {
+      var la = (D.auto && D.auto[svSeg]) || [];
+      $("sv-l").innerHTML = '<tr><td colspan="5"><small>' + (svSeg === "assinaturas" ? '📺 Vêm das suas <a href="/assinaturas/">Assinaturas</a> (o valor por vaga que mais se repete no ano mais novo). Para mudar, mude lá.' : '👕 Vêm do painel da <a href="https://sports.azulmarinhoinfo.com.br/admin/">loja Sports</a> (o preço de venda). Para mudar, mude lá.' + (D.auto && D.auto.sportsErro ? " ⚠️ Agora: " + esc(D.auto.sportsErro) + "." : "")) + "</small></td></tr>" +
+        (la.map(function (x) { return "<tr><td>" + esc(x.n) + '</td><td class="pr"><b>' + esc(reais(x.p)) + '</b></td><td class="ob"><small>' + esc(x.obs || "") + "</small></td><td>🤖</td><td></td></tr>"; }).join("") || '<tr><td colspan="5" class="vazio">Nenhum preço encontrado.</td></tr>');
+      return;
+    }
     if (!SV || SV.seg !== svSeg) SV = { seg: svSeg, l: JSON.parse(JSON.stringify(D.servicos[svSeg] || [])) };
     $("sv-l").innerHTML = SV.l.map(function (x, i) {
-      return '<tr data-i="' + i + '"><td><input data-k="n" value="' + esc(x.n) + '" maxlength="120"></td><td class="pr"><input data-k="p" inputmode="decimal" placeholder="—" value="' + esc(campoV(x.p)) + '"></td>' +
+      return '<tr data-i="' + i + '"><td><input data-k="n" value="' + esc(x.n) + '" maxlength="120">' + (x.sug ? '<small style="color:#7a5a00">💡 sugerido: a IA só fala depois de aprovado</small> <button class="btn peq" type="button" data-aprova>✓ Aprovar</button>' : "") + '</td><td class="pr"><input data-k="p" inputmode="decimal" placeholder="—" value="' + esc(campoV(x.p)) + '"></td>' +
         '<td class="ob"><input data-k="obs" value="' + esc(x.obs || "") + '" maxlength="160"></td><td><input type="checkbox" data-k="ia" title="A IA pode falar este preço"' + (x.ia !== false ? " checked" : "") + '></td><td><button class="btn peq" type="button" data-tira title="Tirar">✖</button></td></tr>';
     }).join("") || '<tr><td colspan="5" class="vazio">Nenhum serviço.</td></tr>';
   }
   $("sv-segs").addEventListener("click", function (e) { var b = e.target.closest("[data-svs]"); if (b) { svSeg = b.dataset.svs; SV = null; pintarServicos(); } });
   $("sv-l").addEventListener("input", function (e) {
     var tr = e.target.closest("tr[data-i]"), k = e.target.dataset.k; if (!tr || !k) return;
-    var x = SV.l[+tr.dataset.i]; if (k === "ia") x.ia = e.target.checked; else if (k === "p") x.p = e.target.value; else x[k] = e.target.value;
+    var x = SV.l[+tr.dataset.i]; if (k === "ia") x.ia = e.target.checked; else if (k === "p") { x.p = e.target.value; x.sug = false; } else x[k] = e.target.value;
   });
   $("sv-l").addEventListener("change", function (e) { if (e.target.dataset.k === "ia") { var tr = e.target.closest("tr[data-i]"); SV.l[+tr.dataset.i].ia = e.target.checked; } });
+  $("sv-l").addEventListener("click", function (e) {
+    var ap = e.target.closest("[data-aprova]");
+    if (ap) { var xa = SV.l[+ap.closest("tr").dataset.i]; if (!xa.id) { toast("Salve antes de aprovar"); return; } api({ acao: "aprovar", seg: svSeg, id: xa.id }).then(function (d) { D = d; SV = null; pintarServicos(); toast("✓ Aprovado: a IA já pode falar este preço"); }).catch(function (er) { toast("⚠️ " + er.message); }); return; }
+  });
   $("sv-l").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (!b) return; SV.l.splice(+b.closest("tr").dataset.i, 1); pintarServicos(); });
   $("sv-mais").addEventListener("click", function () { SV.l.push({ n: "", p: null, obs: "" }); pintarServicos(); var ins = $("sv-l").querySelectorAll('input[data-k="n"]'); if (ins.length) ins[ins.length - 1].focus(); });
   $("sv-salvar").addEventListener("click", function () {
-    var l = SV.l.map(function (x) { return { id: x.id, n: x.n, p: typeof x.p === "number" ? x.p : numBR(x.p), obs: x.obs, ia: x.ia !== false }; }).filter(function (x) { return String(x.n || "").trim(); });
+    var l = SV.l.map(function (x) { return { id: x.id, n: x.n, p: typeof x.p === "number" ? x.p : numBR(x.p), obs: x.obs, ia: x.ia !== false, sug: !!x.sug }; }).filter(function (x) { return String(x.n || "").trim(); });
     api({ acao: "servicos", seg: svSeg, lista: l }).then(function (d) { D = d; SV = null; pintarServicos(); toast("💾 Serviços de " + segN(svSeg).curto + " salvos"); }).catch(function (er) { toast("⚠️ " + er.message); });
   });
 
