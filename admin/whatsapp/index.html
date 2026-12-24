@@ -182,26 +182,29 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
     var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
     function cartaoAvulsa() {
         var a = D.avulsa, c = D.config;
-        var h = '<div class="cartao"><h2>🎄 Mensagem para todos os contatos</h2>';
-        if (!a) return h + '<p class="ajuda">Monta a lista com os contatos do cadastro (Eventos), uma das 5 mensagens de Natal para cada um, com o primeiro nome. Montar <b>não envia nada</b>.</p>' +
-            '<button class="bt" data-acao="av-montar">Montar a lista</button></div>';
+        var h = '<div class="cartao"><h2>🎄 Campanha Feliz Natal (Bob)</h2>';
+        if (!a) return h + '<p class="ajuda">A campanha foi apagada.</p><button class="bt" data-acao="av-montar">Criar de novo</button></div>';
         var vivos = a.itens.filter(function (x) { return !x.tirado; });
         var foram = vivos.filter(function (x) { return a.enviados[x.k]; }).length;
         var falta = vivos.length - foram;
         var horas = Math.ceil(falta / Math.max(1, c.porVez) / 6 * 10) / 10;
         h += '<p><b>' + vivos.length + '</b> contatos' + (foram ? ' · <span class="ok">' + foram + ' já receberam</span>' : '') + ' · faltam ' + falta + '</p>';
         h += a.liberado
-            ? (c.modo === "ligado" ? '<p class="ok">✅ Liberada: sai ' + c.porVez + ' a cada 10 minutos (cerca de ' + horas + ' h para todos), das ' + a.de + ' às ' + a.ate + ', até ' + quando(a.valeAte) + '.</p>'
-                : '<p class="trava">Liberada, mas a Sexta-feira não está no ✅ Ligado: nada sai.</p>')
-            : '<p class="trava">⏸ Parada: nada sai até você apertar Liberar. Confira a lista abaixo e tire quem não deve receber.</p>';
-        h += '<div class="linha">' + (a.liberado ? '<button class="bt" data-acao="av-pausar">⏸ Pausar</button>'
-            : '<button class="bt" data-acao="av-liberar">✅ Liberar o envio</button><button class="bt leve" data-acao="av-montar">Montar de novo</button><button class="bt leve" data-acao="av-apagar">Apagar a lista</button>') + '</div>';
-        h += '<ul class="plano">' + a.itens.map(function (x) {
+            ? (c.modo === "ligado" ? '<p class="ok">🚀 Disparos iniciados: começam ' + (D.agora < a.inicio ? 'às ' + quando(a.inicio) : 'agora') + ', ' + c.porVez + ' a cada 10 minutos com pausa entre elas (cerca de ' + horas + ' h para todos), até ' + quando(a.valeAte) + '.</p>'
+                : '<p class="trava">Disparos iniciados, mas a Sexta-feira não está no ✅ Ligado: nada sai.</p>')
+            : '<p class="trava">⏸ Parada: nada sai até você apertar 🚀 Iniciar disparos. Depois do clique, começa a sair às ' + quando(a.inicio) + '.</p>';
+        h += '<div class="linha">' + (a.liberado ? '<button class="bt" data-acao="av-pausar">⏸ Pausar disparos</button>'
+            : '<button class="bt" data-acao="av-liberar">🚀 Iniciar disparos</button><button class="bt leve" data-acao="av-montar">Atualizar contatos</button>') + '</div>';
+        h += '<details style="margin-top:10px"' + (a.liberado ? '' : ' open') + '><summary style="cursor:pointer;color:var(--ciano)">✏️ As 5 mensagens</summary>' +
+            '<p class="ajuda">Cada contato recebe uma delas. <b>{nome}</b> vira o primeiro nome; quem não tem nome recebe sem a saudação com nome.</p>' +
+            a.textos.map(function (t, i) { return '<label>Mensagem ' + (i + 1) + '</label><textarea data-avtx="' + i + '" rows="3" style="width:100%;font:inherit;padding:8px;border-radius:10px;border:1px solid var(--linha);background:var(--fundo);color:var(--texto)"' + (a.liberado ? ' disabled' : '') + '>' + esc(t) + '</textarea>'; }).join("") +
+            (a.liberado ? '<p class="ajuda">Pause para editar.</p>' : '<p><button class="bt" data-acao="av-textos">Gravar mensagens</button></p>') + '</details>';
+        h += '<details style="margin-top:6px"><summary style="cursor:pointer;color:var(--ciano)">👥 Contatos da campanha</summary><ul class="plano">' + a.itens.map(function (x) {
             var st = a.enviados[x.k] ? ' <span class="ok">✓ enviada</span>' : (a.falhas[x.k] >= 3 ? ' <span class="erro">falhou</span>' : '');
             return '<li' + (x.tirado ? ' style="opacity:.45"' : '') + '><b>' + esc(x.nome || "(sem nome)") + '</b> · ' + esc(x.numero) + ' · mensagem ' + x.msg + st +
                 (a.enviados[x.k] ? '' : ' <button class="bt leve" style="padding:2px 8px;font-size:13px" data-acao="av-tirar" data-k="' + esc(x.k) + '" data-t="' + (x.tirado ? 0 : 1) + '">' + (x.tirado ? "Pôr de volta" : "Tirar") + '</button>') +
                 '<details><summary>Ver texto</summary><pre>' + esc(x.texto) + '</pre></details></li>';
-        }).join("") + '</ul></div>';
+        }).join("") + '</ul></details></div>';
         return h;
     }
     function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -306,18 +309,17 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             if (m === "ligado" && !confirm("Ligar de verdade? As mensagens vão sair sozinhas para os convidados.")) return;
             gravar({ acao: "config", modo: m }, m === "desligado" ? "Desligado ✓" : m === "teste" ? "Modo teste ✓" : "Ligado ✓").then(function (d) { if (d) carregar(); });
         } else if (a === "av-montar") {
-            gravar({ acao: "avulsa-montar" }).then(function (d) { if (d) { var r = d.resumo || {}; aviso("Lista montada: " + r.total + " contatos (" + (r.semTel || 0) + " sem telefone, " + (r.repetidos || 0) + " repetidos ficaram de fora)."); carregar(); } });
+            gravar({ acao: "avulsa-montar" }).then(function (d) { if (d) { var r = d.resumo || {}; aviso("Contatos atualizados: " + r.total + " (" + (r.semTel || 0) + " sem telefone e " + (r.repetidos || 0) + " repetidos ficaram de fora)."); carregar(); } });
         } else if (a === "av-tirar") {
             gravar({ acao: "avulsa-tirar", k: b.getAttribute("data-k"), tirar: b.getAttribute("data-t") === "1" }).then(function (d) { if (d) carregar(); });
+        } else if (a === "av-textos") {
+            var tx = []; app.querySelectorAll("[data-avtx]").forEach(function (x) { tx[+x.getAttribute("data-avtx")] = x.value; });
+            gravar({ acao: "avulsa-textos", textos: tx }, "Mensagens gravadas ✓").then(function (d) { if (d) carregar(); });
         } else if (a === "av-liberar") {
-            var cf = prompt("Liberar o envio para os contatos? Escreva ENVIAR para confirmar.");
-            if (cf === null) return;
-            gravar({ acao: "avulsa-liberar", liberar: true, confirmar: cf }, "Liberada ✓").then(function (d) { if (d) carregar(); });
+            if (!confirm("Iniciar os disparos de Natal pelo Bob? Começam a sair às " + quando(D.avulsa.inicio) + " para " + D.avulsa.itens.filter(function (x) { return !x.tirado; }).length + " contatos.")) return;
+            gravar({ acao: "avulsa-liberar", liberar: true, confirmar: true }, "Disparos iniciados ✓").then(function (d) { if (d) carregar(); });
         } else if (a === "av-pausar") {
             gravar({ acao: "avulsa-liberar", liberar: false }, "Pausada ✓").then(function (d) { if (d) carregar(); });
-        } else if (a === "av-apagar") {
-            if (!confirm("Apagar a lista?")) return;
-            gravar({ acao: "avulsa-apagar" }, "Lista apagada ✓").then(function (d) { if (d) carregar(); });
         } else if (a === "salvar-num") {
             gravar({ acao: "config", numeroTeste: document.getElementById("num").value }, "Número gravado ✓").then(function (d) { if (d) carregar(); });
         } else if (a === "salvar-cfg") {

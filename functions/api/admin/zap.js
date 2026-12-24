@@ -9,9 +9,10 @@
      POST { acao: "testar-de-novo" }       esquece os exemplos já mandados no modo teste
      POST { acao: "tirar-falhas" }         tenta de novo o que falhou 3 vezes
    🎄 Lista avulsa para todos os contatos (lib/zap-avulsa.js; GET devolve "avulsa"):
-     POST { acao: "avulsa-montar" }        monta a lista parada (não envia nada)
+     POST { acao: "avulsa-montar" }        monta de novo a lista parada (não envia nada; o GET já monta na 1ª vez)
+     POST { acao: "avulsa-textos", textos } grava as 5 mensagens ({nome} = primeiro nome)
      POST { acao: "avulsa-tirar", k, tirar } tira ou põe de volta um contato
-     POST { acao: "avulsa-liberar", liberar } libera (só com { confirmar: "ENVIAR" }) ou pausa
+     POST { acao: "avulsa-liberar", liberar } inicia (com { confirmar: true }) ou pausa
      POST { acao: "avulsa-apagar" }
    💼 Jarvis (empresas, lib/zap-jarvis.js):
      GET devolve também jarvis: { config, plano (o que vai sair nos próximos 35 dias), log, exemplos, falhas, testou }
@@ -25,7 +26,7 @@ import { conferirAcesso, json, soAdmin } from "../../../lib/acesso.js";
 import { CH_JCFG, CH_JEST, NUMERO_AGENTE, configJarvis, estadoJarvis, planoJarvis, exemplosJarvis } from "../../../lib/zap-jarvis.js";
 import { lerDados as lerAssin } from "../../../lib/assinaturas.js";
 import { lerContatos, atualizarContatos, tudoQueExiste } from "../../../lib/contatos.js";
-import { CH_AV, avulsaPadrao, montarAvulsa } from "../../../lib/zap-avulsa.js";
+import { CH_AV, avulsaPadrao, montarAvulsa, refazerTextos } from "../../../lib/zap-avulsa.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, CHAVE_EXEMPLO, MODOS, lerJSON, configPadrao, estadoPadrao, novaChave, agoraBR } from "../../../lib/zap.js";
 
 var ID_EV = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -100,6 +101,10 @@ export async function onRequestGet(context) {
     if (url.searchParams.get("chave") === "1") resp.chave = cfg.chave;
     resp.numeros = NUMERO_AGENTE;
     resp.avulsa = avulsaPadrao(await lerJSON(p.kv, CH_AV, null));
+    /* 🎄 A campanha de Natal já fica criada (parada) na primeira vez que a página abre */
+    if (!resp.avulsa && !(await p.kv.get(CH_AV + ":apagada"))) {
+        try { resp.avulsa = (await montarLista(p.kv, cfg, null)).lista; } catch (e) {}
+    }
     try {
         var cj = configJarvis(await lerJSON(p.kv, CH_JCFG, null)), ej = estadoJarvis(await lerJSON(p.kv, CH_JEST, null));
         var hoje = resp.agora.slice(0, 10), ate = new Date(Date.now() - 3 * 3600000 + 35 * 86400000).toISOString().slice(0, 10);
@@ -263,16 +268,21 @@ async function jarvisPost(kv, corpo, acao, cfgSexta) {
     return json({ erro: "Ação desconhecida." }, 400);
 }
 
-/* 🎄 Lista avulsa: montar, conferir e liberar (nada sai sem o Farley escrever ENVIAR) */
+async function montarLista(kv, cfg, antes) {
+    var contatos = (await lerContatos(kv)) || await atualizarContatos(kv, [], function () { return tudoQueExiste(kv); });
+    var cj = configJarvis(await lerJSON(kv, CH_JCFG, null));
+    var m = montarAvulsa(contatos, [NUMERO_AGENTE.sexta, NUMERO_AGENTE.jarvis, cfg.numeroTeste, cj.numeroTeste], antes);
+    await kv.put(CH_AV, JSON.stringify(m.lista));
+    await kv.delete(CH_AV + ":apagada");
+    return m;
+}
+
+/* 🎄 Lista avulsa: conferir, editar e iniciar (nada sai sem o Farley apertar Iniciar disparos) */
 async function avulsaPost(kv, corpo, acao, cfg) {
     var a = avulsaPadrao(await lerJSON(kv, CH_AV, null));
     if (acao === "avulsa-montar") {
-        if (a && a.liberado) return json({ erro: "A lista está liberada. Pause antes de montar de novo." }, 400);
-        var contatos = (await lerContatos(kv)) || await atualizarContatos(kv, [], function () { return tudoQueExiste(kv); });
-        var cj = configJarvis(await lerJSON(kv, CH_JCFG, null));
-        var fora = [NUMERO_AGENTE.sexta, NUMERO_AGENTE.jarvis, cfg.numeroTeste, cj.numeroTeste];
-        var m = montarAvulsa(contatos, fora, a);
-        await kv.put(CH_AV, JSON.stringify(m.lista));
+        if (a && a.liberado) return json({ erro: "Os disparos estão ligados. Pause antes de montar de novo." }, 400);
+        var m = await montarLista(kv, cfg, a);
         return json({ ok: true, resumo: m.resumo });
     }
     if (!a) return json({ erro: "Monte a lista primeiro." }, 400);
@@ -283,9 +293,17 @@ async function avulsaPost(kv, corpo, acao, cfg) {
         await kv.put(CH_AV, JSON.stringify(a));
         return json({ ok: true });
     }
+    if (acao === "avulsa-textos") {
+        if (a.liberado) return json({ erro: "Pause os disparos antes de mudar as mensagens." }, 400);
+        var tx = Array.isArray(corpo.textos) ? corpo.textos.map(function (t) { return txt(t, 1000).trim(); }) : [];
+        if (tx.length !== 5 || tx.some(function (t) { return !t; })) return json({ erro: "Preencha as 5 mensagens." }, 400);
+        a.textos = tx; refazerTextos(a);
+        await kv.put(CH_AV, JSON.stringify(a));
+        return json({ ok: true });
+    }
     if (acao === "avulsa-liberar") {
         if (corpo.liberar) {
-            if (String(corpo.confirmar || "").trim().toUpperCase() !== "ENVIAR") return json({ erro: "Para liberar, escreva ENVIAR." }, 400);
+            if (corpo.confirmar !== true) return json({ erro: "Confirme para iniciar." }, 400);
             a.liberado = true; a.liberadoEm = agoraBR();
         } else a.liberado = false;
         await kv.put(CH_AV, JSON.stringify(a));
@@ -294,6 +312,7 @@ async function avulsaPost(kv, corpo, acao, cfg) {
     if (acao === "avulsa-apagar") {
         if (a.liberado) return json({ erro: "Pause antes de apagar." }, 400);
         await kv.delete(CH_AV);
+        await kv.put(CH_AV + ":apagada", "1");
         return json({ ok: true });
     }
     return json({ erro: "Ação desconhecida." }, 400);
