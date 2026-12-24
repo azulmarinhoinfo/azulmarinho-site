@@ -17,6 +17,7 @@
    ========================================================= */
 
 import { conferirAcesso, json } from "../../lib/acesso.js";
+import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import {
     lerRotas, gravarRotas, diaDe, limparExtra, idOk, chaveEnd, novoId, hojeBR, DIA_OK, MAX_EXTRA,
     lerFontes, paradasDoDia, contarDias, clientesParaRota
@@ -87,12 +88,12 @@ export async function onRequest(context) {
         var feito = corpo.feito !== false;
         if (feito) x.feito[id] = { em: Date.now(), quem: autor }; else delete x.feito[id];
         /* 💻 Atendimento da agenda: o ✓ vale lá também (mesmo dado, as duas páginas iguais) */
-        var m = /^at-([a-z0-9]{3,40})$/.exec(id);
+        var m = /^at-(?:(volt|vigia)-)?([a-z0-9]{3,40})$/.exec(id);
         if (m) {
-            var ag = f.agenda, a = ag.filter(function (y) { return y.id === m[1]; })[0];
+            var chAg = chavesAt(m[1] || "informatica").AGENDA, ag = JSON.parse((await env.DADOS.get(chAg)) || "[]"), a = (Array.isArray(ag) ? ag : []).filter(function (y) { return y && y.id === m[2]; })[0];
             if (a) {
                 a.feito = feito; a.feitoEm = feito ? Date.now() : null; a.quem = feito ? autor : "";
-                await env.DADOS.put("atend:agenda", JSON.stringify(ag));
+                await env.DADOS.put(chAg, JSON.stringify(ag));
             }
         }
     } else if (acao === "ordem") {
