@@ -88,7 +88,7 @@ window.SEG_GERAL = [
 window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
 
 /* 💬 Central do WhatsApp (24/dez/2026, só o administrador): pedidos da IA, serviços e preços, taxas e ajustes; de cada empresa (/whatsapp/?seg=<id>) e de todas (/whatsapp/) */
-[["informatica", "WhatsApp da Informática"], ["seguranca", "WhatsApp do Vigia"], ["automacao", "WhatsApp do Volt"], ["sports", "WhatsApp da Sports"], ["assinaturas", "WhatsApp das Assinaturas"], ["eventos", "WhatsApp dos Eventos"]].forEach(function (x) {
+[["informatica", "WhatsApp da Informática"], ["seguranca", "WhatsApp do Vigia"], ["automacao", "WhatsApp do Volt"], ["sports", "WhatsApp da Sports"], ["assinaturas", "WhatsApp das Assinaturas"]].forEach(function (x) {
     (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/whatsapp/?seg=" + x[0], "💬", x[1], true]);
 });
 window.SEG_GERAL.splice(2, 0, ["/whatsapp/", "💬", "Central do WhatsApp", true]);

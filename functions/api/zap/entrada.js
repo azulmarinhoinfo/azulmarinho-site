@@ -1,0 +1,46 @@
+/* =========================================================
+   POST /api/zap/entrada?k=<chave de entrada> — o Evolution (VPS) entrega aqui cada mensagem do WhatsApp
+   (webhook, evento "messages.upsert"). lib/zap-central.js explica tudo.
+   A chave fica em 💬 Central do WhatsApp › ⚙ Gestão › Conexão (KV whats:central.entrada), nunca no GitHub.
+   Guarda no banco D1 (ZAPDB):
+     mensagem do cliente (fromMe = false)         → de "cliente"; abre a conversa se não houver uma aberta
+     mensagem do próprio número (fromMe = true)   → de "ia" (a IA pelo n8n, ou alguém digitando no celular);
+                                                    a que o site mandou já está guardada (mesmo id) e não repete
+   Grupos e status são ignorados. Responde sempre 200 rápido (o Evolution não precisa tentar de novo).
+   ========================================================= */
+
+import { json } from "../../../lib/acesso.js";
+import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere } from "../../../lib/zap-central.js";
+
+export async function onRequestPost(context) {
+    var env = context.env;
+    if (!env.DADOS) return json({ erro: "sem KV" }, 503);
+    var cfg = await lerCfg(env), url = new URL(context.request.url);
+    if (!chaveConfere(url.searchParams.get("k") || context.request.headers.get("x-zap-chave"), cfg.entrada)) return json({ erro: "Chave errada." }, 401);
+    var db = await banco(env);
+    if (!db) return json({ erro: "O banco do WhatsApp (ZAPDB) ainda não está ligado ao site." }, 503);
+    var t = await context.request.text();
+    if (t.length > 200000) return json({ ok: true, ignorado: "grande" });
+    var corpo; try { corpo = JSON.parse(t || "{}"); } catch (e) { return json({ erro: "JSON inválido." }, 400); }
+    var ev = String(corpo.event || corpo.type || "").toLowerCase().replace(/_/g, ".");
+    if (ev && ev !== "messages.upsert" && ev !== "send.message") return json({ ok: true, ignorado: ev });
+    var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60);
+    var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
+    var n = 0;
+    for (var i = 0; i < lista.length && i < 20; i++) {
+        var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
+        if (!jid || /@g\.us$|@broadcast$|^status@/.test(jid)) continue;
+        var tx = textoEvo(d.message); if (!tx) continue;
+        var numero = soNumero(jid); if (!numero) continue;
+        var meu = !!key.fromMe, em = d.messageTimestamp ? +d.messageTimestamp * (String(d.messageTimestamp).length > 11 ? 1 : 1000) : Date.now();
+        var conv = await convAberta(db, numero, inst);
+        if (!conv) {
+            if (meu) {
+                /* Mensagem que saiu do número sem conversa aberta (ex.: cobrança automática): guarda numa conversa da IA */
+                conv = await novaConv(db, { inst: inst, numero: numero, status: "ia" });
+            } else conv = await novaConv(db, { inst: inst, numero: numero, nome: String(d.pushName || "").slice(0, 80), status: "ia" });
+        }
+        if (await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80) })) n++;
+    }
+    return json({ ok: true, guardadas: n });
+}

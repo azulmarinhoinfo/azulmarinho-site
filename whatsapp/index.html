@@ -242,6 +242,41 @@ details.bloco>summary::-webkit-details-marker{display:none}
 .cli-l{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;max-height:240px;overflow:auto}
 .cli-l button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 11px;cursor:pointer}
 @media (max-width:560px){.tab .pr{width:84px}.tab .ob{display:none}}
+/* ---- 💬 Atendimento / 📊 Monitoramento ---- */
+.paineis{display:flex;gap:8px;margin:16px 0 12px;flex-wrap:wrap}
+.paineis button{flex:1 1 0;min-width:120px;font:inherit;font-weight:700;font-size:15px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:10px 12px;border-radius:14px;cursor:pointer}
+.paineis button[aria-selected="true"]{border-color:var(--ciano);background:var(--brand-soft);box-shadow:0 0 0 2px rgba(0,173,239,.18)}
+.at{display:grid;grid-template-columns:330px 1fr;gap:12px;min-height:70vh}
+.at-l,.at-c{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.at-top{padding:10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.at-top .filtros{margin:0}
+.cv-l{overflow:auto;flex:1;max-height:72vh}
+.cv{display:block;width:100%;text-align:left;font:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:9px 12px;cursor:pointer;color:var(--ink)}
+.cv[aria-current="true"]{background:var(--brand-soft)}
+.cv .l1{display:flex;justify-content:space-between;gap:6px;font-weight:700;font-size:14.5px}
+.cv .l2{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cv .l3{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;font-size:12px}
+.nl{background:#16a34a;color:#fff;border-radius:999px;font-size:11.5px;padding:0 7px;font-weight:700}
+.st{border-radius:999px;padding:0 8px;font-weight:700;font-size:11.5px;background:var(--line);color:var(--ink)}
+.st.ia{background:#ede9fe;color:#5b21b6}.st.aguardando{background:#fff1c2;color:#7a5a00}.st.humano{background:#dcfce7;color:#14532d}.st.finalizada{background:var(--line);color:var(--muted)}
+.ch-top{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+.ch-top h3{margin:0;font-size:17px}
+.ch-msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--bg);max-height:62vh;min-height:300px}
+.bl{max-width:78%;padding:7px 11px;border-radius:14px;font-size:14.5px;white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+.bl.eu{align-self:flex-end;background:#dcf8c6;border-color:#b5e3a1;color:#0f2e0b}
+.bl.ia{align-self:flex-end;background:#ede9fe;border-color:#d4ccfb;color:#2e1065}
+.bl small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.evl{align-self:center;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
+.ch-env{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.ch-env textarea{flex:1;font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical;min-height:44px;max-height:180px}
+.mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.mon .bloco{margin:0}
+.mon dl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:0;font-size:14px}
+.mon dt{color:var(--muted)}.mon dd{margin:0;font-weight:700;text-align:right}
+.ag-st{display:inline-block;width:10px;height:10px;border-radius:50%;background:#94a3b8;margin-right:6px}
+.ag-st.disponivel{background:#16a34a}.ag-st.pausa{background:#f59e0b}
+@media (max-width:760px){.at{grid-template-columns:1fr}.at.com-conv .at-l{display:none}.at:not(.com-conv) .at-c{display:none}}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .bl.eu{background:#14532d;border-color:#166534;color:#dcfce7}:root:not([data-theme="light"]) .bl.ia{background:#3b2a6b;border-color:#4c3a86;color:#ede9fe}}
 </style>
 </head>
 <body data-pagina="whatsapp" data-sem-whats>
@@ -254,11 +289,47 @@ details.bloco>summary::-webkit-details-marker{display:none}
   </div>
 </header>
 <main class="wrap">
-  <div class="abas" role="tablist" id="abas" style="margin-top:16px">
+  <nav class="paineis" id="paineis" role="tablist" aria-label="Painéis">
+    <button type="button" data-p="monitor" aria-selected="false">📊 Monitoramento</button>
+    <button type="button" data-p="atendimento" aria-selected="true">💬 Atendimento <small id="n-aguard"></small></button>
+    <button type="button" data-p="gestao" aria-selected="false" id="bt-gestao" hidden>⚙ Gestão</button>
+  </nav>
+  <div id="c-aviso"></div>
+
+  <!-- 📊 Monitoramento -->
+  <section id="p-monitor" hidden>
+    <h2 style="font-size:17px;margin:4px 0 8px">Filas <small style="font-weight:500;color:var(--muted)">hoje · atualiza sozinho</small></h2>
+    <div class="mon" id="mon-filas"></div>
+    <h2 style="font-size:17px;margin:16px 0 8px">Quem atende</h2>
+    <div class="mon" id="mon-ag"></div>
+  </section>
+
+  <!-- 💬 Atendimento -->
+  <section id="p-atend" hidden>
+    <div class="filtros" style="justify-content:space-between">
+      <span>Você está: <select id="at-pres" aria-label="Sua situação"><option value="disponivel">🟢 Disponível</option><option value="pausa">⏸️ Em pausa</option><option value="offline">⚫ Fora</option></select></span>
+      <button class="btn peq" type="button" id="at-nova">➕ Nova conversa</button>
+    </div>
+    <div class="at" id="at">
+      <div class="at-l">
+        <div class="at-top">
+          <div class="filtros" id="at-f"></div>
+          <div class="filtros"><select id="at-fila" aria-label="Fila"></select><input id="at-q" type="search" placeholder="🔎 Nome ou número" autocomplete="off" style="flex:1;min-width:100px"></div>
+        </div>
+        <div class="cv-l" id="cv-l"></div>
+      </div>
+      <div class="at-c" id="at-c"><div class="vazio" style="padding:20px">Escolha uma conversa à esquerda.</div></div>
+    </div>
+  </section>
+
+  <div id="p-gestao" hidden>
+  <div class="abas" role="tablist" id="abas">
     <button type="button" data-aba="pedidos" aria-selected="true">📥 Pedidos <small id="n-novos"></small></button>
     <button type="button" data-aba="servicos" aria-selected="false">💲 Serviços e preços</button>
     <button type="button" data-aba="taxas" aria-selected="false">🚚 Taxas de entrega</button>
     <button type="button" data-aba="ajustes" aria-selected="false">⚙️ Ajustes</button>
+    <button type="button" data-aba="filas" aria-selected="false">🧭 Filas</button>
+    <button type="button" data-aba="conexao" aria-selected="false">🔌 Conexão</button>
   </div>
   <div id="carregando" class="vazio">Carregando…</div>
   <div id="erro" class="aviso erro" hidden></div>
@@ -328,10 +399,38 @@ details.bloco>summary::-webkit-details-marker{display:none}
   "servico": "Instalar chuveiro", "tipo": "casa", "endereco": "Rua X, 100",
   "bairro": "Centro", "cidade": "Ipatinga", "dias": "segunda ou quarta",
   "turno": "tarde", "obs": "", "id_externo": "id da conversa" }</div>
-      <p style="font-size:14px">segmento: informatica, vigia, volt, sports, assinaturas ou eventos. Responde <code>{ ok, id }</code> e nunca devolve horários.</p>
+      <p style="font-size:14px">segmento: informatica, vigia, volt, sports ou assinaturas. Responde <code>{ ok, id }</code> e nunca devolve horários.</p>
       <p style="font-size:14px"><b>2. Consultar preços</b>: <code>GET https://azulmarinhoinfo.com.br/api/ia/servicos?segmento=volt</code>, mesmo cabeçalho. Devolve só os serviços com preço preenchido em 💲 Serviços e preços.</p>
     </div>
   </section>
+  <!-- 🧭 Filas -->
+  <section id="a-filas" hidden>
+    <div class="bloco">
+      <h2>🧭 Filas de atendimento <small>a IA põe o cliente na fila do assunto que ele escolheu</small></h2>
+      <table class="tab"><thead><tr><th>Fila</th><th>Quem atende</th><th>Instância</th><th></th></tr></thead><tbody id="fl-l"></tbody></table>
+      <div class="barra"><button class="btn peq" type="button" id="fl-mais">➕ Fila</button><button class="btn prim" type="button" id="fl-salvar">💾 Salvar</button></div>
+      <p class="vazio" style="font-size:13.5px">O Farley vê todas as filas. Quem não está marcado numa fila não vê as conversas dela. A IA marca a fila pelo código (ex.: <code>volt</code>) ou pelo nome. Instância = o número do Evolution que responde por esta fila (em branco = o primeiro da Conexão).</p>
+    </div>
+  </section>
+  <!-- 🔌 Conexão -->
+  <section id="a-conexao" hidden>
+    <div class="bloco">
+      <h2>🔌 Evolution <small>endereço e chave ficam só na Cloudflare</small></h2>
+      <p id="cx-db" style="font-size:14px"></p>
+      <label class="campo">Endereço do Evolution <small>ex.: https://evo.seudominio.com</small><input id="cx-url" maxlength="200" autocomplete="off"></label>
+      <label class="campo">Chave da API (apikey) <small id="cx-tem"></small><input id="cx-chave" type="password" maxlength="200" autocomplete="new-password"></label>
+      <label class="campo">Instâncias <small>nomes no Evolution, separados por vírgula (a primeira é a padrão)</small><input id="cx-inst" maxlength="200" autocomplete="off"></label>
+      <div class="barra"><button class="btn prim" type="button" id="cx-salvar">💾 Salvar</button></div>
+    </div>
+    <div class="bloco">
+      <h2>📨 Chave de entrada <small>o Evolution usa para mandar as mensagens ao site</small></h2>
+      <div id="cx-ent"></div>
+      <div class="barra"><button class="btn peq" type="button" id="cx-ent-copiar">📋 Copiar o endereço do webhook</button><button class="btn peq perigo" type="button" id="cx-ent-nova">🔁 Criar chave</button></div>
+      <p style="font-size:14px">No Evolution, em cada instância: Webhook ligado, endereço <code>https://azulmarinhoinfo.com.br/api/zap/entrada?k=&lt;chave&gt;</code>, evento <b>MESSAGES_UPSERT</b> (e SEND_MESSAGE, se houver), "webhook por evento" desligado.</p>
+      <p style="font-size:14px">No n8n, antes de a IA responder: <code>GET /api/zap/atendimento?numero=...</code> com <code>x-ia-chave</code>; se <code>humano</code> = true, a IA não responde. Ao saber o assunto: <code>POST /api/zap/atendimento</code> com <code>{ numero, fila }</code>; para passar a uma pessoa, <code>{ numero, fila, humano: true }</code>.</p>
+    </div>
+  </section>
+  </div>
 </main>
 
 <!-- Pedido (novo/editar) -->
@@ -428,12 +527,16 @@ details.bloco>summary::-webkit-details-marker{display:none}
   })();
 
   /* ---------- Abas ---------- */
+  var GEST = ["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao"];
   function trocarAba(a) {
-    aba = ["pedidos", "servicos", "taxas", "ajustes"].indexOf(a) >= 0 ? a : "pedidos";
+    if (a && GEST.indexOf(a) < 0) return;   // 📊 / 💬 são do outro script
+    aba = GEST.indexOf(a) >= 0 ? a : aba;
     [].forEach.call($("abas").children, function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
-    ["pedidos", "servicos", "taxas", "ajustes"].forEach(function (x) { $("a-" + x).hidden = x !== aba || !D; });
-    if (D) pintar();
+    GEST.forEach(function (x) { $("a-" + x).hidden = x !== aba || (!D && x !== "filas" && x !== "conexao"); });
+    if (window.__abaGestao) window.__abaGestao(aba);
+    if (D && GEST.indexOf(aba) < 4) pintar();
   }
+  window.__trocarAba = trocarAba;
   $("abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { history.replaceState(null, "", location.pathname + location.search + "#" + b.dataset.aba); trocarAba(b.dataset.aba); } });
   window.addEventListener("hashchange", function () { trocarAba(location.hash.slice(1)); });
 
@@ -708,9 +811,248 @@ details.bloco>summary::-webkit-details-marker{display:none}
     api({ acao: "chave" }).then(function (d) { D = d; verChave = true; pintarAjustes(); toast("🔑 Chave nova criada"); }).catch(function (er) { toast("⚠️ " + er.message); });
   });
 
-  carregar();
+  window.__gestaoIniciar = carregar;
   /* Voltou para a página: atualiza (pode ter chegado pedido novo) */
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]") && aba === "pedidos") api().then(function (d) { D = d; pintar(); }).catch(function () {}); });
+  document.addEventListener("visibilitychange", function () { if (D && !document.hidden && !document.querySelector("dialog[open]") && aba === "pedidos" && !$("p-gestao").hidden) api().then(function (d) { D = d; pintar(); }).catch(function () {}); });
+})();
+</script>
+<script>
+/* 💬 Atendimento, 📊 Monitoramento, 🧭 Filas e 🔌 Conexão (24/dez/2026) — /api/conversas */
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function normal(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  var tt; function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("on"); }, 2600); }
+  function api(q, corpo) {
+    return fetch("/api/conversas" + (q || ""), corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || d.erro) throw new Error(d.erro || "Não deu certo (" + r.status + ")"); return d; }); });
+  }
+  var L = null, painel = "", fAt = "abertas", fFila = "", aberta = "", CONV = null, CFG = null, tmL, tmC, tmM, iniG = false;
+  var ST = { ia: "🤖 IA", aguardando: "⏳ Aguardando", humano: "🙋 Em atendimento", finalizada: "✓ Finalizada" };
+  var EV = { assumiu: "assumiu", puxou: "puxou para si", finalizou: "finalizou", devolveu: "devolveu para a IA", fila: "passou para a fila", iniciou: "começou a conversa", pediu_humano: "pediu uma pessoa" };
+  function hora(ms) { var d = new Date(ms - 3 * 3600000).toISOString(); return d.slice(11, 16); }
+  function quando(ms) { var d = new Date(ms - 3 * 3600000).toISOString(), h = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); return d.slice(0, 10) === h ? d.slice(11, 16) : d.slice(8, 10) + "/" + d.slice(5, 7) + " " + d.slice(11, 16); }
+  function dur(s) { if (s == null) return "—"; if (s < 60) return s + " s"; var m = Math.round(s / 60); return m < 60 ? m + " min" : Math.floor(m / 60) + "h" + ("0" + (m % 60)).slice(-2); }
+  function fila(id) { return ((L && L.todasFilas) || []).filter(function (f) { return f.id === (id || "geral"); })[0] || { ic: "💬", nome: id || "Sem fila" }; }
+  function pessoa(id) { return ((L && L.usuarios) || []).filter(function (u) { return u.id === id; })[0] || { nome: id }; }
+  function fone(n) { n = String(n || ""); return n.length >= 12 ? "(" + n.slice(2, 4) + ") " + n.slice(4, -4) + "-" + n.slice(-4) : n; }
+
+  /* ---------- Painéis ---------- */
+  function trocarPainel(p) {
+    painel = p;
+    [].forEach.call($("paineis").children, function (b) { b.setAttribute("aria-selected", b.dataset.p === p); });
+    $("p-monitor").hidden = p !== "monitor"; $("p-atend").hidden = p !== "atendimento"; $("p-gestao").hidden = p !== "gestao";
+    clearInterval(tmM);
+    if (p === "monitor") { carregarMon(); tmM = setInterval(carregarMon, 15000); }
+    if (p === "gestao") {
+      if (!iniG && window.__gestaoIniciar) { iniG = true; window.__gestaoIniciar(); }
+      var h = location.hash.slice(1); if (window.__trocarAba) window.__trocarAba(["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao"].indexOf(h) >= 0 ? h : "pedidos");
+    }
+    if (p === "atendimento") pintarLista();
+  }
+  function porHash() {
+    var h = location.hash.slice(1);
+    if (h === "monitor") return trocarPainel("monitor");
+    if (["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao"].indexOf(h) >= 0 && L && L.papel === "admin") return trocarPainel("gestao");
+    trocarPainel("atendimento");
+  }
+  $("paineis").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-p]"); if (!b) return;
+    history.replaceState(null, "", location.pathname + location.search + "#" + (b.dataset.p === "gestao" ? "pedidos" : b.dataset.p));
+    trocarPainel(b.dataset.p);
+  });
+  window.addEventListener("hashchange", porHash);
+
+  /* ---------- 💬 Lista ---------- */
+  function carregarLista() {
+    return api("?v=lista").then(function (d) {
+      L = d;
+      $("bt-gestao").hidden = d.papel !== "admin";
+      var av = "";
+      if (!d.ligado) av = '<div class="aviso">O banco das conversas ainda não está ligado ao site. ' + (d.papel === "admin" ? "Falta um passo na Cloudflare: Workers e Pages › azulmarinho-site › Configurações › Ligações (Bindings) › Adicionar › Banco D1, nome da variável <b>ZAPDB</b>, banco <b>azulmarinho-whatsapp</b>; salvar e publicar de novo." : "O Farley precisa terminar a ligação.") + "</div>";
+      else if (!d.evoOk) av = '<div class="aviso">As mensagens dos clientes chegam aqui quando o Evolution estiver ligado. Para responder pelo site, falta o endereço e a chave do Evolution em ' + (d.papel === "admin" ? '<a href="#conexao">⚙ Gestão › 🔌 Conexão</a>' : "⚙ Gestão (Farley)") + ".</div>";
+      $("c-aviso").innerHTML = av;
+      if (d.presenca && document.activeElement !== $("at-pres")) $("at-pres").value = d.presenca.status || "disponivel";
+      var ag = d.conversas.filter(function (c) { return c.status === "aguardando"; }).length;
+      $("n-aguard").textContent = ag ? "(" + ag + ")" : "";
+      if (!$("at-fila").options.length || $("at-fila").options.length !== d.filas.length + 1) $("at-fila").innerHTML = '<option value="">Todas as minhas filas</option>' + d.filas.map(function (f) { return '<option value="' + esc(f.id) + '">' + esc(f.ic + " " + f.nome) + "</option>"; }).join("");
+      $("at-fila").value = fFila;
+      if (painel === "atendimento") pintarLista();
+      return d;
+    });
+  }
+  function pintarLista() {
+    if (!L) return;
+    var c = L.conversas, eu = L.eu;
+    var cont = { minhas: 0, aguardando: 0, ia: 0, abertas: 0, finalizadas: 0 };
+    c.forEach(function (x) {
+      if (fFila && (x.fila || "geral") !== fFila) return;
+      if (x.status === "finalizada") cont.finalizadas++; else cont.abertas++;
+      if (x.status === "humano" && x.agente === eu) cont.minhas++;
+      if (x.status === "aguardando") cont.aguardando++;
+      if (x.status === "ia") cont.ia++;
+    });
+    $("at-f").innerHTML = [["minhas", "🙋 Minhas"], ["aguardando", "⏳ Aguardando"], ["ia", "🤖 Com a IA"], ["abertas", "Abertas"], ["finalizadas", "✓ Finalizadas"]].map(function (x) {
+      return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (fAt === x[0]) + '">' + x[1] + " " + cont[x[0]] + "</button>";
+    }).join("");
+    var q = normal($("at-q").value.trim()), qd = q.replace(/\D/g, "");
+    var l = c.filter(function (x) {
+      if (fFila && (x.fila || "geral") !== fFila) return false;
+      if (fAt === "minhas" && !(x.status === "humano" && x.agente === eu)) return false;
+      if (fAt === "aguardando" && x.status !== "aguardando") return false;
+      if (fAt === "ia" && x.status !== "ia") return false;
+      if (fAt === "abertas" && x.status === "finalizada") return false;
+      if (fAt === "finalizadas" && x.status !== "finalizada") return false;
+      return !q || normal(x.nome).indexOf(q) >= 0 || (qd.length >= 3 && x.numero.indexOf(qd) >= 0);
+    });
+    $("cv-l").innerHTML = l.length ? l.map(function (x) {
+      var f = fila(x.fila);
+      return '<button type="button" class="cv" data-c="' + esc(x.id) + '" aria-current="' + (x.id === aberta) + '"><div class="l1"><span>' + esc(x.nome || fone(x.numero)) + "</span><small>" + (x.ult_em ? esc(quando(x.ult_em)) : "") + (x.nao_lidas ? ' <span class="nl">' + x.nao_lidas + "</span>" : "") + "</small></div>" +
+        '<div class="l2">' + (x.ult_de === "agente" ? "Você: " : x.ult_de === "ia" ? "🤖 " : "") + esc(x.ult_msg || "") + '</div><div class="l3"><span>' + esc(f.ic + " " + f.nome) + '</span><span class="st ' + x.status + '">' + ST[x.status] + "</span>" +
+        (x.agente ? "<span>" + esc(pessoa(x.agente).nome) + "</span>" : "") + (x.status === "aguardando" && x.aguardando_desde ? "<span>há " + dur(Math.round((L.agora - x.aguardando_desde) / 1000)) + "</span>" : "") + "</div></button>";
+    }).join("") : '<div class="vazio" style="padding:14px">Nenhuma conversa aqui.</div>';
+  }
+  $("at-f").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (b) { fAt = b.dataset.f; pintarLista(); } });
+  $("at-fila").addEventListener("change", function () { fFila = this.value; pintarLista(); });
+  $("at-q").addEventListener("input", pintarLista);
+  $("cv-l").addEventListener("click", function (e) { var b = e.target.closest("[data-c]"); if (b) abrir(b.dataset.c); });
+  $("at-pres").addEventListener("change", function () { api("", { acao: "presenca", status: this.value }).then(function () { toast("Situação: " + $("at-pres").selectedOptions[0].textContent); }).catch(function (er) { toast("⚠️ " + er.message); }); });
+
+  /* ---------- 💬 Conversa ---------- */
+  function abrir(id) {
+    aberta = id; $("at").classList.add("com-conv"); pintarLista();
+    clearInterval(tmC);
+    carregarConv(true); tmC = setInterval(function () { if (!document.hidden && painel === "atendimento") carregarConv(false); }, 4000);
+  }
+  function carregarConv(primeira) {
+    if (!aberta) return;
+    var id = aberta;
+    return api("?v=conv&id=" + encodeURIComponent(id)).then(function (d) {
+      if (id !== aberta) return;
+      var mudou = !CONV || CONV.conv.id !== d.conv.id || CONV.msgs.length !== d.msgs.length || CONV.conv.status !== d.conv.status || CONV.conv.agente !== d.conv.agente || CONV.eventos.length !== d.eventos.length;
+      CONV = d; if (mudou || primeira) pintarConv(primeira);
+    }).catch(function (er) { if (primeira) $("at-c").innerHTML = '<div class="aviso erro" style="margin:12px">' + esc(er.message) + "</div>"; });
+  }
+  function pintarConv(rolar) {
+    var c = CONV.conv, eu = L.eu, f = fila(c.fila), meu = c.status === "humano" && c.agente === eu;
+    var rascunho = $("ch-txt") ? $("ch-txt").value : "";
+    var itens = CONV.msgs.map(function (m) { return { em: m.em, m: m }; }).concat(CONV.eventos.map(function (e) { return { em: e.em, e: e }; })).sort(function (a, b) { return a.em - b.em; });
+    var o = '<div class="ch-top"><div><button class="btn peq" type="button" data-x="voltar" style="margin-right:6px">←</button><h3 style="display:inline">' + esc(c.nome || fone(c.numero)) + "</h3>" +
+      '<div style="font-size:13px;color:var(--muted)">📲 ' + esc(fone(c.numero)) + " · " + esc(f.ic + " " + f.nome) + ' · <span class="st ' + c.status + '">' + ST[c.status] + "</span>" + (c.agente ? " · " + esc(pessoa(c.agente).nome) : "") + "</div></div>" +
+      '<div class="bts" style="display:flex;gap:6px;flex-wrap:wrap">' +
+      (c.status !== "finalizada" && !meu ? '<button class="btn peq prim" type="button" data-x="assumir">🙋 ' + (c.status === "humano" ? "Puxar para mim" : "Assumir") + "</button>" : "") +
+      (c.status !== "finalizada" ? '<select data-x="fila" aria-label="Passar para outra fila"><option value="">↪ Passar para fila…</option>' + L.todasFilas.filter(function (x) { return x.id !== (c.fila || "geral"); }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.ic + " " + x.nome) + "</option>"; }).join("") + "</select>" : "") +
+      (c.status === "humano" ? '<button class="btn peq" type="button" data-x="devolver">🤖 Devolver à IA</button>' : "") +
+      (c.status !== "finalizada" ? '<button class="btn peq" type="button" data-x="finalizar">✓ Finalizar</button>' : "") + "</div></div>";
+    o += '<div class="ch-msgs" id="ch-msgs">' + (CONV.antes && CONV.antes.length ? '<div class="evl">' + CONV.antes.length + " conversa(s) anterior(es) com este número</div>" : "") +
+      itens.map(function (x) {
+        if (x.e) return '<div class="evl">' + esc(hora(x.em)) + " · " + esc(x.e.autor || "") + " " + esc(EV[x.e.tipo] || x.e.tipo) + (x.e.tipo === "fila" ? " " + esc(fila(x.e.info).nome) : "") + "</div>";
+        var m = x.m, cls = m.de === "agente" ? "eu" : m.de === "ia" ? "ia" : "";
+        return '<div class="bl ' + cls + '">' + esc(m.texto) + "<small>" + esc(m.de === "cliente" ? (m.autor || "Cliente") : m.de === "ia" ? "🤖 IA / celular" : (m.autor || "Equipe")) + " · " + esc(quando(m.em)) + "</small></div>";
+      }).join("") + "</div>";
+    o += c.status === "finalizada" ? '<div class="ch-env"><span class="vazio" style="flex:1">Conversa finalizada' + (c.finalizou ? " por " + esc(c.finalizou) : "") + '. Escrever abre uma nova.</span></div><div class="ch-env"><textarea id="ch-txt" placeholder="Mensagem"></textarea><button class="btn prim" type="button" data-x="enviar">Enviar</button></div>'
+      : '<div class="ch-env"><textarea id="ch-txt" placeholder="' + (meu ? "Escreva a mensagem (Enter envia, Shift+Enter pula linha)" : "Ao enviar, você assume a conversa e a IA para de responder") + '"></textarea><button class="btn prim" type="button" data-x="enviar">Enviar</button></div>';
+    var box = $("ch-msgs"), noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    $("at-c").innerHTML = o;
+    if (rascunho) $("ch-txt").value = rascunho;
+    box = $("ch-msgs"); if (rolar || noFim) box.scrollTop = box.scrollHeight;
+  }
+  function acao(corpo, ok) {
+    return api("", Object.assign({ id: aberta }, corpo)).then(function (d) { if (d.id && d.id !== aberta) aberta = d.id; if (ok) toast(ok); return Promise.all([carregarLista(), carregarConv(true)]); }).catch(function (er) { toast("⚠️ " + er.message); });
+  }
+  function enviar() {
+    var t = $("ch-txt"), txt = t.value.trim(); if (!txt) return;
+    t.disabled = true;
+    acao({ acao: "responder", texto: txt }).then(function () { var x = $("ch-txt"); if (x) { x.value = ""; x.disabled = false; x.focus(); } });
+  }
+  $("at-c").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-x]"); if (!b || b.tagName === "SELECT") return;
+    var x = b.dataset.x;
+    if (x === "voltar") { aberta = ""; clearInterval(tmC); $("at").classList.remove("com-conv"); pintarLista(); return; }
+    if (x === "enviar") return enviar();
+    if (x === "assumir") return acao({ acao: "assumir" }, "🙋 Conversa com você. A IA não responde mais aqui.");
+    if (x === "devolver") return acao({ acao: "devolver" }, "🤖 A IA volta a responder");
+    if (x === "finalizar") { if (confirm("Finalizar esta conversa?")) acao({ acao: "finalizar" }, "✓ Finalizada"); }
+  });
+  $("at-c").addEventListener("change", function (e) { var s = e.target.closest('select[data-x="fila"]'); if (s && s.value) acao({ acao: "fila", fila: s.value }, "↪ Passou para a fila " + fila(s.value).nome); });
+  $("at-c").addEventListener("keydown", function (e) { if (e.target.id === "ch-txt" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviar(); } });
+  $("at-nova").addEventListener("click", function () {
+    if (!L || !L.filas.length) return;
+    var num = prompt("WhatsApp do cliente (com DDD):"); if (!num) return;
+    var nm = prompt("Nome (opcional):") || "";
+    var fl = L.filas.length === 1 ? L.filas[0].id : (prompt("Fila: " + L.filas.map(function (f) { return f.id; }).join(", "), (fFila || L.filas[0].id)) || "").trim();
+    var tx = prompt("Mensagem:"); if (!tx) return;
+    api("", { acao: "nova", numero: num, nome: nm, fila: fl, texto: tx }).then(function (d) { toast("✓ Mensagem enviada"); return carregarLista().then(function () { abrir(d.id); }); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+
+  /* ---------- 📊 Monitoramento ---------- */
+  function carregarMon() {
+    api("?v=monitor").then(function (d) {
+      $("mon-filas").innerHTML = d.filas.map(function (f) {
+        var lin = [["Logados", f.logados], ["Disponíveis", f.disponiveis], ["Com a IA", f.ia], ["Aguardando", f.aguardando], ["Em atendimento", f.emAtendimento], ["Atendidas hoje", f.atendidas], ["Sem atendimento hoje", f.semAtendimento],
+          ["Maior espera agora", dur(f.maiorEspera)], ["Tempo médio de espera", dur(f.tmEspera)], ["Tempo até a 1ª resposta", dur(f.tmResposta)], ["Tempo médio de atendimento", dur(f.tmAtendimento)]];
+        return '<div class="bloco"' + (f.aguardando ? ' style="border-color:#f59e0b"' : "") + "><h2>" + esc(f.ic + " " + f.nome) + "</h2><dl>" + lin.map(function (x) { return "<dt>" + x[0] + "</dt><dd>" + esc(x[1]) + "</dd>"; }).join("") + "</dl></div>";
+      }).join("") || '<div class="vazio">Nenhuma fila.</div>';
+      var SN = { disponivel: "Disponível", pausa: "Em pausa", offline: "Fora" };
+      $("mon-ag").innerHTML = d.agentes.map(function (a) {
+        return '<div class="bloco"><h2><span><span class="ag-st ' + a.status + '"></span>' + esc(a.nome) + "</span><small>" + SN[a.status] + "</small></h2><dl><dt>Atendendo agora</dt><dd>" + a.abertas + "</dd><dt>Finalizadas hoje</dt><dd>" + a.finalizadas + "</dd><dt>Tempo médio de atendimento</dt><dd>" + dur(a.tmAtendimento) + "</dd></dl>" +
+          '<p class="vazio" style="font-size:12.5px;margin:6px 0 0">' + esc(a.filas.join(" · ")) + "</p></div>";
+      }).join("");
+    }).catch(function (er) { $("mon-filas").innerHTML = '<div class="aviso erro">' + esc(er.message) + "</div>"; });
+  }
+
+  /* ---------- 🧭 Filas e 🔌 Conexão (só admin) ---------- */
+  var FL = null, verEnt = false;
+  window.__abaGestao = function (a) {
+    if (a !== "filas" && a !== "conexao") return;
+    (CFG ? Promise.resolve(CFG) : api("?v=config").then(function (d) { CFG = d; return d; })).then(function () { if (a === "filas") pintarFilas(); else pintarCx(); }).catch(function (er) { toast("⚠️ " + er.message); });
+  };
+  function pintarFilas() {
+    if (!FL) FL = JSON.parse(JSON.stringify(CFG.filas));
+    $("fl-l").innerHTML = FL.map(function (f, i) {
+      return '<tr data-i="' + i + '"><td><input data-k="ic" value="' + esc(f.ic) + '" style="width:48px;display:inline-block" maxlength="4"> <input data-k="nome" value="' + esc(f.nome) + '" maxlength="40" style="width:calc(100% - 56px);display:inline-block"><br><small>código: ' + esc(f.id || "(novo)") + "</small></td><td>" +
+        CFG.usuarios.map(function (u) { return '<label style="display:block;font-size:13.5px;white-space:nowrap"><input type="checkbox" data-u="' + esc(u.id) + '"' + (u.id === "admin" || f.quem.indexOf(u.id) >= 0 ? " checked" : "") + (u.id === "admin" ? " disabled" : "") + "> " + esc(u.nome) + "</label>"; }).join("") +
+        '</td><td><input data-k="inst" value="' + esc(f.inst || "") + '" placeholder="padrão" maxlength="60"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
+    }).join("");
+  }
+  $("fl-l").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-i]"); if (tr && e.target.dataset.k) FL[+tr.dataset.i][e.target.dataset.k] = e.target.value; });
+  $("fl-l").addEventListener("change", function (e) {
+    var tr = e.target.closest("tr[data-i]"), u = e.target.dataset.u; if (!tr || !u) return;
+    var q = FL[+tr.dataset.i].quem; var i = q.indexOf(u); if (e.target.checked && i < 0) q.push(u); if (!e.target.checked && i >= 0) q.splice(i, 1);
+  });
+  $("fl-l").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { FL.splice(+b.closest("tr").dataset.i, 1); pintarFilas(); } });
+  $("fl-mais").addEventListener("click", function () { FL.push({ id: "", nome: "", ic: "💬", quem: ["admin"], inst: "" }); pintarFilas(); });
+  $("fl-salvar").addEventListener("click", function () {
+    api("", { acao: "config", filas: FL.map(function (f) { return Object.assign({}, f, { quem: f.quem.indexOf("admin") >= 0 ? f.quem : ["admin"].concat(f.quem) }); }) })
+      .then(function (d) { CFG.filas = d.filas; FL = null; pintarFilas(); toast("💾 Filas salvas"); carregarLista(); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+  function pintarCx() {
+    $("cx-db").innerHTML = CFG.ligado ? "✅ Banco das conversas ligado." : "⚠️ Banco das conversas ainda não ligado: Cloudflare › Workers e Pages › azulmarinho-site › Configurações › Ligações › Adicionar › Banco D1, variável <b>ZAPDB</b>, banco <b>azulmarinho-whatsapp</b>.";
+    if (document.activeElement !== $("cx-url")) $("cx-url").value = CFG.evo.url || "";
+    $("cx-tem").textContent = CFG.evo.temChave ? "guardada (escreva só para trocar)" : "ainda não guardada";
+    if (document.activeElement !== $("cx-inst")) $("cx-inst").value = (CFG.evo.insts || []).join(", ");
+    var e = CFG.entrada;
+    $("cx-ent").innerHTML = e ? '<div class="cod">' + esc(verEnt ? "https://azulmarinhoinfo.com.br/api/zap/entrada?k=" + e : "https://azulmarinhoinfo.com.br/api/zap/entrada?k=" + e.slice(0, 4) + "••••••••" + e.slice(-4)) + '</div><button class="btn peq" type="button" id="cx-ver">👁 Mostrar</button>' : '<p class="vazio">Ainda sem chave de entrada.</p>';
+    $("cx-ent-copiar").hidden = !e; $("cx-ent-nova").textContent = e ? "🔁 Trocar chave" : "🔑 Criar chave";
+  }
+  $("cx-ent").addEventListener("click", function (ev) { if (ev.target.id === "cx-ver") { verEnt = !verEnt; pintarCx(); } });
+  $("cx-salvar").addEventListener("click", function () {
+    api("", { acao: "config", evo: { url: $("cx-url").value, chave: $("cx-chave").value, insts: $("cx-inst").value } }).then(function (d) { CFG.evo = d.evo; $("cx-chave").value = ""; pintarCx(); toast("💾 Conexão salva"); carregarLista(); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+  $("cx-ent-copiar").addEventListener("click", function () { navigator.clipboard.writeText("https://azulmarinhoinfo.com.br/api/zap/entrada?k=" + CFG.entrada).then(function () { toast("📋 Endereço do webhook copiado"); }); });
+  $("cx-ent-nova").addEventListener("click", function () {
+    if (CFG.entrada && !confirm("Trocar a chave? O Evolution para de entregar até receber o endereço novo.")) return;
+    api("", { acao: "entrada" }).then(function (d) { CFG.entrada = d.entrada; verEnt = true; pintarCx(); toast("🔑 Chave criada"); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+
+  /* ---------- Começo ---------- */
+  carregarLista().then(function () { porHash(); }).catch(function (er) {
+    $("c-aviso").innerHTML = '<div class="aviso erro">' + esc(er.message) + "</div>";
+    /* Sem fila e sem banco: o admin ainda abre a Gestão */
+    $("bt-gestao").hidden = false; trocarPainel("gestao");
+  });
+  tmL = setInterval(function () { if (!document.hidden && painel !== "gestao") carregarLista().catch(function () {}); }, 6000);
 })();
 </script>
 <script src="/assets/js/site.js"></script>
