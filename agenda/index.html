@@ -3341,6 +3341,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     /* 👥 Vindo da área Clientes: ?cli=<id>&lista=&sub=[&ag=1] abre a nova tarefa (ou agenda) já com grupo e cliente;
        ?tf=<id> abre uma tarefa que já existe */
     var qc = q.get("cli"), qt = q.get("tf");
+    /* 📥 Vindo dos Pedidos da IA (24/dez/2026): &dia=AAAA-MM-DD&ini=HH:MM&fim=HH:MM = o horário que o Farley escolheu */
+    function agQ() {
+      var qd = q.get("dia") || "", qi = q.get("ini") || "", qf = q.get("fim") || "", H = /^([01]\d|2[0-3]):[0-5]\d$/;
+      return { dia: /^\d{4}-\d{2}-\d{2}$/.test(qd) ? qd : hojeISO(), ini: H.test(qi) ? qi : "", fim: H.test(qf) && H.test(qi) && qf > qi ? qf : "" };
+    }
     if ((qc && ehAdmin()) || qt) {
       try { history.replaceState(null, "", location.pathname + (SEG ? "?seg=" + encodeURIComponent(SEG.id) : "") + "#tarefas"); } catch (e) {}
       trocarAba("tarefas");
@@ -3352,7 +3357,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       }); }
       var lq = D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral";
       return cliP.then(function () {
-        abrirTf(null, Object.assign({ t: q.get("t") || "", lista: lq, subcat: q.get("sub") || "", cliId: qc }, q.get("ag") ? { ag: { dia: hojeISO(), ini: "", fim: "" } } : {}));
+        abrirTf(null, Object.assign({ t: q.get("t") || "", nota: q.get("nota") || "", end: (q.get("end") || "").slice(0, 200), lista: lq, subcat: q.get("sub") || "", cliId: qc }, q.get("ag") ? { ag: agQ() } : {}));
       });
     }
     /* /agenda/?grupo=casa: abre as tarefas nesse grupo (o endereço antigo da Manutenção vem para cá) */
@@ -3370,8 +3375,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     trocarAba("tarefas");
     if (ja) { toast("Essa tarefa já está aqui: abra e mude o horário"); abrirAg(ja); return; }
     /* &tag=Netflix: a tarefa já nasce com a etiqueta (📺 tarefa de uma assinatura, 24/dez/2026); &ag=0: sem horário na agenda */
-    abrirTf(null, Object.assign({ t: nova, nota: q.get("nota") || "", lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral" },
-      q.get("tag") ? { tags: [q.get("tag").slice(0, 24)] } : {}, q.get("ag") === "0" ? {} : { ag: { dia: hojeISO(), ini: "", fim: "" } }));
+    abrirTf(null, Object.assign({ t: nova, nota: q.get("nota") || "", end: (q.get("end") || "").slice(0, 200), lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral" },
+      q.get("tag") ? { tags: [q.get("tag").slice(0, 24)] } : {}, q.get("ag") === "0" ? {} : { ag: agQ() }));
   }).then(function () { if (AQUI && !document.querySelector("dialog[open]")) setTimeout(aquiFim, 2600); }, function () { if (AQUI) setTimeout(aquiFim, 2600); });
   /* Volta para a página depois de um tempo: atualiza (a Nayane pode ter mudado algo) */
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]")) carregar(); });
