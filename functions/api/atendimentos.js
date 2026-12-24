@@ -19,6 +19,8 @@
                    Peças do estoque nos chamados (itens com estId) saem e voltam sozinhas.
        Caixa:      "receber" {id(chamado), valor, forma, data} (todos: 💵 Recebi do cliente)
                    "novoLanc"/"editarLanc"/"apagarLanc" {lanc}, "saldoInicial" {valor} (só admin)
+                   lanc.clienteId = cliente ligado (opcional, mesmo sem chamado). Categoria nova escrita no lançamento
+                   entra sozinha na lista. "cats" {tipo, lista, renomear?:[{de,para}]} muda a lista de categorias (só admin)
        O operador recebe o estoque sem custo e não recebe o caixa (só quanto cada chamado já recebeu).
    Nome, telefone e e-mail dos clientes também vão para o cadastro único "contatos" (lib/contatos.js).
    Toda resposta devolve o estado inteiro, igual ao GET.
@@ -28,7 +30,7 @@ import { conferirAcesso, json } from "../../lib/acesso.js";
 import {
     CH_CLIENTES, CH_CHAMADOS, CH_CONTADOR, CH_AGENDA, CH_CONFIG, ID_OK, ETAPAS,
     novoId, ler, gravar, limparCliente, limparChamado, limparAgenda, tarefasDosEventos, hojeBrasilia,
-    CH_ESTOQUE, CH_MOVS, CH_CAIXA, limparEstoque, limparLanc, baixarEstoque, totalChamado, guardarTipo
+    CH_ESTOQUE, CH_MOVS, CH_CAIXA, limparEstoque, limparLanc, baixarEstoque, totalChamado, guardarTipo, catsDoCaixa
 } from "../../lib/atendimentos.js";
 import { sincronizarTarefas } from "../../lib/atendimentos-tarefas.js";
 import { atualizarContatos, tudoQueExiste, paraPagina, lerContatos } from "../../lib/contatos.js";
@@ -77,7 +79,7 @@ export async function onRequest(context) {
         return json(Object.assign({
             ok: true, clientes: clientes, chamados: chs, agenda: agenda,
             estoque: est, movs: movs.slice(-400), pagos: pagos, recebidos: recebidos,
-            caixa: ehAdmin ? caixa : null,
+            caixa: ehAdmin ? Object.assign({}, caixa, { cats: catsDoCaixa(caixa) }) : null,
             eventos: await tarefasDosEventos(env, hojeBrasilia()),
             contatos: paraPagina(cts), papel: papel, eu: eu,
             ics: config.ics || "", tipos: Array.isArray(config.tipos) ? config.tipos : []
@@ -132,7 +134,11 @@ export async function onRequest(context) {
             if (chamados.some(function (c) { return c.clienteId === cid; })) return json({ erro: "Esse cliente tem chamados. Apague os chamados dele antes (ou deixe o cadastro)." }, 400);
             clientes.splice(pc, 1);
             agenda.forEach(function (a) { if (a.clienteId === cid) a.clienteId = ""; });
+            /* Lançamentos do caixa ligados a ele continuam no caixa, só sem o cliente */
+            var mudouCx = false;
+            caixa.lancs.forEach(function (l) { if (l.clienteId === cid) { l.clienteId = ""; mudouCx = true; } });
             await gravar(env, CH_CLIENTES, clientes); await gravar(env, CH_AGENDA, agenda);
+            if (mudouCx) await gravar(env, CH_CAIXA, caixa);
             return resposta();
         }
         if (!meu(clientes[pc])) return json(SO_DELE, 403);
@@ -298,7 +304,7 @@ export async function onRequest(context) {
     if (acao === "receber") {             /* 💵 Recebi do cliente (admin e operador) */
         var pr = achar(chamados, corpo.id);
         if (pr < 0) return json(SUMIU, 404);
-        var rc = limparLanc({ tipo: "entrada", valor: corpo.valor, forma: corpo.forma, data: corpo.data, cat: "Serviços", chamadoId: chamados[pr].id });
+        var rc = limparLanc({ tipo: "entrada", valor: corpo.valor, forma: corpo.forma, data: corpo.data, cat: "Serviços", chamadoId: chamados[pr].id, clienteId: chamados[pr].clienteId });
         if (!rc.valor) return json({ erro: "Escreva o valor recebido." }, 400);
         var cl = clientes.find(function (x) { return x.id === chamados[pr].clienteId; });
         rc.desc = "Chamado Nº " + String(chamados[pr].num).padStart(4, "0") + (cl ? " — " + cl.nome : "");
@@ -307,14 +313,32 @@ export async function onRequest(context) {
         await gravar(env, CH_CAIXA, caixa); await gravar(env, CH_CHAMADOS, chamados);
         return resposta();
     }
-    if (["novoLanc", "editarLanc", "apagarLanc", "saldoInicial"].indexOf(acao) >= 0) {
+    if (["novoLanc", "editarLanc", "apagarLanc", "saldoInicial", "cats"].indexOf(acao) >= 0) {
         if (!ehAdmin) return json(SO_ADMIN, 403);
+        var cats = catsDoCaixa(caixa);
+        /* Cliente ligado: só vale se existir; categoria escrita que ainda não está na lista entra nela */
+        var conferirLanc = function (l) {
+            if (l.clienteId && !clientes.some(function (x) { return x.id === l.clienteId; })) l.clienteId = "";
+            if (l.cat && !cats[l.tipo].some(function (c) { return c.toLowerCase() === l.cat.toLowerCase(); })) { cats[l.tipo].push(l.cat); caixa.cats = cats; }
+        };
         if (acao === "saldoInicial") {
             caixa.saldoInicial = parseFloat(String(corpo.valor || "0").replace(/\./g, "").replace(",", ".")) || 0;
+        } else if (acao === "cats") {
+            var tp = corpo.tipo === "saida" ? "saida" : "entrada";
+            var nova = catsDoCaixa({ cats: { entrada: tp === "entrada" ? corpo.lista : [], saida: tp === "saida" ? corpo.lista : [] } })[tp];
+            if (!nova.length) return json({ erro: "Deixe pelo menos uma categoria." }, 400);
+            cats[tp] = nova; caixa.cats = cats;
+            /* Renomear: os lançamentos com o nome antigo passam para o novo */
+            (Array.isArray(corpo.renomear) ? corpo.renomear : []).slice(0, 60).forEach(function (r) {
+                var de = String(r && r.de || "").trim().toLowerCase(), para = String(r && r.para || "").replace(/\s+/g, " ").trim().slice(0, 40);
+                if (!de || !para) return;
+                caixa.lancs.forEach(function (l) { if (l.tipo === tp && String(l.cat || "").toLowerCase() === de) l.cat = para; });
+            });
         } else if (acao === "novoLanc") {
             var nl = limparLanc(corpo.lanc);
             if (!nl.valor) return json({ erro: "Escreva o valor." }, 400);
             if (!nl.desc && !nl.cat) return json({ erro: "Escreva a descrição." }, 400);
+            conferirLanc(nl);
             carimboNovo(nl); caixa.lancs.push(nl);
         } else {
             var pl = achar(caixa.lancs, acao === "apagarLanc" ? corpo.id : corpo.lanc && corpo.lanc.id);
@@ -324,6 +348,10 @@ export async function onRequest(context) {
                 var el = limparLanc(corpo.lanc);
                 if (!el.valor) return json({ erro: "Escreva o valor." }, 400);
                 el.chamadoId = caixa.lancs[pl].chamadoId;
+                /* Recebimento de chamado: o cliente é sempre o do chamado */
+                var chl = el.chamadoId && chamados.find(function (x) { return x.id === el.chamadoId; });
+                if (chl) el.clienteId = chl.clienteId || "";
+                conferirLanc(el);
                 Object.assign(caixa.lancs[pl], el); carimboEdit(caixa.lancs[pl]);
             }
         }

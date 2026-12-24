@@ -240,6 +240,23 @@ details.vsec>.vsec-in{padding:0 0 8px}
 .lanc .d{min-width:44px;color:var(--muted);font-size:13px;font-weight:600}
 .lanc .t{min-width:0;overflow-wrap:anywhere}
 .lanc .t small{display:block;color:var(--muted);font-size:12.5px}
+.cl-sug{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.cl-sug button{font:inherit;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;cursor:pointer}
+.cl-sug button:hover{border-color:var(--ciano)}
+.cl-sug button small{color:var(--muted);margin-left:6px}
+.cl-ok{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--ok);color:var(--ok-ink);border-radius:10px;padding:8px 12px;font-weight:700}
+.cl-ok button{margin-left:auto}
+.pcat{display:grid;grid-template-columns:minmax(0,1.2fr) 2fr 9.5em;gap:8px;align-items:center;width:100%;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:5px 4px;cursor:pointer;text-align:left}
+.pcat:hover,.pcat[aria-pressed="true"]{background:var(--brand-soft)}
+.pcat .n{overflow-wrap:anywhere;font-size:14px}
+.pcat .b{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.pcat .b i{display:block;height:100%;border-radius:6px}
+.pcat .v{font-weight:700;font-size:14px;white-space:nowrap;text-align:right}
+@media (max-width:560px){.pcat{grid-template-columns:1fr auto;grid-template-areas:"n v" "b b";row-gap:4px}.pcat .n{grid-area:n}.pcat .v{grid-area:v}.pcat .b{grid-area:b}}
+.pcat-tit{font-size:13px;font-weight:700;color:var(--muted);margin:8px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.cat-linha{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:6px}
+.cat-linha input{font:inherit;font-size:15px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+.cat-linha small{grid-column:1/-1;color:var(--muted);margin-top:-4px}
 .pago{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
 @media (max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpis b{font-size:18px}.mes b{min-width:0;flex:1;font-size:16px}}
 /* 🏠 Início: painel geral da Informática (Farley, 24/dez/2026) */
@@ -378,15 +395,19 @@ details.vsec>.vsec-in{padding:0 0 8px}
     <div class="barra">
       <button class="btn prim" id="b-entrada" type="button">➕ Entrada</button>
       <button class="btn" id="b-saida" type="button">➖ Saída / despesa</button>
+      <button class="btn" id="b-cats" type="button">🏷️ Categorias</button>
       <button class="btn" id="b-saldo" type="button">⚙️ Saldo inicial</button>
     </div>
     <div class="mes"><button class="btn peq" id="mes-ant" type="button" aria-label="Mês anterior">◀</button><b id="mes-nome"></b><button class="btn peq" id="mes-prox" type="button" aria-label="Próximo mês">▶</button></div>
     <div class="kpis" id="kpis1"></div>
     <div class="kpis" id="kpis2"></div>
     <div class="grafico" id="grafico"></div>
+    <h3 class="dia-tit"><span>📊 Por categoria no mês</span><small>toque para filtrar</small></h3>
+    <div class="grafico" id="por-cat"></div>
     <h3 class="dia-tit"><span>💵 A receber</span><small id="n-receber"></small></h3>
     <div id="lista-receber"></div>
     <h3 class="dia-tit"><span>📒 Lançamentos do mês</span><small id="n-lancs"></small></h3>
+    <div class="filtros" id="filtro-cat" hidden></div>
     <div id="lista-lancs"></div>
   </section>
 </main>
@@ -662,7 +683,15 @@ details.vsec>.vsec-in{padding:0 0 8px}
       <label class="campo">Valor (R$) <input id="flanc-valor" inputmode="decimal" required></label>
       <label class="campo">Dia <input id="flanc-data" type="date" required></label>
     </div>
-    <label class="campo">Categoria <input id="flanc-cat" maxlength="40" autocomplete="off"><span class="chips" id="flanc-cats"></span></label>
+    <div class="campo"><label for="flanc-cat">Categoria <small>Toque numa categoria ou escreva uma nova (ela passa a aparecer nos botões).</small></label>
+      <input id="flanc-cat" maxlength="40" autocomplete="off" placeholder="ex.: Serviços ou uma categoria nova">
+      <div class="chips" id="flanc-cats"></div>
+    </div>
+    <div class="campo">👤 Cliente <small>Opcional. Se o dinheiro for de um cliente (mesmo sem chamado), escolha aqui: o pagamento aparece no cadastro dele.</small>
+      <div id="flanc-cl-ok" class="cl-ok" hidden></div>
+      <input id="flanc-cl-busca" type="search" placeholder="🔎 Procure o cliente (nome ou telefone)" autocomplete="off">
+      <div id="flanc-cl-sug" class="cl-sug"></div>
+    </div>
     <label class="campo">Descrição <input id="flanc-desc" maxlength="160" placeholder="ex.: Gasolina da visita na Padaria"></label>
     <div class="campo">Forma <small>Opcional.</small></div>
     <div class="chips" id="flanc-formas" style="margin:-6px 0 14px"></div>
@@ -673,6 +702,25 @@ details.vsec>.vsec-in{padding:0 0 8px}
       <button class="btn perigo esq" type="button" id="flanc-apagar" hidden>🗑 Apagar</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
       <button class="btn prim" type="submit" id="flanc-salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 🏷️ Categorias do caixa -->
+<dialog id="dlg-cats">
+  <form id="f-cats" method="dialog">
+    <h3>🏷️ Categorias do caixa</h3>
+    <div class="escolha duas-op" id="fcats-tipo">
+      <button type="button" data-v="entrada" aria-pressed="true">➕ Entradas</button>
+      <button type="button" data-v="saida" aria-pressed="false">➖ Saídas</button>
+    </div>
+    <p class="dica">Escreva por cima para mudar o nome (os lançamentos com o nome antigo mudam juntos). 🗑 tira da lista; os lançamentos antigos continuam com o nome.</p>
+    <div id="fcats-lista"></div>
+    <div class="cat-linha"><input id="fcats-nova" maxlength="40" placeholder="Nome da categoria nova" autocomplete="off"><button class="btn peq" type="button" id="fcats-add">➕ Criar</button></div>
+    <p class="msg" id="fcats-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="fcats-salvar">Salvar</button>
     </div>
   </form>
 </dialog>
@@ -1297,6 +1345,14 @@ details.vsec>.vsec-in{padding:0 0 8px}
     h += "<h4>🎫 Chamados (" + chs.length + ")</h4>" + (chs.length ? chs.map(function (x) {
       return '<button type="button" class="card" data-verch="' + esc(x.id) + '"><div class="l1"><span class="num">Nº ' + n4(x.num) + '</span><span class="tag e-' + x.status + '">' + NOME[x.status] + "</span></div><div class='sub'>" + esc(equipTxt(x)) + " · " + dataBR(x.criadoEm) + (total(x) ? " · " + brl(total(x)) : "") + "</div></button>";
     }).join("") : "<p class='dica'>Nenhum chamado ainda.</p>");
+    /* 💵 Pagamentos deste cliente no caixa (só o Farley vê o caixa): direto pelo cliente ou pelos chamados dele */
+    if (admin() && D.caixa) {
+      var lsCl = (D.caixa.lancs || []).filter(function (l) { return clienteDoLanc(l) === c.id; }).sort(function (a, b) { return b.data.localeCompare(a.data); });
+      var totE = lsCl.reduce(function (a, l) { return a + (l.tipo === "entrada" ? l.valor : 0); }, 0);
+      h += "<h4>💵 Pagamentos (" + lsCl.length + ")" + (totE ? " · recebido " + brl(totE) : "") + "</h4>" + lsCl.map(function (l) {
+        return '<button type="button" class="lanc" data-lancv="' + esc(l.id) + '"><span class="d">' + diaCurto(l.data) + "/" + l.data.slice(2, 4) + '</span><span class="t">' + esc(l.desc || l.cat) + "<small>" + esc([l.cat, l.forma].filter(Boolean).join(" · ")) + '</small></span><span class="v ' + (l.tipo === "entrada" ? "e" : "s") + '">' + (l.tipo === "entrada" ? "+ " : "− ") + brl(l.valor) + "</span></button>";
+      }).join("") + '<div class="mini"><button class="btn peq" type="button" data-cl="pagou">💵 Registrar pagamento (sem chamado)</button></div>';
+    }
     h += "<p class='quem'>" + historico(c) + "</p><div class='acoes'>" +
       (admin() ? '<button class="btn perigo esq" type="button" data-cl="apagar">🗑 Apagar</button>' : "") +
       (meu(c) ? '<button class="btn" type="button" data-cl="editar">✏️ Editar</button>' : '<span class="btn" title="Só quem cadastrou (ou o Farley) edita" style="cursor:default;opacity:.6">🔒 Editar</span>') +
@@ -1309,7 +1365,9 @@ details.vsec>.vsec-in{padding:0 0 8px}
     var b = e.target.closest("button"); if (!b) return;
     if (b.hasAttribute("data-fechar")) { $("dlg-vercl").close(); return; }
     if (b.hasAttribute("data-verch")) { $("dlg-vercl").close(); verChamado(b.getAttribute("data-verch")); return; }
+    if (b.hasAttribute("data-lancv")) { var lv = D.caixa.lancs.find(function (l) { return l.id === b.getAttribute("data-lancv"); }); if (lv) { $("dlg-vercl").close(); voltarCl = true; abrirLanc(lv); } return; }
     var a = b.getAttribute("data-cl");
+    if (a === "pagou") { $("dlg-vercl").close(); voltarCl = true; abrirLanc(null, "entrada", c.id); return; }
     if (a === "editar") { $("dlg-vercl").close(); abrirFormCl(c); }
     if (a === "chamado") { $("dlg-vercl").close(); abrirFormCh(null, c.id); }
     if (a === "agendar") { $("dlg-vercl").close(); abrirFormAg(null, { clienteId: c.id }); }
@@ -1627,7 +1685,12 @@ details.vsec>.vsec-in{padding:0 0 8px}
   /* ================= 💰 CAIXA (só admin) ================= */
   var MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
   var mesCx = hoje().slice(0, 7), editLanc = null;
-  var CATS = { entrada: ["Serviços", "Venda de peças", "Contrato mensal", "Outras entradas"], saida: ["Peças / estoque", "Combustível", "Ferramentas", "Internet / telefone", "Impostos / MEI", "Alimentação", "Outras despesas"] };
+  var CATS_PADRAO = { entrada: ["Serviços", "Venda de peças", "Contrato mensal", "Outras entradas"], saida: ["Peças / estoque", "Combustível", "Ferramentas", "Internet / telefone", "Impostos / MEI", "Alimentação", "Outras despesas"] };
+  /* 🏷️ Categorias do Farley (24/dez): vêm do servidor (caixa.cats); sem elas, as padrão */
+  function catsDe(tipo) { var c = D.caixa && D.caixa.cats; return (c && Array.isArray(c[tipo]) && c[tipo].length) ? c[tipo] : CATS_PADRAO[tipo]; }
+  var filtroCat = null, lancCl = "", voltarCl = false;
+  /* Cliente de um lançamento: o escolhido nele ou o do chamado (💵 Recebi) */
+  function clienteDoLanc(l) { if (l.clienteId) return l.clienteId; var ch = l.chamadoId && chamado(l.chamadoId); return ch ? ch.clienteId : ""; }
   function mesMais(m, n) { var p = m.split("-"), d = new Date(+p[0], +p[1] - 1 + n, 1); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
   function nomeMes(m) { var p = m.split("-"); return MESES[+p[1] - 1] + " " + p[0]; }
   function quandoEntregue(c) { var e = (c.etapas || []).filter(function (x) { return x.s === "entregue"; }).pop(); return e ? e.em : 0; }
@@ -1670,42 +1733,109 @@ details.vsec>.vsec-in{padding:0 0 8px}
         '<div class="mini"><button class="btn prim peq" type="button" data-rec="' + esc(c.id) + '">💵 Recebi</button>' + (cl.tel ? '<a class="btn zap peq" target="_blank" rel="noopener" href="' + esc(linkZap(cl.tel, cob)) + '">📲 Lembrar o cliente</a>' : "") +
         '<button class="btn peq" type="button" data-verch="' + esc(c.id) + '">🎫 Abrir</button></div></div></div>';
     }).join("") : '<div class="vazio">Nada a receber. 🎉</div>';
-    /* Lançamentos do mês */
-    var ls = cx.lancs.filter(function (l) { return l.data.slice(0, 7) === m; }).sort(function (a, b) { return b.data.localeCompare(a.data) || b.criadoEm - a.criadoEm; });
+    /* 📊 Por categoria no mês */
+    var doMes = cx.lancs.filter(function (l) { return l.data.slice(0, 7) === m; });
+    var pc = "";
+    [["entrada", "Entradas", "#1497d0", ent], ["saida", "Saídas", "#cc7a12", sai]].forEach(function (t) {
+      var soma = {};
+      doMes.forEach(function (l) { if (l.tipo === t[0]) { var c = l.cat || "Sem categoria"; soma[c] = (soma[c] || 0) + l.valor; } });
+      var ks = Object.keys(soma).sort(function (a, b) { return soma[b] - soma[a]; });
+      if (!ks.length) return;
+      pc += '<div class="pcat-tit">' + t[1] + " · " + brl(t[3]) + "</div>" + ks.map(function (k) {
+        var pct = t[3] ? Math.round(soma[k] / t[3] * 100) : 0, on = filtroCat && filtroCat.tipo === t[0] && filtroCat.cat === k;
+        return '<button type="button" class="pcat" data-pcat="' + esc(t[0] + "|" + k) + '" aria-pressed="' + !!on + '"><span class="n">' + esc(k) + '</span><span class="b"><i style="width:' + Math.max(pct, 2) + "%;background:" + t[2] + '"></i></span><span class="v">' + brl(soma[k]) + " <small style='color:var(--muted);font-weight:500'>" + pct + "%</small></span></button>";
+      }).join("");
+    });
+    $("por-cat").innerHTML = pc || '<div class="quem" style="margin:0">Nenhum lançamento neste mês.</div>';
+    /* Lançamentos do mês (com o filtro da categoria, se tiver) */
+    if (filtroCat && !doMes.some(function (l) { return l.tipo === filtroCat.tipo && (l.cat || "Sem categoria") === filtroCat.cat; })) filtroCat = null;
+    $("filtro-cat").hidden = !filtroCat;
+    if (filtroCat) $("filtro-cat").innerHTML = '<button type="button" aria-pressed="true" data-semfiltro>' + (filtroCat.tipo === "entrada" ? "➕ " : "➖ ") + esc(filtroCat.cat) + " ✕</button>";
+    var ls = doMes.filter(function (l) { return !filtroCat || (l.tipo === filtroCat.tipo && (l.cat || "Sem categoria") === filtroCat.cat); })
+      .sort(function (a, b) { return b.data.localeCompare(a.data) || b.criadoEm - a.criadoEm; });
     $("n-lancs").textContent = ls.length + (ls.length === 1 ? " lançamento" : " lançamentos");
     $("lista-lancs").innerHTML = ls.length ? ls.map(function (l) {
-      return '<button type="button" class="lanc" data-lanc="' + esc(l.id) + '"><span class="d">' + diaCurto(l.data) + '</span><span class="t">' + esc(l.desc || l.cat) + "<small>" + esc([l.cat, l.forma].filter(Boolean).join(" · ")) + '</small></span><span class="v ' + (l.tipo === "entrada" ? "e" : "s") + '">' + (l.tipo === "entrada" ? "+ " : "− ") + brl(l.valor) + "</span></button>";
+      var cl = cliente(clienteDoLanc(l));
+      return '<button type="button" class="lanc" data-lanc="' + esc(l.id) + '"><span class="d">' + diaCurto(l.data) + '</span><span class="t">' + esc(l.desc || l.cat) + "<small>" + esc([l.cat, l.forma, cl ? "👤 " + cl.nome : ""].filter(Boolean).join(" · ")) + '</small></span><span class="v ' + (l.tipo === "entrada" ? "e" : "s") + '">' + (l.tipo === "entrada" ? "+ " : "− ") + brl(l.valor) + "</span></button>";
     }).join("") : '<div class="vazio">Nenhum lançamento neste mês. Use <b>➕ Entrada</b> ou <b>➖ Saída / despesa</b>. Os recebimentos dos chamados (💵 Recebi) entram sozinhos.</div>';
   }
-  $("mes-ant").onclick = function () { mesCx = mesMais(mesCx, -1); desenharCaixa(); };
-  $("mes-prox").onclick = function () { mesCx = mesMais(mesCx, 1); desenharCaixa(); };
+  $("por-cat").onclick = function (e) {
+    var b = e.target.closest("[data-pcat]"); if (!b) return;
+    var p = b.getAttribute("data-pcat").split("|"), cat = p.slice(1).join("|");
+    filtroCat = filtroCat && filtroCat.tipo === p[0] && filtroCat.cat === cat ? null : { tipo: p[0], cat: cat };
+    desenharCaixa();
+    if (filtroCat) $("filtro-cat").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  $("filtro-cat").onclick = function (e) { if (e.target.closest("[data-semfiltro]")) { filtroCat = null; desenharCaixa(); } };
+  $("mes-ant").onclick = function () { mesCx = mesMais(mesCx, -1); filtroCat = null; desenharCaixa(); };
+  $("mes-prox").onclick = function () { mesCx = mesMais(mesCx, 1); filtroCat = null; desenharCaixa(); };
   $("lista-receber").onclick = function (e) {
     var b = e.target.closest("[data-rec]"); if (b) { abrirReceber(chamado(b.getAttribute("data-rec"))); return; }
     var v = e.target.closest("[data-verch]"); if (v) verChamado(v.getAttribute("data-verch"));
   };
   $("lista-lancs").onclick = function (e) { var b = e.target.closest("[data-lanc]"); if (b) abrirLanc(D.caixa.lancs.find(function (l) { return l.id === b.getAttribute("data-lanc"); })); };
-  function catsLanc(tipo) { $("flanc-cats").innerHTML = CATS[tipo].map(function (c) { return '<button type="button">' + c + "</button>"; }).join(""); }
-  $("flanc-cats").onclick = function (e) { var b = e.target.closest("button"); if (b) $("flanc-cat").value = b.textContent; };
-  $("flanc-tipo").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; escolher($("flanc-tipo"), b.getAttribute("data-v")); catsLanc(b.getAttribute("data-v")); };
-  function abrirLanc(l, tipo) {
+  function catsLanc(tipo) {
+    var v = semAcento($("flanc-cat").value.trim()), l = catsDe(tipo);
+    $("flanc-cats").innerHTML = l.map(function (c) { return '<button type="button" aria-pressed="' + (semAcento(c) === v) + '">' + esc(c) + "</button>"; }).join("") +
+      (v && !l.some(function (c) { return semAcento(c) === v; }) ? '<span class="tag t-ok">➕ Categoria nova: ' + esc($("flanc-cat").value.trim()) + "</span>" : "") +
+      '<button type="button" data-gercats title="Criar, mudar o nome ou tirar categorias">🏷️ Arrumar</button>';
+  }
+  $("flanc-cats").onclick = function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-gercats")) { abrirCats(escolhido($("flanc-tipo"))); return; }
+    $("flanc-cat").value = b.textContent; catsLanc(escolhido($("flanc-tipo")));
+  };
+  $("flanc-cat").oninput = function () { catsLanc(escolhido($("flanc-tipo"))); };
+  $("flanc-tipo").onclick = function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var antes = escolhido($("flanc-tipo")), t = b.getAttribute("data-v");
+    escolher($("flanc-tipo"), t);
+    /* Trocou entrada ↔ saída: se a categoria era uma das do outro tipo, passa para a primeira deste */
+    if (antes !== t && catsDe(antes).indexOf($("flanc-cat").value) >= 0) $("flanc-cat").value = catsDe(t)[0] || "";
+    catsLanc(t);
+  };
+  /* 👤 Cliente do lançamento (opcional): pesquisa inteligente (busca.js) */
+  function mostrarClLanc(fixo) {
+    var c = cliente(lancCl);
+    $("flanc-cl-ok").hidden = !c;
+    $("flanc-cl-ok").innerHTML = c ? "👤 " + esc(c.nome) + (c.tel ? " <small style='font-weight:500'>" + esc(c.tel) + "</small>" : "") +
+      (fixo ? " <small style='font-weight:500'>(do chamado)</small>" : '<button class="btn peq" type="button" data-semcl>✕ Tirar</button>') : "";
+    $("flanc-cl-busca").hidden = !!c; $("flanc-cl-busca").value = ""; $("flanc-cl-sug").innerHTML = "";
+  }
+  $("flanc-cl-busca").oninput = function () {
+    var q = this.value.trim();
+    if (!q) { $("flanc-cl-sug").innerHTML = ""; return; }
+    var achados = D.clientes.map(function (c) { return { c: c, p: Busca.pontos([c.nome, c.contato, c.tel, c.tel2, c.cidade].join(" "), q) }; })
+      .filter(function (x) { return x.p > 0; }).sort(function (a, b) { return b.p - a.p; }).slice(0, 6);
+    $("flanc-cl-sug").innerHTML = achados.length ? achados.map(function (x) {
+      return '<button type="button" data-cl="' + esc(x.c.id) + '">' + (x.c.tipo === "pj" ? "🏢 " : "👤 ") + esc(x.c.nome) + "<small>" + esc([x.c.tel, x.c.cidade].filter(Boolean).join(" · ")) + "</small></button>";
+    }).join("") : '<p class="dica" style="margin:4px 0">Nenhum cliente com esse nome. Cadastre na aba 👥 Clientes.</p>';
+  };
+  $("flanc-cl-sug").onclick = function (e) { var b = e.target.closest("[data-cl]"); if (b) { lancCl = b.getAttribute("data-cl"); mostrarClLanc(false); } };
+  $("flanc-cl-ok").onclick = function (e) { if (e.target.closest("[data-semcl]")) { lancCl = ""; mostrarClLanc(false); $("flanc-cl-busca").focus(); } };
+  function abrirLanc(l, tipo, clienteId) {
     editLanc = l ? l.id : null; tipo = l ? l.tipo : tipo || "entrada";
     $("flanc-tit").textContent = l ? "✏️ Editar lançamento" : tipo === "entrada" ? "➕ Entrada" : "➖ Saída / despesa";
-    escolher($("flanc-tipo"), tipo); catsLanc(tipo);
+    escolher($("flanc-tipo"), tipo);
     $("flanc-valor").value = l ? moeda(l.valor) : ""; $("flanc-data").value = l ? l.data : hoje();
-    $("flanc-cat").value = l ? l.cat || "" : CATS[tipo][0]; $("flanc-desc").value = l ? l.desc || "" : "";
+    $("flanc-cat").value = l ? l.cat || "" : catsDe(tipo)[0] || ""; $("flanc-desc").value = l ? l.desc || "" : "";
+    catsLanc(tipo);
     chipMarcar($("flanc-formas"), l ? l.forma : "");
     var ch = l && l.chamadoId && chamado(l.chamadoId);
     $("flanc-ch").hidden = !ch; if (ch) $("flanc-ch").textContent = "🎫 Ligado ao chamado Nº " + n4(ch.num) + " (veio do 💵 Recebi).";
+    lancCl = l ? clienteDoLanc(l) : clienteId || ""; mostrarClLanc(!!ch);
     $("flanc-quem").innerHTML = l ? historico(l) : "";
     $("flanc-apagar").hidden = !l; $("flanc-apagar").removeAttribute("data-certeza"); $("flanc-apagar").textContent = "🗑 Apagar";
     $("flanc-msg").textContent = "";
     $("dlg-lanc").showModal();
   }
+  /* Abriu pelo cadastro do cliente: ao fechar (salvou ou cancelou), volta para ele */
+  $("dlg-lanc").addEventListener("close", function () { if (voltarCl) { voltarCl = false; if (vendoCl && cliente(vendoCl)) verCliente(vendoCl); } });
   $("b-entrada").onclick = function () { abrirLanc(null, "entrada"); };
   $("b-saida").onclick = function () { abrirLanc(null, "saida"); };
   $("f-lanc").onsubmit = function (ev) {
     ev.preventDefault();
-    var l = { tipo: escolhido($("flanc-tipo")), valor: num($("flanc-valor").value), data: $("flanc-data").value, cat: $("flanc-cat").value, desc: $("flanc-desc").value, forma: chipValor($("flanc-formas")) };
+    var l = { tipo: escolhido($("flanc-tipo")), valor: num($("flanc-valor").value), data: $("flanc-data").value, cat: $("flanc-cat").value.trim(), desc: $("flanc-desc").value, forma: chipValor($("flanc-formas")), clienteId: lancCl };
     if (editLanc) l.id = editLanc;
     $("flanc-salvar").disabled = true;
     api({ acao: editLanc ? "editarLanc" : "novoLanc", lanc: l }).then(function () { $("dlg-lanc").close(); toast("Lançamento salvo ✅"); mesCx = l.data.slice(0, 7); desenhar(); })
@@ -1716,6 +1846,56 @@ details.vsec>.vsec-in{padding:0 0 8px}
     if (!confirm("⚠️ Tem certeza?\n\nEste lançamento sai do caixa da Informática de vez. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
     api({ acao: "apagarLanc", id: editLanc }).then(function () { $("dlg-lanc").close(); toast("Lançamento apagado"); desenhar(); }).catch(function (e) { $("flanc-msg").textContent = e.message; });
   };
+  /* ================= 🏷️ CATEGORIAS DO CAIXA ================= */
+  var catEd = null, catTipo = "entrada";
+  function abrirCats(tipo) {
+    catEd = {};
+    ["entrada", "saida"].forEach(function (t) { catEd[t] = catsDe(t).map(function (c) { return { orig: c, nome: c }; }); });
+    catTipo = tipo || "entrada"; desenharCats();
+    $("fcats-nova").value = ""; $("fcats-msg").textContent = "";
+    $("dlg-cats").showModal();
+  }
+  function usos(t, nome) { return ((D.caixa || {}).lancs || []).filter(function (l) { return l.tipo === t && semAcento(l.cat) === semAcento(nome); }).length; }
+  function desenharCats() {
+    escolher($("fcats-tipo"), catTipo);
+    $("fcats-lista").innerHTML = catEd[catTipo].map(function (c, i) {
+      var n = c.orig ? usos(catTipo, c.orig) : 0;
+      return '<div class="cat-linha"><input data-ci="' + i + '" maxlength="40" value="' + esc(c.nome) + '" aria-label="Nome da categoria"><button class="btn peq perigo" type="button" data-ctira="' + i + '" aria-label="Tirar ' + esc(c.nome) + '">🗑</button>' +
+        "<small>" + (c.orig ? (n ? n + (n === 1 ? " lançamento" : " lançamentos") : "nenhum lançamento ainda") : "✨ nova") + (c.orig && c.nome.trim() !== c.orig ? " · era “" + esc(c.orig) + "”" : "") + "</small></div>";
+    }).join("") || '<p class="dica">Nenhuma categoria. Crie uma abaixo.</p>';
+  }
+  $("fcats-tipo").onclick = function (e) { var b = e.target.closest("button"); if (b) { catTipo = b.getAttribute("data-v"); desenharCats(); } };
+  $("fcats-lista").oninput = function (e) { var i = e.target.getAttribute("data-ci"); if (i != null) catEd[catTipo][+i].nome = e.target.value; };
+  $("fcats-lista").onchange = function () { desenharCats(); };
+  $("fcats-lista").onclick = function (e) { var b = e.target.closest("[data-ctira]"); if (b) { catEd[catTipo].splice(+b.getAttribute("data-ctira"), 1); desenharCats(); } };
+  function criarCat() {
+    var v = $("fcats-nova").value.replace(/\s+/g, " ").trim(); if (!v) return;
+    if (catEd[catTipo].some(function (c) { return semAcento(c.nome.trim()) === semAcento(v); })) { $("fcats-msg").textContent = "Essa categoria já existe."; return; }
+    catEd[catTipo].push({ orig: "", nome: v }); $("fcats-nova").value = ""; $("fcats-msg").textContent = ""; desenharCats();
+  }
+  $("fcats-add").onclick = criarCat;
+  $("fcats-nova").onkeydown = function (e) { if (e.key === "Enter") { e.preventDefault(); criarCat(); } };
+  $("b-cats").onclick = function () { abrirCats(filtroCat ? filtroCat.tipo : "entrada"); };
+  $("f-cats").onsubmit = function (ev) {
+    ev.preventDefault();
+    if ($("fcats-nova").value.trim()) criarCat();
+    var envios = ["entrada", "saida"].map(function (t) {
+      var lista = catEd[t].map(function (c) { return c.nome.replace(/\s+/g, " ").trim(); }).filter(Boolean);
+      var ren = catEd[t].filter(function (c) { return c.orig && c.nome.trim() && c.nome.trim() !== c.orig; }).map(function (c) { return { de: c.orig, para: c.nome.trim() }; });
+      var mudou = ren.length || lista.join("|") !== catsDe(t).join("|");
+      return mudou ? { acao: "cats", tipo: t, lista: lista, renomear: ren } : null;
+    }).filter(Boolean);
+    if (envios.some(function (x) { return !x.lista.length; })) { $("fcats-msg").textContent = "Deixe pelo menos uma categoria em entradas e em saídas."; return; }
+    if (!envios.length) { $("dlg-cats").close(); return; }
+    $("fcats-salvar").disabled = true;
+    envios.reduce(function (p, x) { return p.then(function () { return api(x); }); }, Promise.resolve())
+      .then(function () {
+        $("dlg-cats").close(); toast("Categorias salvas ✅"); desenhar();
+        if ($("dlg-lanc").open) catsLanc(escolhido($("flanc-tipo")));
+      })
+      .catch(function (e) { $("fcats-msg").textContent = e.message; }).then(function () { $("fcats-salvar").disabled = false; });
+  };
+
   $("b-saldo").onclick = function () {
     var atual = moeda((D.caixa || {}).saldoInicial || 0) || "0,00";
     var v = window.prompt("Quanto tinha no caixa da Informática antes do primeiro lançamento? (R$)", atual);
