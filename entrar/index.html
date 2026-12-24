@@ -118,6 +118,9 @@ body{ background:var(--fundo-suave); }
         var SEG = (window.SEGMENTOS || []).filter(function (s) { return !(s.admin && op); });
         function lista(ids) { return ids.map(function (id) { return SEG.filter(function (s) { return s.id === id; })[0]; }).filter(Boolean); }
         var emp = lista(EMPRESAS), pes = lista(PESSOAL);
+        /* Farley, 24/dez/2026: a 🌊 Piscina já fica dentro da 🏠 Casa; quem vê a Casa (administrador) não precisa do cartão Piscina do lado.
+           O operador não vê a Casa, então para ele o cartão Piscina continua. A página /piscina/ não muda. */
+        if (pes.some(function (s) { return s.id === "casa"; })) pes = pes.filter(function (s) { return s.id !== "piscina"; });
         /* Segmento novo que ainda não está numa das listas entra em Empresas */
         SEG.forEach(function (s) { if (EMPRESAS.indexOf(s.id) < 0 && PESSOAL.indexOf(s.id) < 0) emp.push(s); });
         var site = (window.SEG_GERAL || []).filter(function (x) { return !(x[3] && op); }).filter(function (x) {
