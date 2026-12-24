@@ -773,6 +773,19 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     </div>
   </form>
 </dialog>
+<dialog id="dlg-passos">
+  <form method="dialog">
+    <h3>🔁 E os passos, para a próxima vez?</h3>
+    <p class="dica" id="passos-info"></p>
+    <ul id="passos-lista" style="list-style:none;padding:0;margin:.4rem 0;max-height:40vh;overflow:auto"></ul>
+    <div class="acoes" style="flex-wrap:wrap">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn" type="button" id="passos-recomecar">↺ Recomeçar desmarcados</button>
+      <button class="btn prim" type="button" id="passos-manter">➡️ Manter como estão</button>
+    </div>
+    <div style="font-size:.85rem;color:#475569;margin-top:.6rem;line-height:1.4"><b>➡️ Manter:</b> o que está marcado continua marcado e o que falta volta pendente (ex.: dia 20 → dia 25, mesmo mês).<br><b>↺ Recomeçar:</b> todos os passos voltam desmarcados (acabou o ciclo, ex.: dia 25 → dia 20 do outro mês).</div>
+  </form>
+</dialog>
 <dialog id="dlg-dur">
   <form method="dialog" id="f-dur" autocomplete="off">
     <h3>⏱ Quanto tempo leva?</h3>
@@ -1465,8 +1478,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if ((b = e.target.closest("[data-evabrir]"))) { var xa = acharEv(b.dataset.evabrir); if (xa) abrirX(xa); return; }
     if ((b = e.target.closest("[data-feito]"))) {
       var t = acharTf(b.dataset.feito); if (!t || !podeEditar(t)) return;
-      var f = !t.feito; t.feito = f; if (!f) delete t.naoFez; desenhar();
-      mandar({ acao: "feito", id: t.id, feito: f }, f ? (t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!") : "↩ Desmarcada", f ? oferecerDesf(t.id) : null).catch(function () { carregar(); });
+      var f = !t.feito;
+      (f ? perguntarPassos(t) : Promise.resolve("")).then(function (ps) {
+      if (ps === null) return;
+      t.feito = f; if (!f) delete t.naoFez; desenhar();
+      mandar({ acao: "feito", id: t.id, feito: f, passos: ps }, f ? (t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!") : "↩ Desmarcada", f ? oferecerDesf(t.id) : null).catch(function () { carregar(); });
+      });
       return;
     }
     if ((b = e.target.closest("[data-naofez]"))) {
@@ -1487,13 +1504,36 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if ((b = e.target.closest("[data-fechar]"))) { b.closest("dialog").close(); return; }
   });
   function acharTf(id) { return D.tarefas.filter(function (t) { return t.id === id; })[0]; }
+  /* 🔁 Tarefa que repete e tem passos marcados: pergunta na hora de concluir se os passos ficam marcados na próxima vez
+     ou recomeçam desmarcados (Farley, 24/dez/2026: ex. CEMIG dia 20 → 25 mantém; 25 → 20 do outro mês recomeça).
+     Responde "manter", "recomecar", "" (não precisa perguntar) ou null (cancelou). */
+  var passosRes = null;
+  function perguntarPassos(t, sub) {
+    sub = sub || (t && t.sub) || [];
+    if (!t || !t.repete || !sub.length) return Promise.resolve("");
+    var feitos = sub.filter(function (s) { return s.f; }).length;
+    if (!feitos) return Promise.resolve("recomecar");
+    var falta = sub.length - feitos;
+    $("passos-info").innerHTML = "<b>" + esc(t.t) + "</b><br>Agora: ✓ " + feitos + (feitos === 1 ? " passo marcado" : " passos marcados") +
+      (falta ? " · ○ " + falta + (falta === 1 ? " pendente" : " pendentes") : " (todos)") + ".";
+    $("passos-lista").innerHTML = sub.map(function (s) { return '<li style="padding:.15rem 0">' + (s.f ? "✓ " : "○ ") + esc(s.t) + "</li>"; }).join("");
+    $("passos-manter").textContent = falta ? "➡️ Manter " + feitos + " marcado" + (feitos === 1 ? "" : "s") : "➡️ Manter todos marcados";
+    return new Promise(function (res) { passosRes = res; $("dlg-passos").showModal(); });
+  }
+  function passosEscolha(v) { var r = passosRes; passosRes = null; $("dlg-passos").close(); if (r) r(v); }
+  $("passos-manter").addEventListener("click", function () { passosEscolha("manter"); });
+  $("passos-recomecar").addEventListener("click", function () { passosEscolha("recomecar"); });
+  $("dlg-passos").addEventListener("close", function () { if (passosRes) { var r = passosRes; passosRes = null; r(null); } });
   /* ↩ Desfazer Concluir / Não fiz: volta para as pendentes (e tira a próxima que a repetição criou) */
   function desfazerTf(id) { return mandar({ acao: "feito", id: id, feito: false }, "↩ Desfeito. A tarefa voltou para as pendentes"); }
   function oferecerDesf(id) { return function () { desfazerTf(id); }; }
   /* ✖ Não fiz: sai da lista sem apagar (fica em Concluídas como "não fiz" e conta na efetividade) */
   function naoFiz(t) {
+    return perguntarPassos(t).then(function (ps) {
+    if (ps === null) return;
     t.feito = true; t.naoFez = true; desenhar();
-    return mandar({ acao: "feito", id: t.id, feito: true, naoFez: true }, t.repete ? "✖ Marcada como não feita. A próxima já está marcada 🔁" : "✖ Marcada como não feita", oferecerDesf(t.id)).catch(function () { carregar(); });
+    return mandar({ acao: "feito", id: t.id, feito: true, naoFez: true, passos: ps }, t.repete ? "✖ Marcada como não feita. A próxima já está marcada 🔁" : "✖ Marcada como não feita", oferecerDesf(t.id)).catch(function () { carregar(); });
+    });
   }
 
   /* =========================================================
@@ -1518,7 +1558,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function desenharRepDias() {
     var r = $("tf-repete").value, box = $("tf-rep-dias");
     $("tf-rep-ate-l").hidden = !r || r === "datas";
-    $("tf-rep-passos-l").hidden = !r;
+    $("tf-rep-passos-l").hidden = true;   /* Farley 24/dez: agora pergunta na hora de concluir (dlg-passos) */
     if (r === "datas") {
       box.hidden = false;
       box.innerHTML = "<small>Em quais datas? Ex.: 15/01, 16/02 e 08/06. Ao concluir, a tarefa volta na próxima data da lista. Acabou a lista, para de repetir.</small>" +
@@ -2166,10 +2206,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!atual) return;
     var t = lerTf(); if (!t) return;
     var id = atual.id;
+    perguntarPassos(t, t.sub).then(function (ps) {
+    if (ps === null) return;
     $("tf-salvar").disabled = true;
     api({ acao: "editar", tarefa: t }).then(function () {
-      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez }, naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!", oferecerDesf(id));
+      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez, passos: ps }, naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!", oferecerDesf(id));
     }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-salvar").disabled = false; });
+    });
   }
   $("tf-concluir").addEventListener("click", function () { marcarDoForm(false); });
   /* Abriu pela agenda um passo com dia/hora: botão para concluir só ele (o passo sai da agenda; a tarefa continua) */
@@ -2892,6 +2935,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("ext-info").innerHTML = "<p><span class=\"rot\">Quando</span><br>" + esc(diaLongo(x.dia)) + (x.ini ? " · " + esc(x.ini) + (x.fim ? " às " + esc(x.fim) : "") : " · dia todo") + "</p>" +
       (x.sub ? "<p><span class=\"rot\">Detalhe</span><br>" + esc(x.sub) + "</p>" : "") +
       "<p><span class=\"rot\">Quem</span><br>" + seloPessoa(x.quem) + "</p>" +
+      (x.festa ? "<p><span class=\"rot\">Situação</span><br>" + (x.feito ? "✓ Já aconteceu: fica concluída sozinha" : "Ainda vai acontecer: fica concluída sozinha quando passar o horário da festa") + "</p>" : "") +
       "<p><span class=\"rot\">De onde vem</span><br>" + esc(f.nome || "") + " — para mudar, abra a página dela.</p>";
     $("ext-ir").href = x.link || "#"; $("ext-ir").hidden = !x.link || x.oculta;
     $("ext-ir").textContent = "Abrir " + (f.nome || "");

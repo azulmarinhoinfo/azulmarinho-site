@@ -709,7 +709,7 @@ export async function onRequest(context) {
                 t.feito = true; t.feitoEm = agora; t.feitoPor = autor;
                 if (t.tempo && t.tempo.rodando) t.tempo = tempoMudar(t.tempo, "pausar", agora);
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
-                if (t.repete) { var px = proximaVez(t); if (px) { dados.tarefas.push(px); t.proxId = px.id; } }
+                if (t.repete) { var px = proximaVez(t, corpo.passos); if (px) { dados.tarefas.push(px); t.proxId = px.id; } }
             } else if (marcar && t.feito) {
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
             } else if (!marcar) {
