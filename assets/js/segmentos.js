@@ -114,8 +114,8 @@ window.SEG_GERAL = [
             var pilula = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;border:0;cursor:pointer;" +
                 "background:" + cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
             /* Dois botões: ✅ Tarefas e 📅 Agenda do segmento (Farley, 21/dez/2026: "são coisas diferentes") */
-            /* 🧾 Nota: quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
-            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Nota"]] : []).forEach(function (b) {
+            /* 🧾 Notas fiscais (Farley, 24/dez/2026: nome "Notas fiscais" no lugar de "Nota"): quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
+            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Notas fiscais"]] : []).forEach(function (b) {
                 var a = document.createElement("a");
                 a.href = b[0] === "nota" ? "/nota/" : "/agenda/?seg=" + s.id + "#" + b[0];
                 a.title = b[0] === "nota" ? "Emitir nota fiscal (emissores oficiais)" : b[2] + " de " + s.titulo + " (as mesmas da Rotina)";
