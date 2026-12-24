@@ -242,6 +242,42 @@ details.vsec>.vsec-in{padding:0 0 8px}
 .lanc .t small{display:block;color:var(--muted);font-size:12.5px}
 .pago{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
 @media (max-width:560px){.kpis{grid-template-columns:1fr 1fr}.kpis b{font-size:18px}.mes b{min-width:0;flex:1;font-size:16px}}
+/* 🏠 Início: painel geral da Informática (Farley, 24/dez/2026) */
+.ini-topo{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:18px 0 6px}
+.ini-topo h2{margin:0;font-size:21px;letter-spacing:-.01em}
+.ini-topo .sub{color:var(--muted);font-size:14px}
+.ini-atalhos{display:flex;flex-wrap:wrap;gap:8px}
+.ini-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}
+.ini-kpis button{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,40,80,.08);display:flex;flex-direction:column;gap:2px;min-width:0}
+.ini-kpis button:hover,.ini-kpis button:focus-visible{border-color:var(--ciano)}
+.ini-kpis .ic{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ini-kpis b{font-family:Montserrat,sans-serif;font-size:25px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ini-kpis .var{font-size:12.5px;color:var(--muted)}
+.ini-kpis .var.up{color:var(--ok-ink)} .ini-kpis .var.down{color:var(--bad-ink)}
+.ini-kpis .pos b{color:var(--ok-ink)} .ini-kpis .neg b{color:var(--bad-ink)} .ini-kpis .info b{color:#0b7fb0}
+.ini-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ini-cartao{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 4px 14px rgba(15,40,80,.06);min-width:0}
+.ini-cartao.largo{grid-column:1/-1}
+.ini-cartao h3{margin:0 0 2px;font-size:16.5px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ini-cartao h3 small{font-weight:500;color:var(--muted);font-size:13px}
+.ini-cartao .leg{color:var(--muted);font-size:13px;margin:0 0 8px}
+.ini-cartao svg{width:100%;height:auto;display:block}
+.hb{display:grid;grid-template-columns:minmax(0,38%) 1fr auto;gap:4px 10px;align-items:center;font-size:14px}
+.hb .r{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb .t{background:var(--bg);border-radius:6px;height:14px;overflow:hidden}
+.hb .t i{display:block;height:100%;border-radius:6px;background:#1497d0}
+.hb .v{font-weight:700;white-space:nowrap;text-align:right}
+.pend{display:flex;gap:10px;align-items:center;width:100%;text-align:left;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--warn-ink);border-radius:12px;padding:8px 12px;margin-bottom:6px;cursor:pointer}
+.pend:hover{border-color:var(--ciano)}
+.pend.urg{border-left-color:var(--bad-ink)} .pend.ok{border-left-color:var(--ok-ink)}
+.pend .n{font-family:Montserrat,sans-serif;font-weight:800;font-size:20px;min-width:30px;text-align:center}
+.pend .x{flex:1;min-width:0}
+.pend .x small{display:block;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mov{display:flex;gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.mov:last-child{border-bottom:0}
+.mov .q{color:var(--muted);font-size:12.5px;min-width:74px}
+.mov:hover b{color:#0b7fb0}
+@media (max-width:760px){.ini-kpis .ic{white-space:normal}.ini-kpis{grid-template-columns:1fr 1fr}.ini-grade{grid-template-columns:1fr}.ini-kpis b{font-size:21px}}
 </style>
 </head>
 <body data-pagina="atendimentos" data-sem-whats>
@@ -255,14 +291,15 @@ details.vsec>.vsec-in{padding:0 0 8px}
 
 <main class="wrap">
   <div class="abas" role="tablist" aria-label="Escolher a parte">
-    <button type="button" role="tab" data-aba="chamados" aria-selected="true">🎫 Chamados<small id="aba-n-chamados">–</small></button>
+    <button type="button" role="tab" data-aba="inicio" aria-selected="true">🏠 Início<small id="aba-n-inicio">visão geral</small></button>
+    <button type="button" role="tab" data-aba="chamados" aria-selected="false">🎫 Chamados<small id="aba-n-chamados">–</small></button>
     <button type="button" role="tab" data-aba="clientes" aria-selected="false">👥 Clientes<small id="aba-n-clientes">–</small></button>
     <button type="button" role="tab" data-aba="agenda" aria-selected="false">📅 Agenda<small id="aba-n-agenda">–</small></button>
     <button type="button" role="tab" data-aba="estoque" aria-selected="false">📦 Estoque<small id="aba-n-estoque">–</small></button>
     <button type="button" role="tab" data-aba="caixa" aria-selected="false" hidden>💰 Caixa<small id="aba-n-caixa">–</small></button>
   </div>
 
-  <div class="resumo" aria-live="polite">
+  <div class="resumo" id="resumo" aria-live="polite" hidden>
     <div><b id="n-abertos">–</b><span>chamados em aberto</span></div>
     <div class="r-ok"><b id="n-prontos">–</b><span>prontos para entregar</span></div>
     <div class="r-hoje"><b id="n-hoje">–</b><span>atendimentos hoje</span></div>
@@ -270,8 +307,32 @@ details.vsec>.vsec-in{padding:0 0 8px}
 
   <div id="aviso"></div>
 
+  <!-- ===== 🏠 Início: painel da empresa ===== -->
+  <section id="sec-inicio">
+    <div class="ini-topo">
+      <div><h2 id="ini-ola">Olá!</h2><div class="sub" id="ini-data"></div></div>
+      <div class="ini-atalhos">
+        <button class="btn prim" type="button" data-ini-ir="novoch">➕ Novo chamado</button>
+        <button class="btn" type="button" data-ini-ir="novoag">📅 Agendar</button>
+        <button class="btn" type="button" data-ini-ir="entrada" data-so-admin hidden>💵 Lançar entrada</button>
+      </div>
+    </div>
+    <div class="ini-kpis" id="ini-kpis"><div class="vazio" style="grid-column:1/-1">Carregando…</div></div>
+    <div class="ini-grade">
+      <div class="ini-cartao largo" id="ini-pend"></div>
+      <div class="ini-cartao" id="ini-g-dinheiro" data-so-admin hidden></div>
+      <div class="ini-cartao" id="ini-g-chamados"></div>
+      <div class="ini-cartao" id="ini-etapas"></div>
+      <div class="ini-cartao" id="ini-cats" data-so-admin hidden></div>
+      <div class="ini-cartao" id="ini-tipos"></div>
+      <div class="ini-cartao" id="ini-clientes"></div>
+      <div class="ini-cartao" id="ini-agenda"></div>
+      <div class="ini-cartao" id="ini-movs"></div>
+    </div>
+  </section>
+
   <!-- ===== Chamados ===== -->
-  <section id="sec-chamados">
+  <section id="sec-chamados" hidden>
     <div class="barra">
       <button class="btn prim" id="b-novo-ch" type="button">➕ Novo chamado</button>
       <input class="busca" id="busca-ch" type="search" placeholder="🔎 Buscar por nº, cliente ou aparelho" autocomplete="off">
@@ -625,11 +686,11 @@ details.vsec>.vsec-in{padding:0 0 8px}
 <script>
 (function () {
   var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
-  var ABAS = ["chamados", "clientes", "agenda", "estoque", "caixa"];
+  var ABAS = ["inicio", "chamados", "clientes", "agenda", "estoque", "caixa"];
   var aba = (location.hash || "").replace("#", "");
-  /* /atendimentos/#novo abre já o ➕ Novo chamado (botão "➕ Abrir chamado" dos Clientes da Informática, 24/dez/2026) */
+  /* Sem guia no endereço, abre no 🏠 Início; #novo (➕ Abrir chamado dos Clientes) abre já o ➕ Novo chamado */
   var abrirNovo = aba === "novo";
-  if (ABAS.indexOf(aba) < 0) aba = "chamados";
+  if (ABAS.indexOf(aba) < 0) aba = abrirNovo ? "chamados" : "inicio";
   var filtroCh = "abertos", vendo = null, vendoCl = null, editCh = null, editCl = null, editAg = null, choqueOk = false;
   var $ = function (id) { return document.getElementById(id); };
   var ETAPAS = ["aberto", "analise", "aprovacao", "peca", "andamento", "pronto", "entregue", "cancelado"];
@@ -707,6 +768,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     if (a === "caixa" && !admin()) a = aba = "chamados";
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
     ABAS.forEach(function (k) { $("sec-" + k).hidden = k !== a; });
+    $("resumo").hidden = a === "inicio";   /* o Início já tem os números dele */
     if (history.replaceState) history.replaceState(null, "", "#" + a);
   }
   document.querySelectorAll(".abas button").forEach(function (b) { b.onclick = function () { trocarAba(b.getAttribute("data-aba")); desenhar(); }; });
@@ -726,12 +788,13 @@ details.vsec>.vsec-in{padding:0 0 8px}
     trocarAba(aba);
     var abaCx = document.querySelector('[data-aba="caixa"]');
     abaCx.hidden = !admin();
-    document.querySelector(".abas").style.setProperty("--n", admin() ? 5 : 4);
+    document.querySelector(".abas").style.setProperty("--n", admin() ? 6 : 5);
     document.querySelectorAll("[data-so-admin]").forEach(function (e) { e.hidden = !admin(); });
     $("dl-estoque").innerHTML = D.estoque.map(function (e) { return '<option value="' + esc(e.nome) + '">' + "Tem " + (e.qtd || 0) + (e.preco ? " · " + brl(e.preco) : "") + "</option>"; }).join("");
     var baixos = D.estoque.filter(function (e) { return (e.qtd || 0) <= (e.min || 0) && (e.min || 0) > 0; }).length;
     $("aba-n-estoque").textContent = baixos ? "⚠️ " + baixos + " acabando" : D.estoque.length + (D.estoque.length === 1 ? " item" : " itens");
     desenharChamados(); desenharClientes(); desenharAgenda(); desenharEstoque(); if (admin()) desenharCaixa();
+    desenharInicio();
     if (abrirCh) { var qual = abrirCh; abrirCh = ""; if (chamado(qual)) verChamado(qual); }
   }
 
@@ -1659,6 +1722,182 @@ details.vsec>.vsec-in{padding:0 0 8px}
     if (v == null) return;
     api({ acao: "saldoInicial", valor: v }).then(function () { toast("Saldo inicial salvo ✅"); desenhar(); }).catch(function (e) { aviso(e.message, true); });
   };
+
+  /* ================= 🏠 INÍCIO: painel geral da Informática (Farley, 24/dez/2026) =================
+     Tudo calculado com o que a página já recebe do servidor. Valores em R$ só para o administrador:
+     a operadora não recebe o caixa nem os custos, e aqui só vê quantidades. */
+  var COR_E = "#1497d0", COR_S = "#cc7a12", COR_N = "#7a5cc7";
+  function ultimaMexida(c) {
+    var t = c.criadoEm || 0;
+    (c.etapas || []).forEach(function (e) { if (e.em > t) t = e.em; });
+    (c.notas || []).forEach(function (n) { if (n.em > t) t = n.em; });
+    return t;
+  }
+  function desdeQuando(ms) {
+    var d = Math.floor((Date.now() - ms) / 86400000);
+    return d <= 0 ? "hoje" : d === 1 ? "ontem" : "há " + d + " dias";
+  }
+  function variacao(atual, antes, mesAntes) {
+    if (!antes && !atual) return '<span class="var">igual a ' + mesAntes + "</span>";
+    if (!antes) return '<span class="var up">▲ novo em relação a ' + mesAntes + "</span>";
+    var p = Math.round((atual - antes) / antes * 100);
+    return '<span class="var ' + (p > 0 ? "up" : p < 0 ? "down" : "") + '">' + (p > 0 ? "▲ " : p < 0 ? "▼ " : "") + Math.abs(p) + "% vs " + mesAntes + "</span>";
+  }
+  function kpiIni(ic, v, extra, cls, ir) { return '<button type="button" class="' + (cls || "") + '" data-ini-ir="' + ir + '"><span class="ic">' + ic + "</span><b>" + v + "</b>" + (extra || "") + "</button>"; }
+  /* Barras agrupadas por mês (SVG que se ajusta à largura) */
+  function grafMeses(meses, series, fmt) {
+    var max = 1; series.forEach(function (s) { s.vals.forEach(function (v) { if (v > max) max = v; }); });
+    var W = 600, H = 150, g = W / meses.length, bw = Math.min(28, (g - 16) / series.length), svg = '<svg viewBox="0 0 ' + W + " " + (H + 46) + '" role="img" aria-label="' + esc(series.map(function (s) { return s.nome; }).join(" e ")) + ' nos últimos meses">';
+    for (var k = 1; k <= 3; k++) { var y = 18 + H - H * k / 3; svg += '<line x1="0" x2="' + W + '" y1="' + y + '" y2="' + y + '" stroke="currentColor" stroke-opacity=".08"/>'; }
+    meses.forEach(function (m, i) {
+      var x0 = i * g + g / 2 - (bw + 3) * series.length / 2;
+      series.forEach(function (s, j) {
+        var v = s.vals[i], h = v / max * H, x = x0 + j * (bw + 3);
+        svg += '<rect x="' + x + '" y="' + (18 + H - h) + '" width="' + bw + '" height="' + Math.max(h, 0.8) + '" rx="4" fill="' + s.cor + '"><title>' + esc(s.nome + " em " + nomeMes(m) + ": " + fmt(v)) + "</title></rect>";
+        if (v) svg += '<text x="' + (x + bw / 2) + '" y="' + (12 + H - h) + '" text-anchor="middle" font-size="11" fill="currentColor" opacity=".75">' + esc(fmt(v, true)) + "</text>";
+      });
+      svg += '<text x="' + (i * g + g / 2) + '" y="' + (H + 38) + '" text-anchor="middle" font-size="14" fill="currentColor" font-weight="' + (i === meses.length - 1 ? 800 : 500) + '">' + MESES[+m.slice(5) - 1].slice(0, 3) + "</text>";
+    });
+    return svg + "</svg>";
+  }
+  function legenda(series) { return '<p class="leg">' + series.map(function (s) { return '<span style="color:' + s.cor + '">■</span> ' + esc(s.nome); }).join(" &nbsp; ") + "</p>"; }
+  function barrasH(l, fmt, cor) {
+    if (!l.length) return '<div class="vazio" style="padding:12px">Ainda não tem dados.</div>';
+    var max = Math.max.apply(null, l.map(function (x) { return x.v; }).concat([1]));
+    return '<div class="hb">' + l.map(function (x) {
+      return '<span class="r" title="' + esc(x.r) + '">' + esc(x.r) + '</span><span class="t"><i style="width:' + Math.max(2, x.v / max * 100) + "%;background:" + (x.cor || cor || COR_E) + '"></i></span><span class="v">' + esc(fmt ? fmt(x.v) : x.v) + "</span>";
+    }).join("") + "</div>";
+  }
+  function curto(v) { return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace(".", ",") + " mil" : String(Math.round(v)); }
+
+  function desenharInicio() {
+    var h = hoje(), m = h.slice(0, 7), mAnt = mesMais(m, -1), adm = admin();
+    var p = h.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]), hr = new Date().getHours();
+    $("ini-ola").textContent = (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") + (adm ? ", Farley" : "") + "! 👋";
+    $("ini-data").textContent = SEMANA[dt.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ", " + diaBR(h) + " · Azul Marinho Informática";
+    var abertos = D.chamados.filter(function (c) { return !FECHADO[c.status]; });
+    var prontos = D.chamados.filter(function (c) { return c.status === "pronto"; });
+    var agHoje = D.agenda.filter(function (a) { return a.dia === h && !a.feito; });
+    var novosMes = D.chamados.filter(function (c) { return c.criadoEm && mesDe(c.criadoEm) === m; }).length;
+    var novosAnt = D.chamados.filter(function (c) { return c.criadoEm && mesDe(c.criadoEm) === mAnt; }).length;
+    var entregMes = D.chamados.filter(function (c) { return c.status === "entregue" && mesDe(quandoEntregue(c)) === m; });
+    var abrevAnt = MESES[+mAnt.slice(5) - 1].slice(0, 3).toLowerCase();
+
+    /* ---- Números principais ---- */
+    var k = kpiIni("🎫 Chamados em aberto", abertos.length, '<span class="var">' + prontos.length + " pronto(s) para entregar</span>", "info", "chamados") +
+      kpiIni("📥 Novos neste mês", novosMes, variacao(novosMes, novosAnt, abrevAnt), "", "chamados") +
+      kpiIni("🤝 Entregues neste mês", entregMes.length, '<span class="var">' + D.clientes.length + " clientes cadastrados</span>", "pos", "chamados") +
+      kpiIni("📅 Atendimentos hoje", agHoje.length, '<span class="var">' + D.agenda.filter(function (a) { return a.dia > h && a.dia <= maisDias(h, 7) && !a.feito; }).length + " nos próximos 7 dias</span>", "", "agenda");
+    var receber = [], totReceber = 0;
+    if (adm && D.caixa) {
+      var lancs = D.caixa.lancs || [];
+      var soma = function (mm, t) { return lancs.filter(function (l) { return l.tipo === t && l.data.slice(0, 7) === mm; }).reduce(function (a, l) { return a + l.valor; }, 0); };
+      var ent = soma(m, "entrada"), entAnt = soma(mAnt, "entrada"), sai = soma(m, "saida"), res = ent - sai;
+      var saldo = (D.caixa.saldoInicial || 0) + lancs.reduce(function (a, l) { return a + (l.tipo === "entrada" ? l.valor : -l.valor); }, 0);
+      receber = D.chamados.filter(function (c) { return c.status !== "cancelado" && total(c) - (D.pagos[c.id] || 0) > 0.009 && (c.status === "pronto" || c.status === "entregue" || (D.pagos[c.id] || 0) > 0); });
+      totReceber = receber.reduce(function (a, c) { return a + total(c) - (D.pagos[c.id] || 0); }, 0);
+      var fat = entregMes.reduce(function (a, c) { return a + total(c); }, 0);
+      k += kpiIni("💵 Entradas no mês", brl(ent), variacao(ent, entAnt, abrevAnt), "pos", "caixa") +
+        kpiIni("📊 Resultado do mês", brl(res), '<span class="var">saídas ' + brl(sai) + "</span>", res >= 0 ? "pos" : "neg", "caixa") +
+        kpiIni("⏳ A receber", brl(totReceber), '<span class="var">' + receber.length + " chamado(s)</span>", totReceber ? "neg" : "", "caixa") +
+        kpiIni("🏦 Saldo em caixa", brl(saldo), '<span class="var">ticket médio ' + (entregMes.length ? brl(fat / entregMes.length) : "—") + "</span>", saldo >= 0 ? "" : "neg", "caixa");
+    }
+    $("ini-kpis").innerHTML = k;
+
+    /* ---- Pendências: o que precisa de atenção ---- */
+    var pend = [];
+    var limite = Date.now() - 7 * 86400000;
+    var parados = abertos.filter(function (c) { return c.status !== "pronto" && ultimaMexida(c) < limite; }).sort(function (a, b) { return ultimaMexida(a) - ultimaMexida(b); });
+    var aprov = D.chamados.filter(function (c) { return c.status === "aprovacao"; });
+    var peca = D.chamados.filter(function (c) { return c.status === "peca"; });
+    var agAtras = D.agenda.filter(function (a) { return a.dia < h && !a.feito; });
+    var baixos = D.estoque.filter(function (e) { return (e.qtd || 0) <= (e.min || 0) && (e.min || 0) > 0; });
+    function nomes(l) { return l.slice(0, 3).map(function (c) { var cl = cliente(c.clienteId); return "Nº " + n4(c.num) + (cl ? " " + primeiroNome(cl.nome) : ""); }).join(" · ") + (l.length > 3 ? " …" : ""); }
+    if (prontos.length) pend.push({ n: prontos.length, t: "✅ Prontos esperando o cliente buscar", s: nomes(prontos), cls: "ok", ir: prontos.length === 1 ? "ch:" + prontos[0].id : "f:pronto" });
+    if (aprov.length) pend.push({ n: aprov.length, t: "💬 Orçamento esperando o cliente aprovar", s: nomes(aprov), ir: aprov.length === 1 ? "ch:" + aprov[0].id : "f:aprovacao" });
+    if (peca.length) pend.push({ n: peca.length, t: "📦 Esperando peça chegar", s: nomes(peca), ir: peca.length === 1 ? "ch:" + peca[0].id : "f:peca" });
+    if (parados.length) pend.push({ n: parados.length, t: "🐢 Parados há mais de 7 dias (sem etapa nem anotação)", s: nomes(parados), cls: "urg", ir: parados.length === 1 ? "ch:" + parados[0].id : "f:abertos" });
+    if (adm && receber.length) pend.push({ n: receber.length, t: "⏳ Falta receber " + brl(totReceber), s: nomes(receber), cls: "urg", ir: "caixa" });
+    if (agAtras.length) pend.push({ n: agAtras.length, t: "📅 Atendimentos que passaram e não foram marcados como feitos", s: agAtras.slice(0, 3).map(function (a) { return diaCurto(a.dia) + " " + tituloAg(a); }).join(" · "), ir: "agenda" });
+    if (baixos.length) pend.push({ n: baixos.length, t: "⚠️ Peças acabando no estoque", s: baixos.slice(0, 3).map(function (e) { return e.nome + " (" + (e.qtd || 0) + ")"; }).join(" · "), cls: "urg", ir: "estoque" });
+    $("aba-n-inicio").textContent = pend.length ? "⚠️ " + pend.length + " pendência" + (pend.length > 1 ? "s" : "") : "tudo em dia";
+    $("ini-pend").innerHTML = "<h3>🔔 Precisa de atenção <small>" + (pend.length ? "toque para abrir" : "") + "</small></h3>" +
+      (pend.length ? pend.map(function (x) {
+        return '<button type="button" class="pend ' + (x.cls || "") + '" data-ini-ir="' + esc(x.ir) + '"><span class="n">' + x.n + '</span><span class="x"><b>' + esc(x.t) + "</b><small>" + esc(x.s) + "</small></span><span aria-hidden=\"true\">›</span></button>";
+      }).join("") : '<div class="vazio" style="padding:14px">Nenhuma pendência. Tudo em dia! 🎉</div>');
+
+    /* ---- Gráficos dos últimos 6 meses ---- */
+    var ms = []; for (var i = 5; i >= 0; i--) ms.push(mesMais(m, -i));
+    if (adm && D.caixa) {
+      var lc = D.caixa.lancs || [];
+      var sE = { nome: "Entradas", cor: COR_E, vals: ms.map(function (x) { return lc.filter(function (l) { return l.tipo === "entrada" && l.data.slice(0, 7) === x; }).reduce(function (a, l) { return a + l.valor; }, 0); }) };
+      var sS = { nome: "Saídas", cor: COR_S, vals: ms.map(function (x) { return lc.filter(function (l) { return l.tipo === "saida" && l.data.slice(0, 7) === x; }).reduce(function (a, l) { return a + l.valor; }, 0); }) };
+      $("ini-g-dinheiro").innerHTML = "<h3>💰 Dinheiro <small>últimos 6 meses</small></h3>" + legenda([sE, sS]) + grafMeses(ms, [sE, sS], function (v, c) { return c ? curto(v) : brl(v); });
+      /* Entradas do ano por categoria */
+      var ano = m.slice(0, 4), porCat = {};
+      lc.forEach(function (l) { if (l.tipo === "entrada" && l.data.slice(0, 4) === ano) porCat[l.cat || "Outras entradas"] = (porCat[l.cat || "Outras entradas"] || 0) + l.valor; });
+      var cats = Object.keys(porCat).map(function (c) { return { r: c, v: porCat[c] }; }).sort(function (a, b) { return b.v - a.v; });
+      var porSai = {};
+      lc.forEach(function (l) { if (l.tipo === "saida" && l.data.slice(0, 4) === ano) porSai[l.cat || "Outras despesas"] = (porSai[l.cat || "Outras despesas"] || 0) + l.valor; });
+      var sais = Object.keys(porSai).map(function (c) { return { r: c, v: porSai[c], cor: COR_S }; }).sort(function (a, b) { return b.v - a.v; });
+      $("ini-cats").innerHTML = "<h3>🧾 De onde vem e para onde vai <small>" + ano + "</small></h3><p class='leg'>Entradas por categoria</p>" + barrasH(cats, brl) +
+        "<p class='leg' style='margin-top:12px'>Saídas por categoria</p>" + barrasH(sais, brl, COR_S);
+    }
+    var sA = { nome: "Abertos", cor: COR_N, vals: ms.map(function (x) { return D.chamados.filter(function (c) { return c.criadoEm && mesDe(c.criadoEm) === x; }).length; }) };
+    var sT = { nome: "Entregues", cor: "#2e9b57", vals: ms.map(function (x) { return D.chamados.filter(function (c) { return c.status === "entregue" && mesDe(quandoEntregue(c)) === x; }).length; }) };
+    $("ini-g-chamados").innerHTML = "<h3>🎫 Chamados <small>últimos 6 meses</small></h3>" + legenda([sA, sT]) + grafMeses(ms, [sA, sT], function (v) { return String(v); });
+
+    /* ---- Chamados em aberto por etapa ---- */
+    var corEt = { aberto: "#7a8aa3", analise: "#1497d0", aprovacao: "#cc7a12", peca: "#b0569b", andamento: "#7a5cc7", pronto: "#2e9b57" };
+    $("ini-etapas").innerHTML = "<h3>🛠️ Onde estão os chamados <small>" + abertos.length + " em aberto</small></h3><p class='leg'>Quantos em cada etapa agora</p>" +
+      barrasH(ETAPAS.filter(function (e) { return !FECHADO[e]; }).map(function (e) { return { r: NOME[e], v: abertos.filter(function (c) { return c.status === e; }).length, cor: corEt[e] }; }));
+
+    /* ---- Tipos de equipamento ---- */
+    var tipos = {};
+    D.chamados.forEach(function (c) { var t = (c.equip && c.equip.tipo) || "Outro"; tipos[t] = (tipos[t] || 0) + 1; });
+    $("ini-tipos").innerHTML = "<h3>💻 O que mais chega <small>" + D.chamados.length + " chamados</small></h3><p class='leg'>Chamados por tipo de equipamento (todos)</p>" +
+      barrasH(Object.keys(tipos).map(function (t) { return { r: t, v: tipos[t] }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 7));
+
+    /* ---- Melhores clientes ---- */
+    var porCl = {};
+    D.chamados.forEach(function (c) { if (c.status === "cancelado" || !c.clienteId) return; var o = porCl[c.clienteId] = porCl[c.clienteId] || { n: 0, v: 0 }; o.n++; if (c.status === "entregue") o.v += total(c); });
+    var top = Object.keys(porCl).map(function (id) { var cl = cliente(id); return { r: cl ? cl.nome : "?", v: adm ? porCl[id].v : porCl[id].n, n: porCl[id].n }; })
+      .filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v || b.n - a.n; }).slice(0, 6);
+    $("ini-clientes").innerHTML = "<h3>👥 Melhores clientes <small>" + D.clientes.length + " cadastrados</small></h3><p class='leg'>" + (adm ? "Quanto cada um já pagou em chamados entregues" : "Quem mais abriu chamados") + "</p>" +
+      barrasH(top, adm ? brl : null, "#0b7fb0");
+
+    /* ---- Próximos atendimentos ---- */
+    var prox = D.agenda.filter(function (a) { return a.dia >= h && !a.feito; }).sort(function (a, b) { return (a.dia + a.ini).localeCompare(b.dia + b.ini); }).slice(0, 5);
+    $("ini-agenda").innerHTML = "<h3>📅 Próximos atendimentos <small><a href='#agenda' data-ini-ir='agenda'>ver agenda</a></small></h3>" +
+      (prox.length ? prox.map(function (a) {
+        var rot = a.dia === h ? "Hoje" : a.dia === maisDias(h, 1) ? "Amanhã" : semana(a.dia).replace(/^./, function (c) { return c.toUpperCase(); }) + " " + diaCurto(a.dia);
+        return '<div class="mov" data-ini-ir="' + (a.chamadoId ? "ch:" + esc(a.chamadoId) : "agenda") + '"><span class="q">' + esc(rot) + "<br>" + esc(a.ini || "") + "</span><span><b>" + esc(tituloAg(a)) + "</b></span></div>";
+      }).join("") : '<div class="vazio" style="padding:12px">Nada marcado daqui para frente.</div>');
+
+    /* ---- Últimas movimentações ---- */
+    var movs = [];
+    D.chamados.forEach(function (c) {
+      var cl = cliente(c.clienteId), nm = "Nº " + n4(c.num) + (cl ? " · " + cl.nome : "");
+      (c.etapas || []).forEach(function (e) { movs.push({ em: e.em, t: nm, s: (NOME[e.s] || e.s) + (e.quem ? " — " + e.quem : ""), ir: "ch:" + c.id }); });
+      (c.notas || []).forEach(function (n) { if (adm || n.t.indexOf("💵") !== 0) movs.push({ em: n.em, t: nm, s: "📝 " + n.t + (n.quem ? " — " + n.quem : ""), ir: "ch:" + c.id }); });
+    });
+    movs.sort(function (a, b) { return b.em - a.em; });
+    $("ini-movs").innerHTML = "<h3>🕓 Últimas movimentações</h3>" + (movs.length ? movs.slice(0, 6).map(function (x) {
+      return '<div class="mov" data-ini-ir="' + esc(x.ir) + '"><span class="q">' + esc(desdeQuando(x.em)) + "<br>" + horaBR(x.em) + '</span><span><b>' + esc(x.t) + '</b><br><span class="sub" style="color:var(--muted)">' + esc(x.s.length > 90 ? x.s.slice(0, 88) + "…" : x.s) + "</span></span></div>";
+    }).join("") : '<div class="vazio" style="padding:12px">Nada ainda.</div>');
+  }
+  /* Tocar num número, pendência ou linha leva para o lugar certo */
+  $("sec-inicio").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ini-ir]"); if (!b) return;
+    e.preventDefault();
+    var ir = b.getAttribute("data-ini-ir");
+    if (ir === "novoch") { abrirFormCh(null); return; }
+    if (ir === "novoag") { $("b-novo-ag").click(); return; }
+    if (ir === "entrada") { abrirLanc(null, "entrada"); return; }
+    if (ir.indexOf("ch:") === 0) { verChamado(ir.slice(3)); return; }
+    if (ir.indexOf("f:") === 0) { filtroCh = ir.slice(2); ir = "chamados"; }
+    trocarAba(ir); desenhar(); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 
   carregar();
 })();
