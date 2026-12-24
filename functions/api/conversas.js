@@ -39,7 +39,7 @@ export async function onRequest(context) {
         var v = url.searchParams.get("v") || "lista";
         if (v === "config") {
             if (!ehAdmin) return json({ erro: "🔒 Só o administrador." }, 403);
-            return json({ filas: cfg.filas, evo: { url: cfg.evo.url || "", insts: cfg.evo.insts, temChave: !!cfg.evo.chave }, entrada: cfg.entrada || "", ligado: !!db,
+            return json({ filas: cfg.filas, evo: { url: cfg.evo.url || "", insts: cfg.evo.insts, nums: cfg.evo.nums || {}, temChave: !!cfg.evo.chave }, entrada: cfg.entrada || "", ligado: !!db,
                 usuarios: [{ id: "admin", nome: nomeAdmin(env) }].concat((await lerUsuarios(env)).map(function (u) { return { id: u.id, nome: u.nome || u.id }; })) });
         }
         if (!db) return json({ ligado: false, eu: eu, nome: nome, papel: ehAdmin ? "admin" : "operador", filas: cfg.filas.filter(function (f) { return minhas.indexOf(f.id) >= 0; }), conversas: [] });
@@ -109,10 +109,14 @@ export async function onRequest(context) {
                 if (typeof corpo.evo.chave === "string" && corpo.evo.chave.trim()) cfg.evo.chave = corpo.evo.chave.trim().slice(0, 200);
                 if (corpo.evo.tirarChave) delete cfg.evo.chave;
                 cfg.evo.insts = (Array.isArray(corpo.evo.insts) ? corpo.evo.insts : String(corpo.evo.insts || "").split(",")).map(function (x) { return String(x).trim().slice(0, 60); }).filter(Boolean).slice(0, 6);
+                /* 📱 Número e apelido de cada instância (Farley: "talvez o número seria melhor, porque eu não entendi essa instância") */
+                var nm = corpo.evo.nums && typeof corpo.evo.nums === "object" ? corpo.evo.nums : {}, nums = {};
+                cfg.evo.insts.forEach(function (i) { var x = nm[i] || {}; nums[i] = { num: String(x.num || "").replace(/\D/g, "").slice(0, 15), apelido: String(x.apelido || "").replace(/\s+/g, " ").trim().slice(0, 30) }; });
+                cfg.evo.nums = nums;
             }
         }
         await gravarCfg(env, cfg);
-        return json({ ok: true, filas: cfg.filas, evo: { url: cfg.evo.url || "", insts: cfg.evo.insts, temChave: !!cfg.evo.chave }, entrada: cfg.entrada || "" });
+        return json({ ok: true, filas: cfg.filas, evo: { url: cfg.evo.url || "", insts: cfg.evo.insts, nums: cfg.evo.nums || {}, temChave: !!cfg.evo.chave }, entrada: cfg.entrada || "" });
     }
     if (!db) return json({ erro: "O banco do WhatsApp ainda não está ligado ao site (falta o passo na Cloudflare)." }, 503);
     var t2 = agora();

@@ -362,18 +362,21 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <div class="bloco">
       <h2>🚚 Taxas de entrega e deslocamento <small>em branco = ainda sem valor</small></h2>
       <p id="tx-base" style="font-size:14px"></p>
+      <div class="barra" style="margin-top:0"><button class="btn peq" type="button" id="tx-marcar">📍 Marcar ponto de partida</button></div>
       <div class="duas">
-        <label class="campo">Custo por km rodado (R$) <small>combustível + desgaste</small><input id="tx-km" inputmode="decimal" placeholder="ex.: 1,20"></label>
-        <label class="campo">Custo por minuto de viagem (R$) <small>o seu tempo no trânsito</small><input id="tx-cmin" inputmode="decimal" placeholder="ex.: 0,50"></label>
+        <label class="campo">🚗 Carro: custo por km (R$) <small>combustível + desgaste</small><input id="tx-km" inputmode="decimal" placeholder="ex.: 1,20"></label>
+        <label class="campo">🚗 Carro: custo por minuto (R$) <small>o seu tempo no trânsito</small><input id="tx-cmin" inputmode="decimal" placeholder="ex.: 0,50"></label>
+        <label class="campo">🏍️ Moto: custo por km (R$)<input id="tx-kmm" inputmode="decimal" placeholder="ex.: 0,50"></label>
+        <label class="campo">🏍️ Moto: custo por minuto (R$)<input id="tx-cminm" inputmode="decimal" placeholder="ex.: 0,40"></label>
         <label class="campo">Valor mínimo (R$) <small>a menor taxa; vale no seu bairro</small><input id="tx-min" inputmode="decimal" placeholder="ex.: 10,00"></label>
         <label class="campo">Seu bairro <small>e a cidade dele</small><span style="display:flex;gap:6px"><input id="tx-bairro" maxlength="60" placeholder="Bairro"><input id="tx-cidade" maxlength="60" placeholder="Cidade"></span></label>
       </div>
-      <div class="barra"><button class="btn prim" type="button" id="tx-calc">🧮 Calcular pelo caminho de carro</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
-      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa (R$)</th></tr></thead><tbody id="tx-l"></tbody></table>
+      <div class="barra"><button class="btn prim" type="button" id="tx-calc">🧮 Calcular pelo caminho</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
+      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa 🚗 / 🏍️ (R$)</th></tr></thead><tbody id="tx-l"></tbody></table>
       <h3 style="font-size:15px;margin:14px 0 4px">Regiões suas <small style="font-weight:400;color:var(--muted)">ex.: "Ipatinga - Ideal" (cidade - bairro); valem antes da cidade</small></h3>
       <table class="tab"><tbody id="tx-x"></tbody></table>
       <div class="barra"><button class="btn peq" type="button" id="tx-mais">➕ Região</button><button class="btn prim" type="button" id="tx-salvar">💾 Salvar</button></div>
-      <p class="vazio" style="font-size:13.5px">🧮 A conta: do seu ponto de partida até o ponto mais longe de cada cidade ou região, pelo caminho de carro (mapa do OpenStreetMap e rotas do OSRM, grátis), ida e volta: km × custo por km + minutos × custo por minuto, nunca menor que o mínimo, arredondado para cima de 5 em 5. A 💡 sugestão só vira taxa quando você toca em ✓ Usar (e salva).</p>
+      <p class="vazio" style="font-size:13.5px">🧮 A conta: do seu ponto de partida até o ponto mais longe de cada cidade ou região, pelo caminho (mapa do OpenStreetMap e rotas do OSRM, grátis; o mesmo caminho para carro e moto), ida e volta: km × custo por km + minutos × custo por minuto, com os custos do carro e os da moto, nunca menor que o mínimo, arredondado para cima de 5 em 5. Cada 💡 sugestão só vira taxa quando você toca no ✓ dela (e salva).</p>
     </div>
   </section>
 
@@ -410,9 +413,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
   <section id="a-filas" hidden>
     <div class="bloco">
       <h2>🧭 Filas de atendimento <small>a IA põe o cliente na fila do assunto que ele escolheu</small></h2>
-      <table class="tab"><thead><tr><th>Fila</th><th>Quem atende</th><th>Instância</th><th></th></tr></thead><tbody id="fl-l"></tbody></table>
+      <table class="tab"><thead><tr><th>Fila</th><th>Quem atende</th><th>Número do WhatsApp</th><th></th></tr></thead><tbody id="fl-l"></tbody></table>
       <div class="barra"><button class="btn peq" type="button" id="fl-mais">➕ Fila</button><button class="btn prim" type="button" id="fl-salvar">💾 Salvar</button></div>
-      <p class="vazio" style="font-size:13.5px">O Farley vê todas as filas. Quem não está marcado numa fila não vê as conversas dela. A IA marca a fila pelo código (ex.: <code>volt</code>) ou pelo nome. Instância = o número do Evolution que responde por esta fila (em branco = o primeiro da Conexão).</p>
+      <p class="vazio" style="font-size:13.5px">O Farley vê todas as filas. Quem não está marcado numa fila não vê as conversas dela. A IA marca a fila pelo código (ex.: <code>volt</code>) ou pelo nome. Número do WhatsApp = o número que responde por esta fila (padrão = o primeiro da 🔌 Conexão).</p>
     </div>
   </section>
   <!-- 🔌 Conexão -->
@@ -422,7 +425,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <p id="cx-db" style="font-size:14px"></p>
       <label class="campo">Endereço do Evolution <small>ex.: https://evo.seudominio.com</small><input id="cx-url" maxlength="200" autocomplete="off"></label>
       <label class="campo">Chave da API (apikey) <small id="cx-tem"></small><input id="cx-chave" type="password" maxlength="200" autocomplete="new-password"></label>
-      <label class="campo">Instâncias <small>nomes no Evolution, separados por vírgula (a primeira é a padrão)</small><input id="cx-inst" maxlength="200" autocomplete="off"></label>
+      <div class="campo">Números do WhatsApp <small>um por linha: o número, um apelido e o nome técnico da instância no Evolution (o canal da VPS sabe qual é). O primeiro é o padrão.</small>
+        <table class="tab"><thead><tr><th>Número</th><th>Apelido</th><th>Instância (Evolution)</th><th></th></tr></thead><tbody id="cx-nums"></tbody></table>
+        <div><button class="btn peq" type="button" id="cx-num-mais">➕ Número</button></div></div>
       <div class="barra"><button class="btn prim" type="button" id="cx-salvar">💾 Salvar</button></div>
     </div>
     <div class="bloco">
@@ -470,6 +475,18 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <input id="c-q" type="search" placeholder="Procurar nome ou telefone" autocomplete="off" style="font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;width:100%;background:var(--bg);color:var(--ink)">
     <div class="cli-l" id="c-l"></div>
     <div class="dlg-bts"><button class="btn" type="button" id="c-cancel">Fechar</button></div>
+  </form>
+</dialog>
+<!-- 📍 Ponto de partida (o mesmo das Rotas do dia) -->
+<dialog id="dlg-base">
+  <form method="dialog">
+    <h3>📍 Ponto de partida</h3>
+    <p style="font-size:14px;margin:0 0 6px">Toque no mapa ou arraste o 📍 até o lugar exato de saída (seu e dos entregadores). É o mesmo das 🗺️ Rotas do dia.</p>
+    <label class="campo">Nome do lugar <small>opcional, só para você reconhecer</small><input id="b-end" maxlength="200" placeholder="ex.: Casa, Rua ..., Bairro"></label>
+    <div class="barra" style="margin:0"><button class="btn peq" type="button" id="b-procurar">🔎 Procurar o nome no mapa</button><button class="btn peq" type="button" id="b-aqui">📱 Onde estou agora</button></div>
+    <div id="b-mapa" style="height:min(46vh,340px);border-radius:12px;border:1px solid var(--line);margin:8px 0 4px;z-index:0"></div>
+    <p id="b-msg" style="font-size:13.5px;min-height:1em;color:var(--muted)"></p>
+    <div class="dlg-bts"><button class="btn" type="button" id="b-cancel">Cancelar</button><button class="btn prim" type="button" id="b-ok">💾 Salvar o ponto</button></div>
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
@@ -600,8 +617,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (h.carregando) return '<p class="vazio">Procurando seus horários livres…</p>';
     var o = "";
     if (h.regiao || h.km != null) {
-      var reg = h.regiao, v = reg ? reg.v : null;
-      o += '<p class="m">🚚 ' + (reg ? esc(reg.nome) + ": " + (v != null ? "taxa <b>" + reais(v) + "</b>" : "taxa ainda sem valor (<a href=\"#taxas\">definir</a>)") : "Região fora da lista") +
+      var reg = h.regiao, v = reg ? reg.v : null, vm = reg ? reg.vm : null;
+      o += '<p class="m">🚚 ' + (reg ? esc(reg.nome) + ": " + (v != null || vm != null ? "taxa " + (v != null ? "🚗 <b>" + reais(v) + "</b> " : "") + (vm != null ? "🏍️ <b>" + reais(vm) + "</b>" : "") : "taxa ainda sem valor (<a href=\"#taxas\">definir</a>)") : "Região fora da lista") +
         (h.km != null ? " · ≈ " + String(h.km).replace(".", ",") + " km em linha reta" + (h.kmDe === "cidade" ? " (centro da cidade)" : "") : "") + "</p>";
     }
     function bloco(lista, rot) {
@@ -619,16 +636,20 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
   function textoMsg(p, h, e, comTaxa) {
     var s = segN(p.seg), reg = h.regiao, taxa = "";
-    if (comTaxa && reg && reg.v != null) taxa = " A taxa de deslocamento para " + reg.nome + " é de " + reais(reg.v) + ".";
+    var tv = reg ? (veic(reg, e) === "m" ? reg.vm : reg.v) : null;
+    if (comTaxa && tv != null) taxa = " A taxa de deslocamento para " + reg.nome + " é de " + reais(tv) + ".";
     var nome = String(p.nome || "").trim().split(/\s+/)[0] || "tudo bem";
     return String(D.config.modelo || "").replace(/\{nome\}/g, nome).replace(/\{empresa\}/g, s.nome || s.curto).replace(/\{servico\}/g, String(p.servico || "").replace(/\s+/g, " ").trim())
       .replace(/\{data\}/g, dataLonga(e.dia)).replace(/\{hora\}/g, e.ini).replace(/\{regiao\}/g, reg ? reg.nome : "").replace(/\{taxa\}/g, taxa);
   }
+  /* 🚗 carro ou 🏍️ moto: o que ele escolheu na mensagem; sem escolha, o que tiver valor (carro primeiro) */
+  function veic(reg, e) { return e.veic || (reg.v != null ? "c" : "m"); }
   function msgHtml(p, h, e) {
-    var temTaxa = h.regiao && h.regiao.v != null;
+    var temTaxa = h.regiao && (h.regiao.v != null || h.regiao.vm != null), ambos = temTaxa && h.regiao.v != null && h.regiao.vm != null;
     return '<div class="msgbox"><b style="font-size:14px">✉️ Mensagem para ' + esc(p.nome || "o cliente") + " · " + esc(dataCurta(e.dia) + " às " + e.ini) + "</b>" +
       '<textarea data-msg>' + esc(e.txt != null ? e.txt : textoMsg(p, h, e, temTaxa && e.taxa !== false)) + "</textarea>" +
-      (temTaxa ? '<label class="ck"><input type="checkbox" data-taxa' + (e.taxa !== false ? " checked" : "") + "> Incluir a taxa (" + reais(h.regiao.v) + ")</label>" : "") +
+      (temTaxa ? '<label class="ck"><input type="checkbox" data-taxa' + (e.taxa !== false ? " checked" : "") + "> Incluir a taxa (" + reais(veic(h.regiao, e) === "m" ? h.regiao.vm : h.regiao.v) + ")" +
+        (ambos ? ' <select data-veic aria-label="Carro ou moto"><option value="c"' + (veic(h.regiao, e) === "c" ? " selected" : "") + '>🚗 carro</option><option value="m"' + (veic(h.regiao, e) === "m" ? " selected" : "") + ">🏍️ moto</option></select>" : "") + "</label>" : "") +
       '<div class="bts"><button class="btn peq" type="button" data-a="copiar">📋 Copiar</button>' +
       (p.tel ? '<button class="btn peq prim" type="button" data-a="whats">📲 Abrir no WhatsApp</button>' : "") +
       '<button class="btn peq" type="button" data-a="agenda">📅 Pôr na agenda</button></div>' +
@@ -650,6 +671,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var id = t.closest(".ped").dataset.id; if (ESC[id]) ESC[id].txt = t.value;
   });
   $("lista").addEventListener("change", function (e) {
+    var sv = e.target.closest("[data-veic]");
+    if (sv) { var idv = sv.closest(".ped").dataset.id; ESC[idv].veic = sv.value; ESC[idv].txt = null; repintar(idv); return; }
     var c = e.target.closest("[data-taxa]"); if (!c) return;
     var id = c.closest(".ped").dataset.id; ESC[id].taxa = c.checked; ESC[id].txt = null; repintar(id);
   });
@@ -776,53 +799,112 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function pintarTaxas() {
     var c = D.config;
     var novo = !TX;
-    if (!TX) TX = { taxas: Object.assign({}, c.taxas), extras: JSON.parse(JSON.stringify(c.extras || [])), calc: Object.assign({}, c.calc || {}) };
-    $("tx-base").innerHTML = D.base && D.base.lat != null ? "🏠 Ponto de partida: " + esc(D.base.end) + ' <small>(o mesmo das <a href="/rotas/">🗺️ Rotas do dia</a>; para mudar, marque no mapa lá)</small>'
-      : '🏠 Para calcular, marque o seu ponto de saída no mapa em <a href="/rotas/">🗺️ Rotas do dia</a> › 🏠 Ponto de partida.';
+    if (!TX) TX = { taxas: Object.assign({}, c.taxas), taxasMoto: Object.assign({}, c.taxasMoto || {}), extras: JSON.parse(JSON.stringify(c.extras || [])), calc: Object.assign({}, c.calc || {}) };
+    $("tx-base").innerHTML = D.base && D.base.lat != null ? "🏠 Ponto de partida: " + esc(D.base.end) + " <small>(" + D.base.lat.toFixed(5) + ", " + D.base.lon.toFixed(5) + "; o mesmo das 🗺️ Rotas do dia)</small>"
+      : "🏠 Marque o seu ponto de saída no mapa para calcular as taxas.";
+    $("tx-marcar").textContent = D.base && D.base.lat != null ? "📍 Mudar o ponto de partida" : "📍 Marcar ponto de partida";
     if (novo) {   // os campos só voltam ao que está salvo quando a aba abre de novo (não apaga o que está sendo digitado)
-      [["tx-km", "custoKm"], ["tx-cmin", "custoMin"], ["tx-min", "minimo"]].forEach(function (x) { $(x[0]).value = campoV(c[x[1]]); });
+      [["tx-km", "custoKm"], ["tx-cmin", "custoMin"], ["tx-kmm", "custoKmMoto"], ["tx-cminm", "custoMinMoto"], ["tx-min", "minimo"]].forEach(function (x) { $(x[0]).value = campoV(c[x[1]]); });
       $("tx-bairro").value = c.meuBairro || ""; $("tx-cidade").value = c.minhaCidade || "";
     }
-    var ck = numBR($("tx-km").value), cm = numBR($("tx-cmin").value), mn = numBR($("tx-min").value);
-    function linha(id, nome, valor, campo) {
-      var k = TX.calc[id], sg = null, conta = "";
-      if (k && (ck != null || cm != null)) {
-        var bruto = 2 * k.km * (ck || 0) + 2 * k.min * (cm || 0);
-        sg = Math.ceil(Math.max(mn || 0, bruto) / 5) * 5;
-        conta = "2 × " + String(k.km).replace(".", ",") + " km × " + reais(ck || 0) + " + 2 × " + k.min + " min × " + reais(cm || 0) + (bruto < (mn || 0) ? " (vale o mínimo)" : "");
-      }
-      return "<tr><td>" + esc(nome) + "</td><td><small>" + (k ? String(k.km).replace(".", ",") + " km · " + k.min + " min (ida)" : "—") + "</small></td><td><small>" + (sg != null ? "<b>" + reais(sg) + "</b><br>" + esc(conta) + (String(valor) !== String(sg) ? ' <button class="btn peq" type="button" data-usar="' + esc(id) + '" data-v="' + sg + '">✓ Usar</button>' : " ✓") : k ? "preencha os custos" : "—") + "</small></td>" +
+    var cust = { c: [numBR($("tx-km").value), numBR($("tx-cmin").value)], m: [numBR($("tx-kmm").value), numBR($("tx-cminm").value)] }, mn = numBR($("tx-min").value);
+    function sug(k, t) {
+      var ck = cust[t][0], cm = cust[t][1]; if (!k || (ck == null && cm == null)) return null;
+      var bruto = 2 * k.km * (ck || 0) + 2 * k.min * (cm || 0);
+      return { v: Math.ceil(Math.max(mn || 0, bruto) / 5) * 5, conta: "2 × " + String(k.km).replace(".", ",") + " km × " + reais(ck || 0) + " + 2 × " + k.min + " min × " + reais(cm || 0) + (bruto < (mn || 0) ? " (vale o mínimo)" : "") };
+    }
+    function cel(id, k, t, atual) {
+      var s2 = sug(k, t), ic = t === "c" ? "🚗" : "🏍️";
+      if (!s2) return ic + " " + (k ? "preencha os custos" : "—");
+      return ic + " <b>" + reais(s2.v) + "</b> " + (numBR(atual) !== s2.v ? '<button class="btn peq" type="button" data-usar="' + esc(id) + '" data-t="' + t + '" data-v="' + s2.v + '">✓ Usar</button>' : "✓") + "<br><span style=\"opacity:.75\">" + esc(s2.conta) + "</span>";
+    }
+    function linha(id, nome, vc, vm, campo) {
+      var k = TX.calc[id];
+      return "<tr><td>" + esc(nome) + "</td><td><small>" + (k ? String(k.km).replace(".", ",") + " km · " + k.min + " min (ida)" : "—") + "</small></td><td><small>" + cel(id, k, "c", vc) + "<br>" + cel(id, k, "m", vm) + "</small></td>" +
         '<td class="pr">' + campo + "</td></tr>";
     }
+    function inp(attr, v, ph) { return '<input ' + attr + ' inputmode="decimal" placeholder="' + ph + '" value="' + esc(campoV(v)) + '">'; }
     var rows = [];
-    if (c.meuBairro) rows.push(linha("meubairro", "🏠 " + c.meuBairro + " (seu bairro)", mn, "<small>o mínimo: " + (mn != null ? reais(mn) : "—") + "</small>"));
-    D.regioes.forEach(function (r) { rows.push(linha(r.id, r.nome, numBR(TX.taxas[r.id]), '<input data-r="' + r.id + '" inputmode="decimal" placeholder="—" value="' + esc(campoV(TX.taxas[r.id])) + '">')); });
-    TX.extras.forEach(function (x, i) { if (x.id && x.nome) rows.push(linha(x.id, "⭐ " + x.nome, x.v, '<small>' + (x.v != null && x.v !== "" ? reais(numBR(x.v)) : "—") + "</small>")); });
+    if (c.meuBairro) rows.push(linha("meubairro", "🏠 " + c.meuBairro + " (seu bairro)", mn, mn, "<small>o mínimo: " + (mn != null ? reais(mn) : "—") + "</small>"));
+    D.regioes.forEach(function (r) { rows.push(linha(r.id, r.nome, TX.taxas[r.id], TX.taxasMoto[r.id], inp('data-r="' + r.id + '"', TX.taxas[r.id], "🚗") + inp('data-rm="' + r.id + '"', TX.taxasMoto[r.id], "🏍️"))); });
+    TX.extras.forEach(function (x) { if (x.id && x.nome) rows.push(linha(x.id, "⭐ " + x.nome, x.v, x.vm, "<small>🚗 " + (x.v != null && x.v !== "" ? reais(numBR(x.v)) : "—") + "<br>🏍️ " + (x.vm != null && x.vm !== "" ? reais(numBR(x.vm)) : "—") + "</small>")); });
     $("tx-l").innerHTML = rows.join("");
     $("tx-x").innerHTML = TX.extras.map(function (x, i) {
-      return '<tr data-i="' + i + '"><td><input data-k="nome" value="' + esc(x.nome) + '" maxlength="60" placeholder="Cidade - Bairro"></td><td class="pr"><input data-k="v" inputmode="decimal" placeholder="—" value="' + esc(campoV(x.v)) + '"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
+      return '<tr data-i="' + i + '"><td><input data-k="nome" value="' + esc(x.nome) + '" maxlength="60" placeholder="Cidade - Bairro"></td><td class="pr"><input data-k="v" inputmode="decimal" placeholder="🚗" value="' + esc(campoV(x.v)) + '"><input data-k="vm" inputmode="decimal" placeholder="🏍️" value="' + esc(campoV(x.vm)) + '"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
     }).join("");
   }
-  $("tx-l").addEventListener("input", function (e) { var r = e.target.dataset.r; if (r) TX.taxas[r] = e.target.value; });
+  $("tx-l").addEventListener("input", function (e) { var r = e.target.dataset.r, rm = e.target.dataset.rm; if (r) TX.taxas[r] = e.target.value; if (rm) TX.taxasMoto[rm] = e.target.value; });
   $("tx-l").addEventListener("click", function (e) {
     var b = e.target.closest("[data-usar]"); if (!b) return;
-    var id = b.dataset.usar, v = +b.dataset.v;
+    var id = b.dataset.usar, v = +b.dataset.v, moto = b.dataset.t === "m";
     if (id === "meubairro") { $("tx-min").value = campoV(v); }
-    else if (D.regioes.some(function (r) { return r.id === id; })) TX.taxas[id] = v;
-    else TX.extras.forEach(function (x) { if (x.id === id) x.v = v; });
+    else if (D.regioes.some(function (r) { return r.id === id; })) (moto ? TX.taxasMoto : TX.taxas)[id] = v;
+    else TX.extras.forEach(function (x) { if (x.id === id) x[moto ? "vm" : "v"] = v; });
     pintarTaxas(); toast("✓ Valor posto. Toque em 💾 Salvar para guardar.");
   });
   $("tx-x").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-i]"); if (tr) TX.extras[+tr.dataset.i][e.target.dataset.k] = e.target.value; });
   $("tx-x").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { TX.extras.splice(+b.closest("tr").dataset.i, 1); pintarTaxas(); } });
-  $("tx-mais").addEventListener("click", function () { TX.extras.push({ nome: "", v: null }); pintarTaxas(); });
-  ["tx-km", "tx-cmin", "tx-min"].forEach(function (id) { $(id).addEventListener("change", function () { pintarTaxas(); }); });
+  $("tx-mais").addEventListener("click", function () { TX.extras.push({ nome: "", v: null, vm: null }); pintarTaxas(); });
+  ["tx-km", "tx-cmin", "tx-kmm", "tx-cminm", "tx-min"].forEach(function (id) { $(id).addEventListener("change", function () { pintarTaxas(); }); });
+  function custos() { return { custoKm: numBR($("tx-km").value), custoMin: numBR($("tx-cmin").value), custoKmMoto: numBR($("tx-kmm").value), custoMinMoto: numBR($("tx-cminm").value), minimo: numBR($("tx-min").value) }; }
   function cfgTaxas() {
-    var t = {}; Object.keys(TX.taxas).forEach(function (k) { var v = typeof TX.taxas[k] === "number" ? TX.taxas[k] : numBR(TX.taxas[k]); if (v != null) t[k] = v; });
-    var ex = TX.extras.map(function (x) { return { id: x.id, nome: x.nome, v: typeof x.v === "number" ? x.v : numBR(x.v) }; });
-    return { taxas: t, extras: ex, calc: TX.calc, custoKm: numBR($("tx-km").value), custoMin: numBR($("tx-cmin").value), minimo: numBR($("tx-min").value), meuBairro: $("tx-bairro").value, minhaCidade: $("tx-cidade").value };
+    function lim(o) { var t = {}; Object.keys(o).forEach(function (k) { var v = typeof o[k] === "number" ? o[k] : numBR(o[k]); if (v != null) t[k] = v; }); return t; }
+    var ex = TX.extras.map(function (x) { return { id: x.id, nome: x.nome, v: typeof x.v === "number" ? x.v : numBR(x.v), vm: typeof x.vm === "number" ? x.vm : numBR(x.vm) }; });
+    return Object.assign({ taxas: lim(TX.taxas), taxasMoto: lim(TX.taxasMoto), extras: ex, calc: TX.calc, meuBairro: $("tx-bairro").value, minhaCidade: $("tx-cidade").value }, custos());
   }
   $("tx-salvar").addEventListener("click", function () {
     api({ acao: "config", config: cfgTaxas() }).then(function (d) { D = d; TX = null; HOR = {}; ESC = {}; pintarTaxas(); toast("💾 Taxas salvas"); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+  /* 📍 Ponto de partida no mapa, aqui mesmo (o mesmo das Rotas: POST /api/rotas acao "base") */
+  var bMapa = null, bPino = null, bPos = null;
+  function carregarLeaflet() {
+    if (window.L) return Promise.resolve();
+    return new Promise(function (ok, erro) {
+      var l = document.createElement("link"); l.rel = "stylesheet"; l.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"; document.head.appendChild(l);
+      var sc = document.createElement("script"); sc.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"; sc.onload = function () { ok(); }; sc.onerror = function () { erro(new Error("O mapa não carregou. Verifique a internet.")); }; document.head.appendChild(sc);
+    });
+  }
+  function bMarcar(lat, lon, centrar) {
+    bPos = { lat: lat, lon: lon };
+    if (!bPino) { bPino = L.marker([lat, lon], { draggable: true }).addTo(bMapa); bPino.on("dragend", function () { var p = bPino.getLatLng(); bPos = { lat: p.lat, lon: p.lng }; $("b-msg").textContent = "📍 Ponto ajustado."; }); }
+    else bPino.setLatLng([lat, lon]);
+    if (centrar) bMapa.setView([lat, lon], 17);
+  }
+  $("tx-marcar").addEventListener("click", function () {
+    $("b-end").value = (D.base && D.base.end && D.base.end !== "Ponto marcado no mapa") ? D.base.end : ""; $("b-msg").textContent = "";
+    $("dlg-base").showModal();
+    carregarLeaflet().then(function () {
+      if (!bMapa) {
+        bMapa = L.map("b-mapa", { scrollWheelZoom: true });
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(bMapa);
+        bMapa.on("click", function (e) { bMarcar(e.latlng.lat, e.latlng.lng, false); $("b-msg").textContent = "📍 Ponto marcado."; });
+      }
+      bPos = null; if (bPino) { bMapa.removeLayer(bPino); bPino = null; }
+      if (D.base && D.base.lat != null) bMarcar(D.base.lat, D.base.lon, true); else bMapa.setView([-19.47, -42.55], 12);
+      setTimeout(function () { bMapa.invalidateSize(); }, 80);
+    }).catch(function (er) { $("b-msg").textContent = er.message; });
+  });
+  $("b-cancel").addEventListener("click", function () { $("dlg-base").close(); });
+  $("b-procurar").addEventListener("click", function () {
+    var q = $("b-end").value.trim(); if (!q) { $("b-msg").textContent = "Escreva o endereço ou toque direto no mapa."; return; }
+    $("b-msg").textContent = "🔎 Procurando…";
+    fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "pt-BR" } }).then(function (r) { return r.json(); })
+      .then(function (l) { if (!l || !l[0]) { $("b-msg").textContent = "Não achei. Toque no mapa no lugar certo (pode aproximar com os dedos)."; return; } bMarcar(+l[0].lat, +l[0].lon, true); $("b-msg").textContent = "Achei perto daqui: confira e arraste o pino se precisar."; })
+      .catch(function () { $("b-msg").textContent = "Não consegui procurar agora. Toque no mapa."; });
+  });
+  $("b-aqui").addEventListener("click", function () {
+    if (!navigator.geolocation) { $("b-msg").textContent = "Este aparelho não diz onde está."; return; }
+    $("b-msg").textContent = "📱 Vendo onde você está…";
+    navigator.geolocation.getCurrentPosition(function (p) { bMarcar(p.coords.latitude, p.coords.longitude, true); $("b-msg").textContent = "Marquei onde você está agora: confira o pino."; },
+      function () { $("b-msg").textContent = "Não consegui ver onde você está. Toque no mapa."; }, { enableHighAccuracy: true, timeout: 15000 });
+  });
+  $("b-ok").addEventListener("click", function () {
+    if (!bPos) { $("b-msg").textContent = "Toque no mapa para marcar o ponto."; return; }
+    fetch("/api/rotas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "base", end: $("b-end").value.trim() || "Ponto marcado no mapa", lat: bPos.lat, lon: bPos.lon }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok || d.erro) throw new Error(d.erro || "Não deu certo"); }); })
+      .then(function () { $("dlg-base").close(); toast("🏠 Ponto de partida salvo"); return api(); })
+      .then(function (d) { D.base = d.base; pintarTaxas(); })
+      .catch(function (er) { $("b-msg").textContent = er.message; });
   });
   /* 🧮 Ponto mais longe de cada região: o limite da cidade/bairro no OpenStreetMap (Nominatim) → o ponto do limite mais distante
      do ponto de partida → caminho de carro até ele (OSRM). Uma consulta por segundo, como o OpenStreetMap pede. */
@@ -850,7 +932,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       .then(function (r) { return r.json(); }).then(function (d) { var x = d && d.routes && d.routes[0]; return x ? { km: Math.round(x.distance / 100) / 10, min: Math.round(x.duration / 60) } : null; });
   }
   $("tx-calc").addEventListener("click", function () {
-    if (!(D.base && D.base.lat != null)) { toast("Marque o ponto de partida no mapa das Rotas primeiro"); return; }
+    if (!(D.base && D.base.lat != null)) { toast("Marque o ponto de partida primeiro (📍)"); return; }
     var lista = [];
     var mb = $("tx-bairro").value.trim(), mc = $("tx-cidade").value.trim();
     if (mb) lista.push({ id: "meubairro", q: mb + ", " + (mc || "") + ", MG" });
@@ -861,7 +943,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     (function prox() {
       if (i >= lista.length) {
         b.disabled = false; $("tx-prog").textContent = falhas.length ? "Não achei no mapa: " + falhas.join(", ") + "." : "";
-        api({ acao: "config", config: { calc: TX.calc, meuBairro: mb, minhaCidade: mc, custoKm: numBR($("tx-km").value), custoMin: numBR($("tx-cmin").value), minimo: numBR($("tx-min").value) } }).then(function (d) { D.config = d.config; pintarTaxas(); toast("🧮 Contas feitas. Confira e toque em ✓ Usar nas que quiser."); }).catch(function (er) { toast("⚠️ " + er.message); });
+        api({ acao: "config", config: Object.assign({ calc: TX.calc, meuBairro: mb, minhaCidade: mc }, custos()) }).then(function (d) { D.config = d.config; pintarTaxas(); toast("🧮 Contas feitas. Confira e toque em ✓ Usar nas que quiser."); }).catch(function (er) { toast("⚠️ " + er.message); });
         return;
       }
       var x = lista[i++];
@@ -1085,7 +1167,11 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
 
   /* ---------- 🧭 Filas e 🔌 Conexão (só admin) ---------- */
-  var FL = null, verEnt = false;
+  var FL = null, verEnt = false, NUMS = null;
+  function rotuloInst(i) { var x = (CFG.evo.nums || {})[i] || {}, n = String(x.num || ""); return (n ? (n.length > 5 ? n.slice(-9, -4) : n) : i) + (x.apelido ? " · " + x.apelido : ""); }
+  $("cx-nums").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-i]"); if (tr && e.target.dataset.k) NUMS[+tr.dataset.i][e.target.dataset.k] = e.target.value; });
+  $("cx-nums").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { NUMS.splice(+b.closest("tr").dataset.i, 1); pintarCx(); } });
+  $("cx-num-mais").addEventListener("click", function () { NUMS.push({ inst: "", num: "", apelido: "" }); pintarCx(); });
   window.__abaGestao = function (a) {
     if (a !== "filas" && a !== "conexao") return;
     (CFG ? Promise.resolve(CFG) : api("?v=config").then(function (d) { CFG = d; return d; })).then(function () { if (a === "filas") pintarFilas(); else pintarCx(); }).catch(function (er) { toast("⚠️ " + er.message); });
@@ -1095,12 +1181,13 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("fl-l").innerHTML = FL.map(function (f, i) {
       return '<tr data-i="' + i + '"><td><input data-k="ic" value="' + esc(f.ic) + '" style="width:48px;display:inline-block" maxlength="4"> <input data-k="nome" value="' + esc(f.nome) + '" maxlength="40" style="width:calc(100% - 56px);display:inline-block"><br><small>código: ' + esc(f.id || "(novo)") + "</small></td><td>" +
         CFG.usuarios.map(function (u) { return '<label style="display:block;font-size:13.5px;white-space:nowrap"><input type="checkbox" data-u="' + esc(u.id) + '"' + (u.id === "admin" || f.quem.indexOf(u.id) >= 0 ? " checked" : "") + (u.id === "admin" ? " disabled" : "") + "> " + esc(u.nome) + "</label>"; }).join("") +
-        '</td><td><input data-k="inst" value="' + esc(f.inst || "") + '" placeholder="padrão" maxlength="60"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
+        '</td><td><select data-k="inst"><option value="">padrão</option>' + (CFG.evo.insts || []).map(function (i) { return '<option value="' + esc(i) + '"' + (f.inst === i ? " selected" : "") + ">" + esc(rotuloInst(i)) + "</option>"; }).join("") +
+        (f.inst && (CFG.evo.insts || []).indexOf(f.inst) < 0 ? '<option value="' + esc(f.inst) + '" selected>' + esc(f.inst) + "</option>" : "") + '</select></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
     }).join("");
   }
   $("fl-l").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-i]"); if (tr && e.target.dataset.k) FL[+tr.dataset.i][e.target.dataset.k] = e.target.value; });
   $("fl-l").addEventListener("change", function (e) {
-    var tr = e.target.closest("tr[data-i]"), u = e.target.dataset.u; if (!tr || !u) return;
+    var tr = e.target.closest("tr[data-i]"), u = e.target.dataset.u; if (tr && e.target.dataset.k) { FL[+tr.dataset.i][e.target.dataset.k] = e.target.value; return; } if (!tr || !u) return;
     var q = FL[+tr.dataset.i].quem; var i = q.indexOf(u); if (e.target.checked && i < 0) q.push(u); if (!e.target.checked && i >= 0) q.splice(i, 1);
   });
   $("fl-l").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { FL.splice(+b.closest("tr").dataset.i, 1); pintarFilas(); } });
@@ -1113,14 +1200,19 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("cx-db").innerHTML = CFG.ligado ? "✅ Banco das conversas ligado." : "⚠️ Banco das conversas ainda não ligado: Cloudflare › Workers e Pages › azulmarinho-site › Configurações › Ligações › Adicionar › Banco D1, variável <b>ZAPDB</b>, banco <b>azulmarinho-whatsapp</b>.";
     if (document.activeElement !== $("cx-url")) $("cx-url").value = CFG.evo.url || "";
     $("cx-tem").textContent = CFG.evo.temChave ? "guardada (escreva só para trocar)" : "ainda não guardada";
-    if (document.activeElement !== $("cx-inst")) $("cx-inst").value = (CFG.evo.insts || []).join(", ");
+    if (!NUMS) NUMS = (CFG.evo.insts || []).map(function (i) { var x = (CFG.evo.nums || {})[i] || {}; return { inst: i, num: x.num || "", apelido: x.apelido || "" }; });
+    $("cx-nums").innerHTML = NUMS.map(function (x, i) {
+      return '<tr data-i="' + i + '"><td><input data-k="num" value="' + esc(x.num) + '" inputmode="tel" placeholder="31 98888-0000"></td><td><input data-k="apelido" value="' + esc(x.apelido) + '" maxlength="30" placeholder="Empresas"></td><td><input data-k="inst" value="' + esc(x.inst) + '" maxlength="60" placeholder="nome no Evolution"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
+    }).join("") || '<tr><td colspan="4" class="vazio">Nenhum número ainda.</td></tr>';
     var e = CFG.entrada;
     $("cx-ent").innerHTML = e ? '<div class="cod">' + esc(verEnt ? "https://azulmarinhoinfo.com.br/api/zap/entrada?k=" + e : "https://azulmarinhoinfo.com.br/api/zap/entrada?k=" + e.slice(0, 4) + "••••••••" + e.slice(-4)) + '</div><button class="btn peq" type="button" id="cx-ver">👁 Mostrar</button>' : '<p class="vazio">Ainda sem chave de entrada.</p>';
     $("cx-ent-copiar").hidden = !e; $("cx-ent-nova").textContent = e ? "🔁 Trocar chave" : "🔑 Criar chave";
   }
   $("cx-ent").addEventListener("click", function (ev) { if (ev.target.id === "cx-ver") { verEnt = !verEnt; pintarCx(); } });
   $("cx-salvar").addEventListener("click", function () {
-    api("", { acao: "config", evo: { url: $("cx-url").value, chave: $("cx-chave").value, insts: $("cx-inst").value } }).then(function (d) { CFG.evo = d.evo; $("cx-chave").value = ""; pintarCx(); toast("💾 Conexão salva"); carregarLista(); }).catch(function (er) { toast("⚠️ " + er.message); });
+    var ns = NUMS.filter(function (x) { return String(x.inst || "").trim(); }), mp = {};
+    ns.forEach(function (x) { mp[x.inst.trim()] = { num: x.num, apelido: x.apelido }; });
+    api("", { acao: "config", evo: { url: $("cx-url").value, chave: $("cx-chave").value, insts: ns.map(function (x) { return x.inst.trim(); }), nums: mp } }).then(function (d) { CFG.evo = d.evo; NUMS = null; $("cx-chave").value = ""; pintarCx(); toast("💾 Conexão salva"); carregarLista(); }).catch(function (er) { toast("⚠️ " + er.message); });
   });
   $("cx-ent-copiar").addEventListener("click", function () { navigator.clipboard.writeText("https://azulmarinhoinfo.com.br/api/zap/entrada?k=" + CFG.entrada).then(function () { toast("📋 Endereço do webhook copiado"); }); });
   $("cx-ent-nova").addEventListener("click", function () {
