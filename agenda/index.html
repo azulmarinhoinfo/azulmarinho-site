@@ -973,6 +973,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function itemNaSeg(x) {
     if (!SEG) return true;
     if (segCache.ref !== D.tarefas) { segCache = { ref: D.tarefas, ids: {} }; D.tarefas.forEach(function (t) { if (naSeg(t)) segCache.ids[t.id] = 1; }); }
+    if (!x.tid && x.fonte === "atendimento" && x.seg) return x.seg === SEG.id;   /* 💻 Informática, ⚡ Volt ou 🛡️ Vigia: cada um no seu segmento */
     return x.tid ? !!segCache.ids[x.tid] : (SEG.fontes || []).indexOf(x.fonte) >= 0;
   }
   function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: SEG ? grupoMain : grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff, verNaoFiz: verNaoFiz, agNaoFiz: agNaoFiz, agFeitas: agFeitas })); } catch (e) {} }
@@ -1409,6 +1410,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     (t.tags || []).forEach(function (x) { meta.push("<span>#" + esc(x) + "</span>"); });
     if (t.resp !== "ambos" && (t.privada || lista(t.lista).particular)) meta.push("<span>🔒 particular</span>");
     if (t.origem && t.origem.tipo === "manutencao") meta.push("🔧 veio da Manutenção");
+    if (t.origem && t.origem.tipo === "atendimento") {      // 💻 chamado dos Atendimentos (lib/atendimentos-tarefas.js)
+      var empO = { volt: ["?emp=volt", "⚡"], vigia: ["?emp=vigia", "🛡️"] }[t.origem.emp] || ["", "💻"];
+      meta.push('<a href="/atendimentos/' + empO[0] + '#ch-' + esc(t.origem.id) + '">' + empO[1] + ' abrir o chamado</a>');
+      if (t.agCh && !t.feito) meta.push('<span class="' + (t.agCh.dia === h ? "hoje" : "") + '">📅 agendado ' + esc(quando(t.agCh.dia)) + (t.agCh.ini ? " " + esc(t.agCh.ini) : "") + "</span>");
+    }
     if (t.origem && t.origem.tipo === "assinatura") meta.push('<a href="/assinaturas/">📺 das Assinaturas</a>');
     if (t.origem && t.origem.tipo === "pagamentos" && ehAdmin()) meta.push('<a href="/financeiro/#lanc">💰 ver no Financeiro</a>');
     if (t.origem && t.origem.tipo === "emprestimo" && ehAdmin()) meta.push('<a href="/financeiro/#emprest">🏦 ver o empréstimo</a>');
@@ -2329,7 +2335,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!CX || CX.mes !== (cxMes || hojeISO().slice(0, 7))) carregarCaixa(); else pintarCaixa();
   }
   var cxFiltro = "todos", cxTipo = "entrada";
-  var FONTES_CX = { caixa: "lançado aqui", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", eventos: "Eventos", assinaturas: "Assinaturas" };
+  var FONTES_CX = { caixa: "lançado aqui", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", volt: "Volt", vigia: "Vigia", eventos: "Eventos", assinaturas: "Assinaturas" };
   function linhaMov(x, aberto) {
     var a = AREAS[x.area] || AREAS.outro, sai = x.tipo === "saida", acoes = "";
     if (x.fonte === "caixa") acoes = (aberto ? '<button class="btn peq" type="button" data-cxpago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
