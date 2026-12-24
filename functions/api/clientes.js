@@ -16,7 +16,7 @@
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados as lerAgenda } from "../../lib/agenda.js";
-import { CH_CLIENTES as CH_ATCLI, CH_CHAMADOS as CH_ATCH } from "../../lib/atendimentos.js";
+import { CH_CLIENTES as CH_ATCLI, CH_CHAMADOS as CH_ATCH, CH_CAIXA as CH_ATCX } from "../../lib/atendimentos.js";
 import { lerClientes, gravarClientes, lerHist, gravarHist, limparCliente, limparVer, podeCriar, novoId, novoCod, chave, resumo, VER_PADRAO,
     lerEspaco, gravarEspaco, chaveEspaco, chaveFoto, limparProjeto, limparEquip, catFoto } from "../../lib/clientes.js";
 
@@ -27,6 +27,24 @@ async function lerJ(env, k, padrao) {
     var t = await env.DADOS.get(k);
     if (!t) return padrao;
     try { var v = JSON.parse(t); return v == null ? padrao : v; } catch (e) { return padrao; }
+}
+
+/* 💰 Entradas do caixa da Informática ligadas a um cliente dos Atendimentos (direto pelo cliente ou pelo
+   chamado dele) viram "💵 Recebido" no histórico e nos pagamentos do cliente aqui. { atId: [ eventos ] } */
+async function pagosDoCaixa(env) {
+    var cx = await lerJ(env, CH_ATCX, null), ch = await lerJ(env, CH_ATCH, []), doCh = {}, r = {};
+    (Array.isArray(ch) ? ch : []).forEach(function (x) { if (x && x.id) doCh[x.id] = x; });
+    ((cx && Array.isArray(cx.lancs)) ? cx.lancs : []).forEach(function (l) {
+        if (!l || l.tipo !== "entrada" || !(l.valor > 0)) return;
+        var chm = l.chamadoId && doCh[l.chamadoId], cli = l.clienteId || (chm && chm.clienteId);
+        if (!cli) return;
+        var em = DIA_OK.test(l.data || "") ? Date.parse(l.data + "T12:00:00-03:00") : (l.criadoEm || 0);
+        if (l.criadoEm && new Date(l.criadoEm - 3 * 3600000).toISOString().slice(0, 10) === l.data) em = l.criadoEm;
+        (r[cli] = r[cli] || []).push({ id: "cx" + l.id, tipo: "pago", v: l.valor, em: em, caixa: 1,
+            t: chm ? "Chamado Nº " + String(chm.num || "").padStart(4, "0") : (l.desc || l.cat || "Caixa da Informática"),
+            p: [l.cat, l.forma].filter(Boolean).join(" · ") });
+    });
+    return r;
 }
 
 export async function onRequest(context) {
@@ -41,13 +59,13 @@ export async function onRequest(context) {
     function achar(id) { return d.lista.filter(function (c) { return c.id === id; })[0] || null; }
 
     async function lista() {
-        var h = await lerHist(env), ag = await lerAgenda(env), at = await lerJ(env, CH_ATCLI, []);
+        var h = await lerHist(env), ag = await lerAgenda(env), at = await lerJ(env, CH_ATCLI, []), cx = await pagosDoCaixa(env);
         var porCli = {};
         (ag.tarefas || []).forEach(function (t) { if (t.cliId) (porCli[t.cliId] = porCli[t.cliId] || []).push(t); });
         var ja = {};
         d.lista.forEach(function (c) { if (c.atId) ja[c.atId] = 1; ja["n:" + chave(c.nome)] = 1; });
         return json({
-            clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo(h[c.id], porCli[c.id]) }); })
+            clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo((h[c.id] || []).concat(c.atId && cx[c.atId] || []), porCli[c.id]) }); })
                 .sort(function (a, b) { return chave(a.nome).localeCompare(chave(b.nome)); }),
             atend: (Array.isArray(at) ? at : []).filter(function (a) { return a && a.id && !ja[a.id] && !ja["n:" + chave(a.nome)]; })
                 .map(function (a) { return { id: a.id, nome: a.nome, tel: a.tel || "" }; }).slice(0, 500)
@@ -67,7 +85,8 @@ export async function onRequest(context) {
             }).sort(function (a, b) { return (b.em || 0) - (a.em || 0); });
         }
         var esp = await lerEspaco(env, id);
-        return json({ cliente: c, espaco: esp, hist: h[id] || [], tarefas: tar, resumo: resumo(h[id], tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
+        var hist = (h[id] || []).concat(c.atId ? (await pagosDoCaixa(env))[c.atId] || [] : []);
+        return json({ cliente: c, espaco: esp, hist: hist, tarefas: tar, resumo: resumo(hist, tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
     }
 
     if (request.method === "GET") {
