@@ -35,11 +35,11 @@ window.SEGMENTOS = [
     { id: "financeiro", nome: "Financeiro", titulo: "Financeiro", icone: "💰", cor: "#16A34A", paginas: ["financeiro"], fontes: ["financeiro"], areas: [], dinheiro: true, admin: true, volta: "/financeiro/" },
     /* ⚡ Azul Marinho Volt = Elétrica e Automação (22/dez/2026). Continua com o id "automacao" para não perder o grupo de tarefas que já existia;
        a 🤖 Automação da casa (/automacao/, só o administrador) é uma parte dele. */
-    { id: "automacao", vende: true, nome: "Automação", titulo: "Azul Marinho Volt", icone: "⚡", cor: "#CA8A04", paginas: ["eletrica", "automacao"], fontes: [], areas: ["eletrica"], volta: "/eletrica/" },
+    { id: "automacao", vende: true, nome: "Automação", titulo: "Azul Marinho Volt", icone: "⚡", cor: "#CA8A04", paginas: ["eletrica", "automacao"], fontes: ["atendimento"], areas: ["eletrica"], volta: "/eletrica/" },
     /* 🏠 Casa (22/dez/2026): o que é da casa do Farley (não de clientes). Usa o grupo 🏠 Casa que já existia (id "casa"). */
     { id: "casa", nome: "Casa", titulo: "Casa", icone: "🏠", cor: "#16A34A", paginas: ["casa"], fontes: ["piscina"], areas: [], admin: true, volta: "/casa/" },
     /* 🛡️ Azul Marinho Vigia = Segurança e Câmeras (22/dez/2026) */
-    { id: "seguranca", vende: true, nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: [], areas: ["seguranca"], volta: "/seguranca/" }
+    { id: "seguranca", vende: true, nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: ["atendimento"], areas: ["seguranca"], volta: "/seguranca/" }
 ];
 
 /* 🚦 Status das tarefas de atendimento/serviço (Farley, 22/dez/2026). A MESMA lista está em lib/agenda.js (STATUS): mude nos dois.
@@ -60,8 +60,9 @@ window.STATUS = [
 window.SEG_RESTRITO = {
     /* 👥 Clientes de cada segmento (Farley, 24/dez/2026): /clientes/?seg=<id> mostra só os clientes daquele segmento.
        Eventos não têm clientes, têm convidados (ficam no painel do organizador). */
-    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true]],
-    seguranca: [["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true]],
+    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true], ["/atendimentos/#casa", "🏡", "Minha casa (redes)", true]],
+    /* 🎫 Atendimentos do Volt e do Vigia = a mesma tela da Informática (24/dez/2026), cada um com os seus dados; 🏡 Minha casa é a última guia */
+    seguranca: [["/atendimentos/?emp=vigia", "🛡️", "Atendimentos do Vigia"], ["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true], ["/atendimentos/?emp=vigia#casa", "🏡", "Minha casa (Vigia)", true]],
     eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/admin/whatsapp/", "💬", "WhatsApp automático", true]],
     sports: [["/sports/admin/", "🛒", "Painel da loja"], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true]],
     assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true], ["/assinaturas/#pessoas", "👥", "Pessoas", true], ["/assinaturas/#falta", "⚠️", "Falta pagar", true],
@@ -69,8 +70,8 @@ window.SEG_RESTRITO = {
     piscina: [["/casa/", "🏠", "Casa", true]],
     financeiro: [["/financeiro/#lanc", "💳", "Lançamentos"], ["/financeiro/#contas", "🏦", "Contas"], ["/financeiro/#empresas", "🏢", "Empresas"], ["/financeiro/#metas", "🎯", "Metas"],
         ["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
-    automacao: [["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/automacao/", "🤖", "Automação da casa", true]],
-    casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
+    automacao: [["/atendimentos/?emp=volt", "⚡", "Atendimentos do Volt"], ["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/atendimentos/?emp=volt#casa", "🤖", "Automação da casa", true]],
+    casa: [["/financeiro/", "💰", "Financeiro", true], ["/atendimentos/?emp=volt#casa", "⚡", "Volt (minha casa)", true], ["/automacao/", "🤖", "Automação da casa", true], ["/atendimentos/#casa", "🌐", "Redes da casa", true], ["/piscina/", "🌊", "Piscina", true], ["/atendimentos/?emp=vigia#casa", "🛡️", "Vigia (minha casa)", true]]
 };
 /* Atalhos que valem em qualquer página (os só-admin não aparecem para o operador) */
 window.SEG_GERAL = [

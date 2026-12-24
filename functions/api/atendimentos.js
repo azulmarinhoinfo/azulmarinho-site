@@ -1,5 +1,8 @@
 /* =========================================================
    /api/atendimentos — sistema de atendimentos da Informática (página /atendimentos/)
+   🏢 ?emp=volt / ?emp=vigia = o MESMO sistema para a Azul Marinho Volt e a Vigia (24/dez/2026),
+   cada empresa com os seus clientes, chamados, agenda, estoque e caixa (chaves do KV em lib/atendimentos.js, EMPRESAS).
+   Sem ?emp = Informática (chaves atend:... de sempre).
    Precisa do login do site (🔑 Entrar). Admin (Farley) faz tudo; operador(a) só adiciona.
 
      GET   { clientes, chamados, agenda, eventos, contatos, papel, eu, ics, tipos }  (ics: código do link do calendário, admin e operador)
@@ -21,16 +24,17 @@
                    "novoLanc"/"editarLanc"/"apagarLanc" {lanc}, "saldoInicial" {valor} (só admin)
                    lanc.clienteId = cliente ligado (opcional, mesmo sem chamado). Categoria nova escrita no lançamento
                    entra sozinha na lista. "cats" {tipo, lista, renomear?:[{de,para}]} muda a lista de categorias (só admin)
-       O operador recebe o estoque sem custo e não recebe o caixa (só quanto cada chamado já recebeu).
+       O operador (Nayane) VÊ tudo, custos e caixa inclusive (Farley 24/dez), mas não muda valores nem o caixa.
    Nome, telefone e e-mail dos clientes também vão para o cadastro único "contatos" (lib/contatos.js).
    Toda resposta devolve o estado inteiro, igual ao GET.
    ========================================================= */
 
 import { conferirAcesso, json } from "../../lib/acesso.js";
 import {
-    CH_CLIENTES, CH_CHAMADOS, CH_CONTADOR, CH_AGENDA, CH_CONFIG, ID_OK, ETAPAS,
+    ID_OK, ETAPAS,
     novoId, ler, gravar, limparCliente, limparChamado, limparAgenda, tarefasDosEventos, hojeBrasilia,
-    CH_ESTOQUE, CH_MOVS, CH_CAIXA, limparEstoque, limparLanc, baixarEstoque, totalChamado, guardarTipo, catsDoCaixa
+    limparEstoque, limparLanc, baixarEstoque, totalChamado, guardarTipo, catsDoCaixa,
+    empDe, chaves
 } from "../../lib/atendimentos.js";
 import { sincronizarTarefas } from "../../lib/atendimentos-tarefas.js";
 import { atualizarContatos, tudoQueExiste, paraPagina, lerContatos } from "../../lib/contatos.js";
@@ -54,6 +58,10 @@ export async function onRequest(context) {
     var eu = papel === "admin" ? "admin" : String(acesso.uid || "");
     var autor = String(acesso.nome || (papel === "admin" ? "Farley" : "")).slice(0, 40);
     var ehAdmin = papel === "admin";
+    var emp = empDe(new URL(request.url).searchParams.get("emp"));
+    var K = chaves(emp);
+    var CH_CLIENTES = K.CLIENTES, CH_CHAMADOS = K.CHAMADOS, CH_CONTADOR = K.CONTADOR, CH_AGENDA = K.AGENDA, CH_CONFIG = K.CONFIG,
+        CH_ESTOQUE = K.ESTOQUE, CH_MOVS = K.MOVS, CH_CAIXA = K.CAIXA;
 
     var clientes = await ler(env, CH_CLIENTES, []);
     var chamados = await ler(env, CH_CHAMADOS, []);
@@ -66,7 +74,7 @@ export async function onRequest(context) {
 
     async function resposta(extra, apagado) {
         /* 📋 todo chamado vira tarefa na /agenda/ (grava só se mudou; erro aqui não atrapalha os atendimentos) */
-        try { await sincronizarTarefas(env, chamados, clientes, agenda, apagado); } catch (e) {}
+        try { await sincronizarTarefas(env, chamados, clientes, agenda, apagado, emp); } catch (e) {}
         var cts = (await lerContatos(env.DADOS)) || [];
         if (!config.ics) { config.ics = novoCodigo(); await gravar(env, CH_CONFIG, config); }
         /* Quanto cada chamado já recebeu (todos veem); o caixa e o custo das peças, só o admin */
@@ -74,12 +82,12 @@ export async function onRequest(context) {
         caixa.lancs.forEach(function (l) { if (l.tipo === "entrada" && l.chamadoId) pagos[l.chamadoId] = Math.round(((pagos[l.chamadoId] || 0) + l.valor) * 100) / 100; });
         var recebidos = {};
         caixa.lancs.forEach(function (l) { if (l.tipo === "entrada" && l.chamadoId) (recebidos[l.chamadoId] = recebidos[l.chamadoId] || []).push({ id: l.id, valor: l.valor, data: l.data, forma: l.forma, autor: l.autor }); });
-        var est = ehAdmin ? estoque : estoque.map(function (e) { var o = Object.assign({}, e); delete o.custo; return o; });
-        var chs = ehAdmin ? chamados : chamados.map(function (c) { return Object.assign({}, c, { itens: (c.itens || []).map(function (i) { var o = Object.assign({}, i); delete o.custo; return o; }) }); });
+        var est = estoque;   /* 24/dez: a Nayane VÊ os valores (custos e caixa); só não edita (Farley) */
+        var chs = chamados;
         return json(Object.assign({
-            ok: true, clientes: clientes, chamados: chs, agenda: agenda,
+            ok: true, emp: emp, clientes: clientes, chamados: chs, agenda: agenda,
             estoque: est, movs: movs.slice(-400), pagos: pagos, recebidos: recebidos,
-            caixa: ehAdmin ? Object.assign({}, caixa, { cats: catsDoCaixa(caixa) }) : null,
+            caixa: Object.assign({}, caixa, { cats: catsDoCaixa(caixa) }),
             eventos: await tarefasDosEventos(env, hojeBrasilia()),
             contatos: paraPagina(cts), papel: papel, eu: eu,
             ics: config.ics || "", tipos: Array.isArray(config.tipos) ? config.tipos : []
@@ -165,7 +173,7 @@ export async function onRequest(context) {
         var n = (parseInt(await env.DADOS.get(CH_CONTADOR), 10) || 0) + 1;
         n = Math.max(n, chamados.reduce(function (m, c) { return Math.max(m, c.num || 0); }, 0) + 1);
         await env.DADOS.put(CH_CONTADOR, String(n));
-        if (guardarTipo(config, ch.equip.tipo)) await gravar(env, CH_CONFIG, config);
+        if (guardarTipo(config, ch.equip.tipo, emp)) await gravar(env, CH_CONFIG, config);
         carimboNovo(ch); ch.num = n; ch.status = "aberto";
         ch.etapas = [{ s: "aberto", em: agora, quem: autor }]; ch.notas = [];
         custos(ch);
@@ -212,7 +220,7 @@ export async function onRequest(context) {
                 if (v) i.custo = v.custo;
             });
             Object.assign(c, ed); carimboEdit(c);
-            if (guardarTipo(config, ed.equip.tipo)) await gravar(env, CH_CONFIG, config);
+            if (guardarTipo(config, ed.equip.tipo, emp)) await gravar(env, CH_CONFIG, config);
             custos(c);
             if (ed.itens) await baixa(antesItens, c, c);
         }

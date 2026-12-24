@@ -5,7 +5,7 @@
    o que desliga o link antigo). Sem o código certo, não mostra nada.
    ========================================================= */
 
-import { CH_AGENDA, CH_CLIENTES, CH_CHAMADOS, CH_CONFIG, ler, momento } from "../../lib/atendimentos.js";
+import { EMPRESAS, empDe, chaves, ler, momento } from "../../lib/atendimentos.js";
 
 function carimbo(ms) { return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z"); }
 function esc(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n"); }
@@ -25,6 +25,9 @@ function dobrar(linha) {
 export async function onRequestGet(context) {
     var env = context.env, url = new URL(context.request.url);
     if (!env.DADOS) return new Response("KV não ligado", { status: 503 });
+    /* ⚡ ?emp=volt / 🛡️ ?emp=vigia: a agenda de cada empresa tem o seu link (24/dez/2026) */
+    var emp = empDe(url.searchParams.get("emp")), K = chaves(emp);
+    var CH_AGENDA = K.AGENDA, CH_CLIENTES = K.CLIENTES, CH_CHAMADOS = K.CHAMADOS, CH_CONFIG = K.CONFIG;
     var config = await ler(env, CH_CONFIG, {});
     var k = url.searchParams.get("k") || "";
     if (!config.ics || k !== config.ics) return new Response("Link inválido. Pegue o link novo na aba Agenda dos Atendimentos.", { status: 404 });
@@ -36,7 +39,7 @@ export async function onRequestGet(context) {
     var agora = carimbo(Date.now()), limite = Date.now() - 60 * 86400000;
     var linhas = [
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Azul Marinho//Atendimentos//PT-BR", "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH", "X-WR-CALNAME:Atendimentos Informática", "X-WR-TIMEZONE:America/Sao_Paulo",
+        "METHOD:PUBLISH", "X-WR-CALNAME:Atendimentos " + EMPRESAS[emp].nome, "X-WR-TIMEZONE:America/Sao_Paulo",
         "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"
     ];
     agenda.forEach(function (a) {

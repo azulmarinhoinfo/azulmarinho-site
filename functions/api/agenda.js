@@ -51,8 +51,9 @@ import {
     dia15Renovacao, adiarSenhasAssin
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
+import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
-import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 
@@ -106,6 +107,15 @@ async function piscinaNosEventos(env, pm) {
     } catch (e) { return 0; }
 }
 
+/* Pessoas das assinaturas ainda em aberto em alguma tarefa 💰 Pagamentos pendentes (ref "as:<nome>") */
+function refsAssinAbertas(dados) {
+    var r = {};
+    (dados.tarefas || []).forEach(function (t) {
+        if (t.feito || !t.origem || t.origem.tipo !== "pagamentos") return;
+        (t.sub || []).forEach(function (st) { if (!st.f && !st.pg && /^as:/.test(st.ref || "")) r[st.ref] = 1; });
+    });
+    return r;
+}
 function somaDias(dia, n) { var p = dia.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) + n * 86400000).toISOString().slice(0, 10); }
 
 export async function onRequest(context) {
@@ -223,6 +233,12 @@ export async function onRequest(context) {
             var fimMes = new Date(Date.UTC(+hjP.slice(0, 4), +hjP.slice(5, 7), 0)).toISOString().slice(0, 10);
             var asP = null; try { asP = await lerAssin(env); } catch (e) {}
             var psP = await passosPendentes(env, dados, asP || {}, fimMes);
+            /* 📅 Cada pessoa das assinaturas vira um item na agenda no dia 10 (Farley, 24/dez/2026): dá para mudar o dia
+               de uma pessoa só (pediu outro prazo). Quem ainda está aberta numa tarefa de antes (outro dia combinado)
+               NÃO entra de novo, para não ser cobrada em dobro. */
+            var jaAbertos = refsAssinAbertas(dados);
+            psP = psP.filter(function (x) { return !/^as:/.test(x.ref || "") || !jaAbertos[x.ref]; });
+            psP.forEach(function (x) { if (/^as:/.test(x.ref || "") && !x.dia) x.dia = hjP; });
             if (psP.length) {
                 var MESES_N = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
                 var tot = psP.reduce(function (a, x) { return a + (x.v || 0); }, 0);
@@ -235,6 +251,41 @@ export async function onRequest(context) {
         }
         dados.feitos = Object.assign({}, dados.feitos, marca);
         await salvar();
+    }
+    /* Uma vez só (Farley, 24/dez/2026): nas tarefas 💰 Pagamentos pendentes abertas, cada pessoa das assinaturas ainda
+       em aberto ganha o dia da tarefa, para aparecer sozinha na agenda. Só põe a data; valores e pagamentos não mudam.
+       Antes de gravar, guarda como estavam em "agenda:backup:ppDias". */
+    if (ehAdmin && !(dados.feitos || {}).ppDias) {
+        var copiasPP = [];
+        dados.tarefas.forEach(function (t) {
+            if (t.feito || !t.origem || t.origem.tipo !== "pagamentos") return;
+            var antesPP = JSON.stringify(t), mudouPP = false;
+            (t.sub || []).forEach(function (st) { if (!st.f && !st.pg && !st.dia && /^as:/.test(st.ref || "")) { st.dia = t.prazo || hjP; mudouPP = true; } });
+            if (mudouPP) copiasPP.push(JSON.parse(antesPP));
+        });
+        if (copiasPP.length) await env.DADOS.put("agenda:backup:ppDias", JSON.stringify({ em: Date.now(), tarefas: copiasPP }));
+        dados.feitos = Object.assign({}, dados.feitos, { ppDias: Date.now(), ppDiasN: copiasPP.length });
+        await salvar();
+    }
+    /* 🔄 Pagou pela página das assinaturas (💰 Pagou)? A pessoa sai da tarefa e da agenda (passo marcado "pago lá").
+       Se voltar a dever lá (desmarcou), o passo volta. Não lança no caixa: o caixa das assinaturas soma de lá. */
+    if (ehAdmin && dados.tarefas.some(function (t) { return !t.feito && t.origem && t.origem.tipo === "pagamentos" && (t.sub || []).some(function (st) { return /^as:/.test(st.ref || ""); }); })) {
+        var asS = null; try { asS = await lerAssin(env); } catch (e) {}
+        if (asS) {
+            var devem = {}, mudouS = false;
+            devedoresAssin(asS).forEach(function (p) { devem["as:" + slugCx(p.nome)] = p.total; });
+            dados.tarefas.forEach(function (t) {
+                if (t.feito || !t.origem || t.origem.tipo !== "pagamentos") return;
+                (t.sub || []).forEach(function (st) {
+                    if (!/^as:/.test(st.ref || "")) return;
+                    if (!st.f && !st.pg && !devem[st.ref]) { st.f = true; st.pagoLa = hjP; mudouS = true; }
+                    else if (st.f && st.pagoLa && devem[st.ref]) { st.f = false; delete st.pagoLa; mudouS = true; }
+                    /* 💬 Valor combinado (ou desconto) mudado em /assinaturas/: o passo passa a cobrar o que ela deve lá */
+                    if (!st.f && !st.pg && devem[st.ref] && Math.abs((st.v || 0) - devem[st.ref]) >= 0.01) { st.v = devem[st.ref]; mudouS = true; }
+                });
+            });
+            if (mudouS) await salvar();
+        }
     }
     /* 💰 Caixa de um mês: lançamentos, total por área e as assinaturas recebidas no mês */
     async function resumoCaixa(mes) {
@@ -523,10 +574,11 @@ export async function onRequest(context) {
             await piscinaNosEventos(env, pm);
             return resposta();
         }
-        var mA = /^at-(.+)$/.exec(item);
+        var mA = /^at-(?:(volt|vigia)-)?(.+)$/.exec(item);     /* 💻 at-<id> Informática · ⚡ at-volt-<id> · 🛡️ at-vigia-<id> */
         if (mA) {
-            var ag = await ler(env, "atend:agenda", []);
-            var a = Array.isArray(ag) ? ag.filter(function (x) { return x && String(x.id) === mA[1]; })[0] : null;
+            var chAg = chavesAt(mA[1] || "informatica").AGENDA;
+            var ag = await ler(env, chAg, []);
+            var a = Array.isArray(ag) ? ag.filter(function (x) { return x && String(x.id) === mA[2]; })[0] : null;
             if (!a) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
             if (op === "feito") {
                 a.feito = corpo.feito === true; a.feitoEm = a.feito ? agora : 0; a.quem = a.feito ? autor : "";
@@ -537,7 +589,7 @@ export async function onRequest(context) {
                 a.dia = nDia;
                 if (nIni) { a.ini = nIni; a.fim = nFim && nFim > nIni ? nFim : a.fim && a.fim > nIni ? a.fim : nIni; }
             } else return json({ erro: "Não entendi o que mudar." }, 400);
-            await gravar(env, "atend:agenda", ag);
+            await gravar(env, chAg, ag);
             return resposta();
         }
         return json({ erro: "Esse item não dá para mudar por aqui. Abra a página dele." }, 400);
@@ -581,14 +633,15 @@ export async function onRequest(context) {
             await gravar(env, CH_PISCINA, pmT);
             return resposta();
         }
-        var mTA = /^at-(.+)$/.exec(itT);
-        if (mTA) {                                        // atendimento da Informática
-            var agT = await ler(env, "atend:agenda", []);
-            var aT = Array.isArray(agT) ? agT.filter(function (x) { return x && String(x.id) === mTA[1]; })[0] : null;
+        var mTA = /^at-(?:(volt|vigia)-)?(.+)$/.exec(itT);
+        if (mTA) {                                        // atendimento da Informática, do Volt ou do Vigia
+            var chAgT = chavesAt(mTA[1] || "informatica").AGENDA;
+            var agT = await ler(env, chAgT, []);
+            var aT = Array.isArray(agT) ? agT.filter(function (x) { return x && String(x.id) === mTA[2]; })[0] : null;
             if (!aT) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
             var nA = tempoMudar(aT.tempo, opT, agora);
             if (nA) aT.tempo = nA; else delete aT.tempo;
-            await gravar(env, "atend:agenda", agT);
+            await gravar(env, chAgT, agT);
             return resposta();
         }
         return json({ erro: "Esse item não tem cronômetro por aqui." }, 400);
@@ -693,6 +746,20 @@ export async function onRequest(context) {
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */
         if (e.repete && (antes.agBase || antes.prazoBase) && JSON.stringify(e.ag || null) === JSON.stringify(antes.ag || null) && (e.prazo || "") === (antes.prazo || "")) {
             if (antes.agBase) e.agBase = antes.agBase; if (antes.prazoBase) e.prazoBase = antes.prazoBase;
+        }
+        /* 💬 Mudou o valor de uma pessoa das assinaturas na 💰 Pagamentos pendentes (combinou outro valor): vale também
+           em /assinaturas/ e no Caixa, só para essa pessoa e essa cobrança (lib/caixa.js combinarAssin) */
+        if (ehAdmin && antes.origem && antes.origem.tipo === "pagamentos") {
+            var vAntes = {}; (antes.sub || []).forEach(function (st) { if (/^as:/.test(st.ref || "") && !st.f && !st.pg) vAntes[st.ref] = st.v || 0; });
+            var mudarV = (e.sub || []).filter(function (st) { return vAntes[st.ref] !== undefined && !st.f && !st.pg && Math.abs((st.v || 0) - vAntes[st.ref]) >= 0.01; });
+            if (mudarV.length) {
+                var asC = null; try { asC = await lerAssin(env); } catch (x) {}
+                if (asC) {
+                    var mudouC = false;
+                    mudarV.forEach(function (st) { var ficou = combinarAssin(asC, st.ref.slice(3), st.v || 0); if (ficou != null) { if (Math.abs(ficou - (st.v || 0)) >= 0.01) st.v = ficou; mudouC = true; } });
+                    if (mudouC) { await gravarAssin(env, asC); await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1)); }
+                }
+            }
         }
         e.editadoPor = autor; e.editadoEm = agora;
         dados.tarefas[i] = e;

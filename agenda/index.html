@@ -979,6 +979,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function itemNaSeg(x) {
     if (!SEG) return true;
     if (segCache.ref !== D.tarefas) { segCache = { ref: D.tarefas, ids: {} }; D.tarefas.forEach(function (t) { if (naSeg(t)) segCache.ids[t.id] = 1; }); }
+    if (!x.tid && x.fonte === "atendimento" && x.seg) return x.seg === SEG.id;   /* 💻 Informática, ⚡ Volt ou 🛡️ Vigia: cada um no seu segmento */
     return x.tid ? !!segCache.ids[x.tid] : (SEG.fontes || []).indexOf(x.fonte) >= 0;
   }
   function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: SEG ? grupoMain : grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff, verNaoFiz: verNaoFiz, agNaoFiz: agNaoFiz, agFeitas: agFeitas })); } catch (e) {} }
@@ -1417,7 +1418,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (t.resp !== "ambos" && (t.privada || lista(t.lista).particular)) meta.push("<span>🔒 particular</span>");
     if (t.origem && t.origem.tipo === "manutencao") meta.push("🔧 veio da Manutenção");
     if (t.origem && t.origem.tipo === "atendimento") {      // 💻 chamado dos Atendimentos (lib/atendimentos-tarefas.js)
-      meta.push('<a href="/atendimentos/#ch-' + esc(t.origem.id) + '">💻 abrir o chamado</a>');
+      var empO = { volt: ["?emp=volt", "⚡"], vigia: ["?emp=vigia", "🛡️"] }[t.origem.emp] || ["", "💻"];
+      meta.push('<a href="/atendimentos/' + empO[0] + '#ch-' + esc(t.origem.id) + '">' + empO[1] + ' abrir o chamado</a>');
       if (t.agCh && !t.feito) meta.push('<span class="' + (t.agCh.dia === h ? "hoje" : "") + '">📅 agendado ' + esc(quando(t.agCh.dia)) + (t.agCh.ini ? " " + esc(t.agCh.ini) : "") + "</span>");
     }
     if (t.origem && t.origem.tipo === "assinatura") meta.push('<a href="/assinaturas/">📺 das Assinaturas</a>');
@@ -2341,7 +2343,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!CX || CX.mes !== (cxMes || hojeISO().slice(0, 7))) carregarCaixa(); else pintarCaixa();
   }
   var cxFiltro = "todos", cxTipo = "entrada";
-  var FONTES_CX = { caixa: "lançado aqui", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", eventos: "Eventos", assinaturas: "Assinaturas" };
+  var FONTES_CX = { caixa: "lançado aqui", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", volt: "Volt", vigia: "Vigia", eventos: "Eventos", assinaturas: "Assinaturas" };
   function linhaMov(x, aberto) {
     var a = AREAS[x.area] || AREAS.outro, sai = x.tipo === "saida", acoes = "";
     if (x.fonte === "caixa") acoes = (aberto ? '<button class="btn peq" type="button" data-cxpago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
@@ -3367,7 +3369,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     try { history.replaceState(null, "", location.pathname + "#tarefas"); } catch (e) {}
     trocarAba("tarefas");
     if (ja) { toast("Essa tarefa já está aqui: abra e mude o horário"); abrirAg(ja); return; }
-    abrirTf(null, { t: nova, nota: q.get("nota") || "", lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : "geral", ag: { dia: hojeISO(), ini: "", fim: "" } });
+    /* &tag=Netflix: a tarefa já nasce com a etiqueta (📺 tarefa de uma assinatura, 24/dez/2026); &ag=0: sem horário na agenda */
+    abrirTf(null, Object.assign({ t: nova, nota: q.get("nota") || "", lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral" },
+      q.get("tag") ? { tags: [q.get("tag").slice(0, 24)] } : {}, q.get("ag") === "0" ? {} : { ag: { dia: hojeISO(), ini: "", fim: "" } }));
   }).then(function () { if (AQUI && !document.querySelector("dialog[open]")) setTimeout(aquiFim, 2600); }, function () { if (AQUI) setTimeout(aquiFim, 2600); });
   /* Volta para a página depois de um tempo: atualiza (a Nayane pode ter mudado algo) */
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]")) carregar(); });
