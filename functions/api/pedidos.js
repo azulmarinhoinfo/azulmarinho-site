@@ -17,8 +17,9 @@
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import {
     SEGS, REGIOES, STATUS_PED, ID_OK, lerPedidos, gravarPedidos, lerConfig, limparConfig, lerServicos, limparServicos,
-    limparPedido, regiaoDe, km, horariosLivres, novaChave, gravar, CH_PCFG, CH_SERV, hojeBR, maisDias
+    limparPedido, regiaoDe, km, horariosLivres, novaChave, gravar, CH_PCFG, CH_SERV, hojeBR, maisDias, aplicarSugestoes, precosAssinaturas, precosSports
 } from "../../lib/pedidos.js";
+import { lerDados as lerAssin } from "../../lib/assinaturas.js";
 import { lerDados, itensDasTarefas, itensExternos, ler as lerA, CH_CONFIG, RESERVAS_PADRAO } from "../../lib/agenda.js";
 import { lerRotas, chaveEnd } from "../../lib/rotas.js";
 import { lerClientes } from "../../lib/clientes.js";
@@ -26,11 +27,14 @@ import { lerClientes } from "../../lib/clientes.js";
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/, HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function estado(env, extra) {
-    var r = await Promise.all([lerPedidos(env), lerConfig(env), lerServicos(env), lerRotas(env), lerClientes(env)]);
+    var r = await Promise.all([lerPedidos(env), lerConfig(env), lerServicos(env), lerRotas(env), lerClientes(env), lerAssin(env).catch(function () { return null; }), precosSports()]);
     var rot = r[3], geo = {};
+    /* 💡 preços sugeridos de Vigia e Volt entram uma vez (lib/pedidos.js SUGESTOES) */
+    if (aplicarSugestoes(r[2])) await gravar(env, CH_SERV, r[2]);
     r[0].forEach(function (p) { var g = p.end && rot.geo[chaveEnd([p.end, p.bairro, p.cidade].filter(Boolean).join(", "))]; if (g) geo[p.id] = { lat: g.lat, lon: g.lon }; });
     return json(Object.assign({
         pedidos: r[0], config: r[1], servicos: r[2], segs: SEGS, regioes: REGIOES,
+        auto: { assinaturas: precosAssinaturas(r[5]), sports: r[6].itens, sportsErro: r[6].erro || "" },
         base: rot.base && rot.base.lat != null ? rot.base : rot.base ? { end: rot.base.end } : null, geo: geo,
         clientes: r[4].lista.map(function (c) { return { id: c.id, nome: c.nome, tel: c.tel || "", segs: c.segs || [c.seg], end: c.end || "" }; })
     }, extra || {}));
@@ -58,9 +62,18 @@ export async function onRequest(context) {
         await gravar(env, CH_PCFG, c0);
         return estado(env);
     }
+    if (acao === "aprovar") {
+        var sa = await lerServicos(env), it = (sa[corpo.seg] || []).filter(function (x) { return x.id === corpo.id; })[0];
+        if (!it) return json({ erro: "Esse serviço não existe mais. Atualize a página." }, 404);
+        delete it.sug;
+        await gravar(env, CH_SERV, sa);
+        return estado(env);
+    }
     if (acao === "servicos") {
         if (!SEGS[corpo.seg]) return json({ erro: "Empresa desconhecida." }, 400);
+        if (corpo.seg === "assinaturas" || corpo.seg === "sports") return json({ erro: "Os preços dessa empresa vêm da página dela." }, 400);
         var sv = await lerServicos(env);
+        aplicarSugestoes(sv);
         sv[corpo.seg] = limparServicos(corpo.lista);
         await gravar(env, CH_SERV, sv);
         return estado(env);
