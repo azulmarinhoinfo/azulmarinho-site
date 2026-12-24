@@ -7,7 +7,8 @@
    Trocar o código na página /agenda/ desliga o link antigo. Sem o código certo, não mostra nada.
    ========================================================= */
 
-import { CH_CONFIG, ler, lerDados, hojeBrasilia, itensExternos, itensDasTarefas } from "../../lib/agenda.js";
+import { CH_CONFIG, ler, lerDados, hojeBrasilia, itensExternos, itensDasTarefas, usarFeriados } from "../../lib/agenda.js";
+import { feriadosDe, anosPara, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { lerUsuarios } from "../../lib/acesso.js";
 
 function carimbo(ms) { return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z"); }
@@ -45,6 +46,8 @@ export async function onRequestGet(context) {
     var ehAdmin = quem === "admin" || quem === "geral";
     var hoje = hojeBrasilia(), de = diaMais(hoje, -30), ate = diaMais(hoje, 180);
     var dados = await lerDados(env);
+    /* 🎉 Feriados: a tarefa com "dia útil" ligado aparece no dia certo também no calendário */
+    try { usarFeriados(await feriadosDe(env, anosPara(de, ate, hoje), Array.isArray(config.feriados) ? config.feriados : FERIADOS_LOCAIS_PADRAO)); } catch (e) {}
     var itens = itensDasTarefas(dados.tarefas, de, ate, dados.listas).concat(await itensExternos(env, de, ate, ehAdmin));
     if (quem !== "geral") itens = itens.filter(function (x) { return x.quem === quem || x.quem === "ambos"; });
 
