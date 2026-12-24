@@ -3355,7 +3355,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     try { history.replaceState(null, "", location.pathname + "#tarefas"); } catch (e) {}
     trocarAba("tarefas");
     if (ja) { toast("Essa tarefa já está aqui: abra e mude o horário"); abrirAg(ja); return; }
-    abrirTf(null, { t: nova, nota: q.get("nota") || "", lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : "geral", ag: { dia: hojeISO(), ini: "", fim: "" } });
+    /* &tag=Netflix: a tarefa já nasce com a etiqueta (📺 tarefa de uma assinatura, 24/dez/2026); &ag=0: sem horário na agenda */
+    abrirTf(null, Object.assign({ t: nova, nota: q.get("nota") || "", lista: D.listas.some(function (l) { return l.id === q.get("lista"); }) ? q.get("lista") : SEG && SEG.gid ? SEG.gid : "geral" },
+      q.get("tag") ? { tags: [q.get("tag").slice(0, 24)] } : {}, q.get("ag") === "0" ? {} : { ag: { dia: hojeISO(), ini: "", fim: "" } }));
   }).then(function () { if (AQUI && !document.querySelector("dialog[open]")) setTimeout(aquiFim, 2600); }, function () { if (AQUI) setTimeout(aquiFim, 2600); });
   /* Volta para a página depois de um tempo: atualiza (a Nayane pode ter mudado algo) */
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]")) carregar(); });
