@@ -3,9 +3,16 @@
    Cabeçalho x-zap-chave: a chave gravada na página /admin/whatsapp/.
    Resposta: { modo, itens: [ { id, numero, texto, nome, tipo } ], motivo }
    Não grava nada: quem marca é o /api/zap/feito, depois de cada envio.
+
+   🤖 DOIS AGENTES, DOIS NÚMEROS (24/dez/2026): cada item vem com "agente" e "pausa" (segundos para esperar antes
+   da próxima, diferente a cada vez).
+     sem nada            🎉 Sexta-feira (eventos, 31 99964-6857) — o fluxo que já existia continua igual
+     ?agente=jarvis      💼 Jarvis (empresas, 31 98883-6857) — lib/zap-jarvis.js
+   O n8n do Jarvis TEM que mandar pela conexão (instância) do número 31 98883-6857 na Evolution.
    ========================================================= */
 
-import { json } from "../../../lib/acesso.js";
+import { json as jsonBase } from "../../../lib/acesso.js";
+import { CH_JCFG, CH_JEST, NOME_J, configJarvis, estadoJarvis, planoJarvis, mandadasHoje, pausa, diaDaSemana, ehFeriado } from "../../../lib/zap-jarvis.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, NOME_MODO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao,
     numero, agoraBR, chaveConfere, idItem, chaveMarca, chaveTeste } from "../../../lib/zap.js";
 
@@ -34,10 +41,24 @@ function precisa(it, p, resp, marcas, doisDiasAtras) {
 
 export async function onRequestPost(context) {
     var kv = context.env.DADOS;
-    if (!kv) return json({ erro: "sem KV" }, 503);
+    if (!kv) return jsonBase({ erro: "sem KV" }, 503);
     var cfg = configPadrao(await lerJSON(kv, CHAVE_CONFIG, null));
-    if (!chaveConfere(context.request.headers.get("x-zap-chave"), cfg.chave)) return json({ erro: "Chave errada." }, 401);
+    if (!chaveConfere(context.request.headers.get("x-zap-chave"), cfg.chave)) return jsonBase({ erro: "Chave errada." }, 401);
+    var pedido = new URL(context.request.url).searchParams.get("agente") || "";
+    if (!pedido) { try { var cp = await context.request.clone().json(); pedido = (cp && cp.agente) || ""; } catch (e) {} }
+    if (String(pedido).toLowerCase() === "jarvis") return jarvis(context, kv);
+    if (pedido && String(pedido).toLowerCase() !== "sexta") return jsonBase({ erro: "Agente desconhecido: use sexta ou jarvis." }, 400);
+    var resp = await sexta(context, kv, cfg);
+    return resp;
+}
 
+/* 🎉 Sexta-feira (eventos): o mesmo de antes; cada item ganha agente e pausa */
+async function sexta(context, kv, cfg) {
+    var json = function (d, st) {
+        if (d && Array.isArray(d.itens)) d.itens.forEach(function (it) { it.agente = "sexta"; it.pausa = pausa(45, 90); });
+        if (d) d.agente = "sexta";
+        return jsonBase(d, st);
+    };
     var vazio = function (motivo) { return json({ modo: cfg.modo, itens: [], motivo: motivo }); };
     if (cfg.modo === "desligado") return vazio("desligado");
     var teste = cfg.modo === "teste";
@@ -76,7 +97,13 @@ export async function onRequestPost(context) {
             candidatos.push({ ev: ev, it: it, id: id });
         });
     });
-    candidatos.sort(function (a, b) { return a.it.quando < b.it.quando ? -1 : a.it.quando > b.it.quando ? 1 : 0; });
+    /* O que vence antes sai primeiro; no mesmo prazo, o lembrete da véspera passa na frente (tem que caber naquela noite) */
+    var PRIO = { lembrete: 0, cobrar: 1, convite: 2, agradecer: 3 };
+    candidatos.sort(function (a, b) {
+        if (a.it.ate !== b.it.ate) return a.it.ate < b.it.ate ? -1 : 1;
+        if (PRIO[a.it.modo] !== PRIO[b.it.modo]) return PRIO[a.it.modo] - PRIO[b.it.modo];
+        return a.it.quando < b.it.quando ? -1 : a.it.quando > b.it.quando ? 1 : 0;
+    });
 
     var respCache = {}, vistos = {};
     var doisDias = new Date(Date.now() - 3 * 3600 * 1000 - 2 * 86400 * 1000).toISOString().slice(0, 16);
@@ -95,4 +122,57 @@ export async function onRequestPost(context) {
         saida.push({ id: (teste ? "teste|" : "") + x.id, numero: teste ? cfg.numeroTeste : num, texto: teste ? paraTeste(x.it, nome, num) : x.it.texto, nome: nome, tipo: x.it.modo });
     }
     return json({ modo: cfg.modo, itens: saida, motivo: saida.length ? "" : "nada para agora" });
+}
+
+/* 💼 Jarvis (empresas): cobranças (dia 5, 10 e 15) e confirmação de visita na véspera — lib/zap-jarvis.js */
+async function jarvis(context, kv) {
+    var cfg = configJarvis(await lerJSON(kv, CH_JCFG, null));
+    var resp = function (itens, motivo) {
+        itens.forEach(function (it) { it.agente = "jarvis"; it.pausa = pausa(60, 180); });
+        return jsonBase({ agente: "jarvis", modo: cfg.modo, itens: itens, motivo: itens.length ? "" : motivo });
+    };
+    if (cfg.modo === "desligado") return resp([], "desligado");
+    var teste = cfg.modo === "teste";
+    if (teste && !cfg.numeroTeste) return resp([], "sem número de teste");
+    var agora = agoraBR(), hoje = agora.slice(0, 10), hora = agora.slice(11);
+    var est = estadoJarvis(await lerJSON(kv, CH_JEST, null));
+    var feitas = mandadasHoje(est, hoje);
+    if (feitas >= cfg.porDia) return resp([], "limite do dia (" + cfg.porDia + ")");
+    var cabe = Math.min(cfg.porVez, cfg.porDia - feitas);
+    var saida = [];
+    var paraTeste = function (tipo, nome, num, texto) {
+        return "🧪 *TESTE* · " + (NOME_J[tipo] || "Mensagem") + " que iria para *" + (nome || "?") + "*" + (num ? " (" + num + ")" : "") + "\n\n" + texto;
+    };
+    /* Exemplos pedidos na página: só para o número de teste, a qualquer hora (menos desligado) */
+    est.extra.slice(0, cabe).forEach(function (x) {
+        saida.push({ id: "jarvis|extra|" + x.id, numero: cfg.numeroTeste, texto: paraTeste(x.tipo, x.nome, "", x.texto), nome: x.nome, tipo: x.tipo });
+    });
+    if (cfg.dias.indexOf(diaDaSemana(hoje)) < 0) return resp(saida, "hoje não é dia de mandar");
+    if (hora < cfg.de || hora >= cfg.ate) return resp(saida, "fora do horário");
+
+    var planoTodo = await planoJarvis(context.env, hoje, hoje, cfg);
+    if (ehFeriado(hoje)) return resp(saida, "hoje é feriado");
+    var plano = planoTodo.filter(function (x) { return x.quando <= agora && agora < x.ate; });
+    /* Da mesma cobrança vale só a fase mais nova (ex.: dia 10 no domingo: na sexta vai o vencimento, não o lembrete atrasado) */
+    var FASE = { lembrete: 0, vencimento: 1, atraso: 2 }, maior = {};
+    plano.forEach(function (x) { if (x.tipo in FASE) { var k = x.ref + "|" + x.venc; maior[k] = Math.max(maior[k] == null ? -1 : maior[k], FASE[x.tipo]); } });
+    plano = plano.filter(function (x) { return !(x.tipo in FASE) || FASE[x.tipo] === maior[x.ref + "|" + x.venc]; });
+    var vistos = {};
+    for (var i = 0; i < plano.length && saida.length < cabe; i++) {
+        var x = plano[i];
+        if (!cfg.tipos[x.tipo] || x.semNumero || !(x.quando <= agora && agora < x.ate)) continue;
+        var idReal = "jarvis|real|" + x.id, idTeste = "jarvis|teste|" + x.id;
+        if (teste) {
+            if (est.teste[x.tipo] || vistos[x.tipo] || (est.falhas[idTeste] || 0) >= MAX_FALHAS) continue;
+            vistos[x.tipo] = 1;
+            saida.push({ id: idTeste, numero: cfg.numeroTeste, texto: paraTeste(x.tipo, x.nome, x.num, x.texto), nome: x.nome, tipo: x.tipo });
+        } else {
+            if (est.marcas[x.id] || (est.falhas[idReal] || 0) >= MAX_FALHAS) continue;
+            /* A mesma pessoa não recebe duas cobranças no mesmo dia (ex.: assinatura e parcela da loja): a outra vai amanhã */
+            if (vistos["n" + x.num]) continue;
+            vistos["n" + x.num] = 1;
+            saida.push({ id: idReal, numero: x.num, texto: x.texto, nome: x.nome, tipo: x.tipo });
+        }
+    }
+    return resp(saida, "nada para agora");
 }

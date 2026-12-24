@@ -49,11 +49,22 @@ input[type=text],input[type=tel],input[type=time],input[type=number],input[type=
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
 .chave{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--fundo);padding:8px;border-radius:8px;margin:6px 0}
+.abas{display:flex;gap:8px;margin:12px 0 0;flex-wrap:wrap}
+.abas button{flex:1;min-width:150px;font:inherit;font-weight:700;border:2px solid var(--linha);background:var(--cartao);color:var(--texto);border-radius:12px;padding:10px;text-align:left;cursor:pointer}
+.abas button small{display:block;font-weight:400;color:var(--suave);font-size:13px}
+.abas button.on{border-color:var(--ciano);box-shadow:0 0 0 2px var(--ciano) inset}
+.dias{display:flex;gap:6px;flex-wrap:wrap}
+.dias label{display:flex;gap:4px;align-items:center;color:var(--texto);margin:0;border:1px solid var(--linha);border-radius:999px;padding:4px 10px}
+.plano li{margin:8px 0;list-style:none;border-bottom:1px solid var(--linha);padding-bottom:8px}
+.plano{padding:0;margin:6px 0}
+.plano details summary{cursor:pointer;color:var(--ciano);font-size:14px}
+.plano pre{white-space:pre-wrap;font:inherit;font-size:14px;background:var(--fundo);padding:8px;border-radius:8px;margin:6px 0 0}
+.trava{background:var(--amar-f);color:var(--amar);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
 .selo{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--amar-f);color:var(--amar);margin-left:4px}
 </style>
 </head>
 <body>
-<header><a href="/admin/">← Painel dos eventos</a><h1>📲 WhatsApp automático</h1></header>
+<header><a href="/admin/">← Painel dos eventos</a><h1>📲 WhatsApp automático: Sexta-feira e Jarvis</h1></header>
 <main id="app"><p class="ajuda">Carregando...</p></main>
 <div class="msg" id="msg"></div>
 <script>
@@ -82,7 +93,18 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             D = d; desenhar();
         }).catch(function () { app.innerHTML = '<div class="cartao erro">Sem internet. Tente de novo.</div>'; });
     }
+    function cabemNoite(c) {
+        var m = function (h) { var p = String(h || "0:0").split(":"); return +p[0] * 60 + +p[1]; };
+        return Math.max(0, Math.floor((m(c.ate) - m(c.de)) / 10) * (c.porVez || 4));
+    }
+    var ABA = location.hash === "#jarvis" ? "jarvis" : "sexta";
+    function abas() {
+        return '<div class="abas">' +
+            '<button type="button" data-acao="aba" data-aba="sexta" class="' + (ABA === "sexta" ? "on" : "") + '">🎉 Sexta-feira<small>Eventos · 31 99964-6857</small></button>' +
+            '<button type="button" data-acao="aba" data-aba="jarvis" class="' + (ABA === "jarvis" ? "on" : "") + '">💼 Jarvis<small>Empresas e assinaturas · 31 98883-6857</small></button></div>';
+    }
     function desenhar() {
+        if (ABA === "jarvis") return desenharJarvis();
         var c = D.config, tem = D.temChave;
         var temFila = Object.keys(D.fila || {}).some(function (k) { return Object.keys(D.fila[k].porModo || {}).length; });
         var testou = (D.log || []).some(function (l) { return l.teste && l.ok; });
@@ -94,7 +116,8 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             [testou, "Pôr no 🧪 Teste e mandar um exemplo: chega só no número de teste."],
             [c.modo === "ligado", "Ligar: aí as mensagens vão para os convidados."]
         ];
-        var h = '';
+        var h = abas();
+        h += '<div class="cartao"><p class="ajuda" style="margin:0">🎉 A <b>Sexta-feira</b> cuida dos eventos: convites, pedido de confirmação, lembrete e agradecimento. Sai pelo seu número pessoal (31 99964-6857).</p></div>';
         h += '<div class="cartao"><h2>Como está</h2><div class="modos">' +
             ['desligado', 'teste', 'ligado'].map(function (m) {
                 return '<button type="button" data-acao="modo" data-m="' + m + '" class="' + (c.modo === m ? "on" : "") + '">' +
@@ -124,7 +147,8 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             '<div class="tipos">' + Object.keys(NOMES).map(function (m) {
                 return '<label><input type="checkbox" data-tipo="' + m + '"' + (c.tipos[m] !== false ? " checked" : "") + '> ' + NOMES[m] + '</label>';
             }).join("") + '</div>' +
-            '<p class="ajuda">Com uma pausa de quase 1 minuto entre uma mensagem e outra, para o WhatsApp não bloquear o número.</p>' +
+            '<p class="ajuda">Com uma pausa de quase 1 minuto entre uma mensagem e outra, para o WhatsApp não bloquear o número. ' +
+            'Nesse horário cabem umas <b>' + cabemNoite(c) + ' mensagens por noite</b>. O lembrete da véspera passa na frente das outras; o convite que não couber vai na noite seguinte (ele vale até o dia da festa).</p>' +
             '<button class="bt" data-acao="salvar-cfg">Gravar</button></div>';
 
         h += '<div class="cartao"><h2>🔑 Chave do n8n</h2>' +
@@ -151,6 +175,70 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             }).join("") + '</table>' : '<p class="ajuda">Nada ainda.</p>') + '</div>';
         app.innerHTML = h;
     }
+
+    /* ---------- 💼 Jarvis (empresas) ---------- */
+    var NOMES_J = { lembrete: "🔔 Lembrete (5 dias antes, dia 5)", vencimento: "📅 Vencimento (no dia, dia 10)", atraso: "⚠️ Em atraso (5 dias depois, dia 15)", visita: "🗓️ Confirmar a visita (véspera)" };
+    var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+    function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+    function desenharJarvis() {
+        var J = D.jarvis || {}, h = abas();
+        if (J.erro) { app.innerHTML = h + '<div class="cartao erro">' + esc(J.erro) + '</div>'; return; }
+        var c = J.config, tem = D.temChave;
+        h += '<div class="cartao"><p class="ajuda" style="margin:0">💼 O <b>Jarvis</b> cuida dos clientes da Informática, Vigia, Volt, Sports e Assinaturas. Sai pelo número da empresa (31 98883-6857). ' +
+            'Ele só manda o que já tem data: cobranças (dia 5 lembrete, dia 10 vencimento, dia 15 atraso) e a confirmação da visita na véspera. Os botões de mandar à mão continuam todos onde estão.</p></div>';
+        h += '<div class="cartao"><h2>Como está</h2><div class="modos">' +
+            ['desligado', 'teste', 'ligado'].map(function (m) {
+                return '<button type="button" data-acao="j-modo" data-m="' + m + '" class="' + (c.modo === m ? "on" : "") + '">' +
+                    (m === "desligado" ? "⏸️ Desligado" : m === "teste" ? "🧪 Teste" : "✅ Ligado") + '</button>';
+            }).join("") + '</div>' +
+            '<p class="ajuda">' + (c.modo === "desligado" ? "Nada sai para ninguém." :
+                c.modo === "teste" ? "Tudo vai só para o seu número <b>" + esc(c.numeroTeste) + "</b>, com TESTE no começo: um exemplo de cada tipo." :
+                "As mensagens saem sozinhas para os clientes" + (c.ligadoEm ? " (ligado em " + esc(quando(c.ligadoEm)) + ")" : "") + ".") + '</p>' +
+            '<div class="trava">🔒 Para ligar de verdade: primeiro um teste tem que chegar no seu número, e depois você escreve <b>LIGAR</b>. ' + (J.testou ? "✓ Já teve teste que chegou." : "Ainda não teve teste que chegou.") + '</div></div>';
+        h += '<div class="cartao"><h2>🧪 Teste</h2>' +
+            '<label for="jnum">Seu número de WhatsApp (recebe os testes)</label><div class="linha"><input id="jnum" type="tel" value="' + esc(c.numeroTeste) + '" placeholder="31 9...">' +
+            '<button class="bt" type="button" data-acao="j-num">Gravar</button></div>' +
+            '<p class="linha" style="margin-top:10px"><button class="bt" type="button" data-acao="j-exemplo"' + (c.modo === "desligado" || !c.numeroTeste ? " disabled" : "") + '>📤 Mandar um exemplo agora</button>' +
+            '<button class="bt leve" type="button" data-acao="j-testar">Testar de novo</button></p>' +
+            (J.exemplos ? '<p class="ajuda">⏳ ' + J.exemplos + ' exemplo(s) esperando o n8n (ele passa a cada 10 minutos).</p>' : '') +
+            '<p class="ajuda">O exemplo manda as 4 mensagens (lembrete, vencimento, atraso e visita) para o seu número, com o nome "Farley" e valores de mentira. Dá para mandar quantas vezes quiser.</p></div>';
+        h += '<div class="cartao"><h2>Quando e o quê</h2>' +
+            '<div class="linha"><div style="flex:1"><label for="jde">Começa às</label><input id="jde" type="time" value="' + esc(c.de) + '"></div>' +
+            '<div style="flex:1"><label for="jate">Para às</label><input id="jate" type="time" value="' + esc(c.ate) + '"></div></div>' +
+            '<label>Dias da semana</label><div class="dias">' + SEM.map(function (n, i) {
+                return '<label><input type="checkbox" data-jdia="' + i + '"' + (c.dias.indexOf(i) >= 0 ? " checked" : "") + '> ' + n + '</label>';
+            }).join("") + '</div>' +
+            '<div class="linha"><div style="flex:1"><label for="jvez">Por vez (a cada 10 min)</label><input id="jvez" type="number" min="1" max="5" value="' + c.porVez + '"></div>' +
+            '<div style="flex:1"><label for="jdia">No máximo por dia</label><input id="jdia" type="number" min="1" max="80" value="' + c.porDia + '"></div></div>' +
+            '<div class="tipos">' + Object.keys(NOMES_J).map(function (m) {
+                return '<label><input type="checkbox" data-jtipo="' + m + '"' + (c.tipos[m] ? " checked" : "") + '> ' + NOMES_J[m] + '</label>';
+            }).join("") + '</div>' +
+            '<p class="ajuda">Entre uma mensagem e outra, o n8n espera de 1 a 3 minutos (cada vez um tempo diferente), para o WhatsApp não bloquear o número. A mesma pessoa recebe no máximo uma cobrança por dia.</p>' +
+            '<button class="bt" type="button" data-acao="j-cfg">Gravar</button></div>';
+        var pl = J.plano || [], porDia = {};
+        var hojeD = String(D.agora || "").slice(0, 10);
+        pl.forEach(function (x) { var d = x.quando.slice(0, 10); if (d < hojeD) d = hojeD; (porDia[d] = porDia[d] || []).push(x); });
+        h += '<div class="cartao"><h2>📋 O que o Jarvis vai mandar (próximos 35 dias)</h2>' +
+            '<p class="ajuda">Esta lista é refeita sozinha: quem pagar sai na hora. Toque em "ver a mensagem" para ler o texto exato.</p>' +
+            (pl.length ? Object.keys(porDia).sort().map(function (d) {
+                return '<h3 style="font-size:15px;margin:14px 0 2px">' + (d === hojeD ? "Hoje (" + esc(quando(d)) + ")" : esc(quando(d))) + '</h3><ul class="plano">' + porDia[d].map(function (x) {
+                    return '<li><b>' + esc(NOMES_J[x.tipo] || x.tipo) + '</b> · ' + esc(x.nome || "sem nome") + (x.v ? ' · ' + reais(x.v) : '') +
+                        (x.semNumero ? ' <span class="erro">· sem WhatsApp, não vai</span>' : ' · ' + esc(x.num)) +
+                        (x.feito ? ' <span class="ok">· ✓ mandado ' + esc(quando(x.feito)) + '</span>' : '') +
+                        '<br><small class="ajuda">' + esc(x.empresa || "") + (x.oque ? ' · ' + esc(x.oque) : '') + '</small>' +
+                        '<details><summary>ver a mensagem</summary><pre>' + esc(x.texto) + '</pre></details></li>';
+                }).join("") + '</ul>';
+            }).join("") + (J.total > pl.length ? '<p class="ajuda">… e mais ' + (J.total - pl.length) + '.</p>' : '') : '<p class="ajuda">Nada para mandar nos próximos 35 dias.</p>') + '</div>';
+        var log = J.log || [];
+        h += '<div class="cartao"><h2>📜 O que já saiu</h2>' + (J.falhas ? '<p class="erro">' + J.falhas + ' não foram depois de 3 tentativas. <button class="bt leve" type="button" data-acao="j-falhas">Tentar de novo</button></p>' : '') +
+            (log.length ? '<table><tr><th>Quando</th><th>Para</th><th>O quê</th><th></th></tr>' + log.map(function (l) {
+                return '<tr><td>' + esc(quando(l.em)) + '</td><td>' + esc(l.nome || "") + (l.teste ? ' <span class="selo">teste</span>' : '') + '</td><td>' + esc(NOMES_J[l.tipo] || l.tipo || "") + '</td><td>' +
+                    (l.ok ? '<span class="ok">✓</span>' : '<span class="erro">✗ ' + esc(l.erro || "") + '</span>') + '</td></tr>';
+            }).join("") + '</table>' : '<p class="ajuda">Nada ainda.</p>') + '</div>';
+        h += '<div class="cartao"><h2>🔑 Chave do n8n</h2><p class="ajuda">' + (tem ? '<span class="ok">✅ A mesma chave da Sexta-feira serve para o Jarvis.</span>' : '<span class="erro">Falta a chave: grave na aba 🎉 Sexta-feira.</span>') +
+            ' O fluxo do Jarvis no n8n pede as mensagens com <b>?agente=jarvis</b> e manda pela conexão do número 31 98883-6857.</p></div>';
+        app.innerHTML = h;
+    }
     function gravar(corpo, ok) {
         return api(corpo).then(function (d) {
             if (d._status !== 200) { aviso(d.erro || "Erro " + d._status, true); return null; }
@@ -162,7 +250,33 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
         var b = e.target.closest("[data-acao]");
         if (!b || !D) return;
         var a = b.getAttribute("data-acao");
-        if (a === "modo") {
+        if (a === "aba") {
+            ABA = b.getAttribute("data-aba");
+            history.replaceState(null, "", ABA === "jarvis" ? "#jarvis" : location.pathname);
+            desenhar();
+        } else if (a === "j-modo") {
+            var jm = b.getAttribute("data-m"), corpoJ = { acao: "jarvis-config", modo: jm };
+            if (jm === "ligado") {
+                var conf = prompt("Ligar de verdade? As mensagens vão sair sozinhas para os CLIENTES pelo número 31 98883-6857.\n\nPara ligar, escreva LIGAR:");
+                if (conf === null) return;
+                corpoJ.confirmar = conf;
+            }
+            gravar(corpoJ, jm === "desligado" ? "Jarvis desligado ✓" : jm === "teste" ? "Jarvis no teste ✓" : "Jarvis ligado ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "j-num") {
+            gravar({ acao: "jarvis-config", numeroTeste: document.getElementById("jnum").value }, "Número gravado ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "j-cfg") {
+            var jt = {}, jd = [];
+            app.querySelectorAll("[data-jtipo]").forEach(function (x) { jt[x.getAttribute("data-jtipo")] = x.checked; });
+            app.querySelectorAll("[data-jdia]").forEach(function (x) { if (x.checked) jd.push(+x.getAttribute("data-jdia")); });
+            gravar({ acao: "jarvis-config", de: document.getElementById("jde").value, ate: document.getElementById("jate").value, dias: jd,
+                porVez: +document.getElementById("jvez").value, porDia: +document.getElementById("jdia").value, tipos: jt }, "Gravado ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "j-exemplo") {
+            gravar({ acao: "jarvis-exemplo" }).then(function (d) { if (d) { aviso("📤 " + d.n + " exemplos vão para o seu número em até 10 minutos."); carregar(); } });
+        } else if (a === "j-testar") {
+            gravar({ acao: "jarvis-testar-de-novo" }, "Pronto: o teste recomeça ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "j-falhas") {
+            gravar({ acao: "jarvis-tirar-falhas" }, "Vou tentar de novo ✓").then(function (d) { if (d) carregar(); });
+        } else if (a === "modo") {
             var m = b.getAttribute("data-m");
             if (m === "ligado" && !confirm("Ligar de verdade? As mensagens vão sair sozinhas para os convidados.")) return;
             gravar({ acao: "config", modo: m }, m === "desligado" ? "Desligado ✓" : m === "teste" ? "Modo teste ✓" : "Ligado ✓").then(function (d) { if (d) carregar(); });

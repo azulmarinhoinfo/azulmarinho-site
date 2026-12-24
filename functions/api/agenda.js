@@ -59,6 +59,7 @@ import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
+import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
@@ -140,7 +141,10 @@ export async function onRequest(context) {
     usarFeriados(feriados);
 
     var usuarios = await lerUsuarios(env);
-    var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
+    var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }))
+        /* 🤖 Os agentes do WhatsApp automático (24/dez/2026): Sexta-feira (eventos) e Jarvis (empresas). Não entram no site;
+           aparecem na agenda com o que vão mandar (lib/zap-jarvis.js itensAgentes) e podem ser responsáveis de uma tarefa. */
+        .concat(AGENTES.filter(function (a) { return !usuarios.some(function (u) { return u.id === a.id; }); }));
 
     function partic(t) { return ehParticular(t, dados.listas); }
     function visivel(t) { return ehAdmin || !partic(t) ? t : esconderPrivada(t); }
@@ -323,7 +327,7 @@ export async function onRequest(context) {
         if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
         return json(Object.assign({ pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
-            externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
+            externos: (await itensExternos(env, de, ate, ehAdmin)).concat(ehAdmin ? await itensAgentes(env, de, ate) : []), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
         }, extra || {}));
     }
