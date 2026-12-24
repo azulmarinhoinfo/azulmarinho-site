@@ -52,7 +52,7 @@ import {
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
-import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 
@@ -272,13 +272,15 @@ export async function onRequest(context) {
         var asS = null; try { asS = await lerAssin(env); } catch (e) {}
         if (asS) {
             var devem = {}, mudouS = false;
-            devedoresAssin(asS).forEach(function (p) { devem["as:" + slugCx(p.nome)] = 1; });
+            devedoresAssin(asS).forEach(function (p) { devem["as:" + slugCx(p.nome)] = p.total; });
             dados.tarefas.forEach(function (t) {
                 if (t.feito || !t.origem || t.origem.tipo !== "pagamentos") return;
                 (t.sub || []).forEach(function (st) {
                     if (!/^as:/.test(st.ref || "")) return;
                     if (!st.f && !st.pg && !devem[st.ref]) { st.f = true; st.pagoLa = hjP; mudouS = true; }
                     else if (st.f && st.pagoLa && devem[st.ref]) { st.f = false; delete st.pagoLa; mudouS = true; }
+                    /* 💬 Valor combinado (ou desconto) mudado em /assinaturas/: o passo passa a cobrar o que ela deve lá */
+                    if (!st.f && !st.pg && devem[st.ref] && Math.abs((st.v || 0) - devem[st.ref]) >= 0.01) { st.v = devem[st.ref]; mudouS = true; }
                 });
             });
             if (mudouS) await salvar();
@@ -739,6 +741,20 @@ export async function onRequest(context) {
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */
         if (e.repete && (antes.agBase || antes.prazoBase) && JSON.stringify(e.ag || null) === JSON.stringify(antes.ag || null) && (e.prazo || "") === (antes.prazo || "")) {
             if (antes.agBase) e.agBase = antes.agBase; if (antes.prazoBase) e.prazoBase = antes.prazoBase;
+        }
+        /* 💬 Mudou o valor de uma pessoa das assinaturas na 💰 Pagamentos pendentes (combinou outro valor): vale também
+           em /assinaturas/ e no Caixa, só para essa pessoa e essa cobrança (lib/caixa.js combinarAssin) */
+        if (ehAdmin && antes.origem && antes.origem.tipo === "pagamentos") {
+            var vAntes = {}; (antes.sub || []).forEach(function (st) { if (/^as:/.test(st.ref || "") && !st.f && !st.pg) vAntes[st.ref] = st.v || 0; });
+            var mudarV = (e.sub || []).filter(function (st) { return vAntes[st.ref] !== undefined && !st.f && !st.pg && Math.abs((st.v || 0) - vAntes[st.ref]) >= 0.01; });
+            if (mudarV.length) {
+                var asC = null; try { asC = await lerAssin(env); } catch (x) {}
+                if (asC) {
+                    var mudouC = false;
+                    mudarV.forEach(function (st) { var ficou = combinarAssin(asC, st.ref.slice(3), st.v || 0); if (ficou != null) { if (Math.abs(ficou - (st.v || 0)) >= 0.01) st.v = ficou; mudouC = true; } });
+                    if (mudouC) { await gravarAssin(env, asC); await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1)); }
+                }
+            }
         }
         e.editadoPor = autor; e.editadoEm = agora;
         dados.tarefas[i] = e;

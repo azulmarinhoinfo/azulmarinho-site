@@ -610,9 +610,18 @@ details.ag-como li{margin:4px 0}
     if (m.cobranca !== "mensal") return true;
     var ini = m.descIni || 0; return i >= ini && (!m.descMeses || i < ini + m.descMeses);
   }
-  function valorMes(m, i) { return Math.round(Math.max(0, m.valor - (temDesc(m, i) ? m.desconto : 0)) * 100) / 100; }
+  /* 💬 Valor combinado de UMA cobrança (m.acerto: + ou − só no ano, ou só no mês m.acertoMes). Mesma conta em lib/caixa.js */
+  function acertoDe(m, i) { var a = Number(m.acerto) || 0; if (!a) return 0; return m.cobranca === "mensal" ? (i === (m.acertoMes | 0) ? a : 0) : a; }
+  function valorMes(m, i) { return Math.round(Math.max(0, m.valor - (temDesc(m, i) ? m.desconto : 0) + acertoDe(m, i)) * 100) / 100; }
   /* Valor da fatura: anual = o ano com desconto; mensal = o mês atual (ou o 1º mês em aberto) */
-  function valorCob(m, i) { return m.cobranca === "mensal" ? valorMes(m, i == null ? Math.min(11, mesesVencidos()) : i) : Math.round(Math.max(0, m.valor - (m.desconto > 0 ? m.desconto : 0)) * 100) / 100; }
+  function valorCob(m, i) { return m.cobranca === "mensal" ? valorMes(m, i == null ? Math.min(11, mesesVencidos()) : i) : Math.round(Math.max(0, m.valor - (m.desconto > 0 ? m.desconto : 0) + acertoDe(m)) * 100) / 100; }
+  function textoAcerto(m) {
+    if (!m.acerto) return "";
+    var quando = m.cobranca === "mensal" ? " em " + MESES[m.acertoMes | 0] : " nesta cobrança";
+    return "💬 combinado" + quando + ": " + (m.acertoOrig ? reais(m.acertoOrig + m.acerto) + " (era " + reais(m.acertoOrig) + ")" : (m.acerto > 0 ? "+" : "−") + reais(Math.abs(m.acerto)));
+  }
+  /* Ainda dá para voltar ao valor normal? Só se a cobrança combinada não foi paga */
+  function podeTirarAcerto(m) { return m.acerto && (m.cobranca === "mensal" ? !(m.meses || [])[m.acertoMes | 0] : !(m.recebido > 0)); }
   function textoDesc(m) {
     if (!(m.desconto > 0)) return "";
     if (m.cobranca !== "mensal") return "🏷️ desconto " + reais(m.desconto) + (m.descMeses ? " só este ano" : " todo ano");
@@ -755,7 +764,8 @@ details.ag-como li{margin:4px 0}
 
   function linhaMembro(s, m) {
     var conf = m.confirmado, rec = recebido(m), atras = emAtraso(m);
-    var valor = (m.cobranca === "mensal" ? reais(valorCob(m)) + " <small>/mês</small>" : reais(valorCob(m)) + " <small>/ano</small>") + (m.desconto > 0 ? '<br><small>' + esc(textoDesc(m)) + " · normal " + reais(m.valor) + "</small>" : "");
+    var valor = (m.cobranca === "mensal" ? reais(valorCob(m)) + " <small>/mês</small>" : reais(valorCob(m)) + " <small>/ano</small>") + (m.desconto > 0 ? '<br><small>' + esc(textoDesc(m)) + " · normal " + reais(m.valor) + "</small>" : "") +
+      (m.acerto ? '<br><small>' + esc(textoAcerto(m)) + "</small>" : "");
     var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + s.id + "|" + m.id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>";
     if (m.cobranca === "mensal") {
       var vencidos = mesesVencidos();
@@ -1028,6 +1038,9 @@ details.ag-como li{margin:4px 0}
         (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(valorCob(x.m)) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>" + notaHtml(x.m.nome);
       var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="chip" data-pago="' + x.s.id + "|" + x.m.id + '">💰 Marcar pago</button>'
         : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button> <button type="button" class="chip" data-desist="' + x.s.id + "|" + x.m.id + '">❌ Desistiu</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
+      if (tipo === "pagar") b += ' <button type="button" class="chip" data-combinar="' + x.s.id + "|" + x.m.id + '" title="A pessoa pediu para recalcular: muda só esta cobrança">💬 Combinar valor</button>' +
+        (podeTirarAcerto(x.m) ? ' <button type="button" class="chip" data-acertofora="' + x.s.id + "|" + x.m.id + '" title="Volta ao valor de antes">↺ Valor normal</button>' : "");
+      if (tipo === "pagar" && x.m.acerto) q += '<small style="color:var(--warn-ink)">' + esc(textoAcerto(x.m)) + "</small>";
       return '<div class="pend"><div class="q">' + q + '</div><div class="mini" style="margin:0">' + b + ' <button type="button" class="btn peq" data-cobrar="' + esc(x.m.nome) + '">📲 Cobrar</button></div></div>';
     }
     var h = painelSeqCob() + '<h2 class="grupo-t">💰 Não pagaram (' + naoPagou.length + ")</h2>" + (naoPagou.length ? naoPagou.map(function (x) { return linha(x, "pagar"); }).join("") : '<p class="vazio">Todo mundo pagou ✓</p>');
@@ -1528,6 +1541,13 @@ details.ag-como li{margin:4px 0}
     if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : valorCob(x.m); x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
     if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
     if (d.membro) { x = achar(d.membro); if (x.m) abrirMembro(x.s, x.m); return; }
+    if (d.combinar) { x = achar(d.combinar); if (x.m) combinarValor(x.s, x.m); return; }
+    if (d.acertofora) {
+      x = achar(d.acertofora); if (!x.m || !podeTirarAcerto(x.m)) return;
+      if (!confirm("Voltar " + x.m.nome + " (" + x.s.nome + ") ao valor normal" + (x.m.acertoOrig ? ", " + reais(x.m.acertoOrig) : "") + "?")) return;
+      delete x.m.acerto; delete x.m.acertoMes; delete x.m.acertoOrig; delete x.m.acertoEm;
+      salvar("↺ " + x.m.nome + " voltou ao valor normal"); return;
+    }
     if (d.novoMembro) { abrirMembro(servico(d.novoMembro), null); return; }
     if (d.serv) { abrirServ(servico(d.serv)); return; }
     if (d.incluir) { var s = servico(d.incluir); doAno()[s.id] = { custo: ultimoCusto(s.id), membros: [] }; s.ativo = true; salvar("✓ " + s.nome + " colocada em " + ano); return; }
@@ -1544,6 +1564,26 @@ details.ag-como li{margin:4px 0}
     if (d.ir) { aba = "servicos"; servAb[d.ir] = 1; guardarAb(); desenhar(); var el = $("s-" + d.ir); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
     if (d.copiar) { copiar(d.copiar, "📋 Login copiado"); return; }
   });
+  /* 💬 Combinar valor (Farley, 24/dez/2026: a pessoa pede para recalcular). Muda só esta cobrança desta pessoa nesta assinatura;
+     o valor de antes fica guardado. A tarefa 💰 Pagamentos pendentes e o Caixa passam a usar o valor combinado. */
+  function combinarValor(s, m) {
+    var mensal = m.cobranca === "mensal", mes = -1;
+    if (mensal) {
+      if (m.acerto && !(m.meses || [])[m.acertoMes | 0]) mes = m.acertoMes | 0;
+      else if (!m.acerto) for (var i = mesesVencidos() - 1; i >= 0; i--) if (!(m.meses || [])[i]) { mes = i; break; }
+      if (mes < 0) { alert(m.acerto ? "O valor combinado de " + MESES[m.acertoMes | 0] + " já foi pago. Para combinar outro, fale comigo." : "Nenhum mês em aberto para combinar."); return; }
+    }
+    var atual = mensal ? valorMes(m, mes) : valorCob(m);
+    var t = prompt("💬 Valor combinado com " + m.nome + " (" + s.nome + (mensal ? ", " + MESES[mes] : "") + ").\n\nHoje: " + reais(atual) + (m.recebido > 0 && !mensal ? " (já pagou " + reais(m.recebido) + ")" : "") + ". Muda só esta cobrança; o valor de antes fica guardado.", numTexto(atual));
+    if (t == null) return;
+    var novo = numero(t); if (!(novo >= 0) || (String(t).trim() !== "0" && !novo)) { alert("Valor inválido."); return; }
+    if (!mensal && novo < (m.recebido || 0)) { alert("Ela já pagou " + reais(m.recebido) + ": o combinado não pode ser menor."); return; }
+    var base = (mensal ? valorMes(m, mes) : valorCob(m)) - acertoDe(m, mensal ? mes : undefined);
+    var a = Math.round((novo - base) * 100) / 100;
+    if (Math.abs(a) < 0.01) { delete m.acerto; delete m.acertoMes; delete m.acertoOrig; delete m.acertoEm; }
+    else { if (!m.acerto) m.acertoOrig = Math.round(base * 100) / 100; m.acerto = a; m.acertoEm = Date.now(); if (mensal) m.acertoMes = mes; }
+    salvar("💬 " + m.nome + ": combinado " + reais(novo));
+  }
   async function copiar(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (e) { window.prompt("Copie:", t); } }
   function ultimoCusto(sid) { var anos = Object.keys(dados.anos).sort().reverse(); for (var i = 0; i < anos.length; i++) { var c = dados.anos[anos[i]][sid]; if (c) return c.custo || 0; } return 0; }
 
