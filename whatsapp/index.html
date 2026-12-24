@@ -365,20 +365,22 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <p id="tx-base" style="font-size:14px"></p>
       <div class="barra" style="margin-top:0"><button class="btn peq" type="button" id="tx-marcar">📍 Marcar ponto de partida</button></div>
       <div class="duas">
-        <label class="campo">🚗 Carro: custo por km (R$) <small>combustível + desgaste</small><input id="tx-km" inputmode="decimal" placeholder="ex.: 1,20"></label>
-        <label class="campo">🚗 Carro: custo por minuto (R$) <small>o seu tempo no trânsito</small><input id="tx-cmin" inputmode="decimal" placeholder="ex.: 0,50"></label>
-        <label class="campo">🏍️ Moto: custo por km (R$)<input id="tx-kmm" inputmode="decimal" placeholder="ex.: 0,50"></label>
-        <label class="campo">🏍️ Moto: custo por minuto (R$)<input id="tx-cminm" inputmode="decimal" placeholder="ex.: 0,40"></label>
+        <div class="campo">⛽ Gasolina (R$ por litro) <small id="tx-gas-info"></small><span style="display:flex;gap:6px;align-items:center"><input id="tx-gasm" inputmode="decimal" placeholder="usar a da ANP"><button class="btn peq" type="button" id="tx-gas-buscar">🔄 Buscar agora</button></span><small>Deixe em branco para usar a da ANP, que se atualiza sozinha toda semana.</small></div>
+        <label class="campo">⏱️ Valor da sua hora (R$) <small id="tx-hora-info">vira o custo por minuto (hora ÷ 60)</small><input id="tx-hora" inputmode="decimal" placeholder="ex.: 30,00"></label>
+        <label class="campo">🚗 Carro: quantos km faz com 1 litro <small>e o desgaste por km (pneu, óleo, manutenção)</small><span style="display:flex;gap:6px"><input id="tx-ccar" inputmode="decimal" placeholder="km/l, ex.: 11"><input id="tx-dcar" inputmode="decimal" placeholder="R$/km, ex.: 0,40"></span><small id="tx-car-info"></small></label>
+        <label class="campo">🏍️ Moto: quantos km faz com 1 litro <small>e o desgaste por km</small><span style="display:flex;gap:6px"><input id="tx-cmoto" inputmode="decimal" placeholder="km/l, ex.: 35"><input id="tx-dmoto" inputmode="decimal" placeholder="R$/km, ex.: 0,15"></span><small id="tx-moto-info"></small></label>
         <label class="campo">Valor mínimo (R$) <small>a menor taxa; vale no seu bairro</small><input id="tx-min" inputmode="decimal" placeholder="ex.: 10,00"></label>
         <label class="campo">Seu bairro <small>e a cidade dele</small><span style="display:flex;gap:6px"><input id="tx-bairro" maxlength="60" placeholder="Bairro"><input id="tx-cidade" maxlength="60" placeholder="Cidade"></span></label>
       </div>
-      <p id="tx-sug-aviso" class="aviso" hidden>💡 Os custos e o mínimo vieram preenchidos com sugestões. Mude o que quiser e toque em 💾 Salvar (ou 🧮 Calcular, que também guarda).</p>
-      <div class="barra"><button class="btn prim" type="button" id="tx-calc">🧮 Calcular pelo caminho</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
-      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa 🚗 / 🏍️ (R$) <small>1 viagem</small></th></tr></thead><tbody id="tx-l"></tbody></table>
+      <label class="ck" style="display:flex;gap:6px;align-items:center;font-size:14.5px;margin:4px 0 8px"><input type="checkbox" id="tx-auto"> <b>🔄 Taxas automáticas</b>: refazer sozinho quando a gasolina ou o valor da hora mudam (marque 📌 na região para usar um valor seu).</label>
+      <p id="tx-sug-aviso" class="aviso" hidden>💡 Alguns campos vieram preenchidos com sugestões. Mude o que quiser e toque em 💾 Salvar.</p>
+      <div class="barra"><button class="btn peq" type="button" id="tx-calc">🧮 Calcular o caminho até cada região</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
+      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>Taxa agora <small>1 viagem</small></th><th class="pr">📌 Valor seu</th></tr></thead><tbody id="tx-l"></tbody></table>
       <h3 style="font-size:15px;margin:14px 0 4px">Regiões suas <small style="font-weight:400;color:var(--muted)">ex.: "Ipatinga - Ideal" (cidade - bairro); valem antes da cidade</small></h3>
       <table class="tab"><tbody id="tx-x"></tbody></table>
       <div class="barra"><button class="btn peq" type="button" id="tx-mais">➕ Região</button><button class="btn prim" type="button" id="tx-salvar">💾 Salvar</button></div>
-      <p class="vazio" style="font-size:13.5px">🧮 A conta: do seu ponto de partida até o ponto mais longe de cada cidade ou região, pelo caminho (mapa do OpenStreetMap e rotas do OSRM, grátis; o mesmo caminho para carro e moto), ida e volta: km × custo por km + minutos × custo por minuto, com os custos do carro e os da moto, nunca menor que o mínimo, arredondado para cima de 5 em 5. Cada 💡 sugestão só vira taxa quando você toca no ✓ dela (e salva).</p>
+      <p class="vazio" style="font-size:13.5px">🧮 A conta: do seu ponto de partida até o ponto mais longe de cada cidade ou região, pelo caminho (OpenStreetMap e OSRM, grátis; o mesmo caminho para carro e moto), ida e volta: km × (gasolina ÷ km por litro + desgaste) + minutos × (valor da hora ÷ 60), nunca menor que o mínimo, arredondado para cima de 5 em 5. Gasolina: Levantamento de Preços da ANP (média de Ipatinga, ou de Minas Gerais quando Ipatinga não sai na semana).</p>
+      <div id="tx-hist"></div>
     </div>
   </section>
 
@@ -806,66 +808,74 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function pintarTaxas() {
     var c = D.config;
     var novo = !TX;
-    if (!TX) TX = { taxas: Object.assign({}, c.taxas), taxasMoto: Object.assign({}, c.taxasMoto || {}), extras: JSON.parse(JSON.stringify(c.extras || [])), calc: Object.assign({}, c.calc || {}) };
+    if (!TX) TX = { taxas: Object.assign({}, c.taxas), taxasMoto: Object.assign({}, c.taxasMoto || {}), extras: JSON.parse(JSON.stringify(c.extras || [])), calc: Object.assign({}, c.calc || {}), fixos: Object.assign({}, c.fixos || {}) };
     $("tx-base").innerHTML = D.base && D.base.lat != null ? "🏠 Ponto de partida: " + esc(D.base.end) + " <small>(" + D.base.lat.toFixed(5) + ", " + D.base.lon.toFixed(5) + "; o mesmo das 🗺️ Rotas do dia)</small>"
       : "🏠 Marque o seu ponto de saída no mapa para calcular as taxas.";
     $("tx-marcar").textContent = D.base && D.base.lat != null ? "📍 Mudar o ponto de partida" : "📍 Marcar ponto de partida";
+    var g = c.gas;
+    $("tx-gas-info").textContent = g && g.v ? "ANP: R$ " + String(g.v).replace(".", ",") + " (" + (g.local === "IPATINGA" ? "Ipatinga" : "média de Minas Gerais") + ", semana " + g.semana.split("/").map(function (d) { return d.slice(8) + "/" + d.slice(5, 7); }).join(" a ") + ")" : c.gasErro ? "Não consegui buscar na ANP (" + c.gasErro + ")" : "Buscando na ANP…";
     if (novo) {   // os campos só voltam ao que está salvo quando a aba abre de novo (não apaga o que está sendo digitado)
-      /* 💡 Campo vazio começa com uma sugestão (Farley, 24/dez/2026: "eu não sei os valores certos"); ele muda e salva */
-      var SUG = { custoKm: 1, custoMin: 0.5, custoKmMoto: 0.35, custoMinMoto: 0.5, minimo: 10 }, usou = false;
-      [["tx-km", "custoKm"], ["tx-cmin", "custoMin"], ["tx-kmm", "custoKmMoto"], ["tx-cminm", "custoMinMoto"], ["tx-min", "minimo"]].forEach(function (x) {
+      /* 💡 Campo vazio começa com uma sugestão; ele muda e salva */
+      var SUG = { consumoCarro: 11, desgasteCarro: 0.4, consumoMoto: 35, desgasteMoto: 0.15, valorHora: 30, minimo: 10 }, usou = false;
+      [["tx-ccar", "consumoCarro"], ["tx-dcar", "desgasteCarro"], ["tx-cmoto", "consumoMoto"], ["tx-dmoto", "desgasteMoto"], ["tx-hora", "valorHora"], ["tx-min", "minimo"]].forEach(function (x) {
         var v = c[x[1]]; if (v == null) { v = SUG[x[1]]; usou = true; } $(x[0]).value = campoV(v);
       });
+      $("tx-gasm").value = campoV(c.gasManual);
       $("tx-bairro").value = c.meuBairro || ""; $("tx-cidade").value = c.minhaCidade || (usou ? "Santana do Paraíso" : "");
+      $("tx-auto").checked = c.autoTaxas !== false;
       $("tx-sug-aviso").hidden = !usou;
     }
-    var cust = { c: [numBR($("tx-km").value), numBR($("tx-cmin").value)], m: [numBR($("tx-kmm").value), numBR($("tx-cminm").value)] }, mn = numBR($("tx-min").value);
-    function sug(k, t) {
-      var ck = cust[t][0], cm = cust[t][1]; if (!k || (ck == null && cm == null)) return null;
-      var bruto = 2 * k.km * (ck || 0) + 2 * k.min * (cm || 0);
-      return { v: Math.ceil(Math.max(mn || 0, bruto) / 5) * 5, conta: "2 × " + String(k.km).replace(".", ",") + " km × " + reais(ck || 0) + " + 2 × " + k.min + " min × " + reais(cm || 0) + (bruto < (mn || 0) ? " (vale o mínimo)" : "") };
+    /* custos com o que está na tela agora */
+    var gas = numBR($("tx-gasm").value); if (gas == null) gas = g && g.v ? g.v : null;
+    var hora = numBR($("tx-hora").value), mn = numBR($("tx-min").value), minC = hora != null ? hora / 60 : null;
+    function kmDe(cons, desg) { cons = numBR(cons); desg = numBR(desg) || 0; return gas != null && cons > 0 ? gas / cons + desg : null; }
+    var kmC = kmDe($("tx-ccar").value, $("tx-dcar").value), kmM = kmDe($("tx-cmoto").value, $("tx-dmoto").value);
+    $("tx-car-info").textContent = kmC != null ? "= " + reais(kmC) + " por km" : gas == null ? "falta o preço da gasolina" : "";
+    $("tx-moto-info").textContent = kmM != null ? "= " + reais(kmM) + " por km" : gas == null ? "falta o preço da gasolina" : "";
+    $("tx-hora-info").textContent = minC != null ? "= " + reais(minC) + " por minuto" : "vira o custo por minuto (hora ÷ 60)";
+    var auto = $("tx-auto").checked;
+    function conta(k, km) { if (!k || (km == null && minC == null)) return null; var b = 2 * k.km * (km || 0) + 2 * k.min * (minC || 0); return Math.ceil(Math.max(mn || 0, b) / 5) * 5; }
+    function linha(id, nome, fixoC, fixoM, ehExtra) {
+      var k = TX.calc[id], tc = conta(k, kmC), tm = conta(k, kmM), fixo = !!TX.fixos[id] || !k || !auto;
+      var agora = fixo ? "🚗 " + (fixoC != null && fixoC !== "" ? reais(numBR(fixoC)) : "—") + "<br>🏍️ " + (fixoM != null && fixoM !== "" ? reais(numBR(fixoM)) : "—") + (k && auto ? "<br><span style=\"opacity:.7\">conta: " + (tc != null ? reais(tc) : "—") + " / " + (tm != null ? reais(tm) : "—") + "</span>" : "")
+        : "🚗 <b>" + (tc != null ? reais(tc) : "—") + "</b><br>🏍️ <b>" + (tm != null ? reais(tm) : "—") + "</b> <span style=\"opacity:.7\">🔄</span>";
+      var campo = id === "meubairro" ? "<small>o mínimo</small>" : ehExtra ? (k && auto ? '<label style="font-size:13px"><input type="checkbox" data-fixo="' + esc(id) + '"' + (TX.fixos[id] ? " checked" : "") + "> 📌 usar o valor de baixo</label>" : "<small>valor de baixo</small>")
+        : (k && auto ? '<label style="font-size:13px;white-space:nowrap"><input type="checkbox" data-fixo="' + esc(id) + '"' + (TX.fixos[id] ? " checked" : "") + "> 📌 fixo</label>" : "") +
+          (fixo ? '<input data-r="' + id + '" inputmode="decimal" placeholder="🚗" value="' + esc(campoV(TX.taxas[id])) + '"><input data-rm="' + id + '" inputmode="decimal" placeholder="🏍️" value="' + esc(campoV(TX.taxasMoto[id])) + '">' : "");
+      return "<tr><td>" + esc(nome) + "</td><td><small>" + (k ? String(k.km).replace(".", ",") + " km · " + k.min + " min (ida)" : "—") + "</small></td><td><small>" + (id === "meubairro" ? "🚗🏍️ " + (mn != null ? reais(mn) : "—") : agora) + '</small></td><td class="pr">' + campo + "</td></tr>";
     }
-    function cel(id, k, t, atual) {
-      var s2 = sug(k, t), ic = t === "c" ? "🚗" : "🏍️";
-      if (!s2) return ic + " " + (k ? "preencha os custos" : "—");
-      return ic + " <b>" + reais(s2.v) + "</b> " + (numBR(atual) !== s2.v ? '<button class="btn peq" type="button" data-usar="' + esc(id) + '" data-t="' + t + '" data-v="' + s2.v + '">✓ Usar</button>' : "✓") + "<br><span style=\"opacity:.75\">" + esc(s2.conta) + "</span>";
-    }
-    function linha(id, nome, vc, vm, campo) {
-      var k = TX.calc[id];
-      return "<tr><td>" + esc(nome) + "</td><td><small>" + (k ? String(k.km).replace(".", ",") + " km · " + k.min + " min (ida)" : "—") + "</small></td><td><small>" + cel(id, k, "c", vc) + "<br>" + cel(id, k, "m", vm) + "</small></td>" +
-        '<td class="pr">' + campo + "</td></tr>";
-    }
-    function inp(attr, v, ph) { return '<input ' + attr + ' inputmode="decimal" placeholder="' + ph + '" value="' + esc(campoV(v)) + '">'; }
     var rows = [];
-    if (c.meuBairro) rows.push(linha("meubairro", "🏠 " + c.meuBairro + " (seu bairro)", mn, mn, "<small>o mínimo: " + (mn != null ? reais(mn) : "—") + "</small>"));
-    D.regioes.forEach(function (r) { rows.push(linha(r.id, r.nome, TX.taxas[r.id], TX.taxasMoto[r.id], inp('data-r="' + r.id + '"', TX.taxas[r.id], "🚗") + inp('data-rm="' + r.id + '"', TX.taxasMoto[r.id], "🏍️"))); });
-    TX.extras.forEach(function (x) { if (x.id && x.nome) rows.push(linha(x.id, "⭐ " + x.nome, x.v, x.vm, "<small>🚗 " + (x.v != null && x.v !== "" ? reais(numBR(x.v)) : "—") + "<br>🏍️ " + (x.vm != null && x.vm !== "" ? reais(numBR(x.vm)) : "—") + "</small>")); });
+    if (c.meuBairro) rows.push(linha("meubairro", "🏠 " + c.meuBairro + " (seu bairro)", mn, mn));
+    D.regioes.forEach(function (r) { rows.push(linha(r.id, r.nome, TX.taxas[r.id], TX.taxasMoto[r.id])); });
+    TX.extras.forEach(function (x) { if (x.id && x.nome) rows.push(linha(x.id, "⭐ " + x.nome, x.v, x.vm, true)); });
     $("tx-l").innerHTML = rows.join("");
     $("tx-x").innerHTML = TX.extras.map(function (x, i) {
       return '<tr data-i="' + i + '"><td><input data-k="nome" value="' + esc(x.nome) + '" maxlength="60" placeholder="Cidade - Bairro"></td><td class="pr"><input data-k="v" inputmode="decimal" placeholder="🚗" value="' + esc(campoV(x.v)) + '"><input data-k="vm" inputmode="decimal" placeholder="🏍️" value="' + esc(campoV(x.vm)) + '"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
     }).join("");
+    var h = (c.hist || []).slice().reverse();
+    $("tx-hist").innerHTML = h.length ? '<h3 style="font-size:15px;margin:14px 0 4px">📜 O que mudou</h3><ul style="margin:0;padding-left:18px;font-size:13.5px">' + h.map(function (x) { return "<li>" + esc(quando(new Date(x.em).toISOString())) + " · " + esc(x.t) + "</li>"; }).join("") + "</ul>" : "";
   }
   $("tx-l").addEventListener("input", function (e) { var r = e.target.dataset.r, rm = e.target.dataset.rm; if (r) TX.taxas[r] = e.target.value; if (rm) TX.taxasMoto[rm] = e.target.value; });
-  $("tx-l").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-usar]"); if (!b) return;
-    var id = b.dataset.usar, v = +b.dataset.v, moto = b.dataset.t === "m";
-    if (id === "meubairro") { $("tx-min").value = campoV(v); }
-    else if (D.regioes.some(function (r) { return r.id === id; })) (moto ? TX.taxasMoto : TX.taxas)[id] = v;
-    else TX.extras.forEach(function (x) { if (x.id === id) x[moto ? "vm" : "v"] = v; });
-    pintarTaxas(); toast("✓ Valor posto. Toque em 💾 Salvar para guardar.");
-  });
+  $("tx-l").addEventListener("change", function (e) { var f = e.target.dataset.fixo; if (f) { if (e.target.checked) TX.fixos[f] = 1; else delete TX.fixos[f]; pintarTaxas(); } });
   $("tx-x").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-i]"); if (tr) TX.extras[+tr.dataset.i][e.target.dataset.k] = e.target.value; });
   $("tx-x").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { TX.extras.splice(+b.closest("tr").dataset.i, 1); pintarTaxas(); } });
   $("tx-mais").addEventListener("click", function () { TX.extras.push({ nome: "", v: null, vm: null }); pintarTaxas(); });
-  ["tx-km", "tx-cmin", "tx-kmm", "tx-cminm", "tx-min"].forEach(function (id) { $(id).addEventListener("change", function () { pintarTaxas(); }); });
-  function custos() { return { custoKm: numBR($("tx-km").value), custoMin: numBR($("tx-cmin").value), custoKmMoto: numBR($("tx-kmm").value), custoMinMoto: numBR($("tx-cminm").value), minimo: numBR($("tx-min").value) }; }
+  ["tx-gasm", "tx-hora", "tx-ccar", "tx-dcar", "tx-cmoto", "tx-dmoto", "tx-min", "tx-auto"].forEach(function (id) { $(id).addEventListener("change", function () { pintarTaxas(); }); });
+  function custos() {
+    return { gasManual: numBR($("tx-gasm").value), valorHora: numBR($("tx-hora").value), consumoCarro: numBR($("tx-ccar").value), desgasteCarro: numBR($("tx-dcar").value),
+      consumoMoto: numBR($("tx-cmoto").value), desgasteMoto: numBR($("tx-dmoto").value), minimo: numBR($("tx-min").value), autoTaxas: $("tx-auto").checked };
+  }
   function cfgTaxas() {
     function lim(o) { var t = {}; Object.keys(o).forEach(function (k) { var v = typeof o[k] === "number" ? o[k] : numBR(o[k]); if (v != null) t[k] = v; }); return t; }
     var ex = TX.extras.map(function (x) { return { id: x.id, nome: x.nome, v: typeof x.v === "number" ? x.v : numBR(x.v), vm: typeof x.vm === "number" ? x.vm : numBR(x.vm) }; });
-    return Object.assign({ taxas: lim(TX.taxas), taxasMoto: lim(TX.taxasMoto), extras: ex, calc: TX.calc, meuBairro: $("tx-bairro").value, minhaCidade: $("tx-cidade").value }, custos());
+    return Object.assign({ taxas: lim(TX.taxas), taxasMoto: lim(TX.taxasMoto), extras: ex, calc: TX.calc, fixos: TX.fixos, meuBairro: $("tx-bairro").value, minhaCidade: $("tx-cidade").value }, custos());
   }
   $("tx-salvar").addEventListener("click", function () {
     api({ acao: "config", config: cfgTaxas() }).then(function (d) { D = d; TX = null; HOR = {}; ESC = {}; pintarTaxas(); toast("💾 Taxas salvas"); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+  $("tx-gas-buscar").addEventListener("click", function () {
+    var b = this; b.disabled = true; $("tx-gas-info").textContent = "Buscando na ANP…";
+    api({ acao: "gasolina" }).then(function (d) { D.config = d.config; if (d.aviso) toast(d.aviso); else toast("⛽ Preço da gasolina atualizado"); pintarTaxas(); }).catch(function (er) { toast("⚠️ " + er.message); }).then(function () { b.disabled = false; });
   });
   /* 📍 Ponto de partida no mapa, aqui mesmo (o mesmo das Rotas: POST /api/rotas acao "base") */
   var bMapa = null, bPino = null, bPos = null;
@@ -955,7 +965,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     (function prox() {
       if (i >= lista.length) {
         b.disabled = false; $("tx-prog").textContent = falhas.length ? "Não achei no mapa: " + falhas.join(", ") + "." : "";
-        api({ acao: "config", config: Object.assign({ calc: TX.calc, meuBairro: mb, minhaCidade: mc }, custos()) }).then(function (d) { D.config = d.config; pintarTaxas(); toast("🧮 Contas feitas. Confira e toque em ✓ Usar nas que quiser."); }).catch(function (er) { toast("⚠️ " + er.message); });
+        api({ acao: "config", config: Object.assign({ calc: TX.calc, meuBairro: mb, minhaCidade: mc }, custos()) }).then(function (d) { D.config = d.config; pintarTaxas(); toast("🧮 Contas feitas. As taxas já seguem a gasolina e a sua hora."); }).catch(function (er) { toast("⚠️ " + er.message); });
         return;
       }
       var x = lista[i++];
