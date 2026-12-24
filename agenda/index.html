@@ -662,6 +662,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     </div>
     <label class="campo" data-opc="local" id="tf-local-l">📍 Cômodo ou local<input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
     <datalist id="dl-local"></datalist>
+    <!-- 🗺️ Endereço (24/dez/2026): com endereço, a tarefa entra nas Rotas do dia (/rotas/) junto com os atendimentos -->
+    <div class="campo" data-opc="end" id="tf-end-l">🗺️ Endereço <small>Onde fazer esta tarefa (rua, número, bairro, cidade). No dia dela, entra nas 🗺️ Rotas do dia; sem dia marcado, entra na rota de hoje até ser feita.</small>
+      <input id="tf-end" maxlength="200" autocomplete="street-address" placeholder="Ex.: Rua dos Tupis, 400, Centro, Belo Horizonte">
+      <label class="toggle" style="margin-top:6px"><input type="checkbox" id="tf-rota" checked> 🗺️ Pôr na rota do dia</label>
+    </div>
     <div class="campo" data-opc="outras">Também aparece em
       <div class="chips" id="tf-outras" style="margin:0 0 4px"></div>
       <select id="tf-outra-add"></select>
@@ -692,6 +697,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <button type="button" class="opc-b" data-abre="subcat">🗂️ Subcategoria</button>
       <button type="button" class="opc-b" data-abre="outras">➕ Outro grupo</button>
       <button type="button" class="opc-b" data-abre="local">📍 Local</button>
+      <button type="button" class="opc-b" data-abre="end">🗺️ Endereço</button>
       <button type="button" class="opc-b" data-abre="cli">👤 Cliente</button>
       <button type="button" class="opc-b" data-abre="st">🚦 Status</button>
       <button type="button" class="opc-b" data-abre="repete">🔁 Repetir</button>
@@ -1354,7 +1360,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (t.feito && !verFeitas) return false;
       if (t.naoFez && !verNaoFiz) return false;
       var g = D.listas.filter(function (x) { return x.id === t.lista; })[0];
-      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || "", t.evNome || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
+      var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || "", t.end || "", t.evNome || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
       return Busca.bate(tudo, $("busca-tf").value);      // 🔎 pesquisa inteligente do site (busca.js)
     }) : base.filter(function (t) {
       if (subSel && gAb && emGrupo(t, gAb.id)) { var sc = subDe(t, gAb.id), ok = subSel === "-" ? !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === subSel; if (!ok) return false; }
@@ -1394,6 +1400,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (grupo !== t.lista) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">' + esc(l.icone + " " + l.nome) + (sb ? " › " + esc(sb) : "") + "</span>");
     else if (sb) meta.push('<span style="color:' + esc(l.cor) + ';font-weight:600">📂 ' + esc(sb) + "</span>");
     if (t.local) meta.push("<span>📍 " + esc(t.local) + "</span>");
+    if (t.end) meta.push('<span title="' + esc(t.end) + '">🗺️ ' + esc(t.end.length > 40 ? t.end.slice(0, 38) + "…" : t.end) + (t.rota === false ? " (fora da rota)" : "") + "</span>");
     if (t.cliId && cliNome(t.cliId)) meta.push("<span>👤 " + esc(cliNome(t.cliId)) + "</span>");
     var stL = stInfo(t.st); if (stL && !t.feito) meta.push("<span>" + esc(stL.i + " " + stL.n) + "</span>");
     (t.outras || []).forEach(function (o) { if (o.lista === grupo) return; var lo = lista(o.lista), so = (lo.subs || []).filter(function (x) { return x.id === o.subcat; })[0]; meta.push('<span style="color:' + esc(lo.cor) + ';font-weight:600">＋ ' + esc(lo.icone + " " + lo.nome) + (so ? " › " + esc(so.nome) : "") + "</span>"); });
@@ -1609,7 +1616,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     opcAb = {}; verPF = false; zerarOcup("tf"); $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : SEG && SEG.gid ? SEG.gid : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
-    $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || "";
+    $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || ""; $("tf-end").value = x.end || ""; $("tf-rota").checked = x.rota !== false;
     var lcs = {}; (D.tarefas || []).forEach(function (y) { if (y.local) lcs[y.local] = 1; });
     $("dl-local").innerHTML = Object.keys(lcs).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join("");
     montarGrupos(x.lista);
@@ -1731,13 +1738,14 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
   /* 22/dez: tarefa enxuta. Cada campo opcional fica atrás de um botão; aparece se tem valor ou se tocou no botão */
   var opcAb = {}, verPF = false;
-  var OPC_FOCO = { nota: "tf-nota", grupo: "tf-lista", subcat: "tf-subcat", local: "tf-local", outras: "tf-outra-add", repete: "tf-repete", prazo: "tf-prazo", prazoh: "tf-prazo-h", min: "tf-min", tags: "tf-tags" };
+  var OPC_FOCO = { nota: "tf-nota", grupo: "tf-lista", subcat: "tf-subcat", local: "tf-local", end: "tf-end", outras: "tf-outra-add", repete: "tf-repete", prazo: "tf-prazo", prazoh: "tf-prazo-h", min: "tf-min", tags: "tf-tags" };
   function opcTem(k) {
     switch (k) {
       case "nota": return !!$("tf-nota").value.trim();
       case "grupo": return $("tf-lista").value !== "geral" || opcTem("subcat") || !!opcAb.subcat;
       case "subcat": return !!$("tf-subcat").value || novoTipo === "sub";
       case "local": return !!$("tf-local").value.trim();
+      case "end": return !!$("tf-end").value.trim();
       case "outras": return outras.length > 0;
       case "repete": return !!$("tf-repete").value;
       case "flag": return $("tf-flag").checked;
@@ -2151,7 +2159,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
   function lerTf() {
     var rp = $("tf-repete").value;
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos",
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),

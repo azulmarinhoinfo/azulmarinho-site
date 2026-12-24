@@ -684,6 +684,8 @@ export async function onRequest(context) {
         if (!e.origem && antes.origem) e.origem = antes.origem;
         /* 👥 Cliente: só o Farley escolhe; página antiga (sem o campo) não tira o cliente */
         if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
+        /* 🗺️ Endereço: página antiga (sem o campo) não tira o endereço da tarefa */
+        if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "end")) { if (antes.end) e.end = antes.end; if (antes.rota === false) e.rota = false; }
         manterPagos(antes, e);
         ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         if (e.st && e.st !== antes.st) e.stDesde = agora;

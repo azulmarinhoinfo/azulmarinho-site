@@ -42,8 +42,8 @@ export async function onRequest(context) {
     function resposta(dia, extra) {
         var x = diaDe(d, dia);
         return json(Object.assign({
-            ok: true, dia: dia, paradas: paradasDoDia(f, d, dia, ehAdmin), ordem: x.ordem,
-            base: d.base || null, cidade: d.cidade, proximos: contarDias(f, d, hojeBR(), 14, ehAdmin),
+            ok: true, dia: dia, paradas: paradasDoDia(f, d, dia, ehAdmin, eu), ordem: x.ordem,
+            base: d.base || null, cidade: d.cidade, proximos: contarDias(f, d, hojeBR(), 14, ehAdmin, eu),
             clientes: clientesParaRota(f, ehAdmin), papel: ehAdmin ? "admin" : "operador", eu: eu
         }, extra || {}));
     }
