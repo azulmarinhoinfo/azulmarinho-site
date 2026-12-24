@@ -220,23 +220,50 @@ details.srv:not([open]) .sub{margin-bottom:0}
 .aba-intro{margin:0 0 12px;color:var(--muted);font-size:14.5px}
 .acoes-l{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin:0 0 12px}
 .acoes-l .filtros{margin:0}
+/* Dentro da guia 🏡 Minha casa dos Atendimentos: sem o topo do site */
+html.embed #topo,html.embed header.hero{display:none}
+html.embed .wrap{padding-bottom:16px}
+html.embed .atalhos{margin-top:4px}
+.np-srv{border:1px solid var(--line);border-left:5px solid var(--ciano);border-radius:14px;padding:8px 12px;margin:0 0 8px;background:var(--card)}
+.np-srv>label{display:flex;gap:10px;align-items:center;font-weight:700;cursor:pointer}
+.np-srv>label input{width:20px;height:20px}
+.np-srv .cps2{display:grid;grid-template-columns:minmax(120px,220px) 1fr;gap:6px 10px;margin:8px 0 2px;align-items:center}
+.np-srv .cps2 span{color:var(--muted);font-size:14px}
+.np-srv .cps2 input{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+@media (max-width:600px){.np-srv .cps2{grid-template-columns:1fr}}
 @media (min-width:901px){.guias{justify-content:flex-start}}
 </style>
 </head>
 <body data-pagina="automacao" data-sem-whats>
+<script>
+/* 🏡 Esta mesma página mostra (24/dez/2026), sempre com o mesmo jeito e as mesmas perguntas:
+     /automacao/                     🤖 Automação da casa (Volt) — a de sempre
+     /automacao/?casa=informatica    🏡 Minha casa da Informática · ?casa=vigia  🏡 Minha casa do Vigia
+     /automacao/?projeto=<id>        📐 Projeto de um cliente do Volt (os dados do cliente, nada da casa)
+     /automacao/?projeto=novo&emp=volt&cliente=<id>   ➕ Novo projeto: pergunta o que a casa tem (cartões da casa sem os valores)
+     &embed=1                        sem o topo do site (dentro da guia 🏡 Minha casa dos Atendimentos)
+   Mudou o jeito da Automação da casa? Muda também o projeto do cliente, porque é a mesma página. */
+window.AUTO = (function () {
+  var q = new URLSearchParams(location.search), casa = q.get("casa") || "", pj = q.get("projeto") || "";
+  return { embed: q.get("embed") === "1", casa: /^(informatica|vigia)$/.test(casa) ? casa : "", projeto: /^[a-z0-9]{3,40}$/.test(pj) ? pj : "",
+    emp: q.get("emp") || "volt", cliente: q.get("cliente") || "" };
+})();
+if (window.AUTO.embed) document.documentElement.classList.add("embed");
+</script>
 <div id="topo"></div>
 <header class="hero">
   <div class="wrap">
-    <h1>🤖 Automação</h1>
-    <p>A casa, os atalhos e as anotações da VPS num lugar só. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>.</p>
-    <p style="margin-top:8px;font-size:14px">Faz parte do <a href="/casa/" style="color:inherit">🏠 Casa</a> e da <a href="/eletrica/" style="color:inherit">⚡ Azul Marinho Volt</a> (Elétrica e Automação).</p>
+    <h1 id="h-tit">🤖 Automação</h1>
+    <p id="h-sub">A casa, os atalhos e as anotações da VPS num lugar só. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>.</p>
+    <p id="h-parte" style="margin-top:8px;font-size:14px">Faz parte do <a href="/casa/" style="color:inherit">🏠 Casa</a> e da <a href="/atendimentos/?emp=volt#casa" style="color:inherit">⚡ Azul Marinho Volt</a> (Elétrica e Automação).</p>
   </div>
 </header>
 <main class="wrap">
   <nav class="atalhos" id="atalhos" aria-label="Atalhos" hidden></nav>
 
   <div class="guias" id="guias" role="tablist" aria-label="Guias da Automação">
-    <button type="button" role="tab" data-aba="casa" aria-controls="aba-casa">🏠 Painel da casa</button>
+    <button type="button" role="tab" data-aba="proj" aria-controls="aba-proj" hidden>📐 Projeto</button>
+    <button type="button" role="tab" data-aba="casa" aria-controls="aba-casa"><span id="t-casa">🏠 Painel da casa</span></button>
     <button type="button" role="tab" data-aba="acessos" aria-controls="aba-acessos">🔑 Acessos <small id="n-acessos"></small></button>
     <button type="button" role="tab" data-aba="guia" aria-controls="aba-guia">📘 O que é cada um</button>
     <button type="button" role="tab" data-aba="site" aria-controls="aba-site">🧭 O que o site faz</button>
@@ -247,15 +274,56 @@ details.srv:not([open]) .sub{margin-bottom:0}
   <div id="carregando" class="vazio">Carregando…</div>
   <div id="erro" class="aviso erro" hidden></div>
 
+  <!-- 📐 Projeto do cliente: nome, tipo (elétrica/automação/os dois), situação e descrição -->
+  <div role="tabpanel" id="aba-proj" data-painel="proj" hidden>
+  <section class="bloco">
+    <h2><span>📐 Sobre o projeto</span><small id="pj-cli"></small></h2>
+    <div class="duas">
+      <label class="campo">Nome do projeto<input id="pj-nome" maxlength="80"></label>
+      <label class="campo">Situação<select id="pj-st"><option value="ideia">💡 Ideia</option><option value="andamento">🛠️ Em andamento</option><option value="pausado">⏸ Pausado</option><option value="feito">✅ Feito</option></select></label>
+    </div>
+    <div class="campo">O projeto é de quê?</div>
+    <div class="tipo" id="pj-area">
+      <button type="button" data-a="eletrica" aria-pressed="false">⚡ Só elétrica</button>
+      <button type="button" data-a="automacao" aria-pressed="false">🤖 Só automação</button>
+      <button type="button" data-a="ambos" aria-pressed="false">⚡🤖 Os dois</button>
+    </div>
+    <label class="campo">Descrição, parte elétrica, etapas e materiais <small>opcional</small><textarea id="pj-desc" maxlength="3000" rows="5"></textarea></label>
+    <p id="msg-pj"></p>
+    <div class="dlg-bts"><button class="btn perigo esq" type="button" id="pj-apagar">🗑 Apagar o projeto</button><button class="btn prim" type="button" id="pj-ok">Salvar</button></div>
+  </section>
+  </div>
+
+  <!-- ➕ Novo projeto: as perguntas são os cartões da Automação da casa, sem os valores -->
+  <section class="bloco" id="novo-proj" hidden>
+    <h2><span>➕ Novo projeto</span><small id="np-cli"></small></h2>
+    <div class="duas">
+      <label class="campo">Nome do projeto<input id="np-nome" maxlength="80" placeholder="ex.: Automação da casa nova"></label>
+      <label class="campo">Situação<select id="np-st"><option value="ideia">💡 Ideia</option><option value="andamento">🛠️ Em andamento</option><option value="pausado">⏸ Pausado</option><option value="feito">✅ Feito</option></select></label>
+    </div>
+    <div class="campo">O projeto é de quê?</div>
+    <div class="tipo" id="np-area">
+      <button type="button" data-a="eletrica" aria-pressed="false">⚡ Só elétrica</button>
+      <button type="button" data-a="automacao" aria-pressed="true">🤖 Só automação</button>
+      <button type="button" data-a="ambos" aria-pressed="false">⚡🤖 Os dois</button>
+    </div>
+    <label class="campo">Descrição, parte elétrica, etapas e materiais <small>opcional</small><textarea id="np-desc" maxlength="3000" rows="3"></textarea></label>
+    <label class="campo">Painel do Home Assistant do cliente <small>opcional; endereço https</small><input id="np-painel" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url"></label>
+    <div class="campo">O que o cliente tem? <small>As mesmas partes da Automação da sua casa. Marque e preencha o que já souber; o resto dá para completar depois. Senha nunca fica aqui: fica "Kaspersky".</small></div>
+    <div id="np-lista"><p class="vazio">Carregando as perguntas…</p></div>
+    <p id="msg-np"></p>
+    <div class="dlg-bts"><a class="btn" id="np-voltar" href="/atendimentos/?emp=volt#clientes">Cancelar</a><button class="btn prim" type="button" id="np-ok">✓ Criar o projeto</button></div>
+  </section>
+
   <div role="tabpanel" id="aba-casa" data-painel="casa" hidden>
   <section class="bloco" id="painel" hidden>
-    <h2><span>🏠 Painel da casa</span><span class="bts" id="p-bts" hidden>
+    <h2><span id="p-tit">🏠 Painel da casa</span><span class="bts" id="p-bts" hidden>
       <button class="btn peq" type="button" id="p-rec">↻ Recarregar</button>
       <a class="btn peq" id="p-abrir" target="_blank" rel="noopener noreferrer">↗ Abrir em outra aba</a>
       <button class="btn peq" type="button" id="p-mudar">✏️ Endereço</button>
       <button class="btn peq" type="button" id="p-esc" aria-expanded="true">▴ Esconder</button></span></h2>
     <div id="p-cfg" hidden>
-      <p class="dica" style="margin-top:0">Cole o endereço <b>https</b> do Home Assistant que o Claude mandou no chat. Ele fica guardado só no servidor do site.</p>
+      <p class="dica" style="margin-top:0" id="p-dica">Cole o endereço <b>https</b> do Home Assistant que o Claude mandou no chat. Ele fica guardado só no servidor do site.</p>
       <div class="ha-cfg"><input id="p-url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url">
         <button class="btn prim" type="button" id="p-ok">Salvar</button>
         <button class="btn" type="button" id="p-cancel" hidden>Cancelar</button></div>
@@ -393,6 +461,28 @@ details.srv:not([open]) .sub{margin-bottom:0}
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   var TIPOS = { texto: "Texto", link: "🔗 Link", codigo: "⌨️ Código", senha: "🔑 Senha" };
   var S = [], ed = null, toastT, PAINEL = "", mudandoP = false;
+  /* 🏡 Qual caderno (ver o começo da página): a casa de sempre, a casa de outra empresa ou o projeto de um cliente */
+  var A = window.AUTO, NOVO = A.projeto === "novo", PROJ = null;
+  var Q = A.casa ? "?casa=" + A.casa : A.projeto && !NOVO ? "?projeto=" + A.projeto : "";
+  var MODO = A.casa ? "casa-" + A.casa : A.projeto ? "proj" : "volt";      /* separa o que o navegador lembra */
+  var EMPN = { volt: "⚡ Volt", informatica: "💻 Informática", vigia: "🛡️ Vigia" };
+  var AREA = { eletrica: "⚡ Só elétrica", automacao: "🤖 Só automação", ambos: "⚡🤖 Elétrica e automação" };
+  function guardado(k) { try { return localStorage.getItem(k + (MODO === "volt" ? "" : ":" + MODO)); } catch (e) { return null; } }
+  function guardar(k, v) { try { localStorage.setItem(k + (MODO === "volt" ? "" : ":" + MODO), v); } catch (e) {} }
+  function atendLink(emp, sufixo) { return "/atendimentos/" + (emp && emp !== "informatica" ? "?emp=" + emp : "") + (sufixo || ""); }
+  /* Títulos de cada caderno */
+  (function () {
+    var t = $("h-tit"), sub = $("h-sub"), pt = $("h-parte");
+    if (A.casa === "informatica") { t.textContent = "🏡 Minha casa · Redes"; sub.innerHTML = "Rede, Wi-Fi, roteadores e computadores da sua casa, separado dos clientes da Informática. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>."; pt.innerHTML = 'Faz parte do <a href="/casa/" style="color:inherit">🏠 Casa</a> e da <a href="/atendimentos/#casa" style="color:inherit">💻 Azul Marinho Informática</a>.'; }
+    else if (A.casa === "vigia") { t.textContent = "🏡 Minha casa · Câmeras"; sub.innerHTML = "Câmeras, gravador, alarme e acessos da sua casa, separado dos clientes do Vigia. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>."; pt.innerHTML = 'Faz parte do <a href="/casa/" style="color:inherit">🏠 Casa</a> e da <a href="/atendimentos/?emp=vigia#casa" style="color:inherit">🛡️ Azul Marinho Vigia</a>.'; }
+    else if (A.projeto) { t.textContent = NOVO ? "➕ Novo projeto" : "📐 Projeto"; sub.innerHTML = "Mesmo jeito da 🤖 Automação da sua casa, com os dados do cliente. Senha não fica aqui: onde é senha está escrito <b>Kaspersky</b>."; pt.innerHTML = '<a href="' + atendLink(A.emp, "#clientes") + '" style="color:inherit" id="h-volta">← Voltar aos clientes do ' + esc(EMPN[A.emp] || "Volt") + "</a>"; }
+    if (A.casa || A.projeto) document.title = t.textContent + " | Azul Marinho";
+    if (A.projeto) { $("t-casa").textContent = "🏠 Painel do cliente"; $("p-tit").textContent = "🏠 Painel do cliente (Home Assistant)"; }
+    /* Só a casa de sempre tem: 🧭 O que o site faz e 📥 Trazer. Casa da Informática/Vigia: sem painel do Home Assistant. */
+    if (MODO !== "volt") document.querySelector('#guias [data-aba="site"]').hidden = true;
+    if (A.casa) document.querySelector('#guias [data-aba="casa"]').hidden = true;
+    if (A.projeto && !NOVO) document.querySelector('#guias [data-aba="proj"]').hidden = false;
+  })();
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
 
   /* Anotações que o Claude já fez (19/dez/2026), trancadas: só abrem com o código que ele mandou no chat.
@@ -406,16 +496,17 @@ details.srv:not([open]) .sub{margin-bottom:0}
   function receber(d) {
     if (d.erro) throw new Error(d.erro);
     S = d.servicos || [];
+    if (d.proj) { PROJ = d.proj; desenharProj(); }
     $("carregando").hidden = true; $("erro").hidden = true;
     $("importar").hidden = !d.vazio;
-    $("juntar").hidden = !!d.vazio || (d.lotes || []).indexOf(LOTE) >= 0;
+    $("juntar").hidden = MODO !== "volt" || !!d.vazio || (d.lotes || []).indexOf(LOTE) >= 0;
     PAINEL = d.painel || "";
-    desenhar(); desenharPainel(); arrumarGuias(!!d.vazio);
+    desenhar(); desenharPainel(); desenharGuia(); arrumarGuias(!!d.vazio);
   }
   function falhar(e) { if (!carregou) { carregou = true; mostrarAba(abaInicial() || "acessos", false); } $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir: " + e.message; }
-  function carregar() { return fetch("/api/automacao", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber).catch(falhar); }
+  function carregar() { if (NOVO) return novoProjeto(); return fetch("/api/automacao" + Q, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber).catch(falhar); }
   function post(corpo) {
-    return fetch("/api/automacao", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
+    return fetch("/api/automacao" + Q, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
       .then(function (r) { return r.json(); }).then(receber);
   }
 
@@ -433,11 +524,11 @@ details.srv:not([open]) .sub{margin-bottom:0}
     return esc(c.v);
   }
   /* Cartões recolhidos; o navegador lembra quais ficaram abertos (no começo só o primeiro). */
-  function abertos() { try { var a = JSON.parse(localStorage.getItem("auto-abertos")); if (Array.isArray(a)) return a; } catch (e) {} return null; }
+  function abertos() { try { var a = JSON.parse(guardado("auto-abertos")); if (Array.isArray(a)) return a; } catch (e) {} return null; }
   function atalhos() {
     var vistos = {}, lst = [];
     function por(n, u, sub) { if (!u || vistos[u] || lst.length >= 8) return; vistos[u] = 1; lst.push({ n: n, u: u, sub: sub }); }
-    if (PAINEL) por("🏠 Home Assistant", PAINEL, "🔒");
+    if (PAINEL && !A.casa) por("🏠 Home Assistant", PAINEL, "🔒");
     S.forEach(function (s) { s.campos.forEach(function (c) {
       if (c.t !== "link" || !/^https?:\/\//i.test(c.v) || (haAntigo(c) && PAINEL)) return;
       var n = /^(endere[cç]o|link|site|url|painel)/i.test(c.r) || !c.r ? s.icone + " " + s.nome : c.r;
@@ -447,7 +538,7 @@ details.srv:not([open]) .sub{margin-bottom:0}
     $("atalhos").innerHTML = lst.map(function (a) { return '<a href="' + esc(a.u) + '" target="_blank" rel="noopener noreferrer">' + esc(a.n) + (a.sub ? " <small>" + esc(a.sub) + "</small>" : "") + " ↗</a>"; }).join("");
   }
   /* ---------- Guias da página ---------- */
-  var ABAS = ["casa", "acessos", "guia", "site", "seguranca", "trazer"], ABA = "", carregou = false;
+  var ABAS = ["proj", "casa", "acessos", "guia", "site", "seguranca", "trazer"], ABA = "", carregou = false;
   function abaVisivel(a) { var b = document.querySelector('#guias [data-aba="' + a + '"]'); return !!b && !b.hidden; }
   function mostrarAba(a, lembrar) {
     if (ABAS.indexOf(a) < 0 || !abaVisivel(a)) a = "acessos";
@@ -458,13 +549,13 @@ details.srv:not([open]) .sub{margin-bottom:0}
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-painel]"), function (p) { p.hidden = p.dataset.painel !== a; });
     if (lembrar) {
-      try { localStorage.setItem("auto-aba", a); } catch (e) {}
+      guardar("auto-aba", a);
       try { history.replaceState(null, "", "#" + a); } catch (e) {}
     }
   }
   function abaInicial() {
     var h = (location.hash || "").slice(1); if (ABAS.indexOf(h) >= 0) return h;
-    try { var l = localStorage.getItem("auto-aba"); if (ABAS.indexOf(l) >= 0) return l; } catch (e) {}
+    var l = guardado("auto-aba"); if (ABAS.indexOf(l) >= 0) return l;
     return "";
   }
   function arrumarGuias(vazio) {
@@ -492,7 +583,7 @@ details.srv:not([open]) .sub{margin-bottom:0}
     { k: "outros", n: "🔐 Outros", re: /.*/ }
   ];
   var FILTRO = "todos";
-  try { FILTRO = localStorage.getItem("auto-filtro") || "todos"; } catch (e) {}
+  FILTRO = guardado("auto-filtro") || "todos";
   function grupo(s) {
     var i, t = [s.nome || "", s.sub || ""];
     for (var j = 0; j < t.length; j++) for (i = 0; i < GRUPOS.length - 1; i++) if (GRUPOS[i].re.test(t[j])) return GRUPOS[i].k;
@@ -508,7 +599,7 @@ details.srv:not([open]) .sub{margin-bottom:0}
   }
   $("filtros").addEventListener("click", function (e) {
     var b = e.target.closest("[data-f]"); if (!b) return;
-    FILTRO = b.dataset.f; try { localStorage.setItem("auto-filtro", FILTRO); } catch (er) {}
+    FILTRO = b.dataset.f; guardar("auto-filtro", FILTRO);
     desenhar();
   });
   function botaoTodos() {
@@ -556,7 +647,7 @@ details.srv:not([open]) .sub{margin-bottom:0}
     var vis = {}, ab = abertos() || [], novos = [];
     Array.prototype.forEach.call($("lista").querySelectorAll("details.srv"), function (d) { vis[d.dataset.id] = 1; if (d.open) novos.push(d.dataset.id); });
     ab.forEach(function (id) { if (!vis[id]) novos.push(id); });
-    try { localStorage.setItem("auto-abertos", JSON.stringify(novos)); } catch (e) {}
+    guardar("auto-abertos", JSON.stringify(novos));
     botaoTodos();
   }, true);
 
@@ -571,8 +662,9 @@ details.srv:not([open]) .sub{margin-bottom:0}
   }
   function desenharPainel() {
     $("painel").hidden = false;
+    if (A.projeto) $("p-dica").innerHTML = "Cole o endereço <b>https</b> do Home Assistant do cliente (opcional). Fica guardado só no servidor do site.";
     var ver = !!PAINEL && !mudandoP, esc0 = false;
-    try { esc0 = localStorage.getItem("auto-painel") === "fechado"; } catch (e) {}
+    esc0 = guardado("auto-painel") === "fechado";
     $("p-cfg").hidden = ver; $("p-ver").hidden = !ver || esc0; $("p-bts").hidden = !PAINEL;
     $("p-esc").textContent = esc0 ? "▾ Mostrar" : "▴ Esconder"; $("p-esc").setAttribute("aria-expanded", String(!esc0)); $("p-esc").hidden = !ver;
     $("p-cancel").hidden = !PAINEL;
@@ -600,7 +692,7 @@ details.srv:not([open]) .sub{margin-bottom:0}
   $("p-cancel").addEventListener("click", function () { mudandoP = false; desenharPainel(); });
   $("p-esc").addEventListener("click", function () {
     var fechar = !$("p-ver").hidden;
-    try { localStorage.setItem("auto-painel", fechar ? "fechado" : "aberto"); } catch (e) {}
+    guardar("auto-painel", fechar ? "fechado" : "aberto");
     desenharPainel();
   });
   $("p-rec").addEventListener("click", function () { $("p-frame").setAttribute("src", PAINEL); });
@@ -624,7 +716,7 @@ details.srv:not([open]) .sub{margin-bottom:0}
     $("f-tit").textContent = s ? "✏️ " + s.nome : "＋ Novo serviço";
     $("f-nome").value = s ? s.nome : ""; $("f-icone").value = s ? s.icone : "🔧"; $("f-sub").value = s ? s.sub : ""; $("f-notas").value = s ? s.notas : "";
     $("f-campos").innerHTML = "";
-    (s ? s.campos : [{ r: "Endereço", t: "link" }, { r: "Usuário", t: "codigo" }, { r: "Senha", t: "senha" }, { r: "Pasta na VPS", v: "/opt/stacks/", t: "codigo" }]).forEach(linhaCampo);
+    (s ? s.campos : [{ r: "Endereço", t: "link" }, { r: "Usuário", t: "codigo" }, { r: "Senha", t: "senha" }].concat(MODO === "volt" ? [{ r: "Pasta na VPS", v: "/opt/stacks/", t: "codigo" }] : [])).forEach(linhaCampo);
     $("f-apagar").hidden = !s; $("msg-a").textContent = "";
     $("dlg").showModal();
   }
@@ -687,9 +779,95 @@ details.srv:not([open]) .sub{margin-bottom:0}
       .then(function () { $("j-ok").disabled = false; });
   });
 
+  /* ---------- 📘 O que é cada um ----------
+     A lista da casa (no HTML, guia 📘) é a fonte das frases. Na casa de outra empresa e no projeto do cliente,
+     a guia mostra a mesma frase de cada parte que aparece nos cartões (e o "Para que serve" das que não estão na lista). */
+  function chaveN(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }
+  var GUIA = Array.prototype.map.call(document.querySelectorAll("#guia li"), function (li) {
+    var b = li.querySelector("b"), sp = li.querySelector("span");
+    return { t: b ? b.textContent : "", d: sp ? sp.textContent : "", k: chaveN(b ? b.textContent : "") };
+  });
+  var GUIA_HTML = $("guia").innerHTML;
+  function fraseDe(s) {
+    var k = chaveN(s.nome);
+    return GUIA.filter(function (g) { return g.k && k && (k.indexOf(g.k) >= 0 || g.k.indexOf(k) >= 0); })[0] || null;
+  }
+  function desenharGuia() {
+    if (MODO === "volt") { $("guia").innerHTML = GUIA_HTML; return; }
+    var itens = S.map(function (s) { var g = fraseDe(s); return { t: s.icone + " " + s.nome, d: (g && g.d) || s.sub || "" }; }).filter(function (x) { return x.d; });
+    $("guia").innerHTML = '<h2><span>🔑 Cada parte em uma frase</span><small>' + (A.projeto ? "as mesmas da sua casa" : "") + "</small></h2>" +
+      (itens.length ? "<ul>" + itens.map(function (x) { return "<li><b>" + esc(x.t) + "</b><span>" + esc(x.d) + "</span></li>"; }).join("") + "</ul>"
+        : '<p class="vazio">Aparece aqui o que é cada parte dos cartões da guia 🔑 Acessos.</p>');
+  }
+
+  /* ---------- 📐 Projeto do cliente ---------- */
+  function areaDe(box) { var b = box.querySelector('[aria-pressed="true"]'); return b ? b.dataset.a : ""; }
+  function marcarArea(box, v) { Array.prototype.forEach.call(box.querySelectorAll("[data-a]"), function (b) { b.setAttribute("aria-pressed", String(b.dataset.a === v)); }); }
+  ["pj-area", "np-area"].forEach(function (id) { $(id).addEventListener("click", function (e) { var b = e.target.closest("[data-a]"); if (b) marcarArea($(id), b.dataset.a); }); });
+  function desenharProj() {
+    var p = PROJ; if (!p) return;
+    $("h-tit").textContent = "📐 " + p.nome;
+    $("h-sub").innerHTML = "Projeto de <b>" + esc(p.clienteNome || "cliente") + "</b>" + (p.area ? " · " + esc(AREA[p.area]) : "") + ". Mesmo jeito da 🤖 Automação da sua casa, com os dados do cliente. Senha não fica aqui: está escrito <b>Kaspersky</b>.";
+    document.title = p.nome + " · " + (p.clienteNome || "") + " | Azul Marinho";
+    $("pj-cli").textContent = "👤 " + (p.clienteNome || "") + " · " + (EMPN[p.emp] || "");
+    if (document.activeElement !== $("pj-nome")) $("pj-nome").value = p.nome;
+    $("pj-st").value = p.st || "ideia"; marcarArea($("pj-area"), p.area || "");
+    if (document.activeElement !== $("pj-desc")) $("pj-desc").value = p.desc || "";
+    var v = $("h-volta"); if (v) v.setAttribute("href", atendLink(p.emp, "#clientes"));
+  }
+  $("pj-ok").addEventListener("click", function () {
+    $("pj-ok").disabled = true; $("msg-pj").textContent = "";
+    post({ acao: "projeto", nome: $("pj-nome").value, st: $("pj-st").value, area: areaDe($("pj-area")), desc: $("pj-desc").value })
+      .then(function () { toast("✓ Projeto salvo"); }).catch(function (er) { $("msg-pj").textContent = er.message; }).then(function () { $("pj-ok").disabled = false; });
+  });
+  $("pj-apagar").addEventListener("click", function () {
+    if (!PROJ || !confirm("⚠️ Apagar o projeto " + PROJ.nome + " de vez?\n\nOs cartões e anotações dele somem. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
+    fetch("/api/automacao" + Q, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "apagarProjeto" }) })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); location.href = atendLink(PROJ.emp, "#clientes"); })
+      .catch(function (er) { $("msg-pj").textContent = er.message; });
+  });
+
+  /* ➕ Novo projeto: as perguntas são os cartões da Automação da casa SEM os valores (ícone, nome e o rótulo de cada informação).
+     Já vêm marcadas as partes da casa (Home Assistant), do WhatsApp (Evolution, n8n) e do servidor (VPS, Portainer). */
+  function novoProjeto() {
+    $("carregando").hidden = true; $("guias").hidden = true; $("atalhos").hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll("[data-painel]"), function (p) { p.hidden = true; });
+    $("novo-proj").hidden = false;
+    $("np-voltar").href = atendLink(A.emp, "#clientes");
+    $("np-cli").textContent = EMPN[A.emp] || "";
+    return fetch("/api/automacao?modelo=1", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.erro) throw new Error(d.erro);
+      var M = d.modelo || [];
+      $("np-lista").innerHTML = M.length ? M.map(function (s, i) {
+        var marca = ["casa", "whats", "servidor"].indexOf(grupo(s)) >= 0;
+        return '<div class="np-srv" data-i="' + i + '"><label><input type="checkbox"' + (marca ? " checked" : "") + "> " + esc(s.icone + " " + s.nome) + "</label>" +
+          '<div class="cps2"' + (marca ? "" : " hidden") + ">" + s.campos.map(function (c, j) {
+            return "<span>" + esc(c.r || "Informação") + "</span>" + (c.t === "senha" ? '<b class="kasp" style="color:#9b1c1c">🔑 Kaspersky</b>' : '<input data-j="' + j + '" maxlength="400" autocomplete="off" placeholder="' + (c.t === "link" ? "https://…" : "") + '">');
+          }).join("") + "</div></div>";
+      }).join("") : '<p class="vazio">A Automação da sua casa ainda não tem cartões. Crie o projeto e use ＋ Novo serviço.</p>';
+      $("np-lista").onchange = function (e) { var cb = e.target.closest('input[type="checkbox"]'); if (cb) cb.closest(".np-srv").querySelector(".cps2").hidden = !cb.checked; };
+      $("np-ok").onclick = function () {
+        if (!$("np-nome").value.trim()) { $("msg-np").textContent = "Escreva o nome do projeto."; $("np-nome").focus(); return; }
+        var pu = $("np-painel").value.trim();
+        if (pu && !/^https:\/\/\S+$/i.test(pu)) { $("msg-np").textContent = "O painel precisa começar com https://"; return; }
+        var servicos = [];
+        Array.prototype.forEach.call($("np-lista").querySelectorAll(".np-srv"), function (box) {
+          if (!box.querySelector('input[type="checkbox"]').checked) return;
+          var s = M[+box.dataset.i];
+          servicos.push({ icone: s.icone, nome: s.nome, campos: s.campos.map(function (c, j) { var inp = box.querySelector('[data-j="' + j + '"]'); return { r: c.r, t: c.t, v: c.t === "senha" ? "Kaspersky" : inp ? inp.value : "" }; }) });
+        });
+        $("np-ok").disabled = true; $("msg-np").textContent = "";
+        fetch("/api/automacao", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ acao: "novoProjeto", emp: A.emp, clienteId: A.cliente, nome: $("np-nome").value, st: $("np-st").value, area: areaDe($("np-area")), desc: $("np-desc").value, painel: pu, servicos: servicos }) })
+          .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); location.href = "/automacao/?projeto=" + encodeURIComponent(d.id) + "#acessos"; })
+          .catch(function (er) { $("msg-np").textContent = er.message; $("np-ok").disabled = false; });
+      };
+    }).catch(falhar);
+  }
+
   carregar();
 })();
 </script>
-<script src="/assets/js/site.js"></script>
+<script>if (!window.AUTO.embed) document.write('<script src="/assets/js/site.js"><\/script>');</script>
 </body>
 </html>

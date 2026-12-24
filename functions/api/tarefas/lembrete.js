@@ -22,6 +22,7 @@
    ========================================================= */
 
 import { conferirAcesso, soAdmin, json } from "../../../lib/acesso.js";
+import { EMPRESAS, EMP_IDS, chaves as chavesAt, paginaEmp } from "../../../lib/atendimentos.js";
 
 /* Tópico do app ntfy (funciona como senha: não divulgar). NTFY_TOPICO_TAREFAS no Cloudflare troca. */
 var TOPICO_PADRAO = "azulmarinho-tarefas-ulllgdi6h5ao";
@@ -212,24 +213,26 @@ export async function onRequest(context) {
             feitos.push(resumo);
         } else falhas.push(resumo);
     }
-    /* Atendimentos da Informática (/atendimentos/, aba 📅 Agenda): mesmo aviso, mesmo app */
-    var at = await atendimentosEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000);
+    /* Atendimentos da Informática, do ⚡ Volt e do 🛡️ Vigia (/atendimentos/, aba 📅 Agenda): mesmo aviso, mesmo app */
+    var at = [];
+    for (var ei = 0; ei < EMP_IDS.length; ei++) at = at.concat(await atendimentosEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000, EMP_IDS[ei]));
     for (var a = 0; a < at.length; a++) {
-        var it = at[a], marcaA = it.dia + " " + it.ini;
-        if ((await env.DADOS.get("atend:aviso:" + it.id)) === marcaA) { ja++; continue; }
+        var it = at[a], marcaA = it.dia + " " + it.ini, chAv = chavesAt(it._emp).AVISO + it.id;
+        if ((await env.DADOS.get(chAv)) === marcaA) { ja++; continue; }
         var mA = avisoAtendimento(it);
         if (it.em - Date.now() > 15000) mA.delay = String(Math.floor(it.em / 1000));
         var rA = await enviar(env, mA);
         var resA = { atendimento: it.id, quando: marcaA, status: rA.status || rA.erro };
-        if (rA.ok) { await env.DADOS.put("atend:aviso:" + it.id, marcaA, { expirationTtl: 30 * 86400 }); feitos.push(resA); }
+        if (rA.ok) { await env.DADOS.put(chAv, marcaA, { expirationTtl: 30 * 86400 }); feitos.push(resA); }
         else falhas.push(resA);
     }
     return json({ ok: !falhas.length, agendados: feitos, falharam: falhas, jaAvisados: ja });
 }
 
-async function atendimentosEntre(env, de, ate) {
-    var agenda = await lerJSON(env.DADOS, "atend:agenda", []) || [];
-    var clientes = await lerJSON(env.DADOS, "atend:clientes", []) || [];
+async function atendimentosEntre(env, de, ate, emp) {
+    var K = chavesAt(emp);
+    var agenda = await lerJSON(env.DADOS, K.AGENDA, []) || [];
+    var clientes = await lerJSON(env.DADOS, K.CLIENTES, []) || [];
     var cli = {};
     clientes.forEach(function (c) { cli[c.id] = c; });
     var r = [];
@@ -237,18 +240,18 @@ async function atendimentosEntre(env, de, ate) {
         if (!x || x.feito || !/^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") || !/^\d{1,2}:\d{2}$/.test(x.ini || "")) return;
         var m = momento(x.dia, x.ini);
         if (m < de || m > ate) return;
-        r.push(Object.assign({}, x, { em: m, cliente: cli[x.clienteId] || null }));
+        r.push(Object.assign({}, x, { em: m, cliente: cli[x.clienteId] || null, _emp: emp }));
     });
     return r;
 }
 function avisoAtendimento(x) {
     var c = x.cliente, end = x.end || (c ? [c.end, c.bairro, c.cidade].filter(Boolean).join(", ") : "");
     return {
-        title: "💻 " + x.ini + " — " + (x.titulo || "Atendimento") + (c ? " · " + c.nome : ""),
+        title: ((EMPRESAS[x._emp] || EMPRESAS.informatica).icone) + " " + x.ini + " — " + (x.titulo || "Atendimento") + (c ? " · " + c.nome : ""),
         message: diaSemana(x.dia) + " " + diaCurto(x.dia) + (x.fim ? " · das " + x.ini + " às " + x.fim : "") +
             (end ? "\n📍 " + end : "") + (c && c.tel ? "\n📞 " + c.tel : "") + (x.obs ? "\n" + x.obs : ""),
         tags: ["computer"],
         priority: 4,
-        click: "https://azulmarinhoinfo.com.br/atendimentos/#agenda"
+        click: "https://azulmarinhoinfo.com.br" + paginaEmp(x._emp) + "#agenda"
     };
 }

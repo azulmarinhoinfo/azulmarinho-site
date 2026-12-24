@@ -295,14 +295,47 @@ details.vsec>.vsec-in{padding:0 0 8px}
 .mov .q{color:var(--muted);font-size:12.5px;min-width:74px}
 .mov:hover b{color:#0b7fb0}
 @media (max-width:760px){.ini-kpis .ic{white-space:normal}.ini-kpis{grid-template-columns:1fr 1fr}.ini-grade{grid-template-columns:1fr}.ini-kpis b{font-size:21px}}
+/* 🏢 Outras empresas no topo + 🏡 Minha casa + ⚡ projetos (24/dez/2026) */
+.h-outras{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.h-outras a{font-size:13px;font-weight:600;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:3px 11px;background:rgba(255,255,255,.08)}
+.h-outras a:hover{border-color:var(--ciano)}
+.casa-frame{display:block;width:100%;min-height:70vh;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.proj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-left:4px solid #CA8A04;border-radius:12px;margin:6px 0;text-decoration:none;color:var(--ink);background:var(--card)}
+.proj small{display:block;color:var(--muted);font-size:12.5px}
+.proj:hover{border-color:#CA8A04}
 </style>
 </head>
 <body data-pagina="atendimentos" data-sem-whats>
+<script>
+/* 🏢 Qual empresa (24/dez/2026: "replica isso da Azul Marinho Informática no Volt e no Vigia").
+   É a MESMA página para as três: /atendimentos/ (Informática), /atendimentos/?emp=volt (⚡ Volt), /atendimentos/?emp=vigia (🛡️ Vigia).
+   Cada uma com os seus clientes, chamados, agenda, estoque e caixa (servidor: lib/atendimentos.js, EMPRESAS).
+   Tudo o que mudar aqui vale para as três. EMPRESA NOVA: uma linha aqui e uma em lib/atendimentos.js.
+     pagina = data-pagina (menu do topo e botões ✅ Tarefas / 📅 Agenda do segmento)
+     casa   = a última guia, 🏡 Minha casa (só o administrador): a parte da casa do Farley desta empresa */
+window.EMPRESAS_AT = {
+  informatica: { nome: "Informática", titulo: "Azul Marinho Informática", icone: "💻", seg: "informatica", pagina: "atendimentos", volta: "/informatica/",
+    sobre: "Chamados numerados, clientes, agenda, estoque e caixa da Azul Marinho Informática.",
+    tipos: ["Notebook", "Computador", "Impressora", "Celular", "Tablet", "Rede / Wi-Fi", "Câmeras", "Formatação", "Outro"],
+    casa: "/automacao/?casa=informatica", casaSub: "rede e PCs" },
+  volt: { nome: "Volt", titulo: "Azul Marinho Volt", icone: "⚡", seg: "automacao", pagina: "eletrica", volta: "/eletrica/",
+    sobre: "Chamados numerados, clientes, projetos, agenda, estoque e caixa da Azul Marinho Volt (Elétrica e Automação).",
+    tipos: ["Tomadas e interruptores", "Quadro de energia", "Iluminação", "Chuveiro", "Automação", "Bomba / portão", "Câmeras e sensores", "Outro"],
+    casa: "/automacao/", casaSub: "automação", projetos: true, area: true },
+  vigia: { nome: "Vigia", titulo: "Azul Marinho Vigia", icone: "🛡️", seg: "seguranca", pagina: "seguranca", volta: "/seguranca/",
+    sobre: "Chamados numerados, clientes, agenda, estoque e caixa da Azul Marinho Vigia (Segurança e Câmeras).",
+    tipos: ["Câmeras", "Gravador (DVR/NVR)", "Alarme", "Cerca elétrica", "Interfone", "Controle de acesso", "Outro"],
+    casa: "/automacao/?casa=vigia", casaSub: "câmeras" }
+};
+window.EMP_AT = (function () { var e = (location.search.match(/[?&]emp=([a-z]+)/) || [])[1]; return window.EMPRESAS_AT[e] ? e : "informatica"; })();
+document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagina);
+</script>
 <div id="topo"></div>
 <header class="hero">
   <div class="wrap">
-    <h1>💻 Atendimentos da Informática</h1>
-    <p>Chamados numerados, clientes, agenda, estoque e caixa da Azul Marinho Informática.</p>
+    <h1 id="h-tit">💻 Atendimentos da Informática</h1>
+    <p id="h-sobre">Chamados numerados, clientes, agenda, estoque e caixa da Azul Marinho Informática.</p>
+    <p id="h-outras" class="h-outras"></p>
   </div>
 </header>
 
@@ -314,6 +347,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     <button type="button" role="tab" data-aba="agenda" aria-selected="false">📅 Agenda<small id="aba-n-agenda">–</small></button>
     <button type="button" role="tab" data-aba="estoque" aria-selected="false">📦 Estoque<small id="aba-n-estoque">–</small></button>
     <button type="button" role="tab" data-aba="caixa" aria-selected="false" hidden>💰 Caixa<small id="aba-n-caixa">–</small></button>
+    <button type="button" role="tab" data-aba="casa" aria-selected="false" hidden>🏡 Minha casa<small id="aba-n-casa">–</small></button>
   </div>
 
   <div class="resumo" id="resumo" aria-live="polite" hidden>
@@ -410,6 +444,12 @@ details.vsec>.vsec-in{padding:0 0 8px}
     <div class="filtros" id="filtro-cat" hidden></div>
     <div id="lista-lancs"></div>
   </section>
+
+  <!-- ===== 🏡 Minha casa (só admin): o que é da casa do Farley nesta empresa (Volt = a 🤖 Automação de sempre) ===== -->
+  <section id="sec-casa" hidden>
+    <p class="dica" id="casa-dica" style="margin:0 0 10px"></p>
+    <iframe id="casa-frame" title="Minha casa" class="casa-frame" loading="lazy"></iframe>
+  </section>
 </main>
 
 <!-- Ver um chamado -->
@@ -466,6 +506,14 @@ details.vsec>.vsec-in{padding:0 0 8px}
     <div class="duas" data-opc="🎒 Veio junto / senha">
       <label class="campo">O que o cliente deixou junto <small>Carregador, bolsa, mouse…</small><input id="fch-acess" maxlength="200" placeholder="ex.: carregador"></label>
       <label class="campo">Senha do aparelho <small>Opcional, para testar.</small><input id="fch-senha" maxlength="60" autocomplete="off"></label>
+    </div>
+    <div id="fch-area-box" hidden>
+      <div class="campo">O serviço é de quê? <small>Só elétrica, só automação ou os dois.</small></div>
+      <div class="escolha" id="fch-area">
+        <button type="button" data-v="eletrica" aria-pressed="false">⚡ Só elétrica</button>
+        <button type="button" data-v="automacao" aria-pressed="false">🤖 Só automação</button>
+        <button type="button" data-v="ambos" aria-pressed="false">⚡🤖 Os dois</button>
+      </div>
     </div>
     <div class="campo">Onde vai ser feito?</div>
     <div class="escolha" id="fch-onde">
@@ -735,7 +783,8 @@ details.vsec>.vsec-in{padding:0 0 8px}
 <script>
 (function () {
   var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
-  var ABAS = ["inicio", "chamados", "clientes", "agenda", "estoque", "caixa"];
+  var EMP = window.EMP_AT, EM = window.EMPRESAS_AT[EMP];
+  var ABAS = ["inicio", "chamados", "clientes", "agenda", "estoque", "caixa", "casa"];
   var aba = (location.hash || "").replace("#", "");
   /* Sem guia no endereço, abre no 🏠 Início; #novo (➕ Abrir chamado dos Clientes) abre já o ➕ Novo chamado */
   var abrirNovo = aba === "novo";
@@ -745,10 +794,19 @@ details.vsec>.vsec-in{padding:0 0 8px}
   var ETAPAS = ["aberto", "analise", "aprovacao", "peca", "andamento", "pronto", "entregue", "cancelado"];
   var NOME = { aberto: "📥 Aberto", analise: "🔍 Em análise", aprovacao: "💬 Aguardando aprovação", peca: "📦 Aguardando peça", andamento: "🛠️ Em andamento", pronto: "✅ Pronto", entregue: "🤝 Entregue", cancelado: "✖ Cancelado" };
   var FECHADO = { entregue: 1, cancelado: 1 };
-  var TIPOS = ["Notebook", "Computador", "Impressora", "Celular", "Tablet", "Rede / Wi-Fi", "Câmeras", "Formatação", "Outro"];
+  var TIPOS = EM.tipos;
+  /* ⚡ Volt: o que o serviço tem (no chamado e no projeto do cliente) */
+  var AREA = { eletrica: "⚡ Só elétrica", automacao: "🤖 Só automação", ambos: "⚡🤖 Elétrica e automação" };
   var ONDE = { bancada: "🛠️ Na bancada", cliente: "🚗 No cliente", remoto: "🖥️ Remoto" };
   var SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  var LOJA = "Azul Marinho Informática", TEL_LOJA = "(31) 98883-6857";
+  var LOJA = EM.titulo, TEL_LOJA = "(31) 98883-6857";
+  document.title = "Atendimentos " + (EMP === "informatica" ? "da Informática" : "do " + EM.nome) + " | Azul Marinho";
+  $("h-tit").textContent = EM.icone + " Atendimentos " + (EMP === "informatica" ? "da Informática" : "do " + EM.nome);
+  $("h-sobre").textContent = EM.sobre;
+  /* As três empresas usam a mesma tela: atalho para as outras */
+  $("h-outras").innerHTML = Object.keys(window.EMPRESAS_AT).filter(function (k) { return k !== EMP; }).map(function (k) {
+    var x = window.EMPRESAS_AT[k]; return '<a href="/atendimentos/' + (k === "informatica" ? "" : "?emp=" + k) + '">' + x.icone + " " + x.nome + "</a>";
+  }).join("") + '<a href="' + EM.volta + '">↩ Página ' + (EMP === "informatica" ? "da Informática" : "do " + EM.nome) + "</a>";
   /* /atendimentos/#ch-<id> abre esse chamado (link da tarefa na /agenda/) */
   var abrirCh = (/^#ch-([a-z0-9]{3,40})$/.exec(location.hash || "") || [])[1] || "";
 
@@ -798,7 +856,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     D.tipos = Array.isArray(d.tipos) ? d.tipos : [];
   }
   function api(corpo) {
-    return fetch("/api/atendimentos", { method: corpo ? "POST" : "GET", credentials: "same-origin", cache: "no-store",
+    return fetch("/api/atendimentos" + (EMP === "informatica" ? "" : "?emp=" + EMP), { method: corpo ? "POST" : "GET", credentials: "same-origin", cache: "no-store",
       headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo ? JSON.stringify(corpo) : undefined })
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
@@ -806,6 +864,20 @@ details.vsec>.vsec-in{padding:0 0 8px}
         aplicar(d); return d;
       }); });
   }
+  /* 🏡 Minha casa (Farley, 24/dez/2026: "vai ter mais uma guia... automação da casa, porque isso já é coisa pessoal...
+     deixa uma guia lá também na Azul Marinho Informática e do Vigia que com o tempo eu vou alimentando ela").
+     Mostra aqui dentro a página da casa desta empresa (Volt = a 🤖 Automação de sempre, igual ao print), sem o topo do site. */
+  function abrirCasa() {
+    var f = $("casa-frame"), url = EM.casa + (EM.casa.indexOf("?") >= 0 ? "&" : "?") + "embed=1";
+    $("casa-dica").innerHTML = "🔒 Parte pessoal: o que é da sua casa " + (EMP === "volt" ? "(automação e elétrica)" : EMP === "vigia" ? "(câmeras e alarme)" : "(rede, Wi-Fi e computadores)") +
+      ', separado dos clientes. Só você vê. <a href="' + esc(EM.casa) + '" target="_blank" rel="noopener">↗ Abrir sozinha</a>';
+    if (f.getAttribute("src") !== url) f.setAttribute("src", url);
+    if (!abrirCasa.t) abrirCasa.t = setInterval(function () {      /* a altura acompanha o que está aberto lá dentro */
+      if ($("sec-casa").hidden) return;
+      try { var h = f.contentDocument && f.contentDocument.documentElement.scrollHeight; if (h && Math.abs(h - f.offsetHeight) > 8) f.style.height = Math.max(h, 420) + "px"; } catch (e) {}
+    }, 600);
+  }
+
   function carregar() {
     api().then(function () { aviso(""); desenhar(); if (abrirNovo) { abrirNovo = false; abrirFormCh(null); } }).catch(function (e) { if (e.message !== "login") aviso("Não consegui carregar: " + e.message, true); });
   }
@@ -814,7 +886,8 @@ details.vsec>.vsec-in{padding:0 0 8px}
   function trocarAba(a) {
     aba = a;
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
-    if (a === "caixa" && !admin()) a = aba = "chamados";
+    if ((a === "caixa" || a === "casa") && !admin()) a = aba = "chamados";
+    if (a === "casa") abrirCasa();
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
     ABAS.forEach(function (k) { $("sec-" + k).hidden = k !== a; });
     $("resumo").hidden = a === "inicio";   /* o Início já tem os números dele */
@@ -837,7 +910,9 @@ details.vsec>.vsec-in{padding:0 0 8px}
     trocarAba(aba);
     var abaCx = document.querySelector('[data-aba="caixa"]');
     abaCx.hidden = !admin();
-    document.querySelector(".abas").style.setProperty("--n", admin() ? 6 : 5);
+    document.querySelector('[data-aba="casa"]').hidden = !admin();
+    $("aba-n-casa").textContent = EM.casaSub;
+    document.querySelector(".abas").style.setProperty("--n", admin() ? 7 : 5);
     document.querySelectorAll("[data-so-admin]").forEach(function (e) { e.hidden = !admin(); });
     $("dl-estoque").innerHTML = D.estoque.map(function (e) { return '<option value="' + esc(e.nome) + '">' + "Tem " + (e.qtd || 0) + (e.preco ? " · " + brl(e.preco) : "") + "</option>"; }).join("");
     var baixos = D.estoque.filter(function (e) { return (e.qtd || 0) <= (e.min || 0) && (e.min || 0) > 0; }).length;
@@ -871,6 +946,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
       var atrasado = c.prev && c.prev < h && !FECHADO[c.status] && c.status !== "pronto";
       var det = '<span class="tag e-' + c.status + '">' + NOME[c.status] + "</span>" +
         '<span class="tag t-cinza">' + ONDE[c.onde || "bancada"] + "</span>" +
+        (EM.area && c.area ? '<span class="tag t-cinza">' + AREA[c.area] + "</span>" : "") +
         (c.prev && !FECHADO[c.status] ? '<span class="tag ' + (atrasado ? "t-urg" : "t-warn") + '">' + (atrasado ? "⚠️ Atrasado: " : "📅 Previsão ") + diaCurto(c.prev) + "</span>" : "") +
         (tot ? '<span class="tag t-ok">' + brl(tot) + "</span>" : "") +
         ((c.notas || []).length ? '<span class="tag t-cinza">📝 ' + c.notas.length + "</span>" : "");
@@ -930,6 +1006,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     h += '<div class="info"><p><b>' + esc(cl.nome || "(cliente apagado)") + "</b>" + (cl.tipo === "pj" && cl.contato ? " · falar com " + esc(cl.contato) : "") + "</p>" +
       (cl.tel ? "<p>📞 " + esc(cl.tel) + "</p>" : "") + (enderecoCl(cl) ? '<p>📍 <a href="' + esc(mapa(enderecoCl(cl))) + '" target="_blank" rel="noopener">' + esc(enderecoCl(cl)) + "</a></p>" : "") + "</div>";
     h += '<div class="info"><p><span class="rot">Equipamento</span><br>' + esc(equipTxt(c)) + "</p>" +
+      (EM.area && c.area ? '<p><span class="rot">Serviço de</span><br>' + AREA[c.area] + "</p>" : "") +
       '<p><span class="rot">Onde</span><br>' + ONDE[c.onde || "bancada"] + (c.prev ? " · Previsão " + diaBR(c.prev) : "") + "</p>" +
       (c.onde === "cliente" ? (enderecoCl(cl) ? '<p><a class="btn prim peq" target="_blank" rel="noopener" href="' + esc(linkRota(enderecoCl(cl))) + '">🗺️ Mapa com a rota até o cliente</a></p>' : "<p class='dica' style='margin:4px 0'>📍 O cliente está sem endereço: coloque em ✏️ Editar ou na aba 👥 Clientes para ter o mapa.</p>") : "") +
       (c.onde === "remoto" && c.remoto && (c.remoto.prog || c.remoto.id) ? '<p><span class="rot">Acesso remoto</span><br>🖥️ ' + esc(c.remoto.prog || "Programa?") + (c.remoto.id ? " · ID <b>" + esc(c.remoto.id) + "</b>" : "") +
@@ -947,7 +1024,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     /* 📅 Agenda e 📋 Tarefas: o chamado já está nas Tarefas; o botão Agendar fica sempre aqui em cima */
     var ags = D.agenda.filter(function (a) { return a.chamadoId === c.id && !a.feito && a.dia >= hoje(); }).sort(function (a, b) { return (a.dia + a.ini) < (b.dia + b.ini) ? -1 : 1; });
     h += '<div class="info pago"><span>' + (ags.length ? "📅 Agendado: <b>" + ags.map(function (a) { return esc(semana(a.dia)) + " " + diaCurto(a.dia) + " às " + esc(a.ini); }).join(", ") + "</b>" : "📅 Ainda sem dia marcado") +
-      '<br><small class="quem" style="margin:0">📋 Já está nas <a href="/agenda/#tarefas">Tarefas</a> (💻 Informática › Chamados)' + (ags.length ? ", e o horário aparece na agenda" : "") + ".</small></span>" +
+      '<br><small class="quem" style="margin:0">📋 Já está nas <a href="/agenda/#tarefas">Tarefas</a> (' + EM.icone + " " + EM.nome + ' › Chamados)' + (ags.length ? ", e o horário aparece na agenda" : "") + ".</small></span>" +
       '<button class="btn ' + (ags.length ? "" : "prim ") + 'peq" type="button" id="ver-agendar">📅 ' + (ags.length ? "Agendar outro" : "Agendar") + "</button></div>";
     h += etapaH;
     if (maisAp) h += vsec("aparelho", "🔎 Mais do aparelho", "", '<div class="info">' + maisAp + "</div>");
@@ -989,6 +1066,12 @@ details.vsec>.vsec-in{padding:0 0 8px}
       '<button class="btn prim" type="button" data-fechar>Fechar</button></div>';
     $("ver-in").innerHTML = h;
     if (!$("dlg-ver").open) $("dlg-ver").showModal();
+    /* ⚡ Volt: os 📐 projetos deste cliente, para abrir dali mesmo */
+    if (EM.projetos && admin()) projetosDo(c.clienteId).then(function (l) {
+      if (vendo !== c.id || !l.length) return;
+      var d = document.createElement("div"); d.innerHTML = "<h4>📐 Projetos do cliente</h4>" + l.map(linhaProj).join("");
+      var info = $("ver-in").querySelectorAll(".info")[1]; if (info) info.after(d);
+    });
   }
   $("ver-in").onclick = function (e) {
     var c = chamado(vendo); if (!c) return;
@@ -1009,7 +1092,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     if (b.id === "ver-editar") { $("dlg-ver").close(); abrirFormCh(c); }
     if (b.id === "ver-agendar") { $("dlg-ver").close(); abrirFormAg(null, { clienteId: c.clienteId, chamadoId: c.id }); }
     /* 🗺️ Pôr a visita na rota do dia (página /rotas/, assets/js/rota-do-dia.js) */
-    if (b.id === "ver-rota" && window.RotaDia) RotaDia.escolher({ tipo: "chamado", ref: c.id, nome: "Nº " + n4(c.num) + " · " + ((cliente(c.clienteId) || {}).nome || "") + " · " + equipTxt(c), end: enderecoCl(cliente(c.clienteId)), seg: "informatica" });
+    if (b.id === "ver-rota" && window.RotaDia) RotaDia.escolher({ tipo: "chamado", ref: c.id, nome: "Nº " + n4(c.num) + " · " + ((cliente(c.clienteId) || {}).nome || "") + " · " + equipTxt(c), end: enderecoCl(cliente(c.clienteId)), seg: EM.seg });
     if (b.id === "ver-imprimir") imprimir(c);
     if (b.id === "ver-valores") { $("dlg-ver").close(); abrirValores(c); }
     if (b.hasAttribute("data-ver-senha")) { b.outerHTML = "<b>" + esc(b.getAttribute("data-ver-senha")) + "</b>"; }
@@ -1217,6 +1300,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     }
   };
   ["fch-cl-end", "fch-cl-bairro", "fch-cl-cidade"].forEach(function (id) { $(id).addEventListener("input", function () { if (escolhido($("fch-onde")) === "cliente") desenharOnde(); }); });
+  $("fch-area").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; var v = b.getAttribute("data-v"); escolher($("fch-area"), escolhido($("fch-area")) === v ? "" : v); };
   $("fch-onde").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; escolher($("fch-onde"), b.getAttribute("data-v")); preencherRemoto(); desenharOnde(); };
   /* O acesso remoto do último chamado deste cliente já vem preenchido */
   function preencherRemoto() {
@@ -1249,6 +1333,8 @@ details.vsec>.vsec-in{padding:0 0 8px}
     $("fch-serie").value = e.serie || ""; $("fch-acess").value = e.acess || ""; $("fch-senha").value = e.senha || "";
     marcarTipo();
     escolher($("fch-onde"), (c && c.onde) || "bancada");
+    $("fch-area-box").hidden = !EM.area;
+    escolher($("fch-area"), (c && c.area) || "");
     var r = (c && c.remoto) || {};
     $("fch-rem-prog").value = r.prog || ""; $("fch-rem-id").value = r.id || ""; $("fch-rem-senha").value = r.senha || ""; marcarProg();
     desenharOnde();
@@ -1283,7 +1369,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     var ch = {
       clienteId: cid === "_novo" ? "" : cid,
       equip: { tipo: $("fch-tipo").value, marca: $("fch-marca").value, modelo: $("fch-modelo").value, serie: $("fch-serie").value, acess: $("fch-acess").value, senha: $("fch-senha").value },
-      onde: escolhido($("fch-onde")), defeito: $("fch-defeito").value, prev: $("fch-prev").value, garantia: $("fch-garantia").value,
+      onde: escolhido($("fch-onde")), area: EM.area ? escolhido($("fch-area")) || "" : "", defeito: $("fch-defeito").value, prev: $("fch-prev").value, garantia: $("fch-garantia").value,
       remoto: { prog: $("fch-rem-prog").value, id: $("fch-rem-id").value, senha: $("fch-rem-senha").value },
       diag: $("fch-diag").value, servico: $("fch-servico").value,
       itens: itensForm(), maoObra: num($("fch-mao").value), desconto: num($("fch-desc").value)
@@ -1345,6 +1431,8 @@ details.vsec>.vsec-in{padding:0 0 8px}
       (c.obs ? "<p style='white-space:pre-wrap'>" + esc(c.obs) + "</p>" : "") + "</div>" +
       "<div class='mini'>" + (c.tel ? '<a class="btn zap peq" target="_blank" rel="noopener" href="' + esc(linkZap(c.tel, "Olá, " + primeiroNome(c.nome) + "! Aqui é da " + LOJA + ".")) + '">📲 WhatsApp</a>' : "") +
       '<button class="btn peq" type="button" data-cl="chamado">➕ Novo chamado</button><button class="btn peq" type="button" data-cl="agendar">📅 Agendar</button></div>';
+    /* 📐 Projetos do cliente (⚡ Volt, só o Farley): mesma tela da 🤖 Automação da casa, com os dados do cliente */
+    if (EM.projetos && admin()) h += '<h4>📐 Projetos</h4><div id="vercl-proj"><p class="dica">Carregando…</p></div><div class="mini"><a class="btn peq prim" href="/automacao/?projeto=novo&emp=' + EMP + "&cliente=" + encodeURIComponent(c.id) + '">➕ Novo projeto</a></div>';
     if (ags.length) h += "<h4>📅 Marcado</h4>" + ags.map(function (a) { return "<p>" + semana(a.dia) + " " + diaCurto(a.dia) + " às " + esc(a.ini) + " — " + esc(a.titulo || "Atendimento") + "</p>"; }).join("");
     h += "<h4>🎫 Chamados (" + chs.length + ")</h4>" + (chs.length ? chs.map(function (x) {
       return '<button type="button" class="card" data-verch="' + esc(x.id) + '"><div class="l1"><span class="num">Nº ' + n4(x.num) + '</span><span class="tag e-' + x.status + '">' + NOME[x.status] + "</span></div><div class='sub'>" + esc(equipTxt(x)) + " · " + dataBR(x.criadoEm) + (total(x) ? " · " + brl(total(x)) : "") + "</div></button>";
@@ -1363,6 +1451,21 @@ details.vsec>.vsec-in{padding:0 0 8px}
       '<button class="btn prim" type="button" data-fechar>Fechar</button></div><p class="msg" id="vercl-msg"></p>';
     $("vercl-in").innerHTML = h;
     if (!$("dlg-vercl").open) $("dlg-vercl").showModal();
+    if (EM.projetos && admin()) projetosDo(c.id).then(function (l) {
+      var box = $("vercl-proj"); if (!box || vendoCl !== c.id) return;
+      box.innerHTML = l.length ? l.map(linhaProj).join("") : "<p class='dica'>Nenhum projeto ainda. ➕ Novo projeto pergunta os dados (Home Assistant, Portainer, VPS…) igual à 🤖 Automação da sua casa.</p>";
+    });
+  }
+  /* 📐 Projetos (guardados pela /api/automacao, só o administrador) */
+  var PROJ = null;
+  function projetosDo(cid) {
+    var p = PROJ ? Promise.resolve(PROJ) : fetch("/api/automacao?projetos=" + EMP, { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); }).then(function (d) { PROJ = Array.isArray(d.projetos) ? d.projetos : []; return PROJ; }).catch(function () { return []; });
+    return p.then(function (l) { return l.filter(function (x) { return x.clienteId === cid; }); });
+  }
+  var ST_PROJ = { ideia: "💡 Ideia", andamento: "🛠️ Em andamento", pausado: "⏸ Pausado", feito: "✅ Feito" };
+  function linhaProj(x) {
+    return '<a class="proj" href="/automacao/?projeto=' + encodeURIComponent(x.id) + '"><span><b>📐 ' + esc(x.nome) + "</b><small>" + esc([AREA[x.area] || "", ST_PROJ[x.st] || "", x.n ? x.n + (x.n === 1 ? " acesso" : " acessos") : ""].filter(Boolean).join(" · ")) + "</small></span><span>›</span></a>";
   }
   $("vercl-in").onclick = function (e) {
     var c = cliente(vendoCl); if (!c) return;
@@ -1544,7 +1647,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
 
   /* ---------------- Link do calendário ---------------- */
   function mostrarIcs() {
-    var https = location.origin + "/api/atendimentos-agenda.ics?k=" + D.ics, webcal = https.replace(/^https?:/, "webcal:");
+    var https = location.origin + "/api/atendimentos-agenda.ics?k=" + D.ics + (EMP === "informatica" ? "" : "&emp=" + EMP), webcal = https.replace(/^https?:/, "webcal:");
     $("ics-link").value = https;
     $("ics-apple").href = webcal;
     $("ics-google").href = "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal);
@@ -1847,7 +1950,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
   };
   $("flanc-apagar").onclick = function () {
     var b = this;
-    if (!confirm("⚠️ Tem certeza?\n\nEste lançamento sai do caixa da Informática de vez. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
+    if (!confirm("⚠️ Tem certeza?\n\nEste lançamento sai do caixa d" + (EMP === "informatica" ? "a " : "o ") + EM.nome + " de vez. Não dá para desfazer.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
     api({ acao: "apagarLanc", id: editLanc }).then(function () { $("dlg-lanc").close(); toast("Lançamento apagado"); desenhar(); }).catch(function (e) { $("flanc-msg").textContent = e.message; });
   };
   /* ================= 🏷️ CATEGORIAS DO CAIXA ================= */
@@ -1902,7 +2005,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
 
   $("b-saldo").onclick = function () {
     var atual = moeda((D.caixa || {}).saldoInicial || 0) || "0,00";
-    var v = window.prompt("Quanto tinha no caixa da Informática antes do primeiro lançamento? (R$)", atual);
+    var v = window.prompt("Quanto tinha no caixa d" + (EMP === "informatica" ? "a " : "o ") + EM.nome + " antes do primeiro lançamento? (R$)", atual);
     if (v == null) return;
     api({ acao: "saldoInicial", valor: v }).then(function () { toast("Saldo inicial salvo ✅"); desenhar(); }).catch(function (e) { aviso(e.message, true); });
   };
@@ -1958,7 +2061,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     var h = hoje(), m = h.slice(0, 7), mAnt = mesMais(m, -1), adm = admin();
     var p = h.split("-"), dt = new Date(+p[0], +p[1] - 1, +p[2]), hr = new Date().getHours();
     $("ini-ola").textContent = (hr < 12 ? "Bom dia" : hr < 18 ? "Boa tarde" : "Boa noite") + (adm ? ", Farley" : "") + "! 👋";
-    $("ini-data").textContent = SEMANA[dt.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ", " + diaBR(h) + " · Azul Marinho Informática";
+    $("ini-data").textContent = SEMANA[dt.getDay()].replace(/^./, function (c) { return c.toUpperCase(); }) + ", " + diaBR(h) + " · " + LOJA;
     var abertos = D.chamados.filter(function (c) { return !FECHADO[c.status]; });
     var prontos = D.chamados.filter(function (c) { return c.status === "pronto"; });
     var agHoje = D.agenda.filter(function (a) { return a.dia === h && !a.feito; });
