@@ -1144,6 +1144,8 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 
   var q = new URLSearchParams(location.search);
   if (/^(painel|lanc|contas|empresas|metas|emprest|cats)$/.test(location.hash.slice(1))) aba = location.hash.slice(1);
+  /* Atalhos da 🔐 e da Minha conta (/entrar/) abrem a aba certa mesmo com a página já aberta */
+  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (/^(painel|lanc|contas|empresas|metas|emprest|cats)$/.test(h) && h !== aba) { aba = h; if ($("carregando").hidden) { desenhar(); window.scrollTo(0, 0); } } });
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
