@@ -299,6 +299,8 @@ details.vsec>.vsec-in{padding:0 0 8px}
 .h-outras{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
 .h-outras a{font-size:13px;font-weight:600;color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:3px 11px;background:rgba(255,255,255,.08)}
 .h-outras a:hover{border-color:var(--ciano)}
+.abas.sete button{font-size:14.5px;padding:12px 4px;white-space:nowrap}
+@media (max-width:760px){.abas.sete button{font-size:14px;white-space:normal}}
 .casa-frame{display:block;width:100%;min-height:70vh;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
 .proj{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-left:4px solid #CA8A04;border-radius:12px;margin:6px 0;text-decoration:none;color:var(--ink);background:var(--card)}
 .proj small{display:block;color:var(--muted);font-size:12.5px}
@@ -890,7 +892,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     if (a === "casa") abrirCasa();
     document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", b.getAttribute("data-aba") === a ? "true" : "false"); });
     ABAS.forEach(function (k) { $("sec-" + k).hidden = k !== a; });
-    $("resumo").hidden = a === "inicio";   /* o Início já tem os números dele */
+    $("resumo").hidden = a === "inicio" || a === "casa";   /* o Início já tem os números dele; 🏡 Minha casa não é dos clientes */
     if (history.replaceState) history.replaceState(null, "", "#" + a);
   }
   document.querySelectorAll(".abas button").forEach(function (b) { b.onclick = function () { trocarAba(b.getAttribute("data-aba")); desenhar(); }; });
@@ -913,6 +915,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     document.querySelector('[data-aba="casa"]').hidden = !admin();
     $("aba-n-casa").textContent = EM.casaSub;
     document.querySelector(".abas").style.setProperty("--n", admin() ? 7 : 5);
+    document.querySelector(".abas").classList.toggle("sete", admin());
     document.querySelectorAll("[data-so-admin]").forEach(function (e) { e.hidden = !admin(); });
     $("dl-estoque").innerHTML = D.estoque.map(function (e) { return '<option value="' + esc(e.nome) + '">' + "Tem " + (e.qtd || 0) + (e.preco ? " · " + brl(e.preco) : "") + "</option>"; }).join("");
     var baixos = D.estoque.filter(function (e) { return (e.qtd || 0) <= (e.min || 0) && (e.min || 0) > 0; }).length;
