@@ -62,11 +62,13 @@ window.SEG_RESTRITO = {
        Eventos não têm clientes, têm convidados (ficam no painel do organizador). */
     informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true]],
     seguranca: [["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true]],
-    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true]],
+    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/admin/whatsapp/", "💬", "WhatsApp automático", true]],
     sports: [["/sports/admin/", "🛒", "Painel da loja"], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true]],
-    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true]],
+    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true], ["/assinaturas/#pessoas", "👥", "Pessoas", true], ["/assinaturas/#falta", "⚠️", "Falta pagar", true],
+        ["/assinaturas/#acessos", "🔑", "Acessos (logins)", true], ["/assinaturas/#caixa", "📊", "Caixa das assinaturas", true]],
     piscina: [["/casa/", "🏠", "Casa", true]],
-    financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
+    financeiro: [["/financeiro/#lanc", "💳", "Lançamentos"], ["/financeiro/#contas", "🏦", "Contas"], ["/financeiro/#empresas", "🏢", "Empresas"], ["/financeiro/#metas", "🎯", "Metas"],
+        ["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
     automacao: [["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/automacao/", "🤖", "Automação da casa", true]],
     casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
 };
