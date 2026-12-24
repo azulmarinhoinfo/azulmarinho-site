@@ -29,6 +29,22 @@ body{ background:var(--fundo-suave); }
 .porta span{ font-size:24px; }
 .porta small{ display:block; font-weight:400; color:var(--texto-claro); }
 .selo-papel{ display:inline-block; background:#E0F2FE; color:#0369A1; border-radius:999px; padding:3px 12px; font-size:13px; font-weight:600; }
+/* Minha conta: todo o gerenciamento num lugar só (Farley, 24/dez/2026) */
+.cartao.largo{ max-width:1100px; padding:26px 22px; }
+.mc-topo{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; justify-content:space-between; }
+.mc-topo h1{ margin:0; }
+.mc-sec{ margin:26px 0 10px; font:700 13px/1.2 Montserrat,sans-serif; letter-spacing:.05em; text-transform:uppercase; color:#64748b; }
+.mc-grade{ display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; }
+.mc-card{ border:1.5px solid var(--borda); border-top:5px solid var(--c,#0F1F47); border-radius:14px; padding:14px 14px 12px; background:#fff; }
+.mc-card .cab{ display:flex; gap:10px; align-items:center; text-decoration:none; color:var(--marinho); font:700 17px/1.2 Montserrat,sans-serif; }
+.mc-card .cab span{ font-size:24px; }
+.mc-card .cab small{ display:block; font:400 12.5px/1.3 Ubuntu,sans-serif; color:var(--texto-claro); margin-top:2px; }
+.mc-card .cab:hover b{ text-decoration:underline; }
+.mc-links{ display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+.mc-links a{ display:inline-flex; gap:5px; align-items:center; padding:6px 10px; border-radius:999px; background:#F1F5F9; color:var(--marinho); text-decoration:none; font-size:13.5px; font-weight:500; }
+.mc-links a:hover{ background:#E0F2FE; }
+.mc-links a.dia{ background:color-mix(in srgb,var(--c,#0F1F47) 12%,#fff); }
+@media (max-width:560px){ .cartao.largo{ padding:20px 14px; } .mc-grade{ grid-template-columns:1fr; } }
 .sair{ background:none; border:0; color:#BE123C; font:inherit; text-decoration:underline; cursor:pointer; margin-top:14px; padding:0; }
 </style>
 </head>
@@ -42,6 +58,7 @@ body{ background:var(--fundo-suave); }
 
 <div id="rodape"></div>
 
+<script src="/assets/js/segmentos.js"></script>
 <script src="/assets/js/site.js"></script>
 <script>
 /* Login único do site: entrou aqui, vale para o painel de eventos (/admin/) e a piscina (/piscina/)
@@ -74,17 +91,49 @@ body{ background:var(--fundo-suave); }
         });
     }
 
+    /* Minha conta (Farley, 24/dez/2026: "tudo que só eu tenho acesso deveria aparecer nessa página para eu acessar de forma fácil").
+       Monta tudo a partir de /assets/js/segmentos.js (SEGMENTOS + SEG_RESTRITO + SEG_GERAL): os MESMOS atalhos do botão 🔐,
+       então segmento novo ou atalho novo lá já aparece aqui sozinho. O operador não vê o que é só do administrador. */
+    var EMPRESAS = ["informatica", "seguranca", "automacao", "sports", "assinaturas", "eventos"];   /* mesma ordem do menu (24/dez) */
+    var PESSOAL = ["financeiro", "casa", "piscina"];
+    var SUB = { informatica: "Atendimentos, clientes e serviços", eventos: "Convidados, compras, tarefas", automacao: "Elétrica e automação",
+        seguranca: "Segurança e câmeras", sports: "Loja de camisas e encomendas", assinaturas: "Grupos, pagamentos e renovação",
+        financeiro: "Contas, lançamentos, metas e empréstimos", casa: "Piscina, automação e tarefas da casa", piscina: "Rotina, doses e diário" };
+
+    function cartaoSeg(s, op) {
+        var vistos = {}, links = [];
+        function add(x, cls) { if (vistos[x[0]] || (x[3] && op)) return; vistos[x[0]] = 1; links.push('<a href="' + esc(x[0]) + '"' + (cls ? ' class="' + cls + '"' : "") + '>' + x[1] + " " + esc(x[2]) + "</a>"); }
+        vistos[s.volta] = 1;
+        ((window.SEG_RESTRITO || {})[s.id] || []).forEach(function (x) { add(x); });
+        add(["/agenda/?seg=" + s.id + "#tarefas", "✅", "Tarefas"], "dia");
+        add(["/agenda/?seg=" + s.id + "#agenda", "📅", "Agenda"], "dia");
+        if (s.vende) add(["/nota/", "🧾", "Nota fiscal"], "dia");
+        var nome = String(s.titulo).replace(/^Azul Marinho /, "");
+        return '<div class="mc-card" style="--c:' + esc(s.cor || "#0F1F47") + '"><a class="cab" href="' + esc(s.volta) + '"><span>' + s.icone + '</span><div><b>' + esc(nome) + '</b><small>' + esc(SUB[s.id] || s.titulo) + '</small></div></a>' +
+            '<div class="mc-links">' + links.join("") + '</div></div>';
+    }
+
     function logado(d) {
         var op = d.papel === "operador";
-        caixa.innerHTML = '<h1>👋 Olá, ' + esc(d.nome || "") + '</h1>' +
-            '<p><span class="selo-papel">' + (op ? "Operador(a)" : "Administrador: acesso total") + '</span></p>' +
-            '<p>' + (op ? "Você vê tudo. Nos eventos você pode adicionar convidados e tarefas e marcar tarefas como feitas." :
-                "Você pode tudo: eventos, convidados, tarefas, piscina e os acessos da equipe.") + '</p>' +
-            '<div class="portas">' +
-                '<a class="porta" href="/admin/"><span>🎉</span><div>Painel de eventos<small>Convidados, compras, tarefas</small></div></a>' +
-                '<a class="porta" href="/piscina/"><span>🌊</span><div>Piscina<small>Rotina e diário</small></div></a>' +
-                (op ? "" : '<a class="porta" href="/admin/#acessos"><span>👤</span><div>Acessos da equipe<small>Cadastrar a Nayane, trocar senha</small></div></a>') +
-            '</div><button class="sair" id="sair">Sair deste aparelho</button>';
+        var SEG = (window.SEGMENTOS || []).filter(function (s) { return !(s.admin && op); });
+        function lista(ids) { return ids.map(function (id) { return SEG.filter(function (s) { return s.id === id; })[0]; }).filter(Boolean); }
+        var emp = lista(EMPRESAS), pes = lista(PESSOAL);
+        /* Segmento novo que ainda não está numa das listas entra em Empresas */
+        SEG.forEach(function (s) { if (EMPRESAS.indexOf(s.id) < 0 && PESSOAL.indexOf(s.id) < 0) emp.push(s); });
+        var site = (window.SEG_GERAL || []).filter(function (x) { return !(x[3] && op); }).filter(function (x) {
+            return !SEG.some(function (s) { return s.volta === x[0]; });
+        });
+        if (!op) site.push(["/admin/#acessos", "👤", "Acessos da equipe"]);
+        site.push(["/", "🏠", "Início do site"]);
+        caixa.classList.add("largo");
+        caixa.innerHTML = '<div class="mc-topo"><div><h1>👋 Olá, ' + esc(d.nome || "") + '</h1>' +
+                '<p style="margin:6px 0 0"><span class="selo-papel">' + (op ? "Operador(a)" : "Administrador: acesso total") + '</span></p></div>' +
+                '<button class="sair" id="sair" style="margin:0">🚪 Sair deste aparelho</button></div>' +
+            '<p style="margin:14px 0 0">' + (op ? "Aqui estão as partes da equipe que você pode abrir. Nos eventos você pode adicionar convidados e tarefas e marcar tarefas como feitas." :
+                "Todo o seu gerenciamento num lugar só: cada empresa, o seu financeiro, a casa e o site. Toque no nome para abrir a página, ou direto no atalho.") + '</p>' +
+            '<div class="mc-sec">🏢 Empresas</div><div class="mc-grade">' + emp.map(function (s) { return cartaoSeg(s, op); }).join("") + '</div>' +
+            (pes.length ? '<div class="mc-sec">' + (op ? "🌊 Casa" : "💰 Finanças e casa") + '</div><div class="mc-grade">' + pes.map(function (s) { return cartaoSeg(s, op); }).join("") + '</div>' : "") +
+            '<div class="mc-sec">⚙️ Site e equipe</div><div class="mc-links" style="margin-top:0">' + site.map(function (x) { return '<a href="' + esc(x[0]) + '">' + x[1] + " " + esc(x[2]) + "</a>"; }).join("") + '</div>';
         document.getElementById("sair").addEventListener("click", function () {
             fetch("/api/admin/sair", { method: "POST", credentials: "same-origin" }).then(function () { location.reload(); }, function () { location.reload(); });
         });
