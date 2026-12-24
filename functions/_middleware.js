@@ -44,6 +44,11 @@ async function rotear(context) {
         var acessoT = await conferirAcesso(context.request, context.env);
         if (acessoT.erro) return paginaSenha(acessoT.codigo === "sem-login", { titulo: "Atendimentos da Informática", icone: "💻", aberto: "" });
     }
+    /* 🗺️ Rotas do dia: endereços de clientes, só para quem entrou */
+    if (caminho === "/rotas" || caminho.indexOf("/rotas/") === 0) {
+        var acessoR = await conferirAcesso(context.request, context.env);
+        if (acessoR.erro) return paginaSenha(acessoR.codigo === "sem-login", { titulo: "Rotas do dia", icone: "🗺️", aberto: "" });
+    }
     if (caminho === "/agenda" || caminho.indexOf("/agenda/") === 0) {
         var acessoG = await conferirAcesso(context.request, context.env);
         if (acessoG.erro) return paginaSenha(acessoG.codigo === "sem-login", { titulo: "Tarefas e agenda", icone: "📋", aberto: "" });

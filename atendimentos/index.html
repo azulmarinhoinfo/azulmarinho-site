@@ -731,6 +731,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
 <script src="/assets/js/enxuto.js?v=20261222"></script>
+<script src="/assets/js/rota-do-dia.js?v=20261224"></script>
 <script>
 (function () {
   var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
@@ -983,6 +984,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
     h += '<p class="msg" id="ver-msg" role="status"></p><div class="acoes">' +
       (admin() ? '<button class="btn perigo esq" type="button" id="ver-apagar">🗑 Apagar</button>' : "") +
       '<button class="btn" type="button" id="ver-imprimir">🖨️ Comprovante</button>' +
+      (c.onde === "cliente" ? '<button class="btn" type="button" id="ver-rota">🗺️ Rota do dia</button>' : "") +
       (meu(c) ? '<button class="btn" type="button" id="ver-editar">✏️ Editar</button>' : '<span class="btn" title="Só quem criou (ou o Farley) edita" style="cursor:default;opacity:.6">🔒 Editar</span>') +
       '<button class="btn prim" type="button" data-fechar>Fechar</button></div>';
     $("ver-in").innerHTML = h;
@@ -1006,6 +1008,8 @@ details.vsec>.vsec-in{padding:0 0 8px}
     }
     if (b.id === "ver-editar") { $("dlg-ver").close(); abrirFormCh(c); }
     if (b.id === "ver-agendar") { $("dlg-ver").close(); abrirFormAg(null, { clienteId: c.clienteId, chamadoId: c.id }); }
+    /* 🗺️ Pôr a visita na rota do dia (página /rotas/, assets/js/rota-do-dia.js) */
+    if (b.id === "ver-rota" && window.RotaDia) RotaDia.escolher({ tipo: "chamado", ref: c.id, nome: "Nº " + n4(c.num) + " · " + ((cliente(c.clienteId) || {}).nome || "") + " · " + equipTxt(c), end: enderecoCl(cliente(c.clienteId)), seg: "informatica" });
     if (b.id === "ver-imprimir") imprimir(c);
     if (b.id === "ver-valores") { $("dlg-ver").close(); abrirValores(c); }
     if (b.hasAttribute("data-ver-senha")) { b.outerHTML = "<b>" + esc(b.getAttribute("data-ver-senha")) + "</b>"; }
