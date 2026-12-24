@@ -685,7 +685,7 @@ export async function onRequest(context) {
         /* 👥 Cliente: só o Farley escolhe; página antiga (sem o campo) não tira o cliente */
         if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
         manterPagos(antes, e);
-        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         if (e.st && e.st !== antes.st) e.stDesde = agora;
         if (!e.st) delete e.stDesde;
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */

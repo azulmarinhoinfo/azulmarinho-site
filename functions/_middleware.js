@@ -16,6 +16,7 @@
    A Manutenção da casa (/manutencao/) virou tarefas em 17/dez/2026: o endereço leva para /agenda/ (grupo Casa).
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
+   🧾 Notas fiscais (/nota/) também (admin e operador).
    Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/) e a 🏠 Casa (/casa/) só abrem para o ADMINISTRADOR (Farley).
    A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
@@ -51,6 +52,11 @@ async function rotear(context) {
     if (caminho === "/agenda" || caminho.indexOf("/agenda/") === 0) {
         var acessoG = await conferirAcesso(context.request, context.env);
         if (acessoG.erro) return paginaSenha(acessoG.codigo === "sem-login", { titulo: "Tarefas e agenda", icone: "📋", aberto: "" });
+    }
+    /* 🧾 Notas fiscais (Farley, 24/dez/2026: "fecha ela também, no futuro vai ter mais coisa aí"): só quem entrou (admin e operador), como a Agenda */
+    if (caminho === "/nota" || caminho.indexOf("/nota/") === 0) {
+        var acessoN = await conferirAcesso(context.request, context.env);
+        if (acessoN.erro) return paginaSenha(acessoN.codigo === "sem-login", { titulo: "Notas fiscais", icone: "🧾", aberto: "" });
     }
     if (caminho === "/assinaturas" || caminho.indexOf("/assinaturas/") === 0) {
         var acessoA = await conferirAcesso(context.request, context.env);

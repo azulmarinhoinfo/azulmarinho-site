@@ -32,7 +32,7 @@ export async function onRequest(context) {
             }
         }).on("body", {
             /* 📋 Tarefas e agenda da Sports (só aparece para quem entrou; lista em /assets/js/segmentos.js) */
-            element: function (body) { body.append('<script src="/assets/js/segmentos.js" data-seg="sports"></script>', { html: true }); }
+            element: function (body) { body.append('<script src="/assets/js/segmentos.js?v=20261224b" data-seg="sports"></script>', { html: true }); }
         }).transform(res);
     }
     return res;

@@ -62,11 +62,13 @@ window.SEG_RESTRITO = {
        Eventos não têm clientes, têm convidados (ficam no painel do organizador). */
     informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true]],
     seguranca: [["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true]],
-    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true]],
+    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/admin/whatsapp/", "💬", "WhatsApp automático", true]],
     sports: [["/sports/admin/", "🛒", "Painel da loja"], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true]],
-    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true]],
+    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true], ["/assinaturas/#pessoas", "👥", "Pessoas", true], ["/assinaturas/#falta", "⚠️", "Falta pagar", true],
+        ["/assinaturas/#acessos", "🔑", "Acessos (logins)", true], ["/assinaturas/#caixa", "📊", "Caixa das assinaturas", true]],
     piscina: [["/casa/", "🏠", "Casa", true]],
-    financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
+    financeiro: [["/financeiro/#lanc", "💳", "Lançamentos"], ["/financeiro/#contas", "🏦", "Contas"], ["/financeiro/#empresas", "🏢", "Empresas"], ["/financeiro/#metas", "🎯", "Metas"],
+        ["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
     automacao: [["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/automacao/", "🤖", "Automação da casa", true]],
     casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
 };
@@ -98,6 +100,14 @@ window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
         .then(function (d) {
             if (!d || !d.logado || document.getElementById("seg-agenda")) return;
             var op = d.papel === "operador", cor = (s && s.cor) || "#0F1F47";
+            /* 👥 Clientes no topo da loja (/sports/), igual ao botão das outras empresas (Farley, 24/dez/2026); só o administrador vê */
+            var cta = pag === "sports" && !op && document.querySelector(".hero__cta");
+            if (cta && !document.getElementById("seg-cli-sports")) {
+                var ac = document.createElement("a");
+                ac.id = "seg-cli-sports"; ac.className = "btn btn--ghost"; ac.href = "/clientes/?seg=sports";
+                ac.title = "Clientes da Sports: histórico, pendências e pagamentos"; ac.textContent = "👥 Clientes";
+                cta.appendChild(ac);
+            }
             var box = document.createElement("div");
             box.id = "seg-agenda";
             box.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;gap:8px;align-items:flex-end";
@@ -110,8 +120,8 @@ window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
             var pilula = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;border:0;cursor:pointer;" +
                 "background:" + cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
             /* Dois botões: ✅ Tarefas e 📅 Agenda do segmento (Farley, 21/dez/2026: "são coisas diferentes") */
-            /* 🧾 Nota: quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
-            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Nota"]] : []).forEach(function (b) {
+            /* 🧾 Notas fiscais (Farley, 24/dez/2026: nome "Notas fiscais" no lugar de "Nota"): quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
+            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Notas fiscais"]] : []).forEach(function (b) {
                 var a = document.createElement("a");
                 a.href = b[0] === "nota" ? "/nota/" : "/agenda/?seg=" + s.id + "#" + b[0];
                 a.title = b[0] === "nota" ? "Emitir nota fiscal (emissores oficiais)" : b[2] + " de " + s.titulo + " (as mesmas da Rotina)";
