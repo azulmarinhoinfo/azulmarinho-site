@@ -71,7 +71,7 @@ window.SEG_RESTRITO = {
     financeiro: [["/financeiro/#lanc", "💳", "Lançamentos"], ["/financeiro/#contas", "🏦", "Contas"], ["/financeiro/#empresas", "🏢", "Empresas"], ["/financeiro/#metas", "🎯", "Metas"],
         ["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
     automacao: [["/atendimentos/?emp=volt", "⚡", "Atendimentos do Volt"], ["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/atendimentos/?emp=volt#casa", "🤖", "Automação da casa", true]],
-    casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
+    casa: [["/financeiro/", "💰", "Financeiro", true], ["/atendimentos/?emp=volt#casa", "⚡", "Volt (minha casa)", true], ["/automacao/", "🤖", "Automação da casa", true], ["/atendimentos/#casa", "🌐", "Redes da casa", true], ["/piscina/", "🌊", "Piscina", true], ["/atendimentos/?emp=vigia#casa", "🛡️", "Vigia (minha casa)", true]]
 };
 /* Atalhos que valem em qualquer página (os só-admin não aparecem para o operador) */
 window.SEG_GERAL = [
