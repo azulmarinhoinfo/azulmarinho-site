@@ -363,14 +363,17 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <h2>🚚 Taxas de entrega e deslocamento <small>em branco = ainda sem valor</small></h2>
       <p id="tx-base" style="font-size:14px"></p>
       <div class="duas">
-        <label class="campo">Custo por km rodado (R$) <small>para a 💡 sugestão. Ex.: combustível + desgaste</small><input id="tx-km" inputmode="decimal" placeholder="ex.: 1,20"></label>
-        <label class="campo">Valor mínimo (R$) <small>a menor taxa que você cobra</small><input id="tx-min" inputmode="decimal" placeholder="ex.: 10,00"></label>
+        <label class="campo">Custo por km rodado (R$) <small>combustível + desgaste</small><input id="tx-km" inputmode="decimal" placeholder="ex.: 1,20"></label>
+        <label class="campo">Custo por minuto de viagem (R$) <small>o seu tempo no trânsito</small><input id="tx-cmin" inputmode="decimal" placeholder="ex.: 0,50"></label>
+        <label class="campo">Valor mínimo (R$) <small>a menor taxa; vale no seu bairro</small><input id="tx-min" inputmode="decimal" placeholder="ex.: 10,00"></label>
+        <label class="campo">Seu bairro <small>e a cidade dele</small><span style="display:flex;gap:6px"><input id="tx-bairro" maxlength="60" placeholder="Bairro"><input id="tx-cidade" maxlength="60" placeholder="Cidade"></span></label>
       </div>
-      <table class="tab"><thead><tr><th>Região</th><th>Distância</th><th>💡 Sugestão</th><th class="pr">Taxa (R$)</th></tr></thead><tbody id="tx-l"></tbody></table>
-      <h3 style="font-size:15px;margin:14px 0 4px">Regiões suas <small style="font-weight:400;color:var(--muted)">ex.: "Ipatinga - Cidade Nobre" (cidade e bairro); valem antes da cidade</small></h3>
+      <div class="barra"><button class="btn prim" type="button" id="tx-calc">🧮 Calcular pelo caminho de carro</button><span id="tx-prog" class="vazio" style="font-size:13.5px"></span></div>
+      <table class="tab"><thead><tr><th>Região</th><th>Até o ponto mais longe</th><th>💡 Sugestão</th><th class="pr">Taxa (R$)</th></tr></thead><tbody id="tx-l"></tbody></table>
+      <h3 style="font-size:15px;margin:14px 0 4px">Regiões suas <small style="font-weight:400;color:var(--muted)">ex.: "Ipatinga - Ideal" (cidade - bairro); valem antes da cidade</small></h3>
       <table class="tab"><tbody id="tx-x"></tbody></table>
-      <div class="barra"><button class="btn peq" type="button" id="tx-mais">➕ Região</button><button class="btn peq" type="button" id="tx-sug">💡 Pôr a sugestão nas vazias</button><button class="btn prim" type="button" id="tx-salvar">💾 Salvar</button></div>
-      <p class="vazio" style="font-size:13.5px">A 💡 sugestão é a distância em linha reta até o centro da cidade × 1,3 (ruas) × 2 (ida e volta) × custo por km, nunca menor que o mínimo, arredondada para cima de 5 em 5. É só uma ideia: quem define o valor é você.</p>
+      <div class="barra"><button class="btn peq" type="button" id="tx-mais">➕ Região</button><button class="btn prim" type="button" id="tx-salvar">💾 Salvar</button></div>
+      <p class="vazio" style="font-size:13.5px">🧮 A conta: do seu ponto de partida até o ponto mais longe de cada cidade ou região, pelo caminho de carro (mapa do OpenStreetMap e rotas do OSRM, grátis), ida e volta: km × custo por km + minutos × custo por minuto, nunca menor que o mínimo, arredondado para cima de 5 em 5. A 💡 sugestão só vira taxa quando você toca em ✓ Usar (e salva).</p>
     </div>
   </section>
 
@@ -772,35 +775,101 @@ details.bloco>summary::-webkit-details-marker{display:none}
   var TX = null;
   function pintarTaxas() {
     var c = D.config;
-    if (!TX) TX = { taxas: Object.assign({}, c.taxas), extras: JSON.parse(JSON.stringify(c.extras || [])) };
-    $("tx-base").innerHTML = D.base && D.base.lat != null ? "🏠 Ponto de partida: " + esc(D.base.end) + ' <small>(o mesmo das <a href="/rotas/">🗺️ Rotas do dia</a>)</small>'
-      : '🏠 Para a 💡 sugestão por distância, cadastre o seu endereço de saída em <a href="/rotas/">🗺️ Rotas do dia</a> › 🏠 Ponto de partida.' + (D.base && D.base.end ? " (O endereço está lá, mas o mapa ainda não achou a posição dele.)" : "");
-    if (document.activeElement !== $("tx-km")) $("tx-km").value = campoV(c.custoKm);
-    if (document.activeElement !== $("tx-min")) $("tx-min").value = campoV(c.minimo);
-    var cfgT = { custoKm: numBR($("tx-km").value), minimo: numBR($("tx-min").value) };
-    $("tx-l").innerHTML = D.regioes.map(function (r) {
-      var k = kmR(D.base, r), sg = null;
-      if (k != null && cfgT.custoKm != null) sg = Math.ceil(Math.max(cfgT.minimo || 0, k * 1.3 * 2 * cfgT.custoKm) / 5) * 5;
-      return '<tr><td>' + esc(r.nome) + "</td><td><small>" + (k != null ? "≈ " + Math.round(k * 1.3 * 2) + " km ida e volta" : "—") + "</small></td><td><small>" + (sg != null ? reais(sg) : "—") + '</small></td><td class="pr"><input data-r="' + r.id + '" inputmode="decimal" placeholder="—" value="' + esc(campoV(TX.taxas[r.id])) + '"' + (sg != null ? ' data-sug="' + sg + '"' : "") + "></td></tr>";
-    }).join("");
+    var novo = !TX;
+    if (!TX) TX = { taxas: Object.assign({}, c.taxas), extras: JSON.parse(JSON.stringify(c.extras || [])), calc: Object.assign({}, c.calc || {}) };
+    $("tx-base").innerHTML = D.base && D.base.lat != null ? "🏠 Ponto de partida: " + esc(D.base.end) + ' <small>(o mesmo das <a href="/rotas/">🗺️ Rotas do dia</a>; para mudar, marque no mapa lá)</small>'
+      : '🏠 Para calcular, marque o seu ponto de saída no mapa em <a href="/rotas/">🗺️ Rotas do dia</a> › 🏠 Ponto de partida.';
+    if (novo) {   // os campos só voltam ao que está salvo quando a aba abre de novo (não apaga o que está sendo digitado)
+      [["tx-km", "custoKm"], ["tx-cmin", "custoMin"], ["tx-min", "minimo"]].forEach(function (x) { $(x[0]).value = campoV(c[x[1]]); });
+      $("tx-bairro").value = c.meuBairro || ""; $("tx-cidade").value = c.minhaCidade || "";
+    }
+    var ck = numBR($("tx-km").value), cm = numBR($("tx-cmin").value), mn = numBR($("tx-min").value);
+    function linha(id, nome, valor, campo) {
+      var k = TX.calc[id], sg = null, conta = "";
+      if (k && (ck != null || cm != null)) {
+        var bruto = 2 * k.km * (ck || 0) + 2 * k.min * (cm || 0);
+        sg = Math.ceil(Math.max(mn || 0, bruto) / 5) * 5;
+        conta = "2 × " + String(k.km).replace(".", ",") + " km × " + reais(ck || 0) + " + 2 × " + k.min + " min × " + reais(cm || 0) + (bruto < (mn || 0) ? " (vale o mínimo)" : "");
+      }
+      return "<tr><td>" + esc(nome) + "</td><td><small>" + (k ? String(k.km).replace(".", ",") + " km · " + k.min + " min (ida)" : "—") + "</small></td><td><small>" + (sg != null ? "<b>" + reais(sg) + "</b><br>" + esc(conta) + (String(valor) !== String(sg) ? ' <button class="btn peq" type="button" data-usar="' + esc(id) + '" data-v="' + sg + '">✓ Usar</button>' : " ✓") : k ? "preencha os custos" : "—") + "</small></td>" +
+        '<td class="pr">' + campo + "</td></tr>";
+    }
+    var rows = [];
+    if (c.meuBairro) rows.push(linha("meubairro", "🏠 " + c.meuBairro + " (seu bairro)", mn, "<small>o mínimo: " + (mn != null ? reais(mn) : "—") + "</small>"));
+    D.regioes.forEach(function (r) { rows.push(linha(r.id, r.nome, numBR(TX.taxas[r.id]), '<input data-r="' + r.id + '" inputmode="decimal" placeholder="—" value="' + esc(campoV(TX.taxas[r.id])) + '">')); });
+    TX.extras.forEach(function (x, i) { if (x.id && x.nome) rows.push(linha(x.id, "⭐ " + x.nome, x.v, '<small>' + (x.v != null && x.v !== "" ? reais(numBR(x.v)) : "—") + "</small>")); });
+    $("tx-l").innerHTML = rows.join("");
     $("tx-x").innerHTML = TX.extras.map(function (x, i) {
       return '<tr data-i="' + i + '"><td><input data-k="nome" value="' + esc(x.nome) + '" maxlength="60" placeholder="Cidade - Bairro"></td><td class="pr"><input data-k="v" inputmode="decimal" placeholder="—" value="' + esc(campoV(x.v)) + '"></td><td><button class="btn peq" type="button" data-tira>✖</button></td></tr>';
     }).join("");
   }
   $("tx-l").addEventListener("input", function (e) { var r = e.target.dataset.r; if (r) TX.taxas[r] = e.target.value; });
+  $("tx-l").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-usar]"); if (!b) return;
+    var id = b.dataset.usar, v = +b.dataset.v;
+    if (id === "meubairro") { $("tx-min").value = campoV(v); }
+    else if (D.regioes.some(function (r) { return r.id === id; })) TX.taxas[id] = v;
+    else TX.extras.forEach(function (x) { if (x.id === id) x.v = v; });
+    pintarTaxas(); toast("✓ Valor posto. Toque em 💾 Salvar para guardar.");
+  });
   $("tx-x").addEventListener("input", function (e) { var tr = e.target.closest("tr[data-i]"); if (tr) TX.extras[+tr.dataset.i][e.target.dataset.k] = e.target.value; });
   $("tx-x").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { TX.extras.splice(+b.closest("tr").dataset.i, 1); pintarTaxas(); } });
   $("tx-mais").addEventListener("click", function () { TX.extras.push({ nome: "", v: null }); pintarTaxas(); });
-  ["tx-km", "tx-min"].forEach(function (id) { $(id).addEventListener("change", function () { D.config[id === "tx-km" ? "custoKm" : "minimo"] = numBR(this.value); pintarTaxas(); }); });
-  $("tx-sug").addEventListener("click", function () {
-    var n = 0;
-    [].forEach.call($("tx-l").querySelectorAll("input[data-sug]"), function (i) { if (!String(i.value).trim()) { i.value = campoV(+i.dataset.sug); TX.taxas[i.dataset.r] = i.value; n++; } });
-    toast(n ? "💡 " + n + " sugestões postas. Confira e salve." : (D.base && D.base.lat != null ? "Preencha o custo por km para ter sugestões" : "Cadastre o ponto de partida nas Rotas"));
-  });
-  $("tx-salvar").addEventListener("click", function () {
+  ["tx-km", "tx-cmin", "tx-min"].forEach(function (id) { $(id).addEventListener("change", function () { pintarTaxas(); }); });
+  function cfgTaxas() {
     var t = {}; Object.keys(TX.taxas).forEach(function (k) { var v = typeof TX.taxas[k] === "number" ? TX.taxas[k] : numBR(TX.taxas[k]); if (v != null) t[k] = v; });
     var ex = TX.extras.map(function (x) { return { id: x.id, nome: x.nome, v: typeof x.v === "number" ? x.v : numBR(x.v) }; });
-    api({ acao: "config", config: { taxas: t, extras: ex, custoKm: numBR($("tx-km").value), minimo: numBR($("tx-min").value) } }).then(function (d) { D = d; TX = null; HOR = {}; ESC = {}; pintarTaxas(); toast("💾 Taxas salvas"); }).catch(function (er) { toast("⚠️ " + er.message); });
+    return { taxas: t, extras: ex, calc: TX.calc, custoKm: numBR($("tx-km").value), custoMin: numBR($("tx-cmin").value), minimo: numBR($("tx-min").value), meuBairro: $("tx-bairro").value, minhaCidade: $("tx-cidade").value };
+  }
+  $("tx-salvar").addEventListener("click", function () {
+    api({ acao: "config", config: cfgTaxas() }).then(function (d) { D = d; TX = null; HOR = {}; ESC = {}; pintarTaxas(); toast("💾 Taxas salvas"); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+  /* 🧮 Ponto mais longe de cada região: o limite da cidade/bairro no OpenStreetMap (Nominatim) → o ponto do limite mais distante
+     do ponto de partida → caminho de carro até ele (OSRM). Uma consulta por segundo, como o OpenStreetMap pede. */
+  function esperar(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function pontosDe(g) {
+    if (!g) return [];
+    if (g.type === "Point") return [g.coordinates];
+    if (g.type === "Polygon") return g.coordinates[0];
+    if (g.type === "MultiPolygon") return [].concat.apply([], g.coordinates.map(function (p) { return p[0]; }));
+    if (g.type === "LineString") return g.coordinates;
+    return [];
+  }
+  function maisLonge(q) {
+    return fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&polygon_geojson=1&polygon_threshold=0.0005&q=" + encodeURIComponent(q), { headers: { "Accept-Language": "pt-BR" } })
+      .then(function (r) { return r.json(); }).then(function (l) {
+        if (!l || !l[0]) return null;
+        var pts = pontosDe(l[0].geojson); if (!pts.length) pts = [[+l[0].lon, +l[0].lat]];
+        var melhor = null, dm = -1;
+        pts.forEach(function (p) { var d = kmR(D.base, { lat: p[1], lon: p[0] }); if (d > dm) { dm = d; melhor = p; } });
+        return melhor;
+      });
+  }
+  function rotaAte(p) {
+    return fetch("https://router.project-osrm.org/route/v1/driving/" + D.base.lon + "," + D.base.lat + ";" + p[0] + "," + p[1] + "?overview=false")
+      .then(function (r) { return r.json(); }).then(function (d) { var x = d && d.routes && d.routes[0]; return x ? { km: Math.round(x.distance / 100) / 10, min: Math.round(x.duration / 60) } : null; });
+  }
+  $("tx-calc").addEventListener("click", function () {
+    if (!(D.base && D.base.lat != null)) { toast("Marque o ponto de partida no mapa das Rotas primeiro"); return; }
+    var lista = [];
+    var mb = $("tx-bairro").value.trim(), mc = $("tx-cidade").value.trim();
+    if (mb) lista.push({ id: "meubairro", q: mb + ", " + (mc || "") + ", MG" });
+    D.regioes.forEach(function (r) { lista.push({ id: r.id, q: r.bairro ? r.bairro + ", " + r.cidade + ", MG" : r.nome + ", MG" }); });
+    TX.extras.forEach(function (x) { if (x.id && x.nome) lista.push({ id: x.id, q: x.nome.replace(/\s*-\s*/g, ", ") + ", MG" }); });
+    var b = this, falhas = []; b.disabled = true;
+    var i = 0;
+    (function prox() {
+      if (i >= lista.length) {
+        b.disabled = false; $("tx-prog").textContent = falhas.length ? "Não achei no mapa: " + falhas.join(", ") + "." : "";
+        api({ acao: "config", config: { calc: TX.calc, meuBairro: mb, minhaCidade: mc, custoKm: numBR($("tx-km").value), custoMin: numBR($("tx-cmin").value), minimo: numBR($("tx-min").value) } }).then(function (d) { D.config = d.config; pintarTaxas(); toast("🧮 Contas feitas. Confira e toque em ✓ Usar nas que quiser."); }).catch(function (er) { toast("⚠️ " + er.message); });
+        return;
+      }
+      var x = lista[i++];
+      $("tx-prog").textContent = "Calculando " + i + " de " + lista.length + "…";
+      maisLonge(x.q).then(function (p) { return p ? rotaAte(p) : null; }).then(function (r) {
+        if (r) { TX.calc[x.id] = { km: r.km, min: r.min, em: Date.now() }; pintarTaxas(); } else falhas.push(x.q.replace(/, MG$/, ""));
+      }).catch(function () { falhas.push(x.q.replace(/, MG$/, "")); }).then(function () { return esperar(1100); }).then(prox);
+    })();
   });
 
   /* ---------- ⚙️ Ajustes ---------- */
