@@ -35,11 +35,11 @@ window.SEGMENTOS = [
     { id: "financeiro", nome: "Financeiro", titulo: "Financeiro", icone: "💰", cor: "#16A34A", paginas: ["financeiro"], fontes: ["financeiro"], areas: [], dinheiro: true, admin: true, volta: "/financeiro/" },
     /* ⚡ Azul Marinho Volt = Elétrica e Automação (22/dez/2026). Continua com o id "automacao" para não perder o grupo de tarefas que já existia;
        a 🤖 Automação da casa (/automacao/, só o administrador) é uma parte dele. */
-    { id: "automacao", vende: true, nome: "Automação", titulo: "Azul Marinho Volt", icone: "⚡", cor: "#CA8A04", paginas: ["eletrica", "automacao"], fontes: [], areas: ["eletrica"], volta: "/eletrica/" },
+    { id: "automacao", vende: true, nome: "Automação", titulo: "Azul Marinho Volt", icone: "⚡", cor: "#CA8A04", paginas: ["eletrica", "automacao"], fontes: ["atendimento"], areas: ["eletrica"], volta: "/eletrica/" },
     /* 🏠 Casa (22/dez/2026): o que é da casa do Farley (não de clientes). Usa o grupo 🏠 Casa que já existia (id "casa"). */
     { id: "casa", nome: "Casa", titulo: "Casa", icone: "🏠", cor: "#16A34A", paginas: ["casa"], fontes: ["piscina"], areas: [], admin: true, volta: "/casa/" },
     /* 🛡️ Azul Marinho Vigia = Segurança e Câmeras (22/dez/2026) */
-    { id: "seguranca", vende: true, nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: [], areas: ["seguranca"], volta: "/seguranca/" }
+    { id: "seguranca", vende: true, nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: ["atendimento"], areas: ["seguranca"], volta: "/seguranca/" }
 ];
 
 /* 🚦 Status das tarefas de atendimento/serviço (Farley, 22/dez/2026). A MESMA lista está em lib/agenda.js (STATUS): mude nos dois.
@@ -60,14 +60,17 @@ window.STATUS = [
 window.SEG_RESTRITO = {
     /* 👥 Clientes de cada segmento (Farley, 24/dez/2026): /clientes/?seg=<id> mostra só os clientes daquele segmento.
        Eventos não têm clientes, têm convidados (ficam no painel do organizador). */
-    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true]],
-    seguranca: [["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true]],
-    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true]],
+    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true], ["/atendimentos/#casa", "🏡", "Minha casa (redes)", true]],
+    /* 🎫 Atendimentos do Volt e do Vigia = a mesma tela da Informática (24/dez/2026), cada um com os seus dados; 🏡 Minha casa é a última guia */
+    seguranca: [["/atendimentos/?emp=vigia", "🛡️", "Atendimentos do Vigia"], ["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true], ["/atendimentos/?emp=vigia#casa", "🏡", "Minha casa (Vigia)", true]],
+    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/admin/whatsapp/", "💬", "WhatsApp automático", true]],
     sports: [["/sports/admin/", "🛒", "Painel da loja"], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true]],
-    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true]],
+    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true], ["/assinaturas/#pessoas", "👥", "Pessoas", true], ["/assinaturas/#falta", "⚠️", "Falta pagar", true],
+        ["/assinaturas/#acessos", "🔑", "Acessos (logins)", true], ["/assinaturas/#caixa", "📊", "Caixa das assinaturas", true]],
     piscina: [["/casa/", "🏠", "Casa", true]],
-    financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
-    automacao: [["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/automacao/", "🤖", "Automação da casa", true]],
+    financeiro: [["/financeiro/#lanc", "💳", "Lançamentos"], ["/financeiro/#contas", "🏦", "Contas"], ["/financeiro/#empresas", "🏢", "Empresas"], ["/financeiro/#metas", "🎯", "Metas"],
+        ["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
+    automacao: [["/atendimentos/?emp=volt", "⚡", "Atendimentos do Volt"], ["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/atendimentos/?emp=volt#casa", "🤖", "Automação da casa", true]],
     casa: [["/financeiro/", "💰", "Financeiro", true], ["/atendimentos/?emp=volt#casa", "⚡", "Volt (minha casa)", true], ["/automacao/", "🤖", "Automação da casa", true], ["/atendimentos/#casa", "🌐", "Redes da casa", true], ["/piscina/", "🌊", "Piscina", true], ["/atendimentos/?emp=vigia#casa", "🛡️", "Vigia (minha casa)", true]]
 };
 /* Atalhos que valem em qualquer página (os só-admin não aparecem para o operador) */
@@ -77,6 +80,12 @@ window.SEG_GERAL = [
     ["/assinaturas/", "📺", "Assinaturas", true],
     ["/casa/", "🏠", "Casa", true]
 ];
+
+/* 🗺️ Rotas do dia (24/dez/2026): a parte de rotas de cada empresa (/rotas/?seg=<id>) e a geral (/rotas/), na 🔐 Área da equipe */
+[["informatica", "Rotas da Informática"], ["seguranca", "Rotas do Vigia"], ["automacao", "Rotas do Volt"], ["sports", "Rotas da Sports"], ["eventos", "Rotas dos eventos"]].forEach(function (x) {
+    (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/rotas/?seg=" + x[0], "🗺️", x[1]]);
+});
+window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
 
 /* Botões flutuantes (canto de baixo, à esquerda), só para quem entrou (o login do 🔑 Entrar vale para o site todo):
      ✅ Tarefas e 📅 Agenda do segmento (nas páginas de segmento) e 🔐 (em todas as páginas do portal),
@@ -92,6 +101,14 @@ window.SEG_GERAL = [
         .then(function (d) {
             if (!d || !d.logado || document.getElementById("seg-agenda")) return;
             var op = d.papel === "operador", cor = (s && s.cor) || "#0F1F47";
+            /* 👥 Clientes no topo da loja (/sports/), igual ao botão das outras empresas (Farley, 24/dez/2026); só o administrador vê */
+            var cta = pag === "sports" && !op && document.querySelector(".hero__cta");
+            if (cta && !document.getElementById("seg-cli-sports")) {
+                var ac = document.createElement("a");
+                ac.id = "seg-cli-sports"; ac.className = "btn btn--ghost"; ac.href = "/clientes/?seg=sports";
+                ac.title = "Clientes da Sports: histórico, pendências e pagamentos"; ac.textContent = "👥 Clientes";
+                cta.appendChild(ac);
+            }
             var box = document.createElement("div");
             box.id = "seg-agenda";
             box.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;gap:8px;align-items:flex-end";
@@ -104,8 +121,8 @@ window.SEG_GERAL = [
             var pilula = "display:flex;align-items:center;gap:6px;padding:10px 14px;border-radius:999px;border:0;cursor:pointer;" +
                 "background:" + cor + ";color:#fff;font:600 14px/1.2 system-ui,-apple-system,Segoe UI,sans-serif;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,.25)";
             /* Dois botões: ✅ Tarefas e 📅 Agenda do segmento (Farley, 21/dez/2026: "são coisas diferentes") */
-            /* 🧾 Nota: quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
-            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Nota"]] : []).forEach(function (b) {
+            /* 🧾 Notas fiscais (Farley, 24/dez/2026: nome "Notas fiscais" no lugar de "Nota"): quem vende peças e serviços (vende: true) tem o atalho para os emissores oficiais (/nota/) */
+            if (s && !(s.admin && op)) [["tarefas", "✅", "Tarefas"], ["agenda", "📅", "Agenda"]].concat(s.vende ? [["nota", "🧾", "Notas fiscais"]] : []).forEach(function (b) {
                 var a = document.createElement("a");
                 a.href = b[0] === "nota" ? "/nota/" : "/agenda/?seg=" + s.id + "#" + b[0];
                 a.title = b[0] === "nota" ? "Emitir nota fiscal (emissores oficiais)" : b[2] + " de " + s.titulo + " (as mesmas da Rotina)";

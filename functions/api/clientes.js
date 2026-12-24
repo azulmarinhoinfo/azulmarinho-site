@@ -16,7 +16,17 @@
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados as lerAgenda } from "../../lib/agenda.js";
-import { CH_CLIENTES as CH_ATCLI, CH_CHAMADOS as CH_ATCH } from "../../lib/atendimentos.js";
+import { EMPRESAS, EMP_IDS, chaves } from "../../lib/atendimentos.js";
+/* 🏢 Atendimentos de cada empresa (Informática, Volt, Vigia: lib/atendimentos.js EMPRESAS). atId = id do cliente lá (único entre as empresas). */
+function empDoSeg(seg) { return EMP_IDS.filter(function (e) { return EMPRESAS[e].seg === seg; })[0] || ""; }
+async function deTodas(env, qual) {
+    var r = [];
+    for (var i = 0; i < EMP_IDS.length; i++) {
+        var v = await lerJ(env, chaves(EMP_IDS[i])[qual], qual === "CAIXA" ? null : []);
+        if (qual === "CAIXA") r.push({ emp: EMP_IDS[i], cx: v }); else (Array.isArray(v) ? v : []).forEach(function (x) { if (x) { x._emp = EMP_IDS[i]; r.push(x); } });
+    }
+    return r;
+}
 import { lerClientes, gravarClientes, lerHist, gravarHist, limparCliente, limparVer, podeCriar, novoId, novoCod, chave, resumo, VER_PADRAO,
     lerEspaco, gravarEspaco, chaveEspaco, chaveFoto, limparProjeto, limparEquip, catFoto } from "../../lib/clientes.js";
 
@@ -27,6 +37,24 @@ async function lerJ(env, k, padrao) {
     var t = await env.DADOS.get(k);
     if (!t) return padrao;
     try { var v = JSON.parse(t); return v == null ? padrao : v; } catch (e) { return padrao; }
+}
+
+/* 💰 Entradas do caixa da Informática ligadas a um cliente dos Atendimentos (direto pelo cliente ou pelo
+   chamado dele) viram "💵 Recebido" no histórico e nos pagamentos do cliente aqui. { atId: [ eventos ] } */
+async function pagosDoCaixa(env) {
+    var cxs = await deTodas(env, "CAIXA"), ch = await deTodas(env, "CHAMADOS"), doCh = {}, r = {};
+    ch.forEach(function (x) { if (x && x.id) doCh[x.id] = x; });
+    cxs.forEach(function (o) { var cx = o.cx, nomeCx = "Caixa da " + EMPRESAS[o.emp].nome; ((cx && Array.isArray(cx.lancs)) ? cx.lancs : []).forEach(function (l) {
+        if (!l || l.tipo !== "entrada" || !(l.valor > 0)) return;
+        var chm = l.chamadoId && doCh[l.chamadoId], cli = l.clienteId || (chm && chm.clienteId);
+        if (!cli) return;
+        var em = DIA_OK.test(l.data || "") ? Date.parse(l.data + "T12:00:00-03:00") : (l.criadoEm || 0);
+        if (l.criadoEm && new Date(l.criadoEm - 3 * 3600000).toISOString().slice(0, 10) === l.data) em = l.criadoEm;
+        (r[cli] = r[cli] || []).push({ id: "cx" + l.id, tipo: "pago", v: l.valor, em: em, caixa: 1,
+            t: chm ? "Chamado Nº " + String(chm.num || "").padStart(4, "0") : (l.desc || l.cat || nomeCx),
+            p: [l.cat, l.forma].filter(Boolean).join(" · ") });
+    }); });
+    return r;
 }
 
 export async function onRequest(context) {
@@ -41,13 +69,13 @@ export async function onRequest(context) {
     function achar(id) { return d.lista.filter(function (c) { return c.id === id; })[0] || null; }
 
     async function lista() {
-        var h = await lerHist(env), ag = await lerAgenda(env), at = await lerJ(env, CH_ATCLI, []);
+        var h = await lerHist(env), ag = await lerAgenda(env), at = await lerJ(env, chaves(empDoSeg(url.searchParams.get("seg")) || "informatica").CLIENTES, []), cx = await pagosDoCaixa(env);
         var porCli = {};
         (ag.tarefas || []).forEach(function (t) { if (t.cliId) (porCli[t.cliId] = porCli[t.cliId] || []).push(t); });
         var ja = {};
         d.lista.forEach(function (c) { if (c.atId) ja[c.atId] = 1; ja["n:" + chave(c.nome)] = 1; });
         return json({
-            clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo(h[c.id], porCli[c.id]) }); })
+            clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo((h[c.id] || []).concat(c.atId && cx[c.atId] || []), porCli[c.id]) }); })
                 .sort(function (a, b) { return chave(a.nome).localeCompare(chave(b.nome)); }),
             atend: (Array.isArray(at) ? at : []).filter(function (a) { return a && a.id && !ja[a.id] && !ja["n:" + chave(a.nome)]; })
                 .map(function (a) { return { id: a.id, nome: a.nome, tel: a.tel || "" }; }).slice(0, 500)
@@ -60,14 +88,15 @@ export async function onRequest(context) {
         var tar = (ag.tarefas || []).filter(function (t) { return t.cliId === id; });
         var chamados = [];
         if (c.atId) {
-            var ch = await lerJ(env, CH_ATCH, []);
-            chamados = (Array.isArray(ch) ? ch : []).filter(function (x) { return x && x.clienteId === c.atId; }).map(function (x) {
+            var ch = await deTodas(env, "CHAMADOS");
+            chamados = ch.filter(function (x) { return x && x.clienteId === c.atId; }).map(function (x) {
                 var eq = x.equip || {};
-                return { id: x.id, num: x.num, status: x.status, em: x.criadoEm, equip: [eq.tipo, eq.marca, eq.modelo].filter(Boolean).join(" "), defeito: String(x.defeito || "").slice(0, 160) };
+                return { id: x.id, emp: x._emp, num: x.num, status: x.status, em: x.criadoEm, equip: [eq.tipo, eq.marca, eq.modelo].filter(Boolean).join(" "), defeito: String(x.defeito || "").slice(0, 160) };
             }).sort(function (a, b) { return (b.em || 0) - (a.em || 0); });
         }
         var esp = await lerEspaco(env, id);
-        return json({ cliente: c, espaco: esp, hist: h[id] || [], tarefas: tar, resumo: resumo(h[id], tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
+        var hist = (h[id] || []).concat(c.atId ? (await pagosDoCaixa(env))[c.atId] || [] : []);
+        return json({ cliente: c, espaco: esp, hist: hist, tarefas: tar, resumo: resumo(hist, tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
     }
 
     if (request.method === "GET") {
@@ -82,7 +111,7 @@ export async function onRequest(context) {
     if (acao === "novo") {
         var n = limparCliente(corpo.cliente);
         if (corpo.atId && ID_OK.test(corpo.atId)) {
-            var at = await lerJ(env, CH_ATCLI, []), a = (Array.isArray(at) ? at : []).filter(function (x) { return x && x.id === corpo.atId; })[0];
+            var at = await deTodas(env, "CLIENTES"), a = at.filter(function (x) { return x && x.id === corpo.atId; })[0];
             if (a) {
                 n = limparCliente(Object.assign({ nome: a.nome, tel: a.tel, email: a.email, doc: a.doc, end: [a.end, a.bairro, a.cidade].filter(Boolean).join(", "), nota: a.obs }, corpo.cliente || {}, { nome: (corpo.cliente && corpo.cliente.nome) || a.nome }));
                 n.atId = a.id;

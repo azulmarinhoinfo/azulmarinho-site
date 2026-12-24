@@ -51,6 +51,7 @@ import {
     dia15Renovacao, adiarSenhasAssin
 } from "../../lib/agenda.js";
 import { fluxo } from "../../lib/financeiro.js";
+import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
@@ -523,10 +524,11 @@ export async function onRequest(context) {
             await piscinaNosEventos(env, pm);
             return resposta();
         }
-        var mA = /^at-(.+)$/.exec(item);
+        var mA = /^at-(?:(volt|vigia)-)?(.+)$/.exec(item);     /* 💻 at-<id> Informática · ⚡ at-volt-<id> · 🛡️ at-vigia-<id> */
         if (mA) {
-            var ag = await ler(env, "atend:agenda", []);
-            var a = Array.isArray(ag) ? ag.filter(function (x) { return x && String(x.id) === mA[1]; })[0] : null;
+            var chAg = chavesAt(mA[1] || "informatica").AGENDA;
+            var ag = await ler(env, chAg, []);
+            var a = Array.isArray(ag) ? ag.filter(function (x) { return x && String(x.id) === mA[2]; })[0] : null;
             if (!a) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
             if (op === "feito") {
                 a.feito = corpo.feito === true; a.feitoEm = a.feito ? agora : 0; a.quem = a.feito ? autor : "";
@@ -537,7 +539,7 @@ export async function onRequest(context) {
                 a.dia = nDia;
                 if (nIni) { a.ini = nIni; a.fim = nFim && nFim > nIni ? nFim : a.fim && a.fim > nIni ? a.fim : nIni; }
             } else return json({ erro: "Não entendi o que mudar." }, 400);
-            await gravar(env, "atend:agenda", ag);
+            await gravar(env, chAg, ag);
             return resposta();
         }
         return json({ erro: "Esse item não dá para mudar por aqui. Abra a página dele." }, 400);
@@ -581,14 +583,15 @@ export async function onRequest(context) {
             await gravar(env, CH_PISCINA, pmT);
             return resposta();
         }
-        var mTA = /^at-(.+)$/.exec(itT);
-        if (mTA) {                                        // atendimento da Informática
-            var agT = await ler(env, "atend:agenda", []);
-            var aT = Array.isArray(agT) ? agT.filter(function (x) { return x && String(x.id) === mTA[1]; })[0] : null;
+        var mTA = /^at-(?:(volt|vigia)-)?(.+)$/.exec(itT);
+        if (mTA) {                                        // atendimento da Informática, do Volt ou do Vigia
+            var chAgT = chavesAt(mTA[1] || "informatica").AGENDA;
+            var agT = await ler(env, chAgT, []);
+            var aT = Array.isArray(agT) ? agT.filter(function (x) { return x && String(x.id) === mTA[2]; })[0] : null;
             if (!aT) return json({ erro: "Esse atendimento não existe mais. Atualize a página." }, 404);
             var nA = tempoMudar(aT.tempo, opT, agora);
             if (nA) aT.tempo = nA; else delete aT.tempo;
-            await gravar(env, "atend:agenda", agT);
+            await gravar(env, chAgT, agT);
             return resposta();
         }
         return json({ erro: "Esse item não tem cronômetro por aqui." }, 400);
@@ -685,7 +688,7 @@ export async function onRequest(context) {
         /* 👥 Cliente: só o Farley escolhe; página antiga (sem o campo) não tira o cliente */
         if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
         manterPagos(antes, e);
-        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         if (e.st && e.st !== antes.st) e.stDesde = agora;
         if (!e.st) delete e.stDesde;
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */

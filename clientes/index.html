@@ -55,6 +55,11 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1}
+.h-volta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.h-volta:empty{display:none}
+.h-volta a{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);padding:6px 14px;border-radius:999px}
+.h-volta a:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.6)}
+.h-volta a.volta{background:#fff;color:#0F1F47;border-color:#fff}
 header.hero h1{margin:0 0 4px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
 header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .mesnav{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -213,7 +218,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
 <div id="topo"></div>
 <header class="hero">
   <div class="wrap">
-    <p id="h-volta" hidden style="margin:0 0 10px"><a id="h-volta-a" href="#" style="color:#fff;font-weight:600;text-decoration:none;opacity:.9">← Voltar</a></p>
+    <!-- ← Voltar para a empresa + atalhos dela (Farley, 24/dez/2026: "dentro de Clientes não tem um botão para voltar para a Azul Marinho, para abrir um chamado") -->
+    <nav id="h-volta" class="h-volta" aria-label="Voltar para a empresa"></nav>
     <h1 id="h-tit">👥 Clientes</h1>
     <p>O histórico de tudo que você fez para cada cliente, o que está pendente e os pagamentos. Fica guardado mesmo depois que a tarefa é concluída.</p>
   </div>
@@ -380,7 +386,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 <script>(function () {
   var m = { informatica: "clientes", seguranca: "seguranca", automacao: "eletrica", sports: "sports", assinaturas: "assinaturas" };
   var sg = (location.search.match(/[?&]seg=([a-z]+)/) || [])[1];
-  document.write('<script src="/assets/js/segmentos.js?v=20261224" data-seg="' + (m[sg] || "clientes") + '"><\/script>');
+  document.write('<script src="/assets/js/segmentos.js?v=20261224b" data-seg="' + (m[sg] || "clientes") + '"><\/script>');
 })();</script>
 <script>
 (function () {
@@ -416,9 +422,21 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var sF = seg(SEG_FIX);
     $("h-tit").textContent = "👥 Clientes · " + sF.icone + " " + sF.nome;
     document.title = "Clientes " + sF.nome + " | Azul Marinho";
-    $("h-volta").hidden = false; $("h-volta-a").href = sF.volta || "/"; $("h-volta-a").textContent = "← " + (sF.titulo || sF.nome);
     $("conv-seg").textContent = " de " + sF.nome;
   }
+  /* 🏢 Empresas com 🎫 Atendimentos (chamados, clientes, caixa, agenda): segmento → página (24/dez/2026: Volt e Vigia iguais à Informática) */
+  var ATEND = { informatica: "/atendimentos/", automacao: "/atendimentos/?emp=volt", seguranca: "/atendimentos/?emp=vigia" };
+  /* ← Voltar para a empresa (botão branco) + as outras partes dela (as mesmas do botão 🔐: window.SEG_RESTRITO), menos esta página.
+     Sem segmento (/clientes/ ou /clientes/#c=… vindo da Rotina): ← Início. */
+  (function () {
+    var sF = SEG_FIX && seg(SEG_FIX), bt = [];
+    if (sF) {
+      bt.push([sF.volta || "/", "←", sF.titulo || sF.nome, "volta"]);
+      if (ATEND[SEG_FIX]) bt.push([ATEND[SEG_FIX] + "#novo", "➕", "Abrir chamado"]);
+      ((window.SEG_RESTRITO || {})[SEG_FIX] || []).forEach(function (x) { if (x[0].indexOf("/clientes/") !== 0) bt.push([x[0], x[1], x[2]]); });
+    } else bt.push(["/", "←", "Início", "volta"]);
+    $("h-volta").innerHTML = bt.map(function (b) { return '<a href="' + esc(b[0]) + '"' + (b[3] ? ' class="' + b[3] + '"' : "") + ">" + esc(b[1]) + " " + esc(b[2]) + "</a>"; }).join("");
+  })();
   function api(url, corpo) {
     var o = corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" };
     return fetch(url, o).then(function (r) { return r.json(); }).then(function (d) { if (d && d.erro) throw new Error(d.erro); return d; });
@@ -427,7 +445,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 
   /* ---------- Lista ---------- */
   function carregarLista() {
-    return api("/api/clientes").then(function (d) { L = d; $("carregando").hidden = true; desenharLista(); }).catch(falhar);
+    return api("/api/clientes" + (ATEND[SEG_FIX] ? "?seg=" + SEG_FIX : "")).then(function (d) { L = d; $("carregando").hidden = true; desenharLista(); }).catch(falhar);
   }
   function desenharLista() {
     var usados = {}; L.clientes.forEach(function (c) { segsDe(c).forEach(function (k) { usados[k] = 1; }); });
@@ -452,7 +470,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
         '<span class="bts"><button class="btn peq" type="button" data-add="' + esc(c.id) + '">➕ ' + esc(seg(SEG_FIX).nome) + "</button></span></div>";
     }).join("");
     desenharConv();
-    $("at-box").hidden = !L.atend.length || (SEG_FIX && SEG_FIX !== "informatica");
+    $("at-box").hidden = !L.atend.length || (SEG_FIX && !ATEND[SEG_FIX]);
     $("at-n").textContent = L.atend.length ? "(" + L.atend.length + ")" : "";
     $("at-lista").innerHTML = L.atend.map(function (a) { return '<div class="tl"><span>' + esc(a.nome) + (a.tel ? "<small>" + esc(a.tel) + "</small>" : "") + '</span><span class="bts"><button class="btn peq" type="button" data-trazer="' + esc(a.id) + '">➕ Trazer</button></span></div>'; }).join("");
   }
@@ -523,7 +541,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   $("at-lista").addEventListener("click", function (e) {
     var b = e.target.closest("[data-trazer]"); if (!b) return;
     b.disabled = true;
-    api("/api/clientes", { acao: "novo", atId: b.dataset.trazer, cliente: { seg: "informatica" } }).then(function (d) { toast("✓ " + d.cliente.nome + " trazido"); return carregarLista(); })
+    api("/api/clientes", { acao: "novo", atId: b.dataset.trazer, cliente: { seg: ATEND[SEG_FIX] ? SEG_FIX : "informatica", segs: [ATEND[SEG_FIX] ? SEG_FIX : "informatica"] } }).then(function (d) { toast("✓ " + d.cliente.nome + " trazido"); return carregarLista(); })
       .catch(function (er) { b.disabled = false; toast(er.message); });
   });
 
@@ -605,8 +623,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
       pg.map(function (e) { return '<div class="tl"><span>✓ ' + esc(e.t) + (e.p ? " · " + esc(e.p) : "") + "<small>recebido em " + esc(dataC(e.em)) + "</small></span><b>" + esc(reais(e.v)) + "</b></div>"; }).join("");
     /* Chamados dos Atendimentos */
     $("c-ch-b").dataset.vazio = !(C.chamados || []).length ? "1" : "";
-    $("c-ch").innerHTML = (C.chamados || []).map(function (x) { return '<div class="tl"><span>Nº ' + esc(String(x.num || "").padStart(4, "0")) + " · " + esc(x.equip || "Equipamento") + "<small>" + esc(x.defeito) + "</small></span><small>" + esc(x.status || "") + "<br>" + esc(dataC(x.em)) + "</small></div>"; }).join("") +
-      '<p style="margin:8px 0 0"><a class="btn peq" href="/atendimentos/">Abrir os Atendimentos</a></p>';
+    var EMP_PG = { informatica: "/atendimentos/", volt: "/atendimentos/?emp=volt", vigia: "/atendimentos/?emp=vigia" }, EMP_IC = { informatica: "💻", volt: "⚡", vigia: "🛡️" };
+    $("c-ch").innerHTML = (C.chamados || []).map(function (x) { return '<div class="tl"><span>' + (EMP_IC[x.emp] || "") + ' <a href="' + esc((EMP_PG[x.emp] || "/atendimentos/") + "#ch-" + x.id) + '" style="color:inherit">Nº ' + esc(String(x.num || "").padStart(4, "0")) + "</a> · " + esc(x.equip || "Equipamento") + "<small>" + esc(x.defeito) + "</small></span><small>" + esc(x.status || "") + "<br>" + esc(dataC(x.em)) + "</small></div>"; }).join("") +
+      '<p style="margin:8px 0 0"><a class="btn peq" href="' + esc(ATEND[SEG_FIX] || ATEND[C.cliente.seg] || "/atendimentos/") + '">Abrir os Atendimentos</a></p>';
     desenharAcesso();
     desenharEspaco();
   }
