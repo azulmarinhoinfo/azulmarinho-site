@@ -1062,6 +1062,24 @@ textarea.obs-forn{ width:100%; box-sizing:border-box; font:inherit; font-size:15
 .inicio{ display:flex; flex-direction:column; gap:16px; }
 .ini-topo{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .ini-grade{ display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:14px; align-items:start; }
+/* 24/dez: atalhos iguais + duas colunas */
+.ini-atalhos{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+.ini-at{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; text-align:center; min-height:96px; padding:12px 8px; border-radius:14px; border:1.5px solid var(--borda);
+    background:var(--branco); color:var(--marinho); text-decoration:none; cursor:pointer; font:inherit; transition:border-color .12s, transform .12s, box-shadow .12s; }
+.ini-at:hover{ border-color:var(--ciano); transform:translateY(-2px); box-shadow:0 8px 18px rgba(15,31,71,.08); }
+.ini-at-ic{ font-size:24px; line-height:1.2; }
+.ini-at b{ font:700 14.5px "Montserrat",sans-serif; }
+.ini-at small{ font-size:12px; color:var(--texto-claro); }
+.ini-cols{ display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:14px; align-items:start; }
+.ini-col{ display:flex; flex-direction:column; gap:14px; min-width:0; }
+.ini-col-a .ini-lista{ max-height:none; overflow:visible; }
+.ini-card{ scroll-margin-top:90px; transition:box-shadow .3s; }
+.ini-card.piscar{ box-shadow:0 0 0 3px var(--ciano); }
+.ini-card.pouco{ padding:12px 16px 10px; gap:6px; }
+.ini-card.pouco .ini-num{ color:var(--texto-claro); font-size:22px; }
+.ini-card.pouco .ini-vazio{ font-size:13px; }
+.ini-col-b .ini-evs{ max-height:none; overflow:visible; }
+@media (max-width:900px){ .ini-cols{ grid-template-columns:minmax(0,1fr); } .ini-atalhos{ grid-template-columns:repeat(2, minmax(0,1fr)); } .ini-at{ min-height:84px; } }
 .ini-card{ background:var(--branco); border:1px solid var(--borda); border-radius:var(--raio); padding:16px 16px 12px; min-width:0; display:flex; flex-direction:column; gap:10px; }
 .ini-card.ini-hoje, .ini-card.ini-eventos{ border-top:4px solid var(--ciano); }
 .ini-card.ini-padrao{ border-top:4px solid #7C3AED; }
@@ -2085,7 +2103,7 @@ a.ini-t{ text-decoration:none; }
     }
     function minTexto(m) { return m ? horasTexto(Math.round(m)) : "0h"; }
     function cartaoIni(chave, icone, titulo, numero, linha, topo, corpo, resumo) {
-        return '<section class="ini-card ini-' + chave + '"><div class="ini-cab"><span class="ini-ico" aria-hidden="true">' + icone + '</span>' +
+        return '<section class="ini-card ini-' + chave + (numero === 0 ? ' pouco' : '') + '" id="ini-c-' + chave + '"><div class="ini-cab"><span class="ini-ico" aria-hidden="true">' + icone + '</span>' +
             '<div class="ini-tit"><h3>' + titulo + '</h3>' + (linha ? '<small>' + linha + '</small>' : '') + '</div>' +
             (numero !== "" && numero != null ? '<b class="ini-num">' + numero + '</b>' : '') + '</div>' +
             (topo || "") + (corpo ? detalhar("ini-" + chave, resumo || "Mais detalhes", corpo) : "") + '</section>';
@@ -2099,6 +2117,12 @@ a.ini-t{ text-decoration:none; }
             seloResp(t) +
             (s === "atrasada" ? '<span class="selo-t atrasada">Atrasada</span>' : s === "agora" ? '<span class="selo-t agora">Agora</span>' : '') +
         '</button></li>';
+    }
+    /* 24/dez (Farley: "ficou desorganizada"): lista longa mostra as 6 primeiras; o resto abre no "Ver mais", sem rolagem dentro do quadro */
+    function listaCurta(itens, chave, n) {
+        n = n || 6;
+        if (itens.length <= n) return '<ul class="ini-lista">' + itens.join("") + '</ul>';
+        return '<ul class="ini-lista">' + itens.slice(0, n).join("") + '</ul>' + detalhar("ini-mais-" + chave, "Ver mais " + (itens.length - n), '<ul class="ini-lista">' + itens.slice(n).join("") + '</ul>');
     }
     function barraProg(n) {
         var p = n.total ? n.feita * 100 / n.total : 0, at = n.total ? n.atrasada * 100 / n.total : 0;
@@ -2157,7 +2181,7 @@ a.ini-t{ text-decoration:none; }
                     (Array.isArray(t.sub) && t.sub.length ? " · " + t.sub.filter(function (x) { return x && x.f; }).length + "/" + t.sub.length + " passos" : "") + '</small></span>' +
                 seloResp({ resp: rotQuem(t) }) + (atras ? '<span class="selo-t atrasada">Atrasada</span>' : '') + '</a></li>';
         };
-        var topo = l.length ? '<ul class="ini-lista">' + com.map(linha).join("") + (sem.length ? '<li class="ini-sep">Sem data (' + sem.length + ')</li>' + sem.map(linha).join("") : "") + '</ul>'
+        var topo = l.length ? listaCurta(com.map(linha).concat(sem.length ? ['<li class="ini-sep">Sem data (' + sem.length + ')</li>'].concat(sem.map(linha)) : []), "rotina")
             : '<p class="ini-vazio">👍 Nenhuma tarefa de Eventos para fazer.</p>';
         topo += '<div class="ini-acoes"><a class="b pequeno" href="/agenda/?seg=eventos#tarefas">✅ Abrir as tarefas de Eventos</a></div>';
         return { num: l.length, linha: (sem.length ? sem.length + " sem data" : "") + (sem.length && com.length ? " · " : "") + (com.length ? com.length + " com data" : "") || "nenhuma para fazer", topo: topo };
@@ -2189,7 +2213,7 @@ a.ini-t{ text-decoration:none; }
         var minhas = function (l) { return ehOperador() ? l.filter(function (x) { return fazParte(x.t, EU.uid); }) : l; };
         var lh = minhas(hoje), la = minhas(atras);
         var topoHoje = (lh.length || la.length)
-            ? '<ul class="ini-lista">' + la.concat(lh).map(function (x) { return linhaIni(x.ev, x.t, a); }).join("") + '</ul>'
+            ? listaCurta(la.concat(lh).map(function (x) { return linhaIni(x.ev, x.t, a); }), "hoje")
             : '<p class="ini-vazio">👍 Nada para hoje e nada atrasado.</p>';
         var corpoHoje = "";
         cards.push(cartaoIni("hoje", "📌", "Hoje e atrasadas", lh.length + la.length,
@@ -2276,8 +2300,29 @@ a.ini-t{ text-decoration:none; }
             '<div class="ini-topo"><div><h2 class="titulo-lista">Olá' + (EU.nome ? ', ' + esc(String(EU.nome).split(" ")[0]) : '') + '!</h2>' +
                 '<p class="nota-lista">' + diaCurto(a.dia) + ' · ' + (g.proximos.length ? plural(g.proximos.length, "evento marcado", "eventos marcados") : "nenhum evento marcado") + '</p></div>' +
                 (admin ? '<button class="b cheio" data-acao="novo">＋ Novo evento</button>' : '') + '</div>' +
-            '<div class="ini-grade">' + cards.join("") + '</div>' +
+            iniAtalhosHTML({ admin: admin, pd: admin ? pd.length : 0, prox: g.proximos.length, pass: g.passados.length, tempo: minTexto(minPend), semana: semana.length, rot: rot.num }) +
+            iniColunasHTML(cards) +
         '</div>';
+    }
+    /* 24/dez: atalhos do mesmo tamanho no topo + duas colunas (o dia a dia à esquerda, o resto à direita), sem buracos entre os quadros */
+    function iniAtalhosHTML(n) {
+        function at(attr, ic, tit, sub) { return '<' + (attr.indexOf("href") === 0 ? 'a ' : 'button type="button" ') + 'class="ini-at" ' + attr + '><span class="ini-at-ic">' + ic + '</span><b>' + tit + '</b><small>' + sub + '</small></' + (attr.indexOf("href") === 0 ? 'a' : 'button') + '>'; }
+        return '<nav class="ini-atalhos" aria-label="Atalhos do painel">' +
+            at('data-acao="ini-ir" data-v="eventos"', "🎉", "Eventos atuais", n.prox ? plural(n.prox, "marcado", "marcados") : "nenhum agora") +
+            (n.admin ? at('data-acao="ini-padrao"', "🗓️", "Padronização", plural(n.pd, "tarefa", "tarefas") + " · Dia 1 a " + PAD_DIAS) : "") +
+            at('href="/agenda/?seg=eventos#agenda"', "📅", "Agenda e tarefas", n.semana ? n.semana + " nos próximos 7 dias" : "a Rotina dos eventos") +
+            at('href="' + linkTempo() + '"', "⏱️", "Tempo das tarefas", n.tempo + " planejado") +
+            (n.admin ? at('href="/admin/whatsapp/"', "📲", "WhatsApp automático", "convites e lembretes") : "") +
+            at('data-acao="ini-ir" data-v="passados"', "📜", "Já aconteceram", plural(n.pass, "evento", "eventos")) +
+            '</nav>';
+    }
+    function iniColunasHTML(cards) {
+        var por = {};
+        cards.forEach(function (h) { var m = /ini-card ini-(\w+)/.exec(h); if (m) por[m[1]] = h; });
+        function col(l) { return l.map(function (k) { var h = por[k]; delete por[k]; return h || ""; }).join(""); }
+        var esq = col(["eventos", "hoje", "rotina"]), dir = col(["agenda", "pessoas", "padrao", "tempo", "zap", "passados"]);
+        dir += Object.keys(por).map(function (k) { return por[k]; }).join("");     // algum quadro novo: vai para a direita
+        return '<div class="ini-cols"><div class="ini-col ini-col-a">' + esq + '</div><div class="ini-col ini-col-b">' + dir + '</div></div>';
     }
 
     /* =================== 🗓️ Padronização do evento (22/dez/2026) ===================
@@ -2523,6 +2568,10 @@ a.ini-t{ text-decoration:none; }
         switch (acao) {
             case "ini-padrao": telaPadrao = true; padEdit = null; history.pushState(null, "", "#padrao"); desenhar(); window.scrollTo(0, 0); return true;
             case "ini-voltar": telaPadrao = false; padEdit = null; if (location.hash === "#padrao") history.replaceState(null, "", location.pathname + location.search); desenhar(); window.scrollTo(0, 0); return true;
+            case "ini-ir":
+                var cIr = document.getElementById("ini-c-" + el.getAttribute("data-v"));
+                if (cIr) { var dIr = cIr.querySelector("details.detalhar"); if (dIr) dIr.open = true; cIr.scrollIntoView({ block: "start", behavior: "smooth" }); cIr.classList.add("piscar"); setTimeout(function () { cIr.classList.remove("piscar"); }, 1300); }
+                return true;
             case "ini-pessoa": var p = el.getAttribute("data-p"); iniPessoa = p === "*" ? null : p; var y = window.scrollY; desenhar(); window.scrollTo(0, y); return true;
             case "ini-tarefa":
                 var evI = evento(el.getAttribute("data-ev")), idT = el.getAttribute("data-id");
