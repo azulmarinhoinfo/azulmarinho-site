@@ -21,21 +21,8 @@ import {
 } from "../../lib/pedidos.js";
 import { lerDados as lerAssin } from "../../lib/assinaturas.js";
 import { migrarTaxas, custosAtuais, ler as lerP } from "../../lib/pedidos.js";
-import { buscarGasolina } from "../../lib/gasolina.js";
+import { atualizarGas, talvezGas } from "../../lib/gasolina.js";
 
-/* ⛽ Busca a gasolina na ANP e guarda (com histórico curto do que mudou) */
-async function atualizarGas(env) {
-    var r = await buscarGasolina({ municipio: "IPATINGA", estado: "MINAS GERAIS" });
-    var raw = await lerP(env, CH_PCFG, {}) || {};
-    raw.gasTentou = Date.now();
-    if (r.v) {
-        var antes = raw.gas && raw.gas.v;
-        if (antes !== r.v) { raw.hist = (raw.hist || []).concat([{ em: Date.now(), t: "⛽ Gasolina " + (antes ? "de R$ " + String(antes).replace(".", ",") + " " : "") + "para R$ " + String(r.v).replace(".", ",") + " (ANP, " + (r.local === "IPATINGA" ? "Ipatinga" : "média de MG") + ", semana de " + r.semana.slice(8, 10) + "/" + r.semana.slice(5, 7) + ")" }]).slice(-12); }
-        raw.gas = r; delete raw.gasErro;
-    } else raw.gasErro = r.erro;
-    await gravar(env, CH_PCFG, raw);
-    return r;
-}
 import { lerDados, itensDasTarefas, itensExternos, ler as lerA, CH_CONFIG, RESERVAS_PADRAO } from "../../lib/agenda.js";
 import { lerRotas, chaveEnd } from "../../lib/rotas.js";
 import { lerClientes } from "../../lib/clientes.js";
@@ -66,7 +53,7 @@ export async function onRequest(context) {
     if (request.method === "GET") {
         /* ⛽ gasolina com mais de 7 dias: busca de novo (no máximo uma tentativa por dia), sem a página esperar */
         var cg = await lerConfig(env);
-        if ((!cg.gas || Date.now() - (cg.gas.em || 0) > 7 * 86400000) && Date.now() - (cg.gasTentou || 0) > 86400000 && context.waitUntil) context.waitUntil(atualizarGas(env).catch(function () {}));
+        if (context.waitUntil) context.waitUntil(talvezGas(env).catch(function () {}));
         return estado(env);
     }
     if (request.method !== "POST") return json({ erro: "Método não aceito." }, 405);
