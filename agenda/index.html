@@ -316,6 +316,21 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .mes .mdia.fora{opacity:.4}
 .mes .mdia span{background:var(--cor);color:#fff;border-radius:5px;padding:0 4px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mes .mdia i{font-size:11px;color:var(--muted);font-style:normal}
+/* 🎉 Feriados (24/dez/2026): dia em vermelho claro; ponto facultativo em amarelo */
+.fer{--fc:#dc2626}.fer.fac{--fc:#b45309}
+.dia-tit.fer{color:var(--fc)}
+.mes .mdia.fer{background:color-mix(in srgb,var(--fc) 9%,transparent)}
+.mes .mdia.fer b{color:var(--fc)}
+.mes .mdia em,.grade .td em.fer-n{font-size:10.5px;color:var(--fc);font-style:normal;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.grade .cab.fer{background:color-mix(in srgb,var(--fc) 13%,var(--card));color:var(--fc)}
+.grade .cab.fer small{color:var(--fc)}
+.grade .col.fer{background:color-mix(in srgb,var(--fc) 5%,transparent)}
+.fer-l{display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+.fer-l input{font:inherit;font-size:15px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);min-width:0}
+.fer-ano{font-size:13.5px;margin:4px 0 10px;padding-left:18px}
+.fer-ano li{margin:2px 0}
+.gr-linha input[type=color]{width:34px;height:30px;padding:0;border:1px solid var(--line);border-radius:8px;background:none;cursor:pointer;flex:none}
+.gr-linha .dup{display:block;color:#b45309;font-size:12px;font-weight:600}
 @media (max-width:700px){
   .grade:not(.um){grid-template-columns:30px repeat(7,minmax(0,1fr));min-width:0}
   .grade .cab{font-size:11px;padding:4px 0}
@@ -531,6 +546,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     <div class="barra">
       <button class="btn prim" id="b-novo-ag" type="button">➕ Novo compromisso</button>
       <button class="btn" id="b-res" type="button" hidden>⏰ Horários reservados</button>
+      <button class="btn" id="b-fer" type="button" hidden>🎉 Feriados</button>
       <div class="filtros" id="ag-pessoa" role="group" aria-label="Agenda de quem" style="margin:0"></div>
       <div class="filtros" id="ag-modo" role="group" aria-label="Jeito de ver" style="margin:0">
         <button type="button" data-per="dia">☀️ Dia</button><button type="button" data-per="semana">Semana</button><button type="button" data-per="mes">Mês</button>
@@ -677,6 +693,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         <label class="campo" id="tf-rep-ate-l" hidden>Repetir até <small>opcional</small><input type="date" id="tf-rep-ate"></label>
       </div>
       <div class="rep-dias" id="tf-rep-dias" hidden></div>
+      <div class="campo" id="tf-rep-util-l" hidden>🗓️ Se cair no sábado, domingo ou feriado
+        <div class="chips" id="tf-rep-util"><button type="button" data-ru="">Fica no dia</button><button type="button" data-ru="antes">↩ Dia útil antes</button><button type="button" data-ru="depois">↪ Dia útil depois</button></div>
+        <small id="tf-rep-util-i">Ex.: timesheet no último dia do mês: se cair no domingo, vai para a sexta. As próximas vezes continuam contando do dia certo. Ponto facultativo (Carnaval) conta como dia útil.</small>
+      </div>
       <label class="campo" id="tf-rep-passos-l" hidden>Quando repetir, os passos<select id="tf-rep-passos"><option value="">↺ Recomeçam desmarcados (ex.: pagamentos do mês)</option><option value="continuar">➡️ Continuam de onde parou (ex.: cobrar alguém)</option></select><small>Os textos dos passos ficam sempre. Em "continuam", o que já foi marcado fica marcado e o resto volta na próxima data.</small></label>
     </div>
     <label class="toggle" data-opc="flag"><input type="checkbox" id="tf-flag"> ⭐ Importante (aparece em "Importantes")</label>
@@ -833,7 +853,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <label class="campo">Nome<input id="gr-nome" maxlength="40" required></label>
       <label class="campo">Ícone <small>um emoji</small><input id="gr-icone" maxlength="8"></label>
     </div>
-    <div class="campo">Cor<div class="chips" id="gr-cores"></div></div>
+    <div class="campo">Cor <small>as tarefas do grupo saem nessa cor</small><div class="chips" id="gr-cores"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:14px">🎨 Outra cor <input type="color" id="gr-cor-livre" style="width:44px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:none"></label></div>
     <h4>📂 Subcategorias</h4>
     <p class="dica">Divisões dentro do grupo. Ex.: em 🏠 Casa → Elétrica, Jardim, Limpeza. Tirar uma subcategoria não apaga as tarefas: elas ficam no grupo, sem subcategoria.</p>
     <div id="gr-subs"></div>
@@ -873,10 +894,28 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     </div>
   </div>
 </dialog>
+<dialog id="dlg-fer">
+  <div class="in">
+    <h3>🎉 Feriados</h3>
+    <p class="dica">Os nacionais entram sozinhos todo ano (conferidos com a BrasilAPI). Aqui ficam os de Ipatinga: mude, tire ou ponha. Use dd/mm para todo ano, ou a data completa para um ano só. Na agenda, o dia do feriado fica vermelho; o ponto facultativo (Carnaval), amarelo.</p>
+    <div id="fer-locais"></div>
+    <div class="fer-l"><input id="fer-novo-d" placeholder="dd/mm ou dd/mm/aaaa" style="width:150px"><input id="fer-novo-n" placeholder="Nome do feriado" style="flex:1"><button class="btn peq" type="button" id="fer-add">＋ Pôr</button></div>
+    <button class="btn peq" type="button" id="fer-padrao">↺ Voltar ao padrão de Ipatinga</button>
+    <h4 id="fer-ano-tit">Feriados do ano</h4>
+    <ul class="fer-ano" id="fer-ano"></ul>
+    <p class="msg" id="fer-msg" role="status"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="button" id="fer-salvar">Salvar</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="dlg-grs">
   <div class="in">
     <h3>⚙️ Grupos</h3>
     <p class="dica">✏️ editar (nome, ícone, cor e subcategorias) · 🙈 ocultar / 👁️ mostrar de novo (só some da SUA tela; os outros continuam vendo) · 🔒 = grupo particular do Farley (ninguém mais vê; liga em ✏️) · 🗑️ excluir (as tarefas vão para 📥 Geral)<span id="grs-ordem-dica"> · ⬆️⬇️ mudar a ordem</span>.</p>
+    <p class="dica">🎨 Toque no quadradinho colorido para escolher a cor do grupo: as tarefas dele saem nessa cor na agenda e na lista.</p>
+    <div id="grs-dup"></div>
     <div id="grs-lista"></div>
     <div class="acoes">
       <button class="btn esq" type="button" id="grs-novo">➕ Novo grupo</button>
@@ -1012,7 +1051,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       (D.pix && D.pix.chave ? "\n\nPix: " + D.pix.chave + (D.pix.nome ? " (" + D.pix.nome + ")" : "") : "") + "\n\nQualquer dúvida, é só me chamar. Obrigado!";
   }
   var PRIO = [{ n: "Nenhuma", c: "" }, { n: "Baixa", c: "#2563EB", e: "🔵" }, { n: "Média", c: "#EA580C", e: "🟠" }, { n: "Alta", c: "#DC2626", e: "🔴" }];
-  var CORES = ["#00ADEF", "#0b7fb0", "#0F1F47", "#7C3AED", "#DB2777", "#DC2626", "#EA580C", "#CA8A04", "#16A34A", "#0891B2", "#64748B"];
+  var CORES = ["#00ADEF", "#0b7fb0", "#1D4ED8", "#0F1F47", "#7C3AED", "#A21CAF", "#DB2777", "#E11D48", "#DC2626", "#EA580C", "#B45309", "#CA8A04", "#65A30D", "#16A34A", "#0D9488", "#0891B2", "#475569", "#64748B"];
   var CORES_PESSOA = ["#0b7fb0", "#DB2777", "#16A34A", "#CA8A04"];
   var SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   var MESES_L = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -1060,7 +1099,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
         if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status);
-        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
+        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
         if (d.movEv && d.movEv.length) setTimeout(function () { toast("🎉 " + d.movEv.map(function (m) { return "\"" + m.t + "\" foi para o evento " + m.ev; }).join(" · ")); }, 400);
         return d;
       }); });
@@ -1122,6 +1161,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var ag = t.agBase ? (t.agBase.sem ? null : t.agBase) : (t.ag || null);
     return { ag: ag, prazo: t.prazoBase ? t.prazoBase.prazo || "" : t.prazo || "", prazoHora: t.prazoBase ? t.prazoBase.prazoHora || "" : t.prazoHora || "" };
   }
+  /* 🎉 Feriados (lib/feriados.js vem do servidor em D.feriados) e 🗓️ dia útil (igual a lib/agenda.js diaUtil) */
+  function ferDe(d) { var l = D.feriados || []; for (var i = 0; i < l.length; i++) if (l[i].d === d) return l[i]; return null; }
+  function ferCls(f) { return f ? " fer" + (f.tipo === "facultativo" ? " fac" : "") : ""; }
+  function ehUtilC(d) { var w = dUTC(d).getUTCDay(), f = ferDe(d); return w !== 0 && w !== 6 && !(f && f.tipo !== "facultativo"); }
+  function diaUtilC(d, modo) { if (modo !== "antes" && modo !== "depois") return d; for (var i = 0; i < 15 && !ehUtilC(d); i++) d = mais(d, modo === "antes" ? -1 : 1); return d; }
   function vezesRepete(t) {
     var sr = serie(t), r = [], base = sr.ag ? sr.ag.dia : sr.prazo, h = hojeISO(), ate = D.ate && D.ate > mais(h, 70) ? D.ate : mais(h, 70);
     if (!t.repete || t.feito || t.naoFez || !/^\d{4}-\d{2}-\d{2}$/.test(base || "")) return r;
@@ -1129,7 +1173,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     for (var i = 0; i < 400; i++) {
       var n = t.repete === "datas" ? ((t.repDatas || []).filter(function (x) { return x > d; })[0] || "") : somarDia(d, t.repete, t.repDias);
       if (!n || n <= d || n > ate || (t.repAte && n > t.repAte)) break;
-      d = n; if (d >= h) r.push(d);
+      d = n; if (d >= h) r.push(t.repUtil ? diaUtilC(d, t.repUtil) : d);
     }
     return r;
   }
@@ -1571,6 +1615,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function desenharRepDias() {
     var r = $("tf-repete").value, box = $("tf-rep-dias");
     $("tf-rep-ate-l").hidden = !r || r === "datas";
+    marcarRepUtil();
     $("tf-rep-passos-l").hidden = true;   /* Farley 24/dez: agora pergunta na hora de concluir (dlg-passos) */
     if (r === "datas") {
       box.hidden = false;
@@ -1594,6 +1639,14 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (repDatas.indexOf(d) < 0) repDatas.push(d); repDatas.sort(); desenharRepDias();
   }
   $("tf-rep-dias").addEventListener("change", function (e) { if (e.target.id === "tf-rd-nova") porData(); });
+  /* 🗓️ Se cair no sábado, domingo ou feriado (Farley, 24/dez/2026): ele escolhe na tarefa; nada muda sozinho nas outras */
+  var repUtil = "", utilInfo = "";
+  function marcarRepUtil() {
+    $("tf-rep-util-l").hidden = !$("tf-repete").value;
+    $("tf-rep-util").querySelectorAll("[data-ru]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.ru === repUtil); });
+    $("tf-rep-util-i").textContent = utilInfo || "Ex.: timesheet no último dia do mês: se cair no domingo, vai para a sexta. As próximas vezes continuam contando do dia certo. Ponto facultativo (Carnaval) conta como dia útil.";
+  }
+  $("tf-rep-util").addEventListener("click", function (e) { var b = e.target.closest("[data-ru]"); if (!b) return; repUtil = b.dataset.ru; utilInfo = ""; marcarRepUtil(); });
   $("tf-rep-dias").addEventListener("click", function (e) {
     if (e.target.closest("#tf-rd-add")) { porData(); return; }
     var x = e.target.closest("[data-rdx]"); if (x) { repDatas = repDatas.filter(function (d) { return d !== x.dataset.rdx; }); desenharRepDias(); return; }
@@ -1626,7 +1679,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     fecharNovo();
     $("tf-repete").value = x.repete || ""; $("tf-rep-passos").value = x.repPassos === "continuar" ? "continuar" : "";
     $("tf-passo-ok").hidden = true; passoAg = null;
-    repDias = (x.repDias || []).slice(); repDatas = (x.repDatas || []).slice(); $("tf-rep-ate").value = x.repAte || ""; desenharRepDias();
+    repDias = (x.repDias || []).slice(); repDatas = (x.repDatas || []).slice(); $("tf-rep-ate").value = x.repAte || "";
+    repUtil = x.repUtil || ""; utilInfo = "";
+    if (x.utilAj && x.agBase && x.agBase.dia && x.ag && x.ag.dia) utilInfo = "Esta vez foi para " + diaLongo(x.ag.dia) + ", porque " + diaLongo(x.agBase.dia) + (ferDe(x.agBase.dia) ? " é feriado (" + ferDe(x.agBase.dia).n + ")." : " é fim de semana.");
+    else if (x.utilAj && x.prazoBase && x.prazoBase.prazo && x.prazo) utilInfo = "O prazo desta vez foi para " + diaLongo(x.prazo) + ", porque " + diaLongo(x.prazoBase.prazo) + (ferDe(x.prazoBase.prazo) ? " é feriado (" + ferDe(x.prazoBase.prazo).n + ")." : " é fim de semana.");
+    desenharRepDias();
     outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
     $("tf-min").value = x.min || "";
     cliSel = ehAdmin() && x.cliId ? x.cliId : ""; $("tf-cli-in").hidden = true; desenharCli();
@@ -2174,6 +2231,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (!repDatas.length) { $("tf-msg").textContent = "Escolha as datas em que a tarefa repete."; return null; }
       t.repDatas = repDatas.slice();
     } else if (rp && $("tf-rep-ate").value) t.repAte = $("tf-rep-ate").value;
+    if (rp && repUtil) t.repUtil = repUtil;
     if ($("tf-na-ag").checked) {
       if (!$("tf-ag-dia").value) { $("tf-msg").textContent = "Escolha o dia na agenda."; return null; }
       t.ag = { dia: $("tf-ag-dia").value, ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value };
@@ -2583,13 +2641,14 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var meuG = !l || ehAdmin() || l.criadoPor === D.eu;
     ["gr-nome", "gr-icone", "gr-sub-add"].forEach(function (id) { $(id).disabled = !meuG; });
     $("gr-subs").querySelectorAll("input,button").forEach(function (x) { x.disabled = !meuG; });
-    $("gr-cores").querySelectorAll("button").forEach(function (x) { x.disabled = !meuG; });
+    $("gr-cores").querySelectorAll("button").forEach(function (x) { x.disabled = !meuG; }); $("gr-cor-livre").disabled = !meuG;
     if (!meuG) $("gr-tit").textContent = "🔒 Grupo " + l.nome + " (do Farley: você só pode ocultar)";
     $("gr-apagar").hidden = !l || l.id === "geral" || !(ehAdmin() || l.criadoPor === D.eu);
     $("gr-msg").textContent = "";
     $("dlg-gr").showModal();
   }
-  function marcarCor() { $("gr-cores").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.cor === grCor); b.style.outline = b.dataset.cor === grCor ? "3px solid var(--ink)" : ""; }); }
+  function marcarCor() { $("gr-cores").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.cor === grCor); b.style.outline = b.dataset.cor === grCor ? "3px solid var(--ink)" : ""; }); if (grCor) $("gr-cor-livre").value = grCor.toLowerCase(); }
+  $("gr-cor-livre").addEventListener("input", function () { grCor = this.value.toUpperCase(); marcarCor(); });
   $("gr-cores").addEventListener("click", function (e) { var b = e.target.closest("[data-cor]"); if (b) { grCor = b.dataset.cor; marcarCor(); } });
   $("f-gr").addEventListener("submit", function (e) {
     e.preventDefault();
@@ -2627,12 +2686,16 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function abrirGrupos() { desenharGrupos(); $("dlg-grs").showModal(); }
   function desenharGrupos() {
     $("grs-ordem-dica").hidden = !ehAdmin(); $("grs-importar").hidden = !ehAdmin();
-    var n = D.listas.length;
+    var n = D.listas.length, dups = coresRepetidas();
+    $("grs-dup").innerHTML = dups.length ? '<p class="aviso" style="margin:0 0 8px">⚠️ ' + dups.length + (dups.length > 1 ? " grupos estão" : " grupo está") + ' com a mesma cor de outro. <button class="btn peq" type="button" id="grs-dup-ok">🎨 Dar uma cor diferente para cada um</button></p>' : "";
     $("grs-lista").innerHTML = D.listas.map(function (l, i) {
       var esc2 = escondido(l.id), meu = ehAdmin() || l.criadoPor === D.eu;
+      var igual = D.listas.filter(function (x) { return x !== l && String(x.cor).toLowerCase() === String(l.cor).toLowerCase(); }).map(function (x) { return x.icone + " " + x.nome; });
       var qt = D.tarefas.filter(function (t) { return t.lista === l.id && !t.feito && !t.oculta; }).length;
       return '<div class="gr-linha' + (esc2 ? " esc" : "") + '" style="--cor:' + esc(l.cor) + '"><span class="nm">' + esc(l.icone + " " + l.nome) + (l.particular ? " 🔒" : "") + (esc2 ? " 🙈" : "") +
-        "<small>" + qt + (qt === 1 ? " tarefa aberta" : " tarefas abertas") + ((l.subs || []).length ? " · 📂 " + l.subs.map(function (x) { return esc(x.nome); }).join(", ") : "") + "</small></span>" +
+        "<small>" + qt + (qt === 1 ? " tarefa aberta" : " tarefas abertas") + ((l.subs || []).length ? " · 📂 " + l.subs.map(function (x) { return esc(x.nome); }).join(", ") : "") + "</small>" +
+        (igual.length ? '<span class="dup">⚠️ Mesma cor de ' + esc(igual.join(", ")) + "</span>" : "") + "</span>" +
+        (meu ? '<input type="color" data-gcor="' + esc(l.id) + '" value="' + esc(String(l.cor).toLowerCase()) + '" title="Cor do grupo" aria-label="Cor do grupo ' + esc(l.nome) + '">' : "") +
         (ehAdmin() ? '<button type="button" data-gup="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Subir">⬆️</button><button type="button" data-gdn="' + i + '"' + (i < n - 1 ? "" : " disabled") + ' aria-label="Descer">⬇️</button>' : "") +
         '<button type="button" data-goc="' + esc(l.id) + '" title="' + (esc2 ? "Mostrar de novo" : "Ocultar (só para você)") + '">' + (esc2 ? "👁️" : "🙈") + "</button>" +
         (meu ? '<button type="button" data-ged="' + esc(l.id) + '" title="Editar">✏️</button>' : '<button type="button" disabled title="Grupo do Farley">🔒</button>') +
@@ -2640,6 +2703,33 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     }).join("");
   }
   $("grs-novo").addEventListener("click", function () { abrirGrupo(null); });
+  /* 🎨 Cores dos grupos (Farley, 24/dez/2026): cada tarefa leva a cor do seu grupo; ele escolhe a cor de cada um */
+  function coresRepetidas() {
+    var vis = {}, r = [];
+    D.listas.forEach(function (l) { var c = String(l.cor).toLowerCase(); if (vis[c]) r.push(l); else vis[c] = l; });
+    return r.filter(function (l) { return ehAdmin() || l.criadoPor === D.eu; });
+  }
+  $("grs-lista").addEventListener("change", function (e) {
+    var i = e.target.closest("[data-gcor]"); if (!i) return;
+    var cs = {}; cs[i.dataset.gcor] = i.value.toUpperCase();
+    mandar({ acao: "coresListas", cores: cs }, "🎨 Cor do grupo mudada").then(function () { desenhar(); desenharGrupos(); });
+  });
+  $("grs-dup").addEventListener("click", function (e) {
+    if (!e.target.closest("#grs-dup-ok")) return;
+    var usadas = D.listas.map(function (l) { return String(l.cor).toUpperCase(); }), cs = {};
+    coresRepetidas().forEach(function (l) {
+      var livre = CORES.filter(function (c) { return usadas.indexOf(c.toUpperCase()) < 0; })[0];
+      if (!livre) { var h = Math.floor(Math.random() * 360); livre = hslHex(h); }
+      cs[l.id] = livre; usadas.push(livre.toUpperCase());
+    });
+    if (!Object.keys(cs).length) return;
+    mandar({ acao: "coresListas", cores: cs }, "🎨 Cada grupo com a sua cor").then(function () { desenhar(); desenharGrupos(); });
+  });
+  function hslHex(h) {
+    var s = 0.65, l = 0.42, a = s * Math.min(l, 1 - l);
+    function f(n) { var k = (n + h / 30) % 12, c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return ("0" + Math.round(c * 255).toString(16)).slice(-2); }
+    return ("#" + f(0) + f(8) + f(4)).toUpperCase();
+  }
   /* 📥 Importar: arquivo .json com { grupos: [ { nome, icone, cor, subs, tarefas } ] } (ex.: o Microsoft To Do) */
   $("grs-importar").addEventListener("click", function () { $("grs-arquivo").value = ""; $("grs-arquivo").click(); });
   $("grs-arquivo").addEventListener("change", function () {
@@ -2712,7 +2802,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function verNaAg(x) { return x.naoFez ? agNaoFiz : x.feito ? agFeitas : true; }
   function desenharAgenda() {
     filtrosPessoa($("ag-pessoa"), pessoaAg, true);
-    $("b-res").hidden = !ehAdmin();
+    $("b-res").hidden = !ehAdmin(); $("b-fer").hidden = !ehAdmin();
     $("ag-modo").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.per === per); });
     $("ag-form").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.modo === modo); });
     var ks = Object.keys(FONTES).filter(function (k) { return (k !== "assinatura" || ehAdmin()) && (!SEG || k === "tarefa" || SEG.fontes.indexOf(k) >= 0); });
@@ -2744,9 +2834,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var h = hojeISO(), html = "";
     for (var d = de; d <= ate; d = mais(d, 1)) {
       var l = itens.filter(function (x) { return x.dia === d; });
-      if (per === "mes" && !l.length) continue;
+      var fe = ferDe(d);
+      if (per === "mes" && !l.length && !fe) continue;
       l.sort(function (a, b) { return !a.ini ? -1 : !b.ini ? 1 : ordHora(a, b); });
-      html += '<p class="dia-tit' + (d === h ? " hoje" : "") + '"><span>' + esc((d === h ? "Hoje · " : "") + diaLongo(d)) + "</span><span>" + (l.length ? l.length : "") + "</span></p>" +
+      html += '<p class="dia-tit' + (d === h ? " hoje" : "") + ferCls(fe) + '"><span>' + esc((d === h ? "Hoje · " : "") + diaLongo(d) + (fe ? " · 🎉 " + fe.n : "")) + "</span><span>" + (l.length ? l.length : "") + "</span></p>" +
         (l.length ? l.map(function (x) { return cartaoAg(x); }).join("") : '<div class="vazio" style="padding:10px">Livre</div>');
     }
     $("ag-corpo").innerHTML = html || '<div class="vazio">Nada neste mês</div>';
@@ -2757,7 +2848,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     for (var d = ini; d <= fim; d = mais(d, 1)) {
       var l = itens.filter(function (x) { return x.dia === d; });
       l.sort(function (a, b) { return !a.ini ? -1 : !b.ini ? 1 : ordHora(a, b); });
-      html += '<div class="mdia' + (d === h ? " hoje" : "") + (d < de || d > ate ? " fora" : "") + '" data-ir-dia="' + d + '"><b>' + (+d.slice(8)) + "</b>" +
+      var fm = ferDe(d);
+      html += '<div class="mdia' + (d === h ? " hoje" : "") + (d < de || d > ate ? " fora" : "") + ferCls(fm) + '" data-ir-dia="' + d + '"' + (fm ? ' title="' + esc("🎉 " + fm.n) + '"' : "") + "><b>" + (+d.slice(8)) + "</b>" + (fm ? "<em>🎉 " + esc(fm.n) + "</em>" : "") +
         l.slice(0, 3).map(function (x) { return '<span style="--cor:' + esc(x.cor) + '" title="' + esc((x.ini ? x.ini + " " : "") + x.t) + '">' + esc((x.ini ? x.ini + " " : "") + x.t) + "</span>"; }).join("") +
         (l.length > 3 ? '<i>+' + (l.length - 3) + "</i>" : "") + "</div>";
     }
@@ -2767,9 +2859,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function desenharGrade(dias, itens) {
     var h = hojeISO();
     var alto = (H1 - H0) * PX;
-    var cab = '<div class="cab"></div>' + dias.map(function (d) { return '<div class="cab' + (d === h ? " hoje" : "") + '"' + (dias.length > 1 ? ' data-ir-dia="' + d + '" style="cursor:pointer"' : "") + ">" + SEMANA[dUTC(d).getUTCDay()] + "<small>" + d.slice(8) + "/" + d.slice(5, 7) + "</small></div>"; }).join("");
+    var cab = '<div class="cab"></div>' + dias.map(function (d) { var fc = ferDe(d); return '<div class="cab' + (d === h ? " hoje" : "") + ferCls(fc) + '"' + (fc ? ' title="' + esc("🎉 " + fc.n) + '"' : "") + (dias.length > 1 ? ' data-ir-dia="' + d + '" style="cursor:pointer"' : "") + ">" + SEMANA[dUTC(d).getUTCDay()] + "<small>" + d.slice(8) + "/" + d.slice(5, 7) + "</small></div>"; }).join("");
     var todoDia = '<div class="td" style="font-size:10px;color:var(--muted)">dia todo</div>' + dias.map(function (d) {
-      return '<div class="td" data-dia="' + d + '">' + itens.filter(function (x) { return x.dia === d && (!x.ini || x.prazo); }).map(function (x) { return '<span' + (podeMexerTodo(x) ? ' class="mexe"' : "") + ' style="--cor:' + esc(x.cor) + '" data-item="' + esc(x.id) + '" title="' + esc(x.t) + (podeMexerTodo(x) ? " · arraste para outro dia ou para um horário" : "") + '">' + esc(x.t) + "</span>"; }).join("") + "</div>";
+      var ft = ferDe(d);
+      return '<div class="td' + ferCls(ft) + '" data-dia="' + d + '">' + (ft ? '<em class="fer-n" title="' + esc(ft.n) + '">🎉 ' + esc(ft.n) + "</em>" : "") + itens.filter(function (x) { return x.dia === d && (!x.ini || x.prazo); }).map(function (x) { return '<span' + (podeMexerTodo(x) ? ' class="mexe"' : "") + ' style="--cor:' + esc(x.cor) + '" data-item="' + esc(x.id) + '" title="' + esc(x.t) + (podeMexerTodo(x) ? " · arraste para outro dia ou para um horário" : "") + '">' + esc(x.t) + "</span>"; }).join("") + "</div>";
     }).join("");
     var horas = '<div class="horas" style="height:' + alto + 'px">'; for (var k = H0 + 1; k < H1; k++) horas += '<div style="top:' + (k - H0) * PX + 'px">' + k + "h</div>"; horas += "</div>";
     var cols = dias.map(function (d) {
@@ -2792,7 +2885,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         var a = Math.max(r.i, H0 * 60), b = Math.min(r.f, H1 * 60); if (b <= a) return "";
         return '<div class="res" style="--rc:' + esc(r.r.cor) + ";top:" + (a - H0 * 60) / 60 * PX + "px;height:" + (b - a) / 60 * PX + 'px" title="' + esc("Reservado: " + r.r.nome + " " + hhmm(r.i) + "–" + hhmm(r.f)) + '"><span>' + esc(r.r.ic + " " + r.r.nome) + "</span></div>";
       }).join("");
-      return '<div class="col" data-dia="' + d + '" style="height:' + alto + 'px">' + rz + bl + linhaAgora + "</div>";
+      return '<div class="col' + ferCls(ferDe(d)) + '" data-dia="' + d + '" style="height:' + alto + 'px">' + rz + bl + linhaAgora + "</div>";
     }).join("");
     var scA = $("ag-corpo").querySelector(".grade-sc"), topoA = scA && scA.dataset.dias === dias.join(",") ? scA.scrollTop : null;
     $("ag-corpo").innerHTML = '<div class="grade-sc" data-dias="' + dias.join(",") + '"><div class="grade' + (dias.length === 1 ? " um" : "") + '">' + cab + todoDia + horas + cols + "</div></div>";
@@ -2822,8 +2915,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* ⏰ Horários reservados (17/dez): Futurotec, hora de dormir, missa… Não bloqueiam; pintam e avisam */
   function reservasDoDia(d) {
     if (!d || pessoaAg !== "geral" && pessoaAg !== "admin" && pessoaAg !== "ambos") return [];
-    var w = dUTC(d).getUTCDay(), r = [];
-    (D.reservas || []).forEach(function (x) { if ((x.dias || []).indexOf(w) >= 0) (x.faixas || []).forEach(function (f) { r.push({ r: x, i: min(f[0]), f: f[1] === "24:00" ? 1440 : min(f[1]) }); }); });
+    var w = dUTC(d).getUTCDay(), r = [], fr = ferDe(d), feriado = fr && fr.tipo !== "facultativo";
+    (D.reservas || []).forEach(function (x) {
+      /* 🎉 Em feriado, horário reservado só de dias de semana (ex.: 💼 Futurotec, seg a sex) não vale */
+      if (feriado && (x.dias || []).indexOf(0) < 0 && (x.dias || []).indexOf(6) < 0) return;
+      if ((x.dias || []).indexOf(w) >= 0) (x.faixas || []).forEach(function (f) { r.push({ r: x, i: min(f[0]), f: f[1] === "24:00" ? 1440 : min(f[1]) }); }); });
     return r;
   }
   function ehDaReserva(r, listaId, subId, fonte) {
@@ -2884,6 +2980,36 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (erro) { $("res-msg").textContent = erro; return null; }
     return out;
   }
+  /* 🎉 Feriados de Ipatinga (lista editável; os nacionais vêm sozinhos, lib/feriados.js) */
+  var ferEd = [];
+  function ferTxt(d) { return /^\d{2}-\d{2}$/.test(d) ? d.slice(3) + "/" + d.slice(0, 2) + " (todo ano)" : /^\d{4}-/.test(d) ? d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : d === "corpus" ? "Corpus Christi (muda todo ano)" : d === "carnaval" ? "Carnaval (muda todo ano)" : d === "sexta-santa" ? "Sexta-feira Santa (muda todo ano)" : d; }
+  function desenharFer() {
+    $("fer-locais").innerHTML = ferEd.length ? ferEd.map(function (x, i) {
+      return '<div class="fer-l"><small style="width:150px">' + esc(ferTxt(x.d)) + '</small><input data-fn="' + i + '" value="' + esc(x.n) + '" style="flex:1" aria-label="Nome"><button class="btn peq" type="button" data-fdel="' + i + '" title="Tirar">🗑️</button></div>';
+    }).join("") : '<p class="dica">Nenhum feriado de Ipatinga. Só os nacionais.</p>';
+    var y = (semanaAtual() || hojeISO()).slice(0, 4), l = (D.feriados || []).filter(function (x) { return x.d.slice(0, 4) === y; });
+    $("fer-ano-tit").textContent = "Feriados de " + y + " na agenda";
+    $("fer-ano").innerHTML = l.map(function (x) { return "<li>" + esc(x.d.slice(8) + "/" + x.d.slice(5, 7) + " " + SEMANA[dUTC(x.d).getUTCDay()] + " · " + x.n) + (x.tipo === "municipal" ? " <small>(Ipatinga)</small>" : x.tipo === "facultativo" ? " <small>(ponto facultativo)</small>" : "") + "</li>"; }).join("") || "<li>Nenhum carregado ainda.</li>";
+  }
+  $("b-fer").addEventListener("click", function () { ferEd = JSON.parse(JSON.stringify(D.ferLocais || [])); $("fer-msg").textContent = ""; desenharFer(); $("dlg-fer").showModal(); });
+  $("fer-locais").addEventListener("input", function (e) { var i = e.target.dataset.fn; if (i != null) ferEd[+i].n = e.target.value; });
+  $("fer-locais").addEventListener("click", function (e) { var b = e.target.closest("[data-fdel]"); if (b) { ferEd.splice(+b.dataset.fdel, 1); desenharFer(); } });
+  $("fer-add").addEventListener("click", function () {
+    var t = $("fer-novo-d").value.trim(), n = $("fer-novo-n").value.trim(), m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
+    if (!m) { $("fer-msg").textContent = "Escreva a data como 29/04 (todo ano) ou 29/04/2027 (só nesse ano)."; return; }
+    var dd = ("0" + m[1]).slice(-2), mm = ("0" + m[2]).slice(-2);
+    if (+mm < 1 || +mm > 12 || +dd < 1 || +dd > 31) { $("fer-msg").textContent = "Essa data não existe."; return; }
+    var d = m[3] ? m[3] + "-" + mm + "-" + dd : mm + "-" + dd;
+    if (ferEd.some(function (x) { return x.d === d; })) { $("fer-msg").textContent = "Essa data já está na lista."; return; }
+    ferEd.push({ d: d, n: n || "Feriado" }); $("fer-novo-d").value = ""; $("fer-novo-n").value = ""; $("fer-msg").textContent = ""; desenharFer();
+  });
+  $("fer-padrao").addEventListener("click", function () {
+    if (!confirm("Voltar aos feriados de Ipatinga de sempre (29/04 Emancipação, Corpus Christi e 15/08 Assunção)?")) return;
+    mandar({ acao: "feriados", padrao: true }, "🎉 Feriados de Ipatinga de volta ao padrão").then(function () { ferEd = JSON.parse(JSON.stringify(D.ferLocais || [])); desenharFer(); });
+  });
+  $("fer-salvar").addEventListener("click", function () {
+    mandar({ acao: "feriados", locais: ferEd }, "🎉 Feriados salvos").then(function () { $("dlg-fer").close(); });
+  });
   $("b-res").addEventListener("click", function () { resEd = JSON.parse(JSON.stringify(D.reservas || [])); $("res-msg").textContent = ""; desenharRes(); $("dlg-res").showModal(); });
   $("res-novo").addEventListener("click", function () { var l = lerRes() || resEd; resEd = l.concat([{ id: "r" + Date.now().toString(36), nome: "", ic: "⏰", cor: "#0f766e", dias: [1, 2, 3, 4, 5], faixas: [], grupo: "", sub: "" }]); desenharRes(); });
   $("res-lista").addEventListener("click", function (e) { var b = e.target.closest("[data-rx]"); if (!b) return; var l = lerRes() || resEd; l.splice(+b.dataset.rx, 1); resEd = l; desenharRes(); });

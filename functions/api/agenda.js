@@ -18,6 +18,8 @@
                                     Se já existe uma com o mesmo nome, devolve a que existe.
        "ocultarLista" {id, oculta}  esconde/mostra o grupo SÓ para quem pediu (cada pessoa tem os seus ocultos)
        lista.particular (só admin)  🔒 grupo particular: os outros não veem o grupo e as tarefas dele viram "🔒 Ocupado"
+       "coresListas" {cores: {id: "#rrggbb"}}  🎨 muda só a cor de um ou mais grupos
+       "feriados" {locais | padrao}  🎉 feriados de Ipatinga (lista editável; os nacionais vêm sozinhos) — só admin
        "ordemListas" {ids}          muda a ordem dos grupos (só admin)
        "juntarListas" {de, para}    🔀 passa TUDO de um grupo para outro (tarefas e subcategorias; subcategoria com
                                     o mesmo nome é reaproveitada) e apaga o grupo que ficou vazio — só admin
@@ -48,8 +50,9 @@ import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos,
-    dia15Renovacao, adiarSenhasAssin
+    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil
 } from "../../lib/agenda.js";
+import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -130,6 +133,11 @@ export async function onRequest(context) {
     var dados = await lerDados(env);
     var config = await ler(env, CH_CONFIG, {});
     if (!config.ics || typeof config.ics !== "object") config.ics = {};
+    /* 🎉 Feriados (lib/feriados.js): nacionais + Ipatinga (lista em config.feriados; sem ela, o padrão de Ipatinga) */
+    var ferLocais = Array.isArray(config.feriados) ? config.feriados : FERIADOS_LOCAIS_PADRAO;
+    var feriados = [];
+    try { feriados = await feriadosDe(env, anosPara(url.searchParams.get("de"), url.searchParams.get("ate"), hojeBrasilia()), ferLocais); } catch (e) {}
+    usarFeriados(feriados);
 
     var usuarios = await lerUsuarios(env);
     var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
@@ -313,7 +321,7 @@ export async function onRequest(context) {
         if (movEv.length) extra = Object.assign({}, extra, { movEv: movEv });
         /* 🎉 Lista geral de Eventos pede também as tarefas de dentro de cada evento (?tev=1) */
         if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
-        return json(Object.assign({ pix: pix, eventos: eventosL, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
+        return json(Object.assign({ pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: await itensExternos(env, de, ate, ehAdmin), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
@@ -704,6 +712,7 @@ export async function onRequest(context) {
         if (!ehAdmin) delete n.cliId;
         if (n.st) n.stDesde = agora;
         n.id = novoId(); n.criadoPor = eu; n.autor = autor; n.criadoEm = agora; n.feito = false;
+        ajustarUtil(n);
         dados.tarefas.push(n);
         await salvar();
         return resposta({ novoId: n.id });
@@ -746,7 +755,10 @@ export async function onRequest(context) {
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */
         if (e.repete && (antes.agBase || antes.prazoBase) && JSON.stringify(e.ag || null) === JSON.stringify(antes.ag || null) && (e.prazo || "") === (antes.prazo || "")) {
             if (antes.agBase) e.agBase = antes.agBase; if (antes.prazoBase) e.prazoBase = antes.prazoBase;
+            if (antes.utilAj) e.utilAj = true;
         }
+        /* 🗓️ "Se cair no fim de semana ou feriado" ligado, desligado ou com dia novo: acerta a vez de agora */
+        ajustarUtil(e);
         /* 💬 Mudou o valor de uma pessoa das assinaturas na 💰 Pagamentos pendentes (combinou outro valor): vale também
            em /assinaturas/ e no Caixa, só para essa pessoa e essa cobrança (lib/caixa.js combinarAssin) */
         if (ehAdmin && antes.origem && antes.origem.tipo === "pagamentos") {
@@ -830,7 +842,8 @@ export async function onRequest(context) {
                 var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
                 if (lt.ag) t.ag = lt.ag; else delete t.ag;
             }
-            if (!soEsta) { delete t.agBase; delete t.prazoBase; }
+            delete t.utilAj;     // mexeu à mão: o dia de sempre (agBase) continua guardado, mas esta vez fica onde ele pôs
+            if (!soEsta) { delete t.agBase; delete t.prazoBase; ajustarUtil(t); }
             else if (JSON.stringify(serie(t).ag || null) === JSON.stringify(t.ag || null) && (t.prazoBase.prazo || "") === (t.prazo || "") && (t.prazoBase.prazoHora || "") === (t.prazoHora || "")) { delete t.agBase; delete t.prazoBase; }
             t.editadoPor = autor; t.editadoEm = agora;
         }
@@ -890,6 +903,20 @@ export async function onRequest(context) {
             dados.tarefas.forEach(function (t) { if (t.lista === id) { t.lista = "geral"; t.subcat = ""; } });
             Object.keys(dados.ocultas).forEach(function (k) { dados.ocultas[k] = dados.ocultas[k].filter(function (x) { return x !== id; }); });
         }
+        await salvar();
+        return resposta();
+    }
+
+    /* 🎨 Cores dos grupos (Farley, 24/dez/2026): muda só a cor, de um ou de vários grupos de uma vez */
+    if (acao === "coresListas") {
+        var cs = corpo.cores && typeof corpo.cores === "object" ? corpo.cores : {}, nC = 0;
+        dados.listas.forEach(function (l) {
+            var c = cs[l.id];
+            if (!/^#[0-9a-fA-F]{6}$/.test(c || "")) return;
+            if (!ehAdmin && (l.particular || l.criadoPor !== eu)) return;
+            l.cor = c; nC++;
+        });
+        if (!nC) return json({ erro: "Nenhuma cor mudou." }, 400);
         await salvar();
         return resposta();
     }
@@ -954,6 +981,19 @@ export async function onRequest(context) {
         }
         await salvar();
         return resposta({ importou: { novas: novas, repetidas: repetidas, gruposNovos: gruposNovos } });
+    }
+
+    /* ---------------- 🎉 Feriados de Ipatinga (lista editável; os nacionais vêm sozinhos) ---------------- */
+    if (acao === "feriados") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var fl = corpo.padrao === true ? FERIADOS_LOCAIS_PADRAO : limparLocais(corpo.locais);
+        if (!fl) return json({ erro: "Não entendi os feriados." }, 400);
+        config.feriados = fl;
+        await gravar(env, CH_CONFIG, config);
+        ferLocais = fl;
+        try { feriados = await feriadosDe(env, anosPara(url.searchParams.get("de"), url.searchParams.get("ate"), hojeBrasilia()), ferLocais); } catch (e) {}
+        usarFeriados(feriados);
+        return resposta();
     }
 
     /* ---------------- ⏰ Horários reservados ---------------- */
