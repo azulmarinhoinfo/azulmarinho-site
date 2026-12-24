@@ -58,18 +58,21 @@ window.STATUS = [
    em qualquer lugar, acessar as partes que só eu tenho acesso ou a Nayane tem acesso").
    [endereço, ícone, nome, só o administrador?]. Aparecem no botão 🔐 flutuante, ao lado de ✅ Tarefas e 📅 Agenda. */
 window.SEG_RESTRITO = {
-    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/", "👥", "Clientes", true]],
+    /* 👥 Clientes de cada segmento (Farley, 24/dez/2026): /clientes/?seg=<id> mostra só os clientes daquele segmento.
+       Eventos não têm clientes, têm convidados (ficam no painel do organizador). */
+    informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true]],
+    seguranca: [["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true]],
     eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true]],
-    sports: [["/sports/admin/", "🛒", "Painel da loja"]],
+    sports: [["/sports/admin/", "🛒", "Painel da loja"], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true]],
+    assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true]],
     piscina: [["/casa/", "🏠", "Casa", true]],
     financeiro: [["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
-    automacao: [["/automacao/", "🤖", "Automação da casa", true]],
+    automacao: [["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/automacao/", "🤖", "Automação da casa", true]],
     casa: [["/piscina/", "🌊", "Piscina", true], ["/automacao/", "🤖", "Automação da casa", true]]
 };
 /* Atalhos que valem em qualquer página (os só-admin não aparecem para o operador) */
 window.SEG_GERAL = [
     ["/agenda/", "📋", "Rotina"],
-    ["/clientes/", "👥", "Clientes", true],
     ["/financeiro/", "💰", "Financeiro", true],
     ["/assinaturas/", "📺", "Assinaturas", true],
     ["/casa/", "🏠", "Casa", true]
@@ -113,8 +116,8 @@ window.SEG_GERAL = [
             });
 
             /* 🔐 Área da equipe: botão redondo que abre a lista */
-            var aqui = location.pathname + location.hash;
-            function pode(x) { return !(x[3] && op) && x[0] !== location.pathname && x[0] !== aqui; }
+            var aqui = location.pathname + location.hash, aquiQ = location.pathname + location.search;
+            function pode(x) { return !(x[3] && op) && x[0] !== location.pathname && x[0] !== aqui && x[0] !== aquiQ; }
             var desta = ((s && window.SEG_RESTRITO[s.id]) || []).filter(pode);
             var vistos = {};
             desta.forEach(function (x) { vistos[x[0]] = 1; });

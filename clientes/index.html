@@ -213,7 +213,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
 <div id="topo"></div>
 <header class="hero">
   <div class="wrap">
-    <h1>👥 Clientes</h1>
+    <p id="h-volta" hidden style="margin:0 0 10px"><a id="h-volta-a" href="#" style="color:#fff;font-weight:600;text-decoration:none;opacity:.9">← Voltar</a></p>
+    <h1 id="h-tit">👥 Clientes</h1>
     <p>O histórico de tudo que você fez para cada cliente, o que está pendente e os pagamentos. Fica guardado mesmo depois que a tarefa é concluída.</p>
   </div>
 </header>
@@ -226,9 +227,16 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <div class="busca">
       <input id="q" type="search" placeholder="🔎 Procurar cliente" autocomplete="off">
       <button class="btn prim" type="button" id="b-novo">➕ Novo cliente</button>
+      <button class="btn" type="button" id="b-conv" aria-pressed="false" title="Procurar entre os convidados dos eventos">🎉 Buscar convidado</button>
     </div>
     <div class="filtros" id="segs"></div>
     <div id="lista"></div>
+    <!-- Achados em outros segmentos: ➕ põe o cliente neste segmento também -->
+    <div class="bloco" id="outros-box" hidden style="margin-top:10px"><h2>🔁 De outros segmentos <small>toque em ➕ para pôr neste segmento também</small></h2><div id="outros"></div></div>
+    <!-- 🎉 Convidados dos eventos (botão Buscar convidado) -->
+    <div class="bloco" id="conv-box" hidden style="margin-top:10px"><h2>🎉 Convidados dos eventos <small id="conv-n"></small></h2>
+      <p class="dica" style="margin-top:0">Digite o nome na busca acima. ➕ cadastra o convidado como cliente<span id="conv-seg"></span>.</p>
+      <div id="conv"></div></div>
     <details class="bloco" id="at-box" hidden style="margin-top:14px">
       <summary>📥 Trazer dos Atendimentos <small id="at-n" style="font-weight:500;color:var(--muted)"></small></summary>
       <p class="dica">Clientes cadastrados na página de Atendimentos que ainda não estão aqui. Toque em ➕ para trazer (nome, telefone, e-mail e endereço vêm junto, e os chamados aparecem na página dele).</p>
@@ -238,7 +246,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 
   <!-- Um cliente -->
   <section id="v-cli" hidden>
-    <p style="margin:16px 0 8px"><a class="btn peq" href="#" id="b-voltar">← Todos os clientes</a></p>
+    <p style="margin:16px 0 8px"><a class="btn peq" href="#" id="b-voltar">← Voltar para a lista</a></p>
     <div class="bloco">
       <div class="topo-cli"><div><h2 id="c-nome"></h2><p id="c-info"></p></div>
         <button class="btn peq" type="button" id="b-editar">✏️ Editar</button></div>
@@ -368,7 +376,12 @@ details.bloco>summary::-webkit-details-marker{display:none}
 </dialog>
 <div class="toast" id="toast"></div>
 
-<script src="/assets/js/segmentos.js?v=20261222n" data-seg="clientes"></script>
+<!-- 👥 Clientes de cada segmento (24/dez/2026): /clientes/?seg=<id>. Os botões ✅ Tarefas e 📅 Agenda seguem o segmento aberto. -->
+<script>(function () {
+  var m = { informatica: "clientes", seguranca: "seguranca", automacao: "eletrica", sports: "sports", assinaturas: "assinaturas" };
+  var sg = (location.search.match(/[?&]seg=([a-z]+)/) || [])[1];
+  document.write('<script src="/assets/js/segmentos.js?v=20261224" data-seg="' + (m[sg] || "clientes") + '"><\/script>');
+})();</script>
 <script>
 (function () {
   "use strict";
@@ -385,12 +398,27 @@ details.bloco>summary::-webkit-details-marker{display:none}
   var FORMAS = { pix: "Pix", dinheiro: "Dinheiro", debito: "Débito", credito: "Crédito", boleto: "Boleto", transf: "Transferência", outro: "Outro" };
   function stInfo(id) { return (window.STATUS || []).filter(function (x) { return x.id === id; })[0] || null; }
   function hojeISO() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
-  var SEGS = (window.SEGMENTOS || []).filter(function (s) { return !/^(financeiro|automacao)$/.test(s.id); });
+  /* Segmentos que têm clientes (Farley, 24/dez/2026), nesta ordem. Eventos não têm clientes: têm convidados (painel do organizador).
+     Cliente antigo marcado em outro segmento (ex.: Piscina) continua com ele. */
+  var CLI_ORDEM = ["informatica", "seguranca", "automacao", "sports", "assinaturas"];
+  var NOME_CURTO = { automacao: "Volt", seguranca: "Vigia" };
+  var TODOS = (window.SEGMENTOS || []).map(function (s) { return NOME_CURTO[s.id] ? Object.assign({}, s, { nome: NOME_CURTO[s.id] }) : s; });
+  var SEGS = CLI_ORDEM.map(function (id) { return TODOS.filter(function (s) { return s.id === id; })[0]; }).filter(Boolean);
+  /* /clientes/?seg=<id>: só os clientes daquele segmento */
+  var SEG_FIX = (location.search.match(/[?&]seg=([a-z]+)/) || [])[1] || "";
+  if (!SEGS.some(function (s) { return s.id === SEG_FIX; })) SEG_FIX = "";
   /* Todos os segmentos do cliente (cliente antigo só tem seg) */
   function segsDe(c) { return c && Array.isArray(c.segs) && c.segs.length ? c.segs : [(c && c.seg) || "informatica"]; }
-  function seg(id) { return SEGS.filter(function (s) { return s.id === id; })[0] || SEGS[0] || { id: "informatica", nome: "Informática", icone: "💻" }; }
+  function seg(id) { return TODOS.filter(function (s) { return s.id === id; })[0] || SEGS[0] || { id: "informatica", nome: "Informática", icone: "💻" }; }
 
-  var L = { clientes: [], atend: [] }, C = null, segF = "todos";
+  var L = { clientes: [], atend: [] }, C = null, segF = SEG_FIX || "todos";
+  if (SEG_FIX) {
+    var sF = seg(SEG_FIX);
+    $("h-tit").textContent = "👥 Clientes · " + sF.icone + " " + sF.nome;
+    document.title = "Clientes " + sF.nome + " | Azul Marinho";
+    $("h-volta").hidden = false; $("h-volta-a").href = sF.volta || "/"; $("h-volta-a").textContent = "← " + (sF.titulo || sF.nome);
+    $("conv-seg").textContent = " de " + sF.nome;
+  }
   function api(url, corpo) {
     var o = corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" };
     return fetch(url, o).then(function (r) { return r.json(); }).then(function (d) { if (d && d.erro) throw new Error(d.erro); return d; });
@@ -404,7 +432,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function desenharLista() {
     var usados = {}; L.clientes.forEach(function (c) { segsDe(c).forEach(function (k) { usados[k] = 1; }); });
     var ks = Object.keys(usados);
-    $("segs").innerHTML = ks.length > 1 ? ['<button type="button" data-seg="todos" aria-pressed="' + (segF === "todos") + '">Todos</button>'].concat(ks.map(function (k) { var s = seg(k); return '<button type="button" data-seg="' + esc(k) + '" aria-pressed="' + (segF === k) + '">' + esc(s.icone + " " + s.nome) + "</button>"; })).join("") : "";
+    $("segs").innerHTML = !SEG_FIX && ks.length > 1 ? ['<button type="button" data-seg="todos" aria-pressed="' + (segF === "todos") + '">Todos</button>'].concat(ks.map(function (k) { var s = seg(k); return '<button type="button" data-seg="' + esc(k) + '" aria-pressed="' + (segF === k) + '">' + esc(s.icone + " " + s.nome) + "</button>"; })).join("") : "";
     var q = normal($("q").value);
     var l = L.clientes.filter(function (c) { return (segF === "todos" || segsDe(c).indexOf(segF) >= 0) && (!q || normal([c.nome, c.tel, c.email, c.doc].join(" ")).indexOf(q) >= 0); });
     $("lista").innerHTML = l.length ? l.map(function (c) {
@@ -415,12 +443,81 @@ details.bloco>summary::-webkit-details-marker{display:none}
       if (r.ultima) b.push("último: " + dataC(r.ultima));
       return '<button type="button" class="cl" data-c="' + esc(c.id) + '"><b>' + (c.tipo === "pj" ? "🏢 " : "") + esc(c.nome) + "</b>" + (L.clientes.length && ks.length > 1 ? " <small style=\"display:inline\">" + esc(segsDe(c).map(function (k) { return seg(k).icone; }).join(" ")) + "</small>" : "") +
         "<small>" + esc(b.join(" · ") || "Sem tarefas ainda") + "</small></button>";
-    }).join("") : '<p class="vazio">' + (L.clientes.length ? "Nenhum cliente com esse nome." : "Nenhum cliente ainda. Toque em ➕ Novo cliente, ou adicione pela tarefa (👤 Cliente).") + "</p>";
-    $("at-box").hidden = !L.atend.length;
+    }).join("") : '<p class="vazio">' + (q ? "Nenhum cliente com esse nome" + (SEG_FIX ? " em " + seg(SEG_FIX).nome + "." : ".") : SEG_FIX ? "Nenhum cliente de " + seg(SEG_FIX).nome + " ainda. Toque em ➕ Novo cliente, ou procure pelo nome: clientes de outros segmentos aparecem abaixo para pôr aqui." : "Nenhum cliente ainda. Toque em ➕ Novo cliente, ou adicione pela tarefa (👤 Cliente).") + "</p>";
+    /* 🔁 Busca dentro de um segmento também acha clientes dos outros, para pôr neste */
+    var outros = SEG_FIX && q ? L.clientes.filter(function (c) { return segsDe(c).indexOf(SEG_FIX) < 0 && normal([c.nome, c.tel, c.email, c.doc].join(" ")).indexOf(q) >= 0; }).slice(0, 30) : [];
+    $("outros-box").hidden = !outros.length;
+    $("outros").innerHTML = outros.map(function (c) {
+      return '<div class="tl"><span><b>' + (c.tipo === "pj" ? "🏢 " : "") + esc(c.nome) + "</b><small>" + esc(segsDe(c).map(function (k) { var x = seg(k); return x.icone + " " + x.nome; }).join(", ") + (c.tel ? " · " + c.tel : "")) + "</small></span>" +
+        '<span class="bts"><button class="btn peq" type="button" data-add="' + esc(c.id) + '">➕ ' + esc(seg(SEG_FIX).nome) + "</button></span></div>";
+    }).join("");
+    desenharConv();
+    $("at-box").hidden = !L.atend.length || (SEG_FIX && SEG_FIX !== "informatica");
     $("at-n").textContent = L.atend.length ? "(" + L.atend.length + ")" : "";
     $("at-lista").innerHTML = L.atend.map(function (a) { return '<div class="tl"><span>' + esc(a.nome) + (a.tel ? "<small>" + esc(a.tel) + "</small>" : "") + '</span><span class="bts"><button class="btn peq" type="button" data-trazer="' + esc(a.id) + '">➕ Trazer</button></span></div>'; }).join("");
   }
   $("q").addEventListener("input", desenharLista);
+  $("outros").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-add]"); if (!b) return;
+    b.disabled = true;
+    api("/api/clientes", { acao: "addSeg", id: b.dataset.add, seg: SEG_FIX }).then(function (d) { toast("✓ " + d.cliente.nome + " agora também é de " + seg(SEG_FIX).nome); return carregarLista(); })
+      .catch(function (er) { b.disabled = false; toast(er.message); });
+  });
+
+  /* ---------- 🎉 Buscar convidado: os convidados de todos os eventos (painel do organizador) ---------- */
+  var CONV = null, convOn = false;
+  function chaveTel(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3); return d.length >= 8 ? d : ""; }
+  function carregarConv() {
+    return api("/api/admin/dados").then(function (d) {
+      var mapa = {}, conv = d.convidados || {};
+      Object.keys(conv).forEach(function (evId) {
+        (Array.isArray(conv[evId]) ? conv[evId] : []).forEach(function (p) {
+          var k = normal(p && p.nome); if (!k) return;
+          var c = mapa[k] || (mapa[k] = { nome: String(p.nome).trim(), whats: "", n: 0 });
+          if (!c.whats && p.whats) c.whats = String(p.whats).trim();
+          c.n++;
+        });
+      });
+      CONV = Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
+    });
+  }
+  function desenharConv() {
+    $("conv-box").hidden = !convOn;
+    if (!convOn) return;
+    if (!CONV) { $("conv").innerHTML = '<p class="vazio">Carregando os convidados…</p>'; return; }
+    var q = normal($("q").value), nomes = {}, tels = {};
+    L.clientes.forEach(function (c) { nomes[normal(c.nome)] = c; var t = chaveTel(c.tel); if (t) tels[t] = c; });
+    var l = CONV.filter(function (p) { return !q || normal(p.nome + " " + p.whats).indexOf(q) >= 0; });
+    $("conv-n").textContent = "(" + l.length + ")";
+    $("conv").innerHTML = l.length ? l.slice(0, 60).map(function (p) {
+      var ja = nomes[normal(p.nome)] || tels[chaveTel(p.whats)];
+      var jaAqui = ja && (!SEG_FIX || segsDe(ja).indexOf(SEG_FIX) >= 0);
+      return '<div class="tl"><span><b>' + esc(p.nome) + "</b><small>" + esc((p.whats ? "📱 " + p.whats + " · " : "") + p.n + (p.n === 1 ? " evento" : " eventos") + (ja ? " · já é cliente" : "")) + "</small></span>" +
+        '<span class="bts">' + (jaAqui ? '<button class="btn peq" type="button" data-c="' + esc(ja.id) + '">Abrir</button>'
+          : ja ? '<button class="btn peq" type="button" data-add="' + esc(ja.id) + '">➕ ' + esc(seg(SEG_FIX).nome) + "</button>"
+          : '<button class="btn peq" type="button" data-convc="' + esc(p.nome) + '" data-tel="' + esc(p.whats) + '">➕ Cadastrar como cliente</button>') + "</span></div>";
+    }).join("") + (l.length > 60 ? '<p class="dica">Mostrando 60 de ' + l.length + '. Digite mais do nome para achar.</p>' : "")
+      : '<p class="vazio">Nenhum convidado com esse nome.</p>';
+  }
+  $("b-conv").addEventListener("click", function () {
+    convOn = !convOn; this.setAttribute("aria-pressed", String(convOn));
+    desenharConv();
+    if (convOn && !CONV) carregarConv().then(desenharConv).catch(function (er) { $("conv").innerHTML = '<p class="aviso erro">Não consegui abrir os convidados: ' + esc(er.message) + "</p>"; });
+    if (convOn) $("q").focus();
+  });
+  $("conv").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-c]"); if (b) { location.hash = "c=" + b.dataset.c; return; }
+    b = e.target.closest("[data-add]");
+    if (b) { b.disabled = true; api("/api/clientes", { acao: "addSeg", id: b.dataset.add, seg: SEG_FIX }).then(function (d) { toast("✓ " + d.cliente.nome + " agora também é de " + seg(SEG_FIX).nome); return carregarLista(); }).catch(function (er) { b.disabled = false; toast(er.message); }); return; }
+    b = e.target.closest("[data-convc]"); if (!b) return;
+    var sg = SEG_FIX || "informatica";
+    b.disabled = true;
+    api("/api/clientes", { acao: "novo", cliente: { nome: b.dataset.convc, tel: b.dataset.tel, seg: sg, segs: [sg] } }).then(function (d) {
+      if (d.ja && SEG_FIX) return api("/api/clientes", { acao: "addSeg", id: d.id, seg: SEG_FIX }).then(function () { return d; });
+      return d;
+    }).then(function (d) { toast("✓ " + d.cliente.nome + " cadastrado como cliente"); location.hash = "c=" + d.id; })
+      .catch(function (er) { b.disabled = false; toast(er.message); });
+  });
   $("segs").addEventListener("click", function (e) { var b = e.target.closest("[data-seg]"); if (b) { segF = b.dataset.seg; desenharLista(); } });
   $("lista").addEventListener("click", function (e) { var b = e.target.closest("[data-c]"); if (b) location.hash = "c=" + b.dataset.c; });
   $("at-lista").addEventListener("click", function (e) {
@@ -440,7 +537,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
   /* Grupo e subcategoria da nova tarefa: o grupo do segmento do cliente e a subcategoria "Em atendimento" (ou "Cliente") */
   function grupoSub() {
-    var s = seg(C.cliente.seg), ls = C.listas || [];
+    var s = seg(SEG_FIX && segsDe(C.cliente).indexOf(SEG_FIX) >= 0 ? SEG_FIX : C.cliente.seg), ls = C.listas || [];
     var g = ls.filter(function (l) { return l.id === s.id; })[0] || ls.filter(function (l) { return normal(l.nome) === normal(s.nome); })[0];
     var sb = g ? (g.subs || []).filter(function (x) { return /atendimento/.test(normal(x.nome)); })[0] || (g.subs || []).filter(function (x) { return /client/.test(normal(x.nome)); })[0] : null;
     return { seg: s.id, lista: g ? g.id : "", sub: sb ? sb.id : "" };
@@ -777,7 +874,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function waAtual() { return fWa !== null ? fWa : String($("f-tel").value).replace(/\D/g, "").length >= 10 ? celular($("f-tel").value) : null; }
   /* 🏷 Segmentos do cliente: toque marca/desmarca; fica pelo menos um */
   var fSegs = [];
-  function pintarSegs() { $("f-seg").innerHTML = SEGS.map(function (s) { var i = fSegs.indexOf(s.id); return '<button type="button" data-sg="' + esc(s.id) + '" aria-pressed="' + (i >= 0) + '">' + esc(s.icone + " " + s.nome) + (i === 0 && fSegs.length > 1 ? " ★" : "") + "</button>"; }).join(""); }
+  function pintarSegs() { $("f-seg").innerHTML = SEGS.concat(fSegs.filter(function (k) { return !SEGS.some(function (s) { return s.id === k; }); }).map(seg)).map(function (s) { var i = fSegs.indexOf(s.id); return '<button type="button" data-sg="' + esc(s.id) + '" aria-pressed="' + (i >= 0) + '">' + esc(s.icone + " " + s.nome) + (i === 0 && fSegs.length > 1 ? " ★" : "") + "</button>"; }).join(""); }
   $("f-seg").addEventListener("click", function (e) {
     var b = e.target.closest("[data-sg]"); if (!b) return;
     var i = fSegs.indexOf(b.dataset.sg);
@@ -799,6 +896,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
     api("/api/clientes", { acao: edId ? "editar" : "novo", id: edId, cliente: cl }).then(function (d) {
       $("dlg").close();
       if (edId) { C = d; desenharCli(); toast("✓ Salvo"); }
+      else if (d.ja && SEG_FIX && segsDe(d.cliente).indexOf(SEG_FIX) < 0) {
+        api("/api/clientes", { acao: "addSeg", id: d.id, seg: SEG_FIX }).then(function () { toast("Esse cliente já existia: agora também é de " + seg(SEG_FIX).nome); location.hash = "c=" + d.id; }).catch(function (er) { toast(er.message); });
+      }
       else { toast(d.ja ? "Esse cliente já existe" : "✓ Cliente cadastrado"); location.hash = "c=" + d.id; }
     }).catch(function (er) { $("msg-f").textContent = er.message; }).then(function () { $("f-ok").disabled = false; });
   });

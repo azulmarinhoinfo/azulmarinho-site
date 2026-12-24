@@ -8308,7 +8308,11 @@ a.ini-t{ text-decoration:none; }
         if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3);
         return d.length >= 8 ? d : "";
     }
-    function contatos(ev) {
+    /* 👤 Inserir cliente como convidado (Farley, 24/dez/2026): a busca e as sugestões do nome procuram só nos CONVIDADOS
+       (de todos os eventos). Os clientes só aparecem quando ele toca no botão, porque é raro. */
+    var CLI_CONV = null, CLI_MODO = false;
+    function contatos(ev, comClientes) {
+        if (comClientes === undefined) comClientes = CLI_MODO;
         var jaTem = {}, mapa = {};
         convidados(ev.id).forEach(function (p) { jaTem[chaveNome(p.nome)] = true; });
         var ordem = estado.eventos.slice().sort(function (a, b) { return (b.data || "").localeCompare(a.data || ""); });
@@ -8323,37 +8327,44 @@ a.ini-t{ text-decoration:none; }
                 if (c.eventos.indexOf(outro.id) < 0) c.eventos.push(outro.id);
             });
         });
-        /* Cadastro único de contatos: quem ainda não foi em evento nenhum (ex.: das assinaturas) também aparece,
-           e quem está sem WhatsApp aqui ganha o telefone de lá. Mesmo telefone = mesma pessoa. */
+        /* Cadastro único de contatos: quem está sem WhatsApp aqui ganha o telefone de lá. Mesmo telefone = mesma pessoa. */
         var tels = {};
         Object.keys(mapa).forEach(function (k) { var t = chaveTelC(mapa[k].whats); if (t) tels[t] = 1; });
         convidados(ev.id).forEach(function (p) { var t = chaveTelC(p.whats); if (t) tels[t] = 1; });
         (estado.contatosGerais || []).forEach(function (g) {
-            var k = chaveNome(g.nome), t = chaveTelC(g.tel);
-            if (!k || jaTem[k]) return;
-            if (mapa[k]) { if (!mapa[k].whats && g.tel) mapa[k].whats = g.tel; return; }
-            if (t && tels[t]) return;
-            mapa[k] = { nome: String(g.nome).trim(), whats: g.tel || "", eventos: [], geral: true };
-            if (t) tels[t] = 1;
+            var k = chaveNome(g.nome);
+            if (k && mapa[k] && !mapa[k].whats && g.tel) mapa[k].whats = g.tel;
         });
+        /* Com o botão 👤 ligado: só os clientes (área Clientes e o cadastro único, ex.: assinaturas) que ainda não são convidados */
+        if (comClientes) {
+            var soCli = {};
+            (CLI_CONV || []).concat(estado.contatosGerais || []).forEach(function (g) {
+                var k = chaveNome(g.nome), t = chaveTelC(g.tel);
+                if (!k || jaTem[k] || mapa[k] || soCli[k] || (t && tels[t])) return;
+                soCli[k] = { nome: String(g.nome).trim(), whats: g.tel || "", eventos: [], geral: true };
+                if (t) tels[t] = 1;
+            });
+            mapa = soCli;
+        }
         return Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) {
             return b.eventos.length - a.eventos.length || a.nome.localeCompare(b.nome, "pt-BR");
         });
     }
     function contatosHTML(ev, lista) {
         var cs = contatos(ev);
-        if (!cs.length) return "";
         var comConv = estado.eventos.filter(function (o) { return o.id !== ev.id && (estado.convidados[o.id] || []).length; });
-        return '<details class="varios-box"' + (lista.length ? "" : " open") + '><summary>Escolher dos contatos já salvos (' + cs.length + ')</summary>' +
-            '<div class="contatos"><div class="filtros">' +
+        var botaoCli = '<button type="button" class="b pequeno" data-acao="cli-conv" aria-pressed="' + CLI_MODO + '">' + (CLI_MODO ? "🎉 Voltar aos convidados" : "👤 Inserir cliente como convidado") + '</button>';
+        if (!cs.length && !CLI_MODO) return '<p class="dica">' + botaoCli + '</p>';
+        return '<details class="varios-box"' + (lista.length && !CLI_MODO ? "" : " open") + '><summary>' + (CLI_MODO ? "Escolher dos clientes (" + cs.length + ")" : "Escolher dos convidados já salvos (" + cs.length + ")") + '</summary>' +
+            '<div class="contatos"><p style="margin:0 0 8px">' + botaoCli + '</p>' + (CLI_MODO && !cs.length ? '<p class="dica">' + (CLI_CONV ? "Nenhum cliente que ainda não seja convidado." : "Carregando os clientes…") + '</p>' : "") + '<div class="filtros">' +
                 '<input id="busca-contatos" type="search" placeholder="🔎 Buscar nome ou telefone" autocomplete="off">' +
-                '<select id="filtro-evento" data-busca="🔎 Procurar evento"><option value="">Todos os eventos</option>' + comConv.map(function (o) {
+                (CLI_MODO ? "" : '<select id="filtro-evento" data-busca="🔎 Procurar evento"><option value="">Todos os eventos</option>' + comConv.map(function (o) {
                     return '<option value="' + esc(o.id) + '">Quem foi em: ' + esc(o.titulo) + '</option>';
-                }).join("") + '</select></div>' +
+                }).join("") + '</select>') + '</div>' +
                 '<ul class="lista-contatos" id="lista-contatos">' + cs.map(function (c, i) {
                     return '<li data-ev="' + esc(c.eventos.join(" ")) + '" data-k="' + esc(chaveNome(c.nome)) + '"><label>' +
                         '<input type="checkbox" data-contato="' + i + '"><span class="nm">' + esc(c.nome) + '</span>' +
-                        '<small>' + (c.whats ? "📱 " + esc(c.whats) + " • " : "") + (c.geral ? "📇 contato salvo" : c.eventos.length + (c.eventos.length === 1 ? " evento" : " eventos")) + '</small></label>' +
+                        '<small>' + (c.whats ? "📱 " + esc(c.whats) + " • " : "") + (c.geral ? "👤 cliente" : c.eventos.length + (c.eventos.length === 1 ? " evento" : " eventos")) + '</small></label>' +
                         (c.geral ? '' : '<button class="esquecer" data-esquecer="' + i + '" title="Tirar de todos os eventos" aria-label="Tirar ' + esc(c.nome) + ' de todos os eventos">🗑</button>') + '</li>';
                 }).join("") + '</ul>' +
                 '<div class="acoes-c"><button class="b pequeno" data-acao="marcar-visiveis">Marcar todos da lista</button>' +
@@ -8647,7 +8658,7 @@ a.ini-t{ text-decoration:none; }
                 '<button class="b cheio" data-acao="add-conv">Adicionar</button>' +
             '</div>' +
             (function () { var h = contatosHTML(ev, lista); CONTATOS_ABERTOS = contatos(ev); return h; })() +
-            '<datalist id="sugestoes">' + contatos(ev).map(function (c) { return '<option value="' + esc(c.nome) + '">'; }).join("") + '</datalist>' +
+            '<datalist id="sugestoes">' + contatos(ev, false).map(function (c) { return '<option value="' + esc(c.nome) + '">'; }).join("") + '</datalist>' +
             '<details class="varios-box"><summary>Adicionar vários de uma vez</summary>' +
                 '<textarea class="varios" id="varios" placeholder="Um por linha. Exemplo:\nMaria Souza, 31 99999-8888\nJoão 31988887777\nTia Rosa"></textarea>' +
                 '<button class="b" data-acao="add-varios">Adicionar todos</button></details>' +
@@ -10311,6 +10322,17 @@ a.ini-t{ text-decoration:none; }
                 contarMarcados();
                 break;
 
+            case "cli-conv":
+                CLI_MODO = !CLI_MODO;
+                if (CLI_MODO && !CLI_CONV) {
+                    fetch("/api/clientes", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : { clientes: [] }; })
+                        .then(function (d) { CLI_CONV = (d.clientes || []).map(function (c) { return { nome: c.nome, tel: c.tel || "" }; }); })
+                        .catch(function () { CLI_CONV = []; })
+                        .then(function () { if (CLI_MODO) { var y2 = window.scrollY; desenhar(); window.scrollTo(0, y2); } });
+                }
+                var y1 = window.scrollY; desenhar(); window.scrollTo(0, y1);
+                break;
+
             case "add-contatos":
                 var qtdC = 0;
                 painel.querySelectorAll("[data-contato]:checked").forEach(function (cb) {
@@ -10924,7 +10946,7 @@ a.ini-t{ text-decoration:none; }
     /* ---------------- Operador(a): o que pode mexer ----------------
        Tudo que não está liberado aqui fica apagado (cinza) e o clique é barrado.
        Mesmo se alguém forçar, o servidor confere de novo (lib/operador.js). */
-    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar|forn-mais|rc-pagar-forn)$/;
+    var ACOES_LIVRES = /^(voltar-lista|previa|tarefas-vista|tarefas-filtro|ir-tarefa|pop-fechar|pop-lista|info-abrir|cal-modo|cal-nav|cal-dia|copiar|copiar-texto|mandar-grupo|copiar-tarefas|copiar-compras|copiar-nome-album|aviso-cel-abrir|aviso-cel-copiar|aviso-cel-teste|ir-aba|add-conv|add-varios|add-contatos|cli-conv|marcar-visiveis|desmarcar-contatos|tarefa-add|fam-abrir|tempo-info|tempo-comecar|tempo-parar|tempo-concluir|tarefa-editar|tarefas-pessoa|cx-add|cx-filtro|cx-vista|cx-item-forn|cx-ir|copiar-caixa|compras-parte|compras-ir|mk-add|mk-rota|mk-pg-item|mk-novo|filtro-conv|resp-rapida|forn-escolher|forn-escolher-ir|nf-abrir|nf-mais-item|fornecedor-add|fornecedor-reusar|ag-editar|ag-fechar|jt-novo|jt-sug|cn-novo|cn-sug|desc-novo|desc-mais|cf-marcar|forn-mais|rc-pagar-forn)$/;
     var CAMPOS_LIVRES = /^(busca-tarefas|cx-cat|cx-d|cx-v|cx-pago|cx-forn|cx-e|nt-titulo|nt-dia|nt-ini|nt-fim|nt-g|novo-nome|novo-whats|varios|busca-contatos|filtro-evento|nf-nome|nf-whats|nf-end|nf-site|nf-login|nf-obs-ag|nf-obs|nf-sem-end|nf-site-on|nf-pad|mk-d|mk-cat|mk-onde|mk-q)$/;
 
     /* ---- Regra geral (14/dez): ela EDITA e CRIA, mas nunca EXCLUI. O que o Farley já preencheu fica;
