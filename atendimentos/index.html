@@ -737,8 +737,9 @@ details.vsec>.vsec-in{padding:0 0 8px}
   var D = { clientes: [], chamados: [], agenda: [], eventos: [], contatos: [], estoque: [], movs: [], pagos: {}, recebidos: {}, caixa: null, papel: "admin", eu: "admin", ics: "" };
   var ABAS = ["inicio", "chamados", "clientes", "agenda", "estoque", "caixa"];
   var aba = (location.hash || "").replace("#", "");
-  /* Sem guia no endereço, abre no 🏠 Início; #novo (➕ Abrir chamado) continua indo para os Chamados */
-  if (ABAS.indexOf(aba) < 0) aba = aba === "novo" ? "chamados" : "inicio";
+  /* Sem guia no endereço, abre no 🏠 Início; #novo (➕ Abrir chamado dos Clientes) abre já o ➕ Novo chamado */
+  var abrirNovo = aba === "novo";
+  if (ABAS.indexOf(aba) < 0) aba = abrirNovo ? "chamados" : "inicio";
   var filtroCh = "abertos", vendo = null, vendoCl = null, editCh = null, editCl = null, editAg = null, choqueOk = false;
   var $ = function (id) { return document.getElementById(id); };
   var ETAPAS = ["aberto", "analise", "aprovacao", "peca", "andamento", "pronto", "entregue", "cancelado"];
@@ -806,7 +807,7 @@ details.vsec>.vsec-in{padding:0 0 8px}
       }); });
   }
   function carregar() {
-    api().then(function () { aviso(""); desenhar(); }).catch(function (e) { if (e.message !== "login") aviso("Não consegui carregar: " + e.message, true); });
+    api().then(function () { aviso(""); desenhar(); if (abrirNovo) { abrirNovo = false; abrirFormCh(null); } }).catch(function (e) { if (e.message !== "login") aviso("Não consegui carregar: " + e.message, true); });
   }
 
   /* ---------------- Abas ---------------- */

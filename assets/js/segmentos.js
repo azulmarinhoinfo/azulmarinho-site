@@ -98,6 +98,14 @@ window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
         .then(function (d) {
             if (!d || !d.logado || document.getElementById("seg-agenda")) return;
             var op = d.papel === "operador", cor = (s && s.cor) || "#0F1F47";
+            /* 👥 Clientes no topo da loja (/sports/), igual ao botão das outras empresas (Farley, 24/dez/2026); só o administrador vê */
+            var cta = pag === "sports" && !op && document.querySelector(".hero__cta");
+            if (cta && !document.getElementById("seg-cli-sports")) {
+                var ac = document.createElement("a");
+                ac.id = "seg-cli-sports"; ac.className = "btn btn--ghost"; ac.href = "/clientes/?seg=sports";
+                ac.title = "Clientes da Sports: histórico, pendências e pagamentos"; ac.textContent = "👥 Clientes";
+                cta.appendChild(ac);
+            }
             var box = document.createElement("div");
             box.id = "seg-agenda";
             box.style.cssText = "position:fixed;left:16px;bottom:20px;z-index:61;display:flex;gap:8px;align-items:flex-end";
