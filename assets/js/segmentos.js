@@ -87,6 +87,12 @@ window.SEG_GERAL = [
 });
 window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
 
+/* 📥 Pedidos de atendimento da IA do WhatsApp (24/dez/2026, só o administrador): os de cada empresa (/pedidos/?seg=<id>) e todos (/pedidos/) */
+[["informatica", "Pedidos da IA (Informática)"], ["seguranca", "Pedidos da IA (Vigia)"], ["automacao", "Pedidos da IA (Volt)"], ["sports", "Pedidos da IA (Sports)"], ["assinaturas", "Pedidos da IA (Assinaturas)"], ["eventos", "Pedidos da IA (Eventos)"]].forEach(function (x) {
+    (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/pedidos/?seg=" + x[0], "📥", x[1], true]);
+});
+window.SEG_GERAL.splice(2, 0, ["/pedidos/", "📥", "Pedidos da IA", true]);
+
 /* Botões flutuantes (canto de baixo, à esquerda), só para quem entrou (o login do 🔑 Entrar vale para o site todo):
      ✅ Tarefas e 📅 Agenda do segmento (nas páginas de segmento) e 🔐 (em todas as páginas do portal),
      que abre as partes só da equipe daquela página, os atalhos de sempre e Sair.
