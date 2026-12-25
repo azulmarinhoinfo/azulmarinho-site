@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<title>Campanhas do WhatsApp | Azul Marinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<!-- 📣 Campanhas do WhatsApp (25/dez/2026). Explicação completa em lib/zap-campanhas.js; API /api/campanhas. -->
+<style>
+:root{
+  --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
+  --brand:#0F1F47; --brand-soft:#E6F7FE; --ciano:#00ADEF;
+  --ok:#e3f4e6; --ok-ink:#1e6b33; --warn:#fff6d6; --warn-ink:#7a5a00; --bad:#fde3e3; --bad-ink:#9b1c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+    --brand:#00ADEF; --brand-soft:#1A2C5A;
+    --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+  --brand:#00ADEF; --brand-soft:#1A2C5A;
+  --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:30px 40px}
+header.hero h1{font-family:Montserrat,Inter,sans-serif;margin:0 0 6px;font-size:28px}
+header.hero p{margin:0;opacity:.9;max-width:720px}
+.h-volta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.h-volta a{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);padding:6px 14px;border-radius:999px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px;align-items:center}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--brand)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.prim{background:#0F1F47;border-color:#0F1F47;color:#fff}
+.btn.perigo{color:var(--bad-ink)}
+.btn.peq{font-size:13.5px;padding:5px 10px;border-radius:10px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.prim{background:var(--ciano);border-color:var(--ciano);color:#08122E}}
+.aviso{border-radius:12px;padding:10px 14px;margin:10px 0;font-size:14.5px}
+.aviso.w{background:var(--warn);color:var(--warn-ink)}
+.aviso.b{background:var(--bad);color:var(--bad-ink)}
+.aviso.o{background:var(--ok);color:var(--ok-ink)}
+.aviso.i{background:var(--brand-soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:10px 0}
+.card h3{margin:0 0 4px;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.card .sub{color:var(--muted);font-size:14px;margin:0 0 8px}
+.card .acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.etq{font-size:12.5px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--brand-soft)}
+.etq.ok{background:var(--ok);color:var(--ok-ink)}
+.etq.w{background:var(--warn);color:var(--warn-ink)}
+.etq.b{background:var(--bad);color:var(--bad-ink)}
+.nums{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted)}
+.nums b{color:var(--ink)}
+.msg{white-space:pre-wrap;background:var(--bg);border-radius:10px;padding:8px 10px;font-size:14px;margin:6px 0;max-height:140px;overflow:auto}
+dialog{border:0;border-radius:18px;padding:0;width:min(720px,calc(100% - 20px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:calc(100dvh - 20px);overflow:auto}
+dialog::backdrop{background:rgba(8,18,46,.55)}
+dialog form{padding:18px 20px}
+dialog h3{margin:0 0 12px;font-size:20px}
+.campo{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600}
+.campo small{font-weight:400;color:var(--muted)}
+.campo input,.campo textarea,.campo select{font:inherit;font-weight:400;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.campo textarea{min-height:90px;resize:vertical}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.opcoes label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px;cursor:pointer}
+.opcoes input{accent-color:var(--ciano)}
+.lista-ct{border:1px solid var(--line);border-radius:12px;max-height:300px;overflow:auto;margin:6px 0}
+.lista-ct label{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:14.5px;cursor:pointer}
+.lista-ct label:last-child{border-bottom:0}
+.lista-ct small{color:var(--muted);margin-left:auto;white-space:nowrap}
+.caixa{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.midia-prev{display:flex;align-items:center;gap:10px;margin:6px 0}
+.midia-prev img{max-width:90px;max-height:90px;border-radius:8px}
+.rodape{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px;position:sticky;bottom:0;background:var(--card);padding-top:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1}
+table.its{width:100%;border-collapse:collapse;font-size:14px}
+table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
+@media (max-width:560px){.duas{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <nav class="h-volta" aria-label="Voltar"><a href="/whatsapp/">← Central do WhatsApp</a><a href="/admin/whatsapp/">🤖 WhatsApp automático</a></nav>
+    <h1>📣 Campanhas do WhatsApp</h1>
+    <p>Crie a campanha, escolha para quem vai (todos os contatos, alguns, ou uma lista importada de CSV ou bloco de notas), ponha foto, vídeo ou PDF se quiser, e dispare quando quiser. Nada sai antes de você apertar 🚀 Disparar.</p>
+  </div>
+</header>
+<main class="wrap">
+  <div id="avisos"></div>
+  <div class="barra">
+    <button type="button" class="btn prim" id="bt-nova">＋ Nova campanha</button>
+    <button type="button" class="btn" id="bt-atual">↻ Atualizar</button>
+  </div>
+  <div id="lista"></div>
+
+  <h2 style="font-size:19px;margin:26px 0 4px">💼 Campanha pronta do Jarvis</h2>
+  <div id="cobranca"></div>
+</main>
+
+<!-- Nova / editar campanha -->
+<dialog id="dlg">
+  <form method="dialog" id="f">
+    <h3 id="f-tit">＋ Nova campanha</h3>
+    <div class="duas">
+      <label class="campo">Nome da campanha<input id="f-nome" maxlength="80" placeholder="Ex.: Promoção de janeiro"></label>
+      <label class="campo">Quem manda<select id="f-agente"><option value="sexta">🎉 Bob / Sexta-feira (31 99964-6857)</option><option value="jarvis">💼 H4 / Jarvis (31 98883-6857)</option></select></label>
+    </div>
+    <div class="campo">Mensagem <small>Use {nome} para o primeiro nome da pessoa. Até 5 versões: elas se alternam entre os contatos.</small>
+      <div id="f-textos"></div>
+      <button type="button" class="btn peq" id="f-maistx" style="align-self:flex-start">＋ Outra versão</button>
+    </div>
+    <div class="campo">Foto, vídeo ou PDF (opcional) <small>Foto até 5 MB (diminuímos no aparelho), vídeo MP4 ou PDF até 16 MB. Com mídia, a mensagem vai como legenda.</small>
+      <input type="file" id="f-arq" accept="image/jpeg,image/png,image/webp,video/mp4,application/pdf">
+      <div class="midia-prev" id="f-midia"></div>
+    </div>
+    <div class="duas">
+      <label class="campo">Manda a partir de<input type="time" id="f-de" value="08:00"></label>
+      <label class="campo">Até<input type="time" id="f-ate" value="20:30"></label>
+    </div>
+    <div class="campo">Para quem
+      <div class="opcoes">
+        <label><input type="radio" name="pub" value="todos"> Todos os meus contatos <span id="n-todos"></span></label>
+        <label><input type="radio" name="pub" value="lista" checked> Escolher / importar</label>
+      </div>
+      <small id="pub-todos-info" hidden>Na hora do disparo entram todos do cadastro de contatos e dos clientes com WhatsApp, sem repetir número.</small>
+    </div>
+    <div id="pub-lista">
+      <div class="caixa">
+        <b>📥 Importar contatos</b> <small style="color:var(--muted)">CSV ou bloco de notas (.txt): uma pessoa por linha, nome e telefone separados por vírgula, ponto e vírgula ou tab. Só o telefone também serve.</small>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"><input type="file" id="f-imp" accept=".csv,.txt,text/csv,text/plain"></div>
+        <textarea id="f-cola" rows="3" style="width:100%;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:var(--ink)" placeholder="ou cole aqui. Ex.:&#10;Maria Silva; 31 98888-7777&#10;31977776666"></textarea>
+        <button type="button" class="btn peq" id="f-impok">Adicionar à lista</button> <span id="imp-res" style="font-size:14px;color:var(--muted)"></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <input id="f-busca" placeholder="🔎 Procurar nome ou número" style="flex:1;min-width:180px;font:inherit;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)">
+        <select id="f-filtro" style="font:inherit;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)"></select>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">
+        <button type="button" class="btn peq" id="f-marcar">✓ Marcar os mostrados</button>
+        <button type="button" class="btn peq" id="f-desmarcar">✗ Desmarcar os mostrados</button>
+        <b id="n-esc" style="align-self:center;font-size:14px"></b>
+      </div>
+      <div class="lista-ct" id="f-cts"></div>
+    </div>
+    <div class="rodape">
+      <button type="button" class="btn" id="f-cancela">Cancelar</button>
+      <button type="button" class="btn prim" id="f-salva">💾 Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Quem está na campanha -->
+<dialog id="dlg-its">
+  <form method="dialog">
+    <h3 id="its-tit">Contatos</h3>
+    <div id="its"></div>
+    <div class="rodape"><button class="btn">Fechar</button></div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="/assets/js/segmentos.js?v=20261224p" data-seg="whatsapp"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var D = null, CTS = null, ED = null, ESC = {}, MID = null, MID_NOVA = null;
+  var NOME_AG = { sexta: "🎉 Bob / Sexta-feira", jarvis: "💼 H4 / Jarvis" };
+  var NOME_MODO = { ligado: "✅ Ligado", teste: "🧪 Teste", desligado: "⏸️ Desligado" };
+  var ST = { rascunho: ["📝 Rascunho", ""], disparando: ["🚀 Disparando", "ok"], pausada: ["⏸ Pausada", "w"], concluida: ["✅ Concluída", "ok"] };
+  var SEG = { informatica: "Informática", seguranca: "Vigia", automacao: "Volt", sports: "Sports", assinaturas: "Assinaturas", eventos: "Eventos" };
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 3200); }
+  function chaveTel(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3); return d.length >= 8 ? d : ""; }
+  function telBonito(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d; }
+  function mb(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + " GB" : (b / 1048576).toFixed(1) + " MB"; }
+  function api(corpo, q) {
+    return fetch("/api/campanhas" + (q || ""), corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida do servidor." }; }).then(function (j) { if (r.status === 401) { location.href = "/entrar/?volta=" + encodeURIComponent(location.pathname); } if (!r.ok && !j.erro) j.erro = "Erro " + r.status; return j; }); });
+  }
+
+  /* ---------- carregar ---------- */
+  function carregar() {
+    return api().then(function (j) {
+      if (j.erro) { $("avisos").innerHTML = '<div class="aviso b">' + esc(j.erro) + '</div>'; return; }
+      D = j; desenhar();
+    });
+  }
+  function avisoModo(ag) {
+    var m = D.modos[ag];
+    if (m === "ligado") return "";
+    return '<div class="aviso w">' + NOME_AG[ag] + ' está ' + NOME_MODO[m] + ' em <a href="/admin/whatsapp/">🤖 WhatsApp automático</a>: campanhas dele ' + (m === "teste" ? "só mandam o 🧪 Teste para o seu número." : "não mandam nada.") + ' Os disparos ficam na fila esperando ele ficar ✅ Ligado.</div>';
+  }
+  function desenhar() {
+    var av = "";
+    if (!D.ligado) av += '<div class="aviso b">O banco do WhatsApp (D1 ZAPDB) não está ligado ao projeto. As campanhas precisam dele.</div>';
+    if (D.uso) {
+      if (D.uso.r2) av += '<div class="aviso i">📦 Mídias no R2: ' + (D.uso.r2Bytes != null ? mb(D.uso.r2Bytes) : "?") + ' de 10 GB (o site para de aceitar antes de 9,5 GB).</div>';
+      else if (D.uso.kvBytes) av += '<div class="aviso i">📦 Mídias das campanhas: ' + mb(D.uso.kvBytes) + ' de 200 MB.</div>';
+    }
+    $("avisos").innerHTML = av;
+    var l = D.campanhas || [];
+    $("lista").innerHTML = l.length ? l.map(cardCamp).join("") : '<div class="card"><p class="sub" style="margin:0">Nenhuma campanha ainda. Toque em ＋ Nova campanha.</p></div>';
+    $("cobranca").innerHTML = D.cobranca ? cardCob(D.cobranca) : "";
+  }
+  function contaTxt(c) {
+    var k = c.conta || {}, p = [];
+    if (k.fila || k.entregue) p.push("<b>" + ((k.fila || 0) + (k.entregue || 0)) + "</b> na fila");
+    if (k.enviado) p.push("<b>" + k.enviado + "</b> enviadas");
+    if (k.falhou) p.push("<b>" + k.falhou + "</b> com falha");
+    if (k.pago) p.push("<b>" + k.pago + "</b> pagaram antes");
+    if (k.tirado) p.push("<b>" + k.tirado + "</b> tiradas");
+    return p.join(" · ");
+  }
+  function cardCamp(c) {
+    var st = ST[c.status] || [c.status, ""], n = c.publico === "todos" ? "todos os contatos" : (c.lista || []).length + " contato" + ((c.lista || []).length === 1 ? "" : "s");
+    var m = c.midia ? " · 📎 " + ({ image: "foto", video: "vídeo", document: "PDF" }[c.midia.tipo] || "mídia") : "";
+    var bt = '<button type="button" class="btn peq" data-a="editar" data-id="' + c.id + '">✏️ Editar</button>' +
+      '<button type="button" class="btn peq" data-a="teste" data-id="' + c.id + '">🧪 Teste no meu número</button>';
+    if (c.status === "rascunho" || c.status === "concluida") bt += '<button type="button" class="btn peq prim" data-a="disparar" data-id="' + c.id + '">🚀 Disparar</button>';
+    if (c.status === "disparando") bt += '<button type="button" class="btn peq" data-a="pausar" data-id="' + c.id + '">⏸ Pausar</button>';
+    if (c.status === "pausada") bt += '<button type="button" class="btn peq prim" data-a="retomar" data-id="' + c.id + '">▶ Retomar</button>';
+    if (c.status !== "rascunho") bt += '<button type="button" class="btn peq" data-a="itens" data-id="' + c.id + '">👀 Quem recebeu</button>';
+    bt += '<button type="button" class="btn peq perigo" data-a="apagar" data-id="' + c.id + '">🗑 Apagar</button>';
+    return '<div class="card"><h3>' + esc(c.titulo) + ' <span class="etq ' + st[1] + '">' + st[0] + '</span></h3>' +
+      '<p class="sub">' + NOME_AG[c.agente] + ' · ' + n + m + ' · das ' + esc(c.de) + ' às ' + esc(c.ate) + (c.textos.length > 1 ? " · " + c.textos.length + " versões" : "") + '</p>' +
+      '<div class="msg">' + esc(c.textos[0] || "") + '</div><div class="nums">' + contaTxt(c) + '</div>' +
+      (c.status === "disparando" ? avisoModo(c.agente) : "") + '<div class="acoes">' + bt + '</div></div>';
+  }
+
+  /* ---------- 💰 Cobrança de assinatura ---------- */
+  function cardCob(c) {
+    var cb = c.cobranca, liga = cb.ligada;
+    var rod = {}; (c.rodadas || []).forEach(function (r) { (rod[r.rodada] = rod[r.rodada] || {})[r.status] = r.n; });
+    var rodTxt = Object.keys(rod).slice(0, 6).map(function (k) {
+      var x = rod[k], et = cb.etapas.filter(function (e) { return k.slice(-e.id.length - 1) === "-" + e.id; })[0];
+      return "<li>" + esc(k.slice(5, 7) + "/" + k.slice(0, 4)) + " · " + esc(et ? et.nome : k) + ": " + contaTxt({ conta: x }) + "</li>";
+    }).join("");
+    var hoje = c.etapaHoje ? cb.etapas.filter(function (e) { return e.id === c.etapaHoje; })[0] : null;
+    return '<div class="card" id="cob"><h3>' + esc(c.titulo) + ' <span class="etq ' + (liga ? "ok" : "") + '">' + (liga ? "✅ Ligada" : "⏸ Desligada") + '</span></h3>' +
+      '<p class="sub">💼 H4 / Jarvis manda para quem <b>ainda não pagou</b> nas Assinaturas: lembrete no dia 5 e cobrança no dia 10. Antes de cada envio ele confere de novo: quem pagou sai da fila. Depois do dia 20 não manda mais (fica na tarefa 💰 Pagamentos pendentes).</p>' +
+      '<div class="nums">' + (c.devedores != null ? "<span>Agora: <b>" + c.devedores + "</b> " + (c.devedores === 1 ? "pessoa deve" : "pessoas devem") + " com WhatsApp</span>" : "") +
+      ((c.semTel || []).length ? '<span>⚠️ Sem telefone (não recebem): ' + esc(c.semTel.slice(0, 8).join(", ")) + (c.semTel.length > 8 ? "…" : "") + '</span>' : "") + '</div>' +
+      '<div class="opcoes" style="margin-top:10px">' +
+        '<label><input type="checkbox" id="cob-liga"' + (liga ? " checked" : "") + '> Ligada</label>' +
+        '<label><input type="radio" name="cob-modo" value="manual"' + (cb.modo !== "auto" ? " checked" : "") + '> 👆 Só quando eu apertar</label>' +
+        '<label><input type="radio" name="cob-modo" value="auto"' + (cb.modo === "auto" ? " checked" : "") + '> 🤖 Automático no dia 5 e no dia 10</label>' +
+      '</div>' +
+      '<div class="duas"><label class="campo">Manda a partir de<input type="time" id="cob-de" value="' + esc(c.de || "09:00") + '"></label><label class="campo">Até<input type="time" id="cob-ate" value="' + esc(c.ate || "18:00") + '"></label></div>' +
+      cb.etapas.map(function (e) {
+        return '<label class="campo">' + esc(e.nome) + ' <small>{nome}, {valor}, {servicos} e {pix} são trocados por cada pessoa.</small><textarea data-et="' + e.id + '" rows="5">' + esc(e.textos[0]) + '</textarea></label>';
+      }).join("") +
+      '<div class="acoes"><button type="button" class="btn peq prim" data-a="cob-salvar">💾 Salvar</button>' +
+        '<button type="button" class="btn peq" data-a="teste" data-id="' + c.id + '">🧪 Teste no meu número</button>' +
+        (liga ? cb.etapas.map(function (e) { return '<button type="button" class="btn peq" data-a="cob-disparar" data-et="' + e.id + '">▶ Disparar ' + esc(e.nome.replace(/\s*\(.*\)/, "").replace(/^\S+\s/, "").toLowerCase()) + ' agora</button>'; }).join("") : "") +
+        '<button type="button" class="btn peq" data-a="itens" data-id="' + c.id + '">👀 Quem recebeu</button></div>' +
+      (liga && cb.modo !== "auto" && hoje ? '<div class="aviso i">Hoje vale a etapa ' + esc(hoje.nome) + '. Aperte ▶ Disparar quando quiser.</div>' : "") +
+      (liga ? avisoModo("jarvis") : "") +
+      (rodTxt ? '<p class="sub" style="margin-top:10px">Últimas vezes:</p><ul style="margin:0;padding-left:20px;font-size:14px">' + rodTxt + '</ul>' : "") +
+      '<p class="sub" style="margin-top:10px">Para não cobrar duas vezes, deixe desmarcados os tipos de cobrança do Jarvis em <a href="/admin/whatsapp/#jarvis">🤖 WhatsApp automático</a>.</p></div>';
+  }
+  function cobEtapas() {
+    return D.cobranca.cobranca.etapas.map(function (e) { var t = document.querySelector('#cob textarea[data-et="' + e.id + '"]'); return { id: e.id, textos: [t ? t.value : e.textos[0]] }; });
+  }
+  function cobSalvar(extra) {
+    var liga = $("cob-liga").checked, modo = (document.querySelector('input[name="cob-modo"]:checked') || {}).value || "manual";
+    var corpo = Object.assign({ acao: "cobranca", ligada: liga, modo: modo, etapas: cobEtapas(), de: $("cob-de").value, ate: $("cob-ate").value }, extra || {});
+    if (liga && !D.cobranca.cobranca.ligada) {
+      if (!confirm("Ligar a cobrança de assinatura pelo Jarvis?\n\n" + (modo === "auto" ? "🤖 Automático: no dia 5 e no dia 10 ele monta a lista sozinho e manda para quem ainda deve." : "👆 Só quando você apertar ▶ Disparar.") + "\n\nSó sai com o Jarvis ✅ Ligado em WhatsApp automático.")) { $("cob-liga").checked = false; return; }
+      corpo.confirmar = true;
+    }
+    api(corpo).then(function (j) { if (j.erro) return toast(j.erro); toast("Salvo"); carregar(); });
+  }
+
+  /* ---------- ações dos cartões ---------- */
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest("[data-a]"); if (!b) return;
+    var a = b.getAttribute("data-a"), id = b.getAttribute("data-id");
+    var c = (D.campanhas || []).filter(function (x) { return x.id === id; })[0];
+    if (a === "editar") return abrir(c);
+    if (a === "cob-salvar") return cobSalvar();
+    if (a === "teste") {
+      var ag = c ? c.agente : "jarvis";
+      if (!D.testes[ag]) return toast("Grave o número de teste do " + NOME_AG[ag] + " em WhatsApp automático primeiro.");
+      if (D.modos[ag] === "desligado" && !confirm(NOME_AG[ag] + " está ⏸️ Desligado: o teste fica na fila até você pôr em 🧪 Teste ou ✅ Ligado. Pôr na fila mesmo assim?")) return;
+      return api({ acao: "teste", id: id }).then(function (j) { toast(j.erro || "🧪 " + j.n + (j.n === 1 ? " mensagem de teste vai" : " mensagens de teste vão") + " para o seu número" + (ag === "jarvis" ? " (no horário do Jarvis)" : "")); });
+    }
+    if (a === "disparar") {
+      var n = c.publico === "todos" ? "todos os contatos com WhatsApp" : c.lista.length + " contato(s)";
+      var aviso = D.modos[c.agente] === "ligado" ? "" : "\n\n⚠️ " + NOME_AG[c.agente] + " está " + NOME_MODO[D.modos[c.agente]] + ": a fila só anda quando ele ficar ✅ Ligado.";
+      if (!confirm("Disparar “" + c.titulo + "” para " + n + " pelo " + NOME_AG[c.agente] + "?\n\nSai das " + c.de + " às " + c.ate + ", poucas por vez, com pausa entre uma e outra. Quem já recebeu esta campanha não recebe de novo." + aviso)) return;
+      return api({ acao: "disparar", id: id, confirmar: true }).then(function (j) { if (j.erro) return toast(j.erro); toast("🚀 Na fila"); carregar(); });
+    }
+    if (a === "pausar" || a === "retomar") return api({ acao: a, id: id }).then(function (j) { if (j.erro) return toast(j.erro); carregar(); });
+    if (a === "apagar") {
+      if (!confirm("Apagar “" + c.titulo + "”? O que ainda está na fila não sai mais.")) return;
+      return api({ acao: "apagar", id: id }).then(function (j) { if (j.erro) return toast(j.erro); toast("Apagada"); carregar(); });
+    }
+    if (a === "cob-disparar") {
+      var et = D.cobranca.cobranca.etapas.filter(function (e) { return e.id === b.getAttribute("data-et"); })[0];
+      if (!confirm("Disparar agora " + et.nome + " para quem ainda deve nas Assinaturas (" + (D.cobranca.devedores || 0) + " pessoa(s))?\n\nQuem pagar antes do envio sai da fila.")) return;
+      return api({ acao: "cobranca-disparar", etapa: et.id, confirmar: true }).then(function (j) {
+        if (j.erro) return toast(j.erro);
+        toast(j.rodada.jaExistia ? "Essa etapa já foi montada este mês." : "▶ " + j.rodada.criados + " na fila"); carregar();
+      });
+    }
+    if (a === "itens") {
+      $("its-tit").textContent = "👀 " + (c ? c.titulo : D.cobranca.titulo);
+      $("its").innerHTML = "Carregando…"; $("dlg-its").showModal();
+      api(null, "?v=itens&id=" + encodeURIComponent(id)).then(function (j) {
+        var NS = { fila: "⏳ na fila", entregue: "📤 mandando", enviado: "✅ enviada", falhou: "❌ falhou", tirado: "➖ tirada", pago: "💰 pagou antes" };
+        var l = (j.itens || []).filter(function (x) { return x.rodada.charAt(0) !== "t"; });
+        $("its").innerHTML = l.length ? '<table class="its">' + l.map(function (x) {
+          return "<tr><td>" + esc(x.nome || "?") + "<br><small>" + esc(telBonito(x.numero)) + "</small></td><td>" + (NS[x.status] || esc(x.status)) + (x.erro ? "<br><small>" + esc(x.erro) + "</small>" : "") + "</td></tr>";
+        }).join("") + "</table>" : "Ninguém ainda.";
+      });
+    }
+  });
+
+  /* ---------- formulário ---------- */
+  function caixaTexto(v) {
+    var w = document.createElement("div"); w.style.cssText = "display:flex;gap:6px;align-items:flex-start;margin-bottom:6px";
+    w.innerHTML = '<textarea maxlength="2000" style="flex:1"></textarea><button type="button" class="btn peq" title="Tirar esta versão">✕</button>';
+    w.querySelector("textarea").value = v || "";
+    w.querySelector("button").onclick = function () { if ($("f-textos").children.length > 1) w.remove(); else w.querySelector("textarea").value = ""; };
+    $("f-textos").appendChild(w);
+  }
+  function carregarContatos() {
+    if (CTS) return Promise.resolve(CTS);
+    return api(null, "?v=contatos").then(function (j) { CTS = (j.contatos || []).map(function (c) { c.k = chaveTel(c.tel); return c; }).filter(function (c) { return c.k; }); return CTS; });
+  }
+  function abrir(c) {
+    ED = c || null; ESC = {}; MID = c && c.midia ? c.midia : null; MID_NOVA = null;
+    $("f-tit").textContent = c ? "✏️ " + c.titulo : "＋ Nova campanha";
+    $("f-nome").value = c ? c.titulo : "";
+    $("f-agente").value = c ? c.agente : "sexta";
+    $("f-de").value = c ? c.de : "08:00"; $("f-ate").value = c ? c.ate : "20:30";
+    $("f-textos").innerHTML = ""; (c && c.textos.length ? c.textos : [""]).forEach(caixaTexto);
+    $("f-arq").value = ""; $("f-cola").value = ""; $("imp-res").textContent = ""; $("f-busca").value = "";
+    document.querySelector('input[name="pub"][value="' + (c && c.publico === "todos" ? "todos" : "lista") + '"]').checked = true;
+    (c && c.lista || []).forEach(function (x) { var k = chaveTel(x.tel); if (k) ESC[k] = { nome: x.nome, tel: x.tel, imp: true }; });
+    desenharMidia(); pubTroca();
+    $("f-cts").innerHTML = "Carregando contatos…";
+    $("dlg").showModal();
+    carregarContatos().then(function () {
+      (c && c.lista || []).forEach(function (x) { var k = chaveTel(x.tel); if (CTS.some(function (y) { return y.k === k; })) ESC[k].imp = false; });
+      $("n-todos").textContent = "(" + CTS.length + ")";
+      var segs = {}; CTS.forEach(function (x) { (x.segs || []).forEach(function (s) { segs[s] = 1; }); });
+      $("f-filtro").innerHTML = '<option value="">Todos</option><option value="esc">✓ Só os escolhidos</option><option value="contatos">📇 Cadastro de contatos</option><option value="clientes">👥 Clientes</option>' +
+        Object.keys(segs).map(function (s) { return '<option value="seg:' + esc(s) + '">👥 Clientes · ' + esc(SEG[s] || s) + '</option>'; }).join("");
+      desenharCts();
+    });
+  }
+  function pubTroca() {
+    var todos = (document.querySelector('input[name="pub"]:checked') || {}).value === "todos";
+    $("pub-lista").hidden = todos; $("pub-todos-info").hidden = !todos;
+  }
+  document.querySelectorAll('input[name="pub"]').forEach(function (r) { r.onchange = pubTroca; });
+  function mostrados() {
+    var q = $("f-busca").value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), qd = q.replace(/\D/g, ""), f = $("f-filtro").value;
+    var imp = Object.keys(ESC).filter(function (k) { return ESC[k].imp; }).map(function (k) { return { nome: ESC[k].nome, tel: ESC[k].tel, k: k, de: "importado", segs: [] }; });
+    return imp.concat(CTS || []).filter(function (c) {
+      if (f === "esc" && !ESC[c.k]) return false;
+      if (f === "contatos" && c.de !== "contatos") return false;
+      if (f === "clientes" && c.de !== "clientes") return false;
+      if (f.indexOf("seg:") === 0 && (c.segs || []).indexOf(f.slice(4)) < 0) return false;
+      if (!q) return true;
+      var n = String(c.nome || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return n.indexOf(q) >= 0 || (qd.length >= 3 && String(c.tel).replace(/\D/g, "").indexOf(qd) >= 0);
+    });
+  }
+  function desenharCts() {
+    var l = mostrados(), max = 400;
+    $("f-cts").innerHTML = l.slice(0, max).map(function (c) {
+      return '<label><input type="checkbox" data-k="' + c.k + '"' + (ESC[c.k] ? " checked" : "") + '> ' + esc(c.nome || "(sem nome)") + ' <small>' + esc(telBonito(c.tel)) + (c.de === "importado" ? " · 📥" : c.de === "clientes" ? " · 👥" : "") + '</small></label>';
+    }).join("") + (l.length > max ? '<label style="color:var(--muted)">… e mais ' + (l.length - max) + '. Procure pelo nome para achar.</label>' : "") || '<label style="color:var(--muted)">Nenhum contato aqui.</label>';
+    $("n-esc").textContent = Object.keys(ESC).length + " escolhido(s)";
+  }
+  $("f-cts").addEventListener("change", function (ev) {
+    var k = ev.target.getAttribute("data-k"); if (!k) return;
+    if (ev.target.checked) { var c = (CTS || []).filter(function (x) { return x.k === k; })[0]; ESC[k] = { nome: c ? c.nome : "", tel: c ? c.tel : k, imp: false }; }
+    else if (ESC[k] && !ESC[k].imp) delete ESC[k];
+    else if (ESC[k]) { delete ESC[k]; desenharCts(); return; }
+    $("n-esc").textContent = Object.keys(ESC).length + " escolhido(s)";
+  });
+  $("f-busca").oninput = desenharCts; $("f-filtro").onchange = desenharCts;
+  $("f-marcar").onclick = function () { mostrados().forEach(function (c) { if (!ESC[c.k]) ESC[c.k] = { nome: c.nome, tel: c.tel, imp: c.de === "importado" }; }); desenharCts(); };
+  $("f-desmarcar").onclick = function () { mostrados().forEach(function (c) { delete ESC[c.k]; }); desenharCts(); };
+  $("f-maistx").onclick = function () { if ($("f-textos").children.length < 5) caixaTexto(""); else toast("No máximo 5 versões."); };
+
+  /* 📥 Importar CSV / bloco de notas */
+  function lerLinhas(txt) {
+    var ok = 0, ruim = 0, rep = 0;
+    String(txt || "").split(/\r?\n/).forEach(function (ln) {
+      ln = ln.trim(); if (!ln) return;
+      var partes = ln.split(/[;\t,|]/).map(function (p) { return p.replace(/^["'\s]+|["'\s]+$/g, ""); }).filter(Boolean);
+      var tel = "", nome = [];
+      partes.forEach(function (p) { var d = p.replace(/\D/g, ""); if (!tel && d.length >= 10 && d.length <= 13 && /^[\d\s()+.-]+$/.test(p)) tel = d; else if (/\p{L}/u.test(p)) nome.push(p); });
+      if (!tel) { var m = ln.match(/(\+?\d[\d\s().-]{8,}\d)/); if (m && m[1].replace(/\D/g, "").length >= 10) { tel = m[1].replace(/\D/g, ""); nome = [ln.replace(m[1], "").replace(/[;,\t|]/g, " ").trim()]; } }
+      var k = chaveTel(tel);
+      if (!k) { ruim++; return; }
+      if (ESC[k]) { rep++; return; }
+      var cad = (CTS || []).filter(function (x) { return x.k === k; })[0];
+      ESC[k] = { nome: (nome.join(" ").replace(/\s+/g, " ").trim() || (cad && cad.nome) || "").slice(0, 60), tel: tel, imp: !cad };
+      ok++;
+    });
+    $("imp-res").textContent = "✓ " + ok + " adicionado(s)" + (rep ? " · " + rep + " já estavam" : "") + (ruim ? " · " + ruim + " linha(s) sem telefone" : "");
+    desenharCts();
+  }
+  $("f-impok").onclick = function () {
+    var f = $("f-imp").files[0];
+    if (f) { if (f.size > 2 * 1024 * 1024) return toast("Arquivo grande demais (até 2 MB)."); f.text().then(function (t) { lerLinhas(t + "\n" + $("f-cola").value); $("f-imp").value = ""; $("f-cola").value = ""; }); }
+    else if ($("f-cola").value.trim()) { lerLinhas($("f-cola").value); $("f-cola").value = ""; }
+    else toast("Escolha um arquivo ou cole os contatos.");
+  };
+
+  /* 📎 Mídia */
+  function desenharMidia() {
+    var m = MID;
+    $("f-midia").innerHTML = m ? (m.tipo === "image" ? '<img alt="" src="/api/campanha-midia?id=' + esc(m.id) + '">' : "<span>" + (m.tipo === "video" ? "🎬" : "📄") + "</span>") +
+      '<span>' + esc(m.nome) + ' · ' + mb(m.bytes) + '</span><button type="button" class="btn peq" id="f-tiramid">✕ Tirar</button>' : "";
+    if (m) $("f-tiramid").onclick = function () { if (MID_NOVA && MID_NOVA === MID.id) api({ acao: "midia-apagar", id: MID_NOVA }); MID = null; MID_NOVA = null; desenharMidia(); };
+  }
+  function reduzir(arq) {
+    return new Promise(function (ok) {
+      if (!/^image\/(jpeg|png|webp)$/.test(arq.type)) return ok(arq);
+      var img = new Image(), u = URL.createObjectURL(arq);
+      img.onload = function () {
+        var e = Math.min(1, 1600 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * e); cv.height = Math.round(img.height * e);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
+        cv.toBlob(function (b) { ok(b && b.size < arq.size ? new File([b], arq.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : arq); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); ok(arq); };
+      img.src = u;
+    });
+  }
+  $("f-arq").onchange = function () {
+    var a = this.files[0]; if (!a) return;
+    $("f-midia").textContent = "Enviando…";
+    reduzir(a).then(function (f) {
+      return fetch("/api/campanhas?acao=midia", { method: "POST", credentials: "same-origin", headers: { "Content-Type": f.type, "x-nome": encodeURIComponent(f.name) }, body: f }).then(function (r) { return r.json(); });
+    }).then(function (j) {
+      if (j.erro) { toast(j.erro); desenharMidia(); return; }
+      if (MID_NOVA) api({ acao: "midia-apagar", id: MID_NOVA });
+      MID = j.midia; MID_NOVA = j.midia.id; desenharMidia();
+    }).catch(function () { toast("Não consegui enviar o arquivo."); desenharMidia(); });
+    this.value = "";
+  };
+
+  $("f-cancela").onclick = function () { if (MID_NOVA) api({ acao: "midia-apagar", id: MID_NOVA }); MID_NOVA = null; $("dlg").close(); };
+  $("f-salva").onclick = function () {
+    var textos = Array.prototype.map.call($("f-textos").querySelectorAll("textarea"), function (t) { return t.value.trim(); }).filter(Boolean);
+    if (!textos.length) return toast("Escreva a mensagem.");
+    var pub = (document.querySelector('input[name="pub"]:checked') || {}).value;
+    var lista = Object.keys(ESC).map(function (k) { return { nome: ESC[k].nome, tel: ESC[k].tel }; });
+    if (pub === "lista" && !lista.length) return toast("Escolha ou importe pelo menos um contato.");
+    var b = this; b.disabled = true;
+    api({ acao: "salvar", id: ED ? ED.id : "", titulo: $("f-nome").value, agente: $("f-agente").value, textos: textos, midia: MID ? MID.id : null, publico: pub, lista: lista, de: $("f-de").value, ate: $("f-ate").value })
+      .then(function (j) { b.disabled = false; if (j.erro) return toast(j.erro); MID_NOVA = null; $("dlg").close(); toast("💾 Salva. Nada foi enviado."); carregar(); });
+  };
+  $("dlg").addEventListener("cancel", function () { if (MID_NOVA) api({ acao: "midia-apagar", id: MID_NOVA }); MID_NOVA = null; });
+
+  $("bt-nova").onclick = function () { abrir(null); };
+  $("bt-atual").onclick = carregar;
+  carregar();
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+</body>
+</html>

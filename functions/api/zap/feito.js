@@ -7,6 +7,7 @@
 import { json } from "../../../lib/acesso.js";
 import { CH_JEST, estadoJarvis, marcaFeito } from "../../../lib/zap-jarvis.js";
 import { CH_AV, avulsaPadrao, marcarAvulsa } from "../../../lib/zap-avulsa.js";
+import { marcarCampanhas } from "../../../lib/zap-campanhas.js";
 import { CHAVE_CONFIG, CHAVE_ESTADO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao, agoraBR, chaveConfere, chaveMarca, chaveTeste } from "../../../lib/zap.js";
 
 function txt(s, max) { return String(s == null ? "" : s).replace(/[\u0000-\u001F]/g, " ").trim().slice(0, max); }
@@ -26,6 +27,14 @@ export async function onRequestPost(context) {
         var ent = await lerJSON(kv, "zap:entregues", {}) || {}, mudou = false;
         falhou.forEach(function (r) { if (ent[r.id]) { delete ent[r.id]; mudou = true; } });
         if (mudou) await kv.put("zap:entregues", JSON.stringify(ent));
+    }
+
+    /* 📣 Campanhas (id "camp|campanha|rodada|contato"): marcadas no D1 (lib/zap-campanhas.js) */
+    var doCamp = lista.filter(function (r) { return r && typeof r.id === "string" && r.id.indexOf("camp|") === 0; });
+    if (doCamp.length) {
+        lista = lista.filter(function (r) { return doCamp.indexOf(r) < 0; });
+        var gravC = 0; try { gravC = await marcarCampanhas(context.env, doCamp); } catch (e) {}
+        if (!lista.length) return json({ ok: true, gravados: gravC });
     }
 
     /* 💼 Jarvis (id "jarvis|..."): estado próprio, para não misturar com a Sexta-feira */

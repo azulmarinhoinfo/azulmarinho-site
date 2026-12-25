@@ -19,6 +19,7 @@ import { CH_JCFG, CH_JEST, NOME_J, configJarvis, estadoJarvis, planoJarvis, mand
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, NOME_MODO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao,
     numero, agoraBR, chaveConfere, idItem, chaveMarca, chaveTeste } from "../../../lib/zap.js";
 import { CH_AV, avulsaPadrao, pegarAvulsa } from "../../../lib/zap-avulsa.js";
+import { pegarCampanhas } from "../../../lib/zap-campanhas.js";
 
 async function respostasDo(kv, ev) {
     var r = {}, cursor;
@@ -102,6 +103,9 @@ async function sexta(context, kv, cfg) {
         if (deAv.length) { await kv.put(CH_AV, JSON.stringify(av)); saida = saida.concat(deAv); }
     }
 
+    /* 📣 Campanhas da página /whatsapp/campanhas/ (lib/zap-campanhas.js): só no ✅ Ligado (teste no 🧪 Teste), horário próprio de cada campanha */
+    try { saida = saida.concat(await pegarCampanhas(context.env, "sexta", { cabe: cfg.porVez - saida.length, cfg: cfg, url: context.request.url })); } catch (e) {}
+
     if (hora < cfg.de || hora >= cfg.ate) return json({ modo: cfg.modo, itens: saida, motivo: saida.length ? "" : "fora do horário" });
 
     var fila = await lerJSON(kv, CHAVE_FILA, {}) || {};
@@ -181,6 +185,8 @@ async function jarvis(context, kv) {
 
     var planoTodo = await planoJarvis(context.env, hoje, hoje, cfg);
     if (ehFeriado(hoje)) return resp(saida, "hoje é feriado");
+    /* 📣 Campanhas do Jarvis (lib/zap-campanhas.js), inclusive a 💰 cobrança de assinatura; contam no limite por dia */
+    try { saida = saida.concat(await pegarCampanhas(context.env, "jarvis", { cabe: cabe - saida.length, cfg: cfg, url: context.request.url, porDia: cfg.porDia, feitas: feitas })); } catch (e) {}
     var plano = planoTodo.filter(function (x) { return x.quando <= agora && agora < x.ate; });
     /* Da mesma cobrança vale só a fase mais nova (ex.: dia 10 no domingo: na sexta vai o vencimento, não o lembrete atrasado) */
     var FASE = { lembrete: 0, vencimento: 1, atraso: 2 }, maior = {};
