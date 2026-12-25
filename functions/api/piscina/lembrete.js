@@ -3,7 +3,7 @@
      POST            chamado todo dia de manhã pelo agendamento do GitHub
                      (.github/workflows/piscina-lembrete.yml). Nos dias que têm
                      tarefa, deixa o aviso agendado no ntfy para a hora da tarefa
-                     (domingo 20h, outros dias 23h, em piscina/agenda.js).
+                     (quarta e sexta 18:30, sábado 09:00, domingo 20:00, em piscina/agenda.js).
                      No máximo um aviso por dia. Respeita o que foi mudado na
                      agenda (KV agenda:piscina): dia trocado, outro horário, já feito.
      GET ?ver=1      mostra o que seria enviado hoje, sem enviar
@@ -59,7 +59,7 @@ export async function onRequest(context) {
         if (request.method !== "POST") return json({ erro: "Use POST." }, 405);
         var acesso = await conferirAcesso(request, env);
         if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
-        var exemplo = t || tarefasDoDia("2026-11-02", "2026-11-01");
+        var exemplo = t || tarefasDoDia("2026-11-06", "2026-11-01");
         var m = aviso(exemplo, hoje);
         m.title = "✅ Teste: " + m.title;
         /* a mensagem volta junto para a página poder mandar direto do navegador se o ntfy recusar */

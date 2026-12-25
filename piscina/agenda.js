@@ -1,38 +1,63 @@
 /* =========================================================
-   Agenda da piscina — os dias de trabalho do plano de 15 dias.
-   Usada pelo calendário da página (/piscina/) e pelo aviso no celular
-   (functions/api/piscina/lembrete.js). Mudou o plano? Mude aqui.
-   As semanas se alternam: Semana 1 (com algicida) e Semana 2 (sem),
-   contadas a partir do domingo que começa a Semana 1.
+   Agenda da piscina — a rotina da semana (Farley, 25/dez/2026).
+   Usada pela página (/piscina/: Hoje, Painel, Rotina e Calendário), pela agenda do site,
+   pelo cronograma dos eventos, pelo aviso no celular (functions/api/piscina/lembrete.js)
+   e pelo Calendário do iPhone. Mudou a rotina? Mude aqui.
+   Piscina pronta para uso de sexta à noite a domingo:
+     Sexta   = o "geral", antes de usar (pré-uso) + conferir os produtos e o estoque
+     Sábado  = manter a água boa durante o uso
+     Domingo = limpeza depois do uso (pós-uso), choque e clarificante
+     Quarta  = só conferir com a fita e ajustar produto se precisar
+   As semanas se alternam: Semana 1 (com algicida de manutenção, na quarta) e Semana 2
+   (sem), contadas a partir do domingo que começa a Semana 1.
    hora: horário de Brasília em que a tarefa começa (aviso no celular e
    Calendário da Apple); minutos: duração prevista.
+   Os textos de "como fazer" de cada passo ficam em piscina/como.js (mesmo texto do passo).
    ========================================================= */
 
 export var DIAS = {
-    0: { nome: "Domingo à noite", curto: "Medição e choque", hora: "20:00", minutos: 90, tarefas: [
+    5: { nome: "Sexta, antes de usar", curto: "Geral antes de usar", hora: "18:30", minutos: 150, tarefas: [
+        "Conferir os produtos e o estoque (anotar o que está acabando)",
+        "Limpar o cesto do pré-filtro",
+        "Escovar paredes, degraus e fundo",
+        "Aspirar o fundo",
+        "LAVAR o filtro, depois FILTRAR AO ESGOTO e voltar para FILTRAR",
         "Completar a água até o nível de sempre",
+        "Medir com a fita: cloro, pH e alcalinidade",
+        "Corrigir: alcalinidade, depois pH, depois cloro",
+        "Tirar o flutuador com a pastilha antes de entrar",
+        "Por último, limpa borda na linha da água"
+    ] },
+    6: { nome: "Sábado de manhã", curto: "Manter para o uso", hora: "09:00", minutos: 40, tarefas: [
+        "Peneirar as folhas e o que boia",
+        "Limpar o cesto do pré-filtro",
+        "Medir com a fita: cloro e pH",
+        "Corrigir se precisar e esperar antes de entrar",
+        "Tirar o flutuador com a pastilha antes de entrar",
+        "Por último, limpa borda na linha da água"
+    ] },
+    0: { nome: "Domingo à noite", curto: "Limpeza pós-uso e choque", hora: "20:00", minutos: 90, tarefas: [
+        "Peneirar as folhas e o que boia",
         "Escovar paredes, degraus e fundo",
         "Tirar e escovar os eletrodos dos dois ionizadores",
         "Limpar o cesto do pré-filtro",
-        "Medir cloro, pH, alcalinidade e cobre",
-        "Choque conforme o cloro, pH Certo se a alcalinidade estiver baixa",
-        "Clarificante por último e filtro programado para 6 h"
+        "Medir com a fita: cloro, pH, alcalinidade e cobre",
+        "Choque conforme o cloro",
+        "Alcalinidade baixa: pH Certo (o pH fica para quarta)",
+        "Por último, clarificante espalhado pela superfície",
+        "Devolver o flutuador com a pastilha",
+        "Filtro ligado 6 horas a partir de agora"
     ] },
-    1: { nome: "Segunda à noite", curto: "Aspirar", hora: "23:00", minutos: 60, tarefas: [
-        "Aspirar o fundo",
-        "LAVAR e FILTRAR AO ESGOTO (retrolavagem)",
-        "Medir cloro e pH e corrigir o pH se precisar"
-    ] },
-    3: { nome: "Quarta à noite", curto: "Cloro (opcional)", opcional: true, hora: "23:00", minutos: 15, tarefas: [
-        "Teste rápido de cloro no estojo",
-        "Cloro abaixo de 1: 70 g de Genclor dissolvido no balde"
-    ] },
-    5: { nome: "Sexta, antes de usar", curto: "Conferir e limpa borda", hora: "23:00", minutos: 30, tarefas: [
-        "Teste rápido de cloro e pH no estojo",
-        "Corrigir se precisar (esperar 1 hora antes de usar)",
-        "Limpa borda na linha da água"
+    3: { nome: "Quarta à noite", curto: "Conferir com a fita", hora: "18:30", minutos: 30, tarefas: [
+        "Medir com a fita: cloro, pH e alcalinidade",
+        "Ajustar só o que estiver fora (pH, ou cloro abaixo de 1)",
+        "Conferir a pastilha no flutuador e o ionizador solar"
     ] }
 };
+
+/* Passo extra da quarta: algicida de manutenção a cada 15 dias (Semana 1) */
+export var PASSO_ALGICIDA = "Algicida de manutenção (65 ml), 30 min depois do pH";
+export var PASSO_SEM_ALGICIDA = "Sem algicida nesta semana";
 
 export var INICIO_PADRAO = "2026-11-01";
 
@@ -56,9 +81,9 @@ export function tarefasDoDia(iso, inicio) {
     var semana = semanaDe(iso, inicio);
     var tarefas = d.tarefas.slice();
     var curto = d.curto;
-    if (dow === 1) {
-        if (semana === 1) { tarefas.push("30 min depois do pH, algicida (65 ml, só se o cobre estiver abaixo de 0,3)"); curto += " + algicida"; }
-        else tarefas.push("Sem algicida nesta semana");
+    if (dow === 3) {
+        if (semana === 1) { tarefas.push(PASSO_ALGICIDA); curto += " + algicida"; }
+        else tarefas.push(PASSO_SEM_ALGICIDA);
     }
     return { dia: dow, nome: d.nome, curto: curto, opcional: !!d.opcional, hora: d.hora, minutos: d.minutos, semana: semana, tarefas: tarefas };
 }
