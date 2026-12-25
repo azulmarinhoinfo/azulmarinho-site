@@ -9,6 +9,9 @@
      sem nada            🎉 Sexta-feira (eventos, 31 99964-6857) — o fluxo que já existia continua igual
      ?agente=jarvis      💼 Jarvis (empresas, 31 98883-6857) — lib/zap-jarvis.js
    O n8n do Jarvis TEM que mandar pela conexão (instância) do número 31 98883-6857 na Evolution.
+
+   📦 ENTREGUE NÃO VOLTA (25/dez/2026): cada item devolvido fica anotado em KV "zap:entregues" { id: quando } e não sai de novo,
+   mesmo que o n8n não avise o /api/zap/feito. Só volta se o /api/zap/feito disser que falhou (ok = false). Anotação some em 7 dias.
    ========================================================= */
 
 import { json as jsonBase } from "../../../lib/acesso.js";
@@ -40,6 +43,20 @@ function precisa(it, p, resp, marcas, doisDiasAtras) {
     return false;
 }
 
+export var CH_ENT = "zap:entregues";
+async function lerEntregues(kv) {
+    var e = await lerJSON(kv, CH_ENT, {}) || {}, lim = Date.now() - 7 * 86400000, l = {};
+    Object.keys(e).forEach(function (k) { if (e[k] > lim) l[k] = e[k]; });
+    return l;
+}
+/* Tira o que já foi entregue e anota o resto como entregue */
+async function soNovos(kv, itens) {
+    var ent = await lerEntregues(kv), t = Date.now();
+    var novos = itens.filter(function (it) { return it && it.id && !ent[it.id]; });
+    if (novos.length) { novos.forEach(function (it) { ent[it.id] = t; }); await kv.put(CH_ENT, JSON.stringify(ent)); }
+    return novos;
+}
+
 export async function onRequestPost(context) {
     var kv = context.env.DADOS;
     if (!kv) return jsonBase({ erro: "sem KV" }, 503);
@@ -55,9 +72,9 @@ export async function onRequestPost(context) {
 
 /* 🎉 Sexta-feira (eventos): o mesmo de antes; cada item ganha agente e pausa */
 async function sexta(context, kv, cfg) {
-    var json = function (d, st) {
-        if (d && Array.isArray(d.itens)) d.itens.forEach(function (it) { it.agente = "sexta"; it.pausa = pausa(45, 90); });
-        if (d) d.agente = "sexta";
+    var json = async function (d, st) {
+        if (d && Array.isArray(d.itens)) { d.itens = await soNovos(kv, d.itens); d.itens.forEach(function (it) { it.agente = "sexta"; it.pausa = pausa(45, 90); }); }
+        if (d) { d.agente = "sexta"; if (Array.isArray(d.itens) && !d.itens.length && !d.motivo) d.motivo = "nada para agora"; }
         return jsonBase(d, st);
     };
     var vazio = function (motivo) { return json({ modo: cfg.modo, itens: [], motivo: motivo }); };
@@ -73,7 +90,8 @@ async function sexta(context, kv, cfg) {
     };
 
     /* Exemplos pedidos na página: vão na hora, só para o número de teste, em qualquer modo menos desligado */
-    est.extra.slice(0, cfg.porVez).forEach(function (x) {
+    var ent = await lerEntregues(kv);
+    est.extra.filter(function (x) { return !ent["extra|" + x.id]; }).slice(0, cfg.porVez).forEach(function (x) {
         saida.push({ id: "extra|" + x.id, numero: cfg.numeroTeste, texto: paraTeste(x, x.nome, x.num), nome: x.nome, tipo: x.modo });
     });
 
@@ -102,6 +120,7 @@ async function sexta(context, kv, cfg) {
             if ((est.falhas[id] || 0) >= MAX_FALHAS) return;
             /* No teste vai um exemplo de cada tipo por evento (e por dia, no lembrete), não a lista inteira */
             if (teste && est.teste[chaveTeste(ev, it)]) return;
+            if (ent[(teste ? "teste|" : "") + id]) return;
             candidatos.push({ ev: ev, it: it, id: id });
         });
     });
@@ -135,7 +154,8 @@ async function sexta(context, kv, cfg) {
 /* 💼 Jarvis (empresas): cobranças (dia 5, 10 e 15) e confirmação de visita na véspera — lib/zap-jarvis.js */
 async function jarvis(context, kv) {
     var cfg = configJarvis(await lerJSON(kv, CH_JCFG, null));
-    var resp = function (itens, motivo) {
+    var resp = async function (itens, motivo) {
+        itens = await soNovos(kv, itens);
         itens.forEach(function (it) { it.agente = "jarvis"; it.pausa = pausa(60, 180); });
         return jsonBase({ agente: "jarvis", modo: cfg.modo, itens: itens, motivo: itens.length ? "" : motivo });
     };
@@ -152,7 +172,8 @@ async function jarvis(context, kv) {
         return "🧪 *TESTE* · " + (NOME_J[tipo] || "Mensagem") + " que iria para *" + (nome || "?") + "*" + (num ? " (" + num + ")" : "") + "\n\n" + texto;
     };
     /* Exemplos pedidos na página: só para o número de teste, a qualquer hora (menos desligado) */
-    est.extra.slice(0, cabe).forEach(function (x) {
+    var ent = await lerEntregues(kv);
+    est.extra.filter(function (x) { return !ent["jarvis|extra|" + x.id]; }).slice(0, cabe).forEach(function (x) {
         saida.push({ id: "jarvis|extra|" + x.id, numero: cfg.numeroTeste, texto: paraTeste(x.tipo, x.nome, "", x.texto), nome: x.nome, tipo: x.tipo });
     });
     if (cfg.dias.indexOf(diaDaSemana(hoje)) < 0) return resp(saida, "hoje não é dia de mandar");
@@ -170,6 +191,7 @@ async function jarvis(context, kv) {
         var x = plano[i];
         if (!cfg.tipos[x.tipo] || x.semNumero || !(x.quando <= agora && agora < x.ate)) continue;
         var idReal = "jarvis|real|" + x.id, idTeste = "jarvis|teste|" + x.id;
+        if (ent[teste ? idTeste : idReal]) continue;
         if (teste) {
             if (est.teste[x.tipo] || vistos[x.tipo] || (est.falhas[idTeste] || 0) >= MAX_FALHAS) continue;
             vistos[x.tipo] = 1;

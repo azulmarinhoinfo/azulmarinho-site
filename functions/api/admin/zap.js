@@ -108,14 +108,15 @@ export async function onRequestGet(context) {
     try {
         var cj = configJarvis(await lerJSON(p.kv, CH_JCFG, null)), ej = estadoJarvis(await lerJSON(p.kv, CH_JEST, null));
         var hoje = resp.agora.slice(0, 10), ate = new Date(Date.now() - 3 * 3600000 + 35 * 86400000).toISOString().slice(0, 10);
-        var plano = (await planoJarvis(context.env, hoje, ate, cj)).map(function (x) {
+        /* Só os tipos marcados (Farley, 24/dez/2026: tipo desmarcado não aparece na lista) */
+        var plano = (await planoJarvis(context.env, hoje, ate, cj)).filter(function (x) { return !cj.tipos || cj.tipos[x.tipo]; }).map(function (x) {
             return { id: x.id, tipo: x.tipo, quando: x.quando, ate: x.ate, nome: x.nome, num: x.num, v: x.v, oque: x.oque, venc: x.venc, empresa: x.empresa,
                 texto: x.texto, semNumero: !!x.semNumero, feito: ej.marcas[x.id] || "" };
         });
         resp.jarvis = { config: cj, plano: plano.slice(0, 300), total: plano.length, log: ej.log.slice(-150).reverse(), exemplos: ej.extra.length,
             falhas: Object.keys(ej.falhas).filter(function (k) { return ej.falhas[k] >= 3; }).length,
             testou: ej.log.some(function (l) { return l.teste && l.ok; }) };
-    } catch (e) { resp.jarvis = { erro: "Não consegui montar a lista do Jarvis: " + String(e && e.message || e).slice(0, 120) }; }
+    } catch (e) { resp.jarvis = { erro: "Não consegui montar a lista do H4: " + String(e && e.message || e).slice(0, 120) }; }
     return json(resp);
 }
 
@@ -231,7 +232,7 @@ async function jarvisPost(kv, corpo, acao, cfgSexta) {
             tipos: corpo.tipos && typeof corpo.tipos === "object" ? corpo.tipos : cj.tipos
         }));
         if (novo.modo !== "desligado" && !cfgSexta.chave) return json({ erro: "Primeiro grave a chave do n8n (embaixo, em 🔑 Chave do n8n)." }, 400);
-        if (novo.numeroTeste && novo.numeroTeste === NUMERO_AGENTE.jarvis) return json({ erro: "O número de teste não pode ser o do próprio Jarvis (31 98883-6857). Use o seu pessoal." }, 400);
+        if (novo.numeroTeste && novo.numeroTeste === NUMERO_AGENTE.jarvis) return json({ erro: "O número de teste não pode ser o do próprio H4 (31 98883-6857). Use o seu pessoal." }, 400);
         if (novo.modo === "teste" && !novo.numeroTeste) return json({ erro: "Para o modo Teste, coloque o seu número de WhatsApp." }, 400);
         if (novo.de >= novo.ate) return json({ erro: "O horário de começar tem que ser antes do de parar." }, 400);
         if (!novo.dias.length) return json({ erro: "Escolha pelo menos um dia da semana." }, 400);
@@ -245,7 +246,7 @@ async function jarvisPost(kv, corpo, acao, cfgSexta) {
         return json({ ok: true, config: novo });
     }
     if (acao === "jarvis-exemplo") {
-        if (cj.modo === "desligado") return json({ erro: "Ponha o Jarvis no 🧪 Teste primeiro." }, 400);
+        if (cj.modo === "desligado") return json({ erro: "Ponha o H4 no 🧪 Teste primeiro." }, 400);
         if (!cj.numeroTeste) return json({ erro: "Falta o seu número de teste." }, 400);
         var as = null; try { as = await lerAssin({ DADOS: kv }); } catch (e) {}
         var ex = exemplosJarvis(agoraBR().slice(0, 10), as && as.pix && as.pix.chave ? as.pix : null);

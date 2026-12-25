@@ -425,7 +425,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   <!-- 🔌 Conexão -->
   <section id="a-conexao" hidden>
     <div class="bloco">
-      <h2>🔌 Evolution <small>endereço e chave ficam só na Cloudflare</small></h2>
+      <h2>🔌 Evolution <small>para responder pelo site; endereço e chave ficam só na Cloudflare, nunca no GitHub</small></h2>
       <p id="cx-db" style="font-size:14px"></p>
       <label class="campo">Endereço do Evolution <small>ex.: https://evo.seudominio.com</small><input id="cx-url" maxlength="200" autocomplete="off"></label>
       <label class="campo">Chave da API (apikey) <small id="cx-tem"></small><input id="cx-chave" type="password" maxlength="200" autocomplete="new-password"></label>
@@ -435,10 +435,10 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <div class="barra"><button class="btn prim" type="button" id="cx-salvar">💾 Salvar</button></div>
     </div>
     <div class="bloco">
-      <h2>📨 Chave de entrada <small>o Evolution usa para mandar as mensagens ao site</small></h2>
+      <h2>📨 Chave de entrada <small>o n8n usa para repassar as mensagens ao site</small></h2>
       <div id="cx-ent"></div>
       <div class="barra"><button class="btn peq" type="button" id="cx-ent-copiar">📋 Copiar o endereço do webhook</button><button class="btn peq perigo" type="button" id="cx-ent-nova">🔁 Criar chave</button></div>
-      <p style="font-size:14px">No Evolution, em cada instância: Webhook ligado, endereço <code>https://azulmarinhoinfo.com.br/api/zap/entrada?k=&lt;chave&gt;</code>, evento <b>MESSAGES_UPSERT</b> (e SEND_MESSAGE, se houver), "webhook por evento" desligado.</p>
+      <p style="font-size:14px"><b>Não mude o webhook do Evolution.</b> O Evolution manda as mensagens ao n8n (H4), e o n8n repassa uma cópia para cá: <code>POST https://azulmarinhoinfo.com.br/api/zap/entrada?k=&lt;chave&gt;</code> (ou cabeçalho <code>x-zap-chave</code>), com o corpo igual chegou do Evolution. A mesma mensagem nunca aparece duas vezes.</p>
       <p style="font-size:14px">No n8n, antes de a IA responder: <code>GET /api/zap/atendimento?numero=...</code> com <code>x-ia-chave</code>; se <code>humano</code> = true, a IA não responde. Ao saber o assunto: <code>POST /api/zap/atendimento</code> com <code>{ numero, fila }</code>; para passar a uma pessoa, <code>{ numero, fila, humano: true }</code>.</p>
     </div>
   </section>
@@ -1012,7 +1012,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   var tt; function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("on"); }, 2600); }
   function api(q, corpo) {
     return fetch("/api/conversas" + (q || ""), corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok || d.erro) throw new Error(d.erro || "Não deu certo (" + r.status + ")"); return d; }); });
+      .then(function (r) { return r.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error("O site não respondeu direito (" + r.status + "). Tente de novo em instantes."); } if (!r.ok || d.erro) throw new Error(d.erro || "Não deu certo (" + r.status + ")"); return d; }); });
   }
   var L = null, painel = "", fAt = "abertas", fFila = "", aberta = "", CONV = null, CFG = null, tmL, tmC, tmM, iniG = false;
   var ST = { ia: "🤖 IA", aguardando: "⏳ Aguardando", humano: "🙋 Em atendimento", finalizada: "✓ Finalizada" };

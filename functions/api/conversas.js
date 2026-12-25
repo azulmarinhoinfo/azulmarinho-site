@@ -23,7 +23,14 @@ import { novaChave } from "../../lib/pedidos.js";
 
 function inicioHoje() { var b = new Date(Date.now() - 3 * 3600000); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), 3); }
 
+/* Qualquer erro volta como JSON (antes, um erro sem tratamento virava a página de erro da Cloudflare, em HTML,
+   e a tela mostrava "Unexpected token '<'") */
 export async function onRequest(context) {
+    try { return await tratar(context); }
+    catch (e) { return json({ erro: "Não deu certo: " + String(e && e.message || e).slice(0, 200) }, 500); }
+}
+
+async function tratar(context) {
     var env = context.env, request = context.request;
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
@@ -131,7 +138,8 @@ export async function onRequest(context) {
         if (!num || num.length < 12) return json({ erro: "Escreva o WhatsApp com DDD." }, 400);
         if (!fila0 || !podeAtender(cfg, fila0.id, eu)) return json({ erro: "Escolha uma fila sua." }, 400);
         if (!txt0) return json({ erro: "Escreva a mensagem." }, 400);
-        var env0 = await enviarEvo(cfg, fila0.inst, num, txt0);
+        var env0 = await enviarEvo(cfg, fila0.inst, num, txt0).catch(function (e) { return { erro: e.message }; });
+        if (env0.erro) return json({ erro: env0.erro }, 502);
         var cn = await convAberta(db, num, env0.inst);
         if (!cn) cn = await novaConv(db, { inst: env0.inst, numero: num, nome: String(corpo.nome || "").slice(0, 80), fila: fila0.id, status: "humano", agente: eu });
         else await db.prepare("UPDATE conversas SET status = 'humano', agente = ?2, fila = ?3, assumida_em = COALESCE(assumida_em, ?4) WHERE id = ?1").bind(cn.id, eu, fila0.id, t2).run();

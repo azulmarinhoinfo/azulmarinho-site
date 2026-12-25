@@ -20,6 +20,14 @@ export async function onRequestPost(context) {
     try { corpo = await context.request.json(); } catch (e) { return json({ erro: "Dados inválidos." }, 400); }
     var lista = Array.isArray(corpo && corpo.resultados) ? corpo.resultados : [corpo];
 
+    /* 📦 O que falhou pode voltar no /api/zap/proximo (tira a anotação de "entregue"); o que deu certo nunca volta */
+    var falhou = lista.filter(function (r) { return r && typeof r.id === "string" && !(r.ok === true || r.ok === "true"); });
+    if (falhou.length) {
+        var ent = await lerJSON(kv, "zap:entregues", {}) || {}, mudou = false;
+        falhou.forEach(function (r) { if (ent[r.id]) { delete ent[r.id]; mudou = true; } });
+        if (mudou) await kv.put("zap:entregues", JSON.stringify(ent));
+    }
+
     /* 💼 Jarvis (id "jarvis|..."): estado próprio, para não misturar com a Sexta-feira */
     var doJarvis = lista.filter(function (r) { return r && typeof r.id === "string" && r.id.indexOf("jarvis|") === 0; });
     lista = lista.filter(function (r) { return doJarvis.indexOf(r) < 0; });

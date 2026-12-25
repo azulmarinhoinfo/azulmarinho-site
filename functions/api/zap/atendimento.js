@@ -9,6 +9,7 @@
           humano?: true }
         → marca a fila da conversa pelo assunto que o cliente escolheu; humano: true = "quero falar com uma pessoa":
           a conversa vai para a fila como "aguardando" e aparece no painel de Atendimento.
+          humano: false = devolve a conversa ao H4 (a IA volta a responder).
    Nunca devolve horários nem mensagens.
    ========================================================= */
 
@@ -46,7 +47,9 @@ export async function onRequestPost(context) {
     var sets = [], vals = [c.id], t = agora();
     if (fila && fila !== c.fila) { sets.push("fila = ?" + (vals.push(fila))); await evento(b.db, c.id, "fila", "IA", fila); }
     if (corpo.nome && !c.nome) sets.push("nome = ?" + (vals.push(String(corpo.nome).slice(0, 80))));
-    if (corpo.humano && c.status === "ia") { sets.push("status = 'aguardando'", "aguardando_desde = ?" + (vals.push(t))); await evento(b.db, c.id, "pediu_humano", "IA", ""); }
+    if ((corpo.humano === true || corpo.humano === "true" || corpo.humano === 1) && c.status === "ia") { sets.push("status = 'aguardando'", "aguardando_desde = ?" + (vals.push(t))); await evento(b.db, c.id, "pediu_humano", "IA", ""); }
+    /* humano: false = devolve ao H4 (ex.: comando "fim" no n8n): a IA volta a responder */
+    else if ((corpo.humano === false || corpo.humano === "false") && (c.status === "aguardando" || c.status === "humano")) { sets.push("status = 'ia'", "agente = ''"); await evento(b.db, c.id, "devolveu", "IA", "H4"); }
     if (sets.length) { sets.push("atualizada = ?" + (vals.push(t))); await b.db.prepare("UPDATE conversas SET " + sets.join(", ") + " WHERE id = ?1").bind(...vals).run(); }
     var d = await b.db.prepare("SELECT status, fila FROM conversas WHERE id = ?1").bind(c.id).first();
     return json({ ok: true, status: d.status, fila: d.fila || "", humano: d.status === "humano" || d.status === "aguardando" });

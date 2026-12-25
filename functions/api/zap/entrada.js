@@ -1,6 +1,7 @@
 /* =========================================================
    POST /api/zap/entrada?k=<chave de entrada> — o Evolution (VPS) entrega aqui cada mensagem do WhatsApp
    (webhook, evento "messages.upsert"). lib/zap-central.js explica tudo.
+   Desde 25/dez/2026 quem chama é o n8n (H4): o webhook do Evolution continua indo ao n8n, que repassa uma cópia aqui.
    A chave fica em 💬 Central do WhatsApp › ⚙ Gestão › Conexão (KV whats:central.entrada), nunca no GitHub.
    Guarda no banco D1 (ZAPDB):
      mensagem do cliente (fromMe = false)         → de "cliente"; abre a conversa se não houver uma aberta
@@ -22,9 +23,12 @@ export async function onRequestPost(context) {
     var t = await context.request.text();
     if (t.length > 200000) return json({ ok: true, ignorado: "grande" });
     var corpo; try { corpo = JSON.parse(t || "{}"); } catch (e) { return json({ erro: "JSON inválido." }, 400); }
+    /* Repasse do n8n (25/dez/2026): aceita o corpo do Evolution igual chegou, ou embrulhado pelo n8n ({ body: {...} } ou [ {...} ]) */
+    if (Array.isArray(corpo)) corpo = corpo[0] || {};
+    if (corpo && corpo.body && typeof corpo.body === "object" && !corpo.data) corpo = corpo.body;
     var ev = String(corpo.event || corpo.type || "").toLowerCase().replace(/_/g, ".");
     if (ev && ev !== "messages.upsert" && ev !== "send.message") return json({ ok: true, ignorado: ev });
-    var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60);
+    var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
     var n = 0;
     for (var i = 0; i < lista.length && i < 20; i++) {
