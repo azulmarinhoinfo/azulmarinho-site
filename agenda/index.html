@@ -780,6 +780,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <button class="btn perigo esq" type="button" id="tf-apagar">🗑️ Apagar</button>
       <button class="btn" type="button" id="tf-desfazer" hidden>↩ Desfazer</button>
       <button class="btn" type="button" id="tf-naofiz" title="Sai da lista sem apagar, e conta como não feita">✖ Não fiz</button>
+      <button class="btn" type="button" id="tf-prox" hidden title="Passa a tarefa para o primeiro horário vago do dia seguinte">⏭ Próximo dia</button>
       <button class="btn" type="button" id="tf-passo-ok" hidden>✔️ Concluir só o passo</button>
       <button class="btn" type="button" id="tf-concluir">✓ Concluir</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
@@ -1745,6 +1746,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-salvar").hidden = ro;
     $("tf-naofiz").hidden = $("tf-concluir").hidden = !t || ro || !!t.feito;
     $("tf-desfazer").hidden = !t || ro || !t.feito;
+    $("tf-prox").hidden = !t || ro || !!t.feito || !!t.repete || !(t.ag && t.ag.dia);
     $("tf-desfazer").textContent = t && t.naoFez ? "↩ Desfazer \"Não fiz\"" : "↩ Desfazer \"Concluída\"";
     $("tf-quem").textContent = t ? "Criada por " + (t.autor || "Farley") + (t.criadoEm ? " em " + new Date(t.criadoEm).toLocaleDateString("pt-BR") : "") + (t.editadoPor ? " · mudada por " + t.editadoPor + " em " + new Date(t.editadoEm).toLocaleDateString("pt-BR") : "") + (ro ? " · 🔒 tarefa do Farley (só ele muda)" : "") : "";
     $("tf-msg").textContent = "";
@@ -2333,6 +2335,29 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("f-tf").requestSubmit();
   });
   $("tf-naofiz").addEventListener("click", function () { marcarDoForm(true); });
+  /* ⏭ Próximo dia (Farley, 25/dez/2026): passa a tarefa para o primeiro horário vago do dia seguinte (das 8h às 22h, de meia em meia hora,
+     com a mesma duração; pula o que já tem na agenda da pessoa e as horas reservadas para outro grupo, como 💼 Futurotec). */
+  function primeiroVago(dia, dur, quem, tid, gL, gS) {
+    var ocup = todosItens().filter(function (x) { return x.dia === dia && !x.feito && !x.naoFez && x.tid !== tid && x.ini && !x.prazo && (quem === "ambos" ? true : daPessoa(x.quem, quem)); }).map(faixa);
+    var fr = ferDe(dia), feriado = fr && fr.tipo !== "facultativo", wD = dUTC(dia).getUTCDay();
+    (quem === "admin" || quem === "ambos" ? D.reservas || [] : []).forEach(function (r) {
+      if ((r.dias || []).indexOf(wD) < 0 || ehDaReserva(r, gL, gS)) return;
+      if (feriado && (r.dias || []).indexOf(0) < 0 && (r.dias || []).indexOf(6) < 0) return;
+      (r.faixas || []).forEach(function (fx) { ocup.push([min(fx[0]), fx[1] === "24:00" ? 1440 : min(fx[1])]); });
+    });
+    for (var h = 8 * 60; h + dur <= 22 * 60; h += 30) if (!ocup.some(function (f) { return f[0] < h + dur && h < f[1]; })) return h;
+    return null;
+  }
+  $("tf-prox").addEventListener("click", function () {
+    if (!atual || !$("tf-ag-dia").value) return;
+    var ini = min($("tf-ag-ini").value), fim = min($("tf-ag-fim").value), dur = ini != null && fim != null && fim > ini ? fim - ini : (+$("tf-min").value || 60);
+    var d = mais($("tf-ag-dia").value, 1), h = null;
+    for (var k = 0; k < 7 && h == null; k++) { h = primeiroVago(d, dur, respSel, atual.id, $("tf-lista").value, $("tf-subcat").value); if (h == null) d = mais(d, 1); }
+    if (h == null) { $("tf-msg").textContent = "Não achei horário vago nos próximos 7 dias."; return; }
+    $("tf-na-ag").checked = true; $("tf-ag-dia").value = d; $("tf-ag-ini").value = hhmm(h); $("tf-ag-fim").value = hhmm(h + dur);
+    toast("⏭ Passou para " + diaCurto(d) + " às " + hhmm(h));
+    $("f-tf").requestSubmit();
+  });
   $("tf-desfazer").addEventListener("click", function () {
     if (!atual) return; var id = atual.id;
     desfazerTf(id).then(function () { $("dlg-tf").close(); });
