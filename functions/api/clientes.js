@@ -15,6 +15,7 @@
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
+import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
 import { lerDados as lerAgenda } from "../../lib/agenda.js";
 import { EMPRESAS, EMP_IDS, chaves } from "../../lib/atendimentos.js";
 /* 🏢 Atendimentos de cada empresa (Informática, Volt, Vigia: lib/atendimentos.js EMPRESAS). atId = id do cliente lá (único entre as empresas). */
@@ -65,6 +66,8 @@ export async function onRequest(context) {
     if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
     var autor = String(acesso.nome || "Farley").slice(0, 40);
 
+    /* 👕 Clientes das encomendas da Sports entram no cadastro único sem duplicar pelo telefone (lib/sports.js; antes de ler a lista) */
+    if (request.method === "GET" && url.searchParams.get("seg") === "sports") { try { await sincronizarSports(env, false); } catch (e) {} }
     var d = await lerClientes(env);
     function achar(id) { return d.lista.filter(function (c) { return c.id === id; })[0] || null; }
 
