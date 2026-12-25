@@ -23,9 +23,11 @@
 
 import { conferirAcesso, soAdmin, json } from "../../../lib/acesso.js";
 import { EMPRESAS, EMP_IDS, chaves as chavesAt, paginaEmp } from "../../../lib/atendimentos.js";
+import { avisar, lerLigados, gravarLigados, topicoDe } from "../../../lib/avisos.js";
+import { lerDados, itensDasTarefas, itensExternos, hojeBrasilia } from "../../../lib/agenda.js";
 
-/* Tópico do app ntfy (funciona como senha: não divulgar). NTFY_TOPICO_TAREFAS no Cloudflare troca. */
-var TOPICO_PADRAO = "azulmarinho-tarefas-ulllgdi6h5ao";
+/* Tópico do app ntfy (funciona como senha: não divulgar). Fica SÓ na variável NTFY_TOPICO_TAREFAS do Cloudflare
+   (25/dez/2026: saiu do GitHub). Sem ela, nada quebra: o aviso só não sai. lib/avisos.js explica. */
 var CHAVE_CONFIG = "tarefas:avisos";
 var PAINEL = "https://azulmarinhoinfo.com.br/admin/";
 
@@ -33,7 +35,7 @@ var ANTES_MIN = 60;     // agenda o aviso das tarefas que começam até 60 min d
 var ATRASO_MIN = 45;    // se o agendamento atrasou, ainda avisa tarefa que começou há até 45 min
 
 export function topico(env) {
-    return String(env.NTFY_TOPICO_TAREFAS || TOPICO_PADRAO).trim();
+    return topicoDe(env, "agenda");
 }
 
 async function lerJSON(kv, chave, padrao) {
@@ -121,30 +123,9 @@ function aviso(g) {
     };
 }
 
-/* O ntfy.sh limita por IP, e o IP de saída do Cloudflare é dividido com muita
-   gente: às vezes volta 429. Cada nova tentativa costuma sair por outro IP. */
-export async function enviar(env, msg) {
-    var res;
-    for (var i = 0; i < 3; i++) {
-        if (i) await new Promise(function (ok) { setTimeout(ok, 1500 * i); });
-        res = await enviarUmaVez(env, msg);
-        if (res.ok || (res.status && res.status !== 429 && res.status < 500)) break;
-    }
-    return res;
-}
-
-async function enviarUmaVez(env, msg) {
-    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 8000);
-    try {
-        var r = await fetch("https://ntfy.sh/", {
-            method: "POST", signal: ctl.signal,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(Object.assign({ topic: topico(env) }, msg))
-        });
-        return { ok: r.ok, status: r.status };
-    } catch (e) {
-        return { ok: false, erro: String(e && e.message || e) };
-    } finally { clearTimeout(tm); }
+/* Manda já (quem chama decide se pode). Fica com este nome porque outras partes do site usam. */
+export async function enviar(env, msg, tipo) {
+    return avisar(env, tipo || "tarefasEvento", msg, { forcar: true });
 }
 
 function chaveAviso(ev, t) { return "tarefas:aviso:" + ev.id + ":" + t.id; }
@@ -179,6 +160,7 @@ export async function onRequest(context) {
         try { corpo = await request.json(); } catch (e) {}
         var nova = { avisos: corpo.avisos !== false };
         await env.DADOS.put(CHAVE_CONFIG, JSON.stringify(nova));
+        await gravarLigados(env, { tarefasEvento: nova.avisos, atendimentos: nova.avisos });
         return json({ ok: true, avisos: nova.avisos, topico: topico(env) });
     }
 
@@ -193,40 +175,154 @@ export async function onRequest(context) {
         return json({ enviado: await enviar(env, m), mensagem: Object.assign({ topic: topico(env) }, m) });
     }
 
-    /* Chamada do agendamento */
-    if (!c.avisos) return json({ enviado: 0, motivo: "avisos desligados no painel" });
-    var grupos = await tarefasEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000);
+    /* Chamada do agendamento (a cada 30 min). Cada tipo obedece ao liga/desliga da página /avisos/ */
+    if (!topico(env)) return json({ ok: true, motivo: "falta o tópico NTFY_TOPICO_TAREFAS no Cloudflare (nada foi avisado)" });
+    var lig = await lerLigados(env);
     var feitos = [], falhas = [], ja = 0;
-    for (var i = 0; i < grupos.length; i++) {
-        var g = grupos[i], marca = g.dia + " " + g.ini, faltam = [];
-        for (var j = 0; j < g.itens.length; j++) {
-            if ((await env.DADOS.get(chaveAviso(g.ev, g.itens[j]))) !== marca) faltam.push(g.itens[j]);
-        }
-        if (!faltam.length) { ja++; continue; }
-        g.itens = faltam;
-        var msg = aviso(g);
-        if (g.em - Date.now() > 15000) msg.delay = String(Math.floor(g.em / 1000));
-        var res = await enviar(env, msg);
-        var resumo = { evento: g.ev.id, quando: marca, tarefas: faltam.length, status: res.status || res.erro };
+    async function mandar(tipo, msg, em, chaves, marca, resumo) {
+        if (em && em - Date.now() > 15000) msg.delay = String(Math.floor(em / 1000));
+        var res = await avisar(env, tipo, msg, { forcar: true });
+        resumo.status = res.status || res.erro;
         if (res.ok) {
-            for (var k = 0; k < faltam.length; k++) await env.DADOS.put(chaveAviso(g.ev, faltam[k]), marca, { expirationTtl: 30 * 86400 });
+            for (var k = 0; k < chaves.length; k++) await env.DADOS.put(chaves[k], marca, { expirationTtl: 30 * 86400 });
             feitos.push(resumo);
         } else falhas.push(resumo);
     }
-    /* Atendimentos da Informática, do ⚡ Volt e do 🛡️ Vigia (/atendimentos/, aba 📅 Agenda): mesmo aviso, mesmo app */
-    var at = [];
-    for (var ei = 0; ei < EMP_IDS.length; ei++) at = at.concat(await atendimentosEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000, EMP_IDS[ei]));
-    for (var a = 0; a < at.length; a++) {
-        var it = at[a], marcaA = it.dia + " " + it.ini, chAv = chavesAt(it._emp).AVISO + it.id;
-        if ((await env.DADOS.get(chAv)) === marcaA) { ja++; continue; }
-        var mA = avisoAtendimento(it);
-        if (it.em - Date.now() > 15000) mA.delay = String(Math.floor(it.em / 1000));
-        var rA = await enviar(env, mA);
-        var resA = { atendimento: it.id, quando: marcaA, status: rA.status || rA.erro };
-        if (rA.ok) { await env.DADOS.put(chAv, marcaA, { expirationTtl: 30 * 86400 }); feitos.push(resA); }
-        else falhas.push(resA);
+
+    /* ⏰ Tarefas dos eventos */
+    if (lig.tarefasEvento) {
+        var grupos = await tarefasEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000);
+        for (var i = 0; i < grupos.length; i++) {
+            var g = grupos[i], marca = g.dia + " " + g.ini, faltam = [];
+            for (var j = 0; j < g.itens.length; j++) {
+                if ((await env.DADOS.get(chaveAviso(g.ev, g.itens[j]))) !== marca) faltam.push(g.itens[j]);
+            }
+            if (!faltam.length) { ja++; continue; }
+            g.itens = faltam;
+            await mandar("tarefasEvento", aviso(g), g.em, faltam.map(function (t) { return chaveAviso(g.ev, t); }), marca,
+                { evento: g.ev.id, quando: marca, tarefas: faltam.length });
+        }
     }
+
+    /* 💻 Atendimentos da Informática, do ⚡ Volt e do 🛡️ Vigia (/atendimentos/, aba 📅 Agenda): mesmo aviso, mesmo app */
+    if (lig.atendimentos) {
+        var at = [];
+        for (var ei = 0; ei < EMP_IDS.length; ei++) at = at.concat(await atendimentosEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000, EMP_IDS[ei]));
+        for (var a = 0; a < at.length; a++) {
+            var it = at[a], marcaA = it.dia + " " + it.ini, chAv = chavesAt(it._emp).AVISO + it.id;
+            if ((await env.DADOS.get(chAv)) === marcaA) { ja++; continue; }
+            await mandar("atendimentos", avisoAtendimento(it), it.em, [chAv], marcaA, { atendimento: it.id, quando: marcaA });
+        }
+    }
+
+    /* 📋 Tarefas e passos com horário da Rotina (/agenda/), do Farley ou dos dois */
+    if (lig.agenda) {
+        try {
+            var ag = await agendaEntre(env, agora - ATRASO_MIN * 60000, agora + ANTES_MIN * 60000);
+            for (var b = 0; b < ag.length; b++) {
+                var x = ag[b], marcaG = x.dia + " " + x.ini, chG = "agenda:aviso:" + x.id;
+                if ((await env.DADOS.get(chG)) === marcaG) { ja++; continue; }
+                await mandar("agenda", avisoAgenda(x), x.em, [chG], marcaG, { agenda: x.id, quando: marcaG });
+            }
+        } catch (e) { falhas.push({ agenda: "erro", status: String(e && e.message || e) }); }
+    }
+
+    /* 👕 Encomenda nova na loja Sports */
+    if (lig.sports) {
+        try { await sportsNovas(env, mandar); } catch (e) { falhas.push({ sports: "erro", status: String(e && e.message || e) }); }
+    }
+
+    /* ☀️ Resumo do dia: sai uma vez por dia, para chegar às 8h */
+    if (lig.resumo) {
+        try { await resumoDoDia(env, mandar); } catch (e) { falhas.push({ resumo: "erro", status: String(e && e.message || e) }); }
+    }
+
     return json({ ok: !falhas.length, agendados: feitos, falharam: falhas, jaAvisados: ja });
+}
+
+/* ---------- 📋 Rotina (/agenda/) ---------- */
+async function agendaEntre(env, de, ate) {
+    var d = await lerDados(env);
+    var dia0 = new Date(de - 3 * 3600000).toISOString().slice(0, 10), dia1 = new Date(ate - 3 * 3600000).toISOString().slice(0, 10);
+    return itensDasTarefas(d.tarefas, dia0, dia1, d.listas).filter(function (x) {
+        if (!x || x.feito || !x.ini || !/^\d{1,2}:\d{2}$/.test(x.ini)) return false;
+        if (x.quem && x.quem !== "admin" && x.quem !== "ambos") return false;   // só as do Farley (e dos dois)
+        x.em = momento(x.dia, x.ini);
+        return x.em >= de && x.em <= ate;
+    });
+}
+function avisoAgenda(x) {
+    return {
+        title: "📋 " + x.ini + " — " + String(x.t || "Tarefa").slice(0, 120) + (x.quem === "ambos" ? " 👥" : ""),
+        message: diaSemana(x.dia) + " " + diaCurto(x.dia) + (x.fim ? " · das " + x.ini + " às " + x.fim : x.prazo ? " · prazo" : "") +
+            (x.sub && x.sub !== "Prazo" ? "\n" + String(x.sub).slice(0, 200) : ""),
+        tags: ["clipboard"],
+        priority: 4,
+        click: "https://azulmarinhoinfo.com.br/agenda/#agenda"
+    };
+}
+
+/* ---------- 👕 Loja Sports: encomenda nova ----------
+   Olha as chaves sports:encomenda:* e compara com as que já viu (avisos:sports:vistos).
+   Na primeira vez só guarda a lista (não avisa as antigas). */
+async function sportsNovas(env, mandar) {
+    var nomes = [], cursor;
+    do {
+        var l = await env.DADOS.list({ prefix: "sports:encomenda:", cursor: cursor, limit: 1000 });
+        l.keys.forEach(function (k) { nomes.push(k.name); });
+        cursor = l.list_complete ? null : l.cursor;
+    } while (cursor && nomes.length < 5000);
+    var vistos = await lerJSON(env.DADOS, "avisos:sports:vistos", null);
+    if (!Array.isArray(vistos)) { await env.DADOS.put("avisos:sports:vistos", JSON.stringify(nomes)); return; }
+    var ja = {}; vistos.forEach(function (n) { ja[n] = 1; });
+    var novas = nomes.filter(function (n) { return !ja[n]; });
+    if (!novas.length) return;
+    for (var i = 0; i < novas.length && i < 5; i++) {
+        var e = await lerJSON(env.DADOS, novas[i], null) || {};
+        if (e.status === "cancelado") continue;
+        var total = Number(e.total || e.valor || 0);
+        await mandar("sports", {
+            title: "👕 Encomenda nova" + (e.numero ? " nº " + e.numero : "") + (e.nome ? " — " + String(e.nome).slice(0, 60) : ""),
+            message: (Array.isArray(e.itens) && e.itens.length ? e.itens.length + (e.itens.length > 1 ? " itens" : " item") : "Loja Sports") +
+                (total > 0 ? " · R$ " + total.toFixed(2).replace(".", ",") : "") + (e.paraEstoque ? " · para o estoque" : ""),
+            tags: ["shirt"], priority: 4, click: "https://sports.azulmarinhoinfo.com.br/admin/"
+        }, 0, [], "", { sports: novas[i].slice(17) });
+    }
+    if (novas.length > 5) await mandar("sports", { title: "👕 " + novas.length + " encomendas novas na loja Sports", message: "Toque para abrir a loja.", tags: ["shirt"], priority: 3, click: "https://sports.azulmarinhoinfo.com.br/admin/" }, 0, [], "", { sports: "mais" });
+    /* guarda a lista nova (mesmo se o aviso falhar, para não repetir a cada 30 min) */
+    await env.DADOS.put("avisos:sports:vistos", JSON.stringify(nomes));
+}
+
+/* ---------- ☀️ Resumo do dia ----------
+   Sai na primeira chamada depois das 7h (Brasília), agendado para as 8h. Junta o que tem dia mas não tem hora:
+   prazos de tarefas, assinaturas vencendo (hoje e nos próximos 3 dias), contas a pagar e receber,
+   parcelas e pós-venda da Sports e festa do dia. Dia sem nada não avisa. */
+async function resumoDoDia(env, mandar) {
+    var hoje = hojeBrasilia(), hora = new Date(Date.now() - 3 * 3600000).getUTCHours();
+    if (hora < 7 || hora > 11) return;
+    if ((await env.DADOS.get("avisos:resumo")) === hoje) return;
+    var p = hoje.split("-"), em3 = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) + 3 * 86400000).toISOString().slice(0, 10);
+    var d = await lerDados(env), linhas = [], comHora = 0;
+    itensDasTarefas(d.tarefas, hoje, hoje, d.listas).forEach(function (x) {
+        if (x.feito || (x.quem && x.quem !== "admin" && x.quem !== "ambos")) return;
+        if (x.ini) comHora++; else linhas.push("• " + String(x.t || "").slice(0, 90) + (x.prazo ? " (prazo)" : ""));
+    });
+    var ext = await itensExternos(env, hoje, em3, true), breve = [];
+    ext.forEach(function (x) {
+        if (!x || x.feito) return;
+        if (x.fonte === "assinatura" && x.dia > hoje) { breve.push("• " + x.t + " (" + x.dia.slice(8) + "/" + x.dia.slice(5, 7) + ")"); return; }
+        if (x.dia !== hoje) return;
+        if (x.fonte === "evento" && /^ev-/.test(x.id || "")) linhas.unshift("🎉 Hoje: " + x.t);
+        else if (x.fonte === "evento" || x.fonte === "atendimento") { if (x.ini) comHora++; }
+        else if (x.fonte === "assinatura" || x.fonte === "sports" || x.fonte === "financeiro") linhas.push("• " + String(x.t || "").slice(0, 90));
+    });
+    if (!linhas.length && !breve.length && !comHora) { await env.DADOS.put("avisos:resumo", hoje, { expirationTtl: 3 * 86400 }); return; }
+    var msg = (linhas.length ? linhas.slice(0, 15).join("\n") + (linhas.length > 15 ? "\n… e mais " + (linhas.length - 15) : "") : "Nada sem horário para hoje.") +
+        (breve.length ? "\n\n📺 Vence em breve:\n" + breve.slice(0, 8).join("\n") : "") +
+        (comHora ? "\n\n⏰ " + comHora + (comHora > 1 ? " tarefas com horário hoje (aviso na hora de cada uma)." : " tarefa com horário hoje (aviso na hora).") : "");
+    var oito = Date.UTC(+p[0], +p[1] - 1, +p[2], 11, 0);
+    await mandar("resumo", { title: "☀️ Seu dia " + diaSemana(hoje) + " " + diaCurto(hoje), message: msg, tags: ["sunny"], priority: 3, click: "https://azulmarinhoinfo.com.br/agenda/#agenda" },
+        oito, ["avisos:resumo"], hoje, { resumo: hoje });
 }
 
 async function atendimentosEntre(env, de, ate, emp) {

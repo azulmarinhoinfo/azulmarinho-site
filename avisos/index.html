@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<title>⚙ Avisos no celular | Azul Marinho</title>
+<!-- 🔔 Avisos no celular (Farley, 25/dez/2026): liga e desliga cada tipo de aviso do app ntfy e testa.
+     Só o administrador (a /api/avisos confere o login). Os tópicos ficam nas variáveis do Cloudflare (lib/avisos.js). -->
+<style>
+:root{--bg:#F4F7FC;--card:#fff;--ink:#0F1F47;--muted:#5b6b82;--line:#dbe4ee;--ciano:#00ADEF;--ok:#e3f4e6;--ok-ink:#1e6b33;--warn:#fff6d6;--warn-ink:#7a5a00;--bad-ink:#9b1c1c}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark;--bg:#08122E;--card:#0F1F47;--ink:#e7eef7;--muted:#9aabc0;--line:#24376B;--ok:#173a24;--ok-ink:#8fe0a6;--warn:#3a3214;--warn-ink:#f2d67a;--bad-ink:#f3a3a3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 64px}
+header{background:linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding:28px 0 34px}
+header h1{margin:0 0 4px;font-size:clamp(24px,5vw,32px)}
+header p{margin:0;opacity:.9}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;box-shadow:0 4px 14px rgba(15,40,80,.06)}
+.tipo{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.tipo:first-child{border-top:0}
+.tipo .ic{font-size:24px;width:32px;text-align:center}
+.tipo .tx{flex:1;min-width:0}
+.tipo b{display:block}
+.tipo small{color:var(--muted);display:block}
+.tipo .tp{font-size:12.5px;color:var(--muted)}
+.lado{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.sw{position:relative;width:52px;height:30px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:#cbd5e1;border-radius:999px;transition:.2s;cursor:pointer}
+.sw span:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--ciano)}
+.sw input:checked+span:before{transform:translateX(22px)}
+.btn{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 10px;border-radius:10px;cursor:pointer}
+.aviso{background:var(--warn);color:var(--warn-ink);border-radius:12px;padding:12px 14px;margin-top:14px}
+.ok{background:var(--ok);color:var(--ok-ink);border-radius:12px;padding:10px 14px;margin-top:14px}
+code{background:rgba(0,173,239,.12);padding:1px 6px;border-radius:6px;word-break:break-all}
+ol{padding-left:20px;margin:6px 0}
+#st{min-height:1.5em;color:var(--muted);font-size:14px;margin-top:8px}
+a{color:var(--ciano)}
+</style>
+</head>
+<body data-pagina="avisos" data-sem-whats>
+<header><div class="wrap"><h1>⚙ Avisos no celular</h1><p>O que chega no seu iPhone pelo app ntfy. Só para você, nunca para clientes.</p></div></header>
+<main class="wrap">
+  <div id="falta" class="aviso" hidden></div>
+  <div class="card" id="lista"><p>Carregando…</p></div>
+  <div id="st" role="status"></div>
+  <div class="card" id="como">
+    <b>📲 Como receber</b>
+    <ol>
+      <li>Instale o app gratuito <b>ntfy</b> no iPhone (App Store). Não precisa criar conta.</li>
+      <li>No app, toque em <b>+</b> e inscreva-se em cada tópico abaixo (toque em 📋 para copiar).</li>
+      <li>Para chegar mesmo no Foco: <b>Ajustes</b> → <b>Notificações</b> → <b>ntfy</b> → ligue <b>Notificações Sensíveis ao Tempo</b>.</li>
+      <li>Toque em <b>Testar</b> ao lado de um aviso e veja se chegou.</li>
+    </ol>
+    <div id="topicos"></div>
+  </div>
+</main>
+<script>
+(function () {
+  var st = document.getElementById("st"), lista = document.getElementById("lista"), DADOS = null;
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function desenhar(d) {
+    DADOS = d;
+    var f = document.getElementById("falta");
+    if (d.faltam && d.faltam.length) { f.hidden = false; f.innerHTML = "⚠️ Falta criar no Cloudflare: <b>" + d.faltam.map(esc).join("</b> e <b>") + "</b>. Sem isso, esses avisos não saem."; }
+    else f.hidden = true;
+    lista.innerHTML = d.tipos.map(function (t) {
+      return '<div class="tipo"><div class="ic">' + esc(t.ic) + '</div><div class="tx"><b>' + esc(t.nome) + '</b><small>' + esc(t.sub) + '</small>' +
+        (t.topico ? '' : '<span class="tp">⚠️ sem tópico</span>') + '</div>' +
+        '<div class="lado"><label class="sw" title="Ligar ou desligar"><input type="checkbox" data-tipo="' + esc(t.id) + '"' + (t.ligado ? " checked" : "") + '><span></span></label>' +
+        '<button class="btn" data-teste="' + esc(t.id) + '">Testar</button></div></div>';
+    }).join("");
+    var tps = {};
+    d.tipos.forEach(function (t) { if (t.topico) (tps[t.topico] = tps[t.topico] || []).push(t.ic); });
+    document.getElementById("topicos").innerHTML = Object.keys(tps).length ? Object.keys(tps).map(function (k) {
+      return '<p>' + tps[k].join(" ") + ' <code>' + esc(k) + '</code> <button class="btn" data-copiar="' + esc(k) + '">📋 Copiar</button></p>';
+    }).join("") : "<p>Os tópicos aparecem aqui depois de criados no Cloudflare.</p>";
+  }
+  function carregar() {
+    fetch("/api/avisos", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json().then(function (d) { return { r: r, d: d }; }); })
+      .then(function (x) {
+        if (!x.r.ok) { lista.innerHTML = "<p>" + esc(x.d.erro || "Não foi possível abrir.") + (x.r.status === 401 ? ' <a href="/entrar/?volta=/avisos/">🔑 Entrar</a>' : "") + "</p>"; return; }
+        desenhar(x.d);
+      }).catch(function () { lista.innerHTML = "<p>Sem conexão. Tente de novo.</p>"; });
+  }
+  document.addEventListener("change", function (e) {
+    var el = e.target.closest("[data-tipo]"); if (!el) return;
+    var lig = {}; lig[el.getAttribute("data-tipo")] = el.checked;
+    st.textContent = "Salvando…";
+    fetch("/api/avisos", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ligados: lig }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.ok) { desenhar(d); st.textContent = el.checked ? "Ligado ✓" : "Desligado. Esse aviso não vai chegar até ligar de novo."; }
+        else { st.textContent = d.erro || "Não foi possível salvar."; el.checked = !el.checked; }
+      }).catch(function () { st.textContent = "Sem conexão. Não salvou."; el.checked = !el.checked; });
+  });
+  document.addEventListener("click", async function (e) {
+    var c = e.target.closest("[data-copiar]");
+    if (c) { try { await navigator.clipboard.writeText(c.getAttribute("data-copiar")); st.textContent = "Copiado. Cole no app ntfy."; } catch (er) { st.textContent = "Não copiou. Selecione e copie à mão."; } return; }
+    var b = e.target.closest("[data-teste]"); if (!b) return;
+    st.textContent = "Enviando teste…";
+    var r = await fetch("/api/avisos?teste=" + encodeURIComponent(b.getAttribute("data-teste")), { method: "POST", credentials: "same-origin" }).catch(function () { return null; });
+    var d = r ? await r.json().catch(function () { return {}; }) : {};
+    if (d.enviado && d.enviado.ok) { st.textContent = "Teste enviado. Confira o celular."; return; }
+    if (d.enviado && d.enviado.semTopico) { st.textContent = "Esse aviso ainda não tem tópico no Cloudflare."; return; }
+    /* o ntfy às vezes recusa o servidor (limite por IP); aí manda direto daqui */
+    if (d.mensagem) {
+      var r2 = await fetch("https://ntfy.sh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.mensagem) }).catch(function () { return null; });
+      st.textContent = r2 && r2.ok ? "Teste enviado. Confira o celular." : "O teste não saiu (ntfy respondeu " + (r2 ? r2.status : "sem conexão") + "). Tente daqui a pouco.";
+      return;
+    }
+    st.textContent = d.erro || "O teste não saiu. Tente de novo.";
+  });
+  carregar();
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+</body>
+</html>

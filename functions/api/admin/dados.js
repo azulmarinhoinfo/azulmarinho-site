@@ -36,7 +36,7 @@
 
 import { conferirAcesso, lerUsuarios, nomeAdmin, json } from "../../../lib/acesso.js";
 import { mesclarOperador } from "../../../lib/operador.js";
-import { enviar as enviarAviso } from "../tarefas/lembrete.js";
+import { avisarDepois } from "../../../lib/avisos.js";
 import { atualizarContatos, dosConvidados, tudoQueExiste, paraPagina, lerContatos } from "../../../lib/contatos.js";
 
 var ID_OK = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -210,7 +210,7 @@ export async function onRequestPut(context) {
         /* Só grava o que mudou (limite grátis de gravações do KV) */
         if (JSON.stringify(m.convidados) !== JSON.stringify(antes.convidados)) await p.kv.put("convidados", JSON.stringify(m.convidados));
         if (JSON.stringify(m.tarefas) !== JSON.stringify(antes.tarefas)) await p.kv.put("tarefas", JSON.stringify(m.tarefas));
-        if (antes.eventos && JSON.stringify(m.eventos) !== JSON.stringify(antes.eventos)) await p.kv.put("eventos", JSON.stringify(m.eventos));
+        if (antes.eventos && JSON.stringify(m.eventos) !== JSON.stringify(antes.eventos)) { await p.kv.put("eventos", JSON.stringify(m.eventos)); avisarEventosNovos(context, antes.eventos, m.eventos); }
         if (JSON.stringify(m.fornecedores) !== JSON.stringify(antes.fornecedores)) await p.kv.put("fornecedores", JSON.stringify(m.fornecedores));
         if (m.agendaFornecedores && JSON.stringify(m.agendaFornecedores) !== JSON.stringify(antes.agendaFornecedores)) await p.kv.put("agendaFornecedores", JSON.stringify(m.agendaFornecedores));
         await p.kv.put("versao", vo);
@@ -221,24 +221,7 @@ export async function onRequestPut(context) {
     /* 🔔 Evento novo (12/dez): aviso no celular pelo mesmo ntfy das tarefas. Conta só eventos com título:
        o evento novo nasce sem título (não avisa ainda) e avisa quando ganha um; mudar o título troca o id,
        mas o número de eventos com título não cresce, então não avisa de novo. */
-    if (mudou.eventos && Array.isArray(mudou.eventos) && Array.isArray(antes.eventos)) {
-        var comTitulo = function (e) { return e && String(e.titulo || "").trim(); };
-        var antesIds = {}, qtdAntes = antes.eventos.filter(comTitulo).length;
-        antes.eventos.forEach(function (e) { if (comTitulo(e)) antesIds[e.id] = true; });
-        var agora = mudou.eventos.filter(comTitulo), novos = agora.filter(function (e) { return !antesIds[e.id]; });
-        var cresceu = agora.length - qtdAntes;
-        if (cresceu > 0 && novos.length) {
-            novos.slice(0, cresceu).forEach(function (e) {
-                var p2 = String(e.data || "").split("-");
-                var aviso = Promise.resolve().then(function () {
-                    return enviarAviso(context.env, { title: "🎉 Evento novo criado: " + e.titulo,
-                        message: (p2.length === 3 ? p2[2] + "/" + p2[1] + "/" + p2[0] : "") + (e.hora ? " · " + e.hora : "") + (e.local ? " · " + e.local : "") + "\nToque para abrir o painel.",
-                        tags: ["tada"], priority: 4, click: "https://azulmarinhoinfo.com.br/admin/#" + encodeURIComponent(e.id) });
-                }).catch(function () {});
-                if (context.waitUntil) context.waitUntil(aviso);
-            });
-        }
-    }
+    avisarEventosNovos(context, antes.eventos, mudou.eventos);
 
     /* 🕑 Registro de quem tirou convidados (19/dez: Cíntia e Mônica sumiram e ninguém sabia como): só grava quando alguém sai */
     if (mudou.convidados && antes.convidados) {
@@ -268,4 +251,25 @@ export async function onRequestPut(context) {
     /* Convidado novo ou com WhatsApp novo entra no cadastro único de contatos */
     if (mudou.convidados) await atualizarContatos(p.kv, dosConvidados(mudou.convidados), function () { return tudoQueExiste(p.kv); });
     return json({ ok: true, versao: versao });
+}
+
+/* 🔔 Evento novo (12/dez; 25/dez também quando a Nayane cria): aviso no celular do Farley */
+function avisarEventosNovos(context, antesEventos, depoisEventos) {
+    var mudou = { eventos: depoisEventos }, antes = { eventos: antesEventos };
+    if (mudou.eventos && Array.isArray(mudou.eventos) && Array.isArray(antes.eventos)) {
+        var comTitulo = function (e) { return e && String(e.titulo || "").trim(); };
+        var antesIds = {}, qtdAntes = antes.eventos.filter(comTitulo).length;
+        antes.eventos.forEach(function (e) { if (comTitulo(e)) antesIds[e.id] = true; });
+        var agora = mudou.eventos.filter(comTitulo), novos = agora.filter(function (e) { return !antesIds[e.id]; });
+        var cresceu = agora.length - qtdAntes;
+        if (cresceu > 0 && novos.length) {
+            novos.slice(0, cresceu).forEach(function (e) {
+                var p2 = String(e.data || "").split("-");
+                /* 🔔 liga/desliga em /avisos/ (tipo "evento") */
+                avisarDepois(context, "evento", { title: "🎉 Evento novo criado: " + e.titulo,
+                    message: (p2.length === 3 ? p2[2] + "/" + p2[1] + "/" + p2[0] : "") + (e.hora ? " · " + e.hora : "") + (e.local ? " · " + e.local : "") + "\nOs avisos das tarefas dele chegam na hora de cada uma. Toque para abrir o painel.",
+                    tags: ["tada"], priority: 4, click: "https://azulmarinhoinfo.com.br/admin/#" + encodeURIComponent(e.id) });
+            });
+        }
+    }
 }

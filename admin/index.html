@@ -5644,7 +5644,7 @@ a.ini-t{ text-decoration:none; }
     function carregarAvisoCel() {
         fetch("/api/tarefas/lembrete", { credentials: "same-origin", cache: "no-store" })
             .then(function (r) { return r.ok ? r.json() : null; })
-            .then(function (d) { if (d && d.topico) { AVISO_CEL = d; if (atual && evento(atual)) redesenharTarefas(); } })
+            .then(function (d) { if (d && typeof d.avisos === "boolean") { AVISO_CEL = d; if (atual && evento(atual)) redesenharTarefas(); } })
             .catch(function () {});
     }
     function avisoCelHTML() {
@@ -5652,14 +5652,17 @@ a.ini-t{ text-decoration:none; }
         var on = AVISO_CEL.avisos, tp = AVISO_CEL.topico;
         var html = '<div class="aviso-cel" id="aviso-cel"><div class="linha"><span>🔔 <b>Aviso no celular:</b> ' + (on ? "ligado ✓" : "desligado") + '</span>' +
             '<button class="b pequeno" data-acao="aviso-cel-abrir">' + (avisoCelAberto ? "Fechar" : "Como receber") + '</button></div>';
-        if (avisoCelAberto) html += '<ol>' +
+        if (avisoCelAberto && !tp) html += '<div>⚠️ Falta criar a variável <b>NTFY_TOPICO_TAREFAS</b> no Cloudflare. Sem ela nenhum aviso sai. ' +
+                'Todos os tipos de aviso ficam em <a href="/avisos/">🔔 Avisos no celular</a>.</div>';
+        else if (avisoCelAberto) html += '<ol>' +
                 '<li>Instale o app gratuito <b>ntfy</b> no celular (Play Store ou App Store). Não precisa criar conta.</li>' +
                 '<li>No app, toque em <b>+</b> e escreva o tópico <code>' + esc(tp) + '</code> ' +
                     '<button class="b pequeno" data-acao="aviso-cel-copiar">📋 Copiar</button>. Depois toque em <b>Inscrever</b>.</li>' +
                 '<li>Toque em <b>Mandar aviso de teste</b> aqui embaixo e veja se chegou.</li></ol>' +
                 '<div>Na hora em que cada tarefa começa chega um aviso com o nome da tarefa e do evento. Tarefas do mesmo horário vêm juntas. ' +
                 'Tarefas já concluídas não avisam. As da piscina já têm o aviso da /piscina/ e não repetem aqui. ' +
-                'Mudou o horário? Vale o novo, se mudar com pelo menos 1 hora de antecedência.</div>' +
+                'Mudou o horário? Vale o novo, se mudar com pelo menos 1 hora de antecedência. ' +
+                'Os outros avisos (evento novo, agenda, pedidos, WhatsApp, resumo do dia) ficam em <a href="/avisos/">🔔 Avisos no celular</a>.</div>' +
                 '<div class="acoes"><button class="b cheio pequeno" data-acao="aviso-cel-teste">📲 Mandar aviso de teste</button>' +
                 '<label><input type="checkbox" data-avisocel="ligar"' + (on ? " checked" : "") + '> Avisos ligados</label>' +
                 '<span class="st" role="status">' + esc(avisoCelSt) + '</span></div>';

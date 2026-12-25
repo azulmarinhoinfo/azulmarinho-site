@@ -11,6 +11,7 @@
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
+import { avisar } from "../../../lib/avisos.js";
 import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere } from "../../../lib/zap-central.js";
 
 export async function onRequestPost(context) {
@@ -30,7 +31,7 @@ export async function onRequestPost(context) {
     if (ev && ev !== "messages.upsert" && ev !== "send.message") return json({ ok: true, ignorado: ev });
     var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
-    var n = 0;
+    var n = 0, avisos = [];
     for (var i = 0; i < lista.length && i < 20; i++) {
         var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
         if (!jid || /@g\.us$|@broadcast$|^status@/.test(jid)) continue;
@@ -44,7 +45,26 @@ export async function onRequestPost(context) {
                 conv = await novaConv(db, { inst: inst, numero: numero, status: "ia" });
             } else conv = await novaConv(db, { inst: inst, numero: numero, nome: String(d.pushName || "").slice(0, 80), status: "ia" });
         }
-        if (await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80) })) n++;
+        if (await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80) })) {
+            n++;
+            /* 🔔 Cliente respondeu numa conversa esperando ou assumida: aviso no celular do Farley
+               (no máximo 1 a cada 10 min por conversa; liga/desliga em /avisos/) */
+            if (!meu && (conv.status === "aguardando" || conv.status === "humano")) avisos.push({ conv: conv, nome: String(d.pushName || conv.nome || "Cliente").slice(0, 60), t: tx.t });
+        }
+    }
+    if (avisos.length) {
+        var pz = Promise.resolve().then(async function () {
+            var vistos = {};
+            for (var k = 0; k < avisos.length; k++) {
+                var a = avisos[k], ch = "avisos:zap:" + a.conv.id;
+                if (vistos[ch] || (await env.DADOS.get(ch))) continue;
+                vistos[ch] = 1;
+                var r = await avisar(env, "whatsMsg", { title: "💬 " + a.nome + " respondeu", message: String(a.t || "").slice(0, 100),
+                    tags: ["speech_balloon"], priority: 4, click: "https://azulmarinhoinfo.com.br/whatsapp/" });
+                if (r && r.ok) await env.DADOS.put(ch, "1", { expirationTtl: 600 });
+            }
+        }).catch(function () {});
+        if (context.waitUntil) context.waitUntil(pz);
     }
     return json({ ok: true, guardadas: n });
 }

@@ -100,6 +100,9 @@ window.SEG_GERAL.splice(3, 0, ["/whatsapp/campanhas/", "📣", "Campanhas do Wha
 /* ⛪ Igreja (25/dez/2026, só o administrador por enquanto): liturgia do dia, terço e orações, catecismo e canais */
 window.SEG_GERAL.push(["/igreja/", "⛪", "Igreja", true]);
 
+/* 🔔 Avisos no celular (25/dez/2026, só o administrador): ligar e desligar cada tipo de aviso do app ntfy e testar */
+window.SEG_GERAL.push(["/avisos/", "🔔", "Avisos no celular", true]);
+
 /* Botões flutuantes (canto de baixo, à esquerda), só para quem entrou (o login do 🔑 Entrar vale para o site todo):
      ✅ Tarefas e 📅 Agenda do segmento (nas páginas de segmento) e 🔐 (em todas as páginas do portal),
      que abre as partes só da equipe daquela página, os atalhos de sempre e Sair.

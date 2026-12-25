@@ -15,6 +15,7 @@
 
 import { json } from "../../../lib/acesso.js";
 import { lerConfig } from "../../../lib/pedidos.js";
+import { avisarDepois } from "../../../lib/avisos.js";
 import { lerCfg, banco, convAberta, novaConv, evento, filaDe, soNumero, chaveConfere, agora } from "../../../lib/zap-central.js";
 
 async function base(context) {
@@ -47,7 +48,14 @@ export async function onRequestPost(context) {
     var sets = [], vals = [c.id], t = agora();
     if (fila && fila !== c.fila) { sets.push("fila = ?" + (vals.push(fila))); await evento(b.db, c.id, "fila", "IA", fila); }
     if (corpo.nome && !c.nome) sets.push("nome = ?" + (vals.push(String(corpo.nome).slice(0, 80))));
-    if ((corpo.humano === true || corpo.humano === "true" || corpo.humano === 1) && c.status === "ia") { sets.push("status = 'aguardando'", "aguardando_desde = ?" + (vals.push(t))); await evento(b.db, c.id, "pediu_humano", "IA", ""); }
+    if ((corpo.humano === true || corpo.humano === "true" || corpo.humano === 1) && c.status === "ia") {
+        sets.push("status = 'aguardando'", "aguardando_desde = ?" + (vals.push(t))); await evento(b.db, c.id, "pediu_humano", "IA", "");
+        /* 🔔 Aviso no celular do Farley: conversa esperando na Central (liga/desliga em /avisos/) */
+        var fq = (cfg.filas || []).filter(function (x) { return x.id === (fila || c.fila); })[0];
+        avisarDepois(context, "whatsFila", { title: "🙋 " + (corpo.nome || c.nome || "Cliente") + " quer falar com uma pessoa",
+            message: (fq ? fq.ic + " " + fq.nome : "Central do WhatsApp") + " · esperando atendimento", tags: ["raising_hand"], priority: 5,
+            click: "https://azulmarinhoinfo.com.br/whatsapp/" });
+    }
     /* humano: false = devolve ao H4 (ex.: comando "fim" no n8n): a IA volta a responder */
     else if ((corpo.humano === false || corpo.humano === "false") && (c.status === "aguardando" || c.status === "humano")) { sets.push("status = 'ia'", "agente = ''"); await evento(b.db, c.id, "devolveu", "IA", "H4"); }
     if (sets.length) { sets.push("atualizada = ?" + (vals.push(t))); await b.db.prepare("UPDATE conversas SET " + sets.join(", ") + " WHERE id = ?1").bind(...vals).run(); }

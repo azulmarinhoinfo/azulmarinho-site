@@ -1096,7 +1096,7 @@ var st=document.getElementById('cal-status'), top=document.getElementById('cal-t
 function aplicarCfg(){
   inIni.value=cfg.inicioSemana1||INICIO_PADRAO; inQua.checked=!!cfg.quarta; inAv.checked=cfg.avisos!==false;
   [inIni,inQua,inAv,bSalvar,bTeste].forEach(function(x){x.disabled=!cfg.logado;});
-  top.textContent=cfg.logado?(cfg.topico?'No app ntfy, inscreva-se no tópico: '+cfg.topico+' · O aviso chega na hora da tarefa: domingo 20h, segunda/quarta/sexta 23h.':''):'Para mudar, entre com a senha do painel no Diário, logo abaixo.';
+  top.textContent=cfg.logado?(cfg.topico?'No app ntfy, inscreva-se no tópico: '+cfg.topico+' · O aviso chega na hora da tarefa: domingo 20h, segunda/quarta/sexta 23h.':'⚠️ Falta criar a variável NTFY_TOPICO_PISCINA no Cloudflare. Sem ela o aviso não sai.'):'Para mudar, entre com a senha do painel no Diário, logo abaixo.';
 }
 async function carregarCfg(){
   try{var r=await fetch('/api/piscina/config',{credentials:'same-origin',cache:'no-store'});if(r.ok){cfg=await r.json();}}catch(e){}

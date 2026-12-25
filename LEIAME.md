@@ -341,7 +341,7 @@ Mudou o `sw.js`? Troque a `VERSAO` no topo dele para limpar as cópias antigas n
 - `functions/api/tarefas/lembrete.js` + `.github/workflows/tarefas-lembrete.yml` (roda a cada 30 min).
 - Pega as tarefas não concluídas que começam na próxima hora e agenda o aviso no app **ntfy** (campo `delay`) para a hora exata.
   Cada tarefa avisa uma vez (KV `tarefas:aviso:<evento>:<id>`, guarda dia+hora: mudou o horário, avisa de novo).
-- Tópico padrão no código; variável `NTFY_TOPICO_TAREFAS` no Cloudflare troca. Ligar/desligar e teste: caixa 🔔 na aba Tarefas (KV `tarefas:avisos`).
+- Tópico SÓ na variável `NTFY_TOPICO_TAREFAS` do Cloudflare (desde 25/dez/2026 não fica mais no código; sem ela, nada quebra e o aviso não sai). Ligar/desligar e teste: página 🔔 `/avisos/` (e a caixa 🔔 da aba Tarefas).
 - Tarefas da Piscina ficam de fora (a /piscina/ já avisa). O toque abre `/admin/?aba=tarefas#<evento>`.
 
 ---
@@ -368,3 +368,13 @@ Mudou o `sw.js`? Troque a `VERSAO` no topo dele para limpar as cópias antigas n
 - No painel do administrador aparece quem fez: "✍️ criada por Nayane", "✅ marcada por Nayane",
   "✍️ Nayane adicionou". Se a Nayane salvar enquanto o painel do administrador está aberto,
   ao salvar ele junta as novidades dela sozinho (não precisa recarregar).
+
+## 🔔 Avisos no celular (app ntfy) — 25/dez/2026
+
+Tudo em `lib/avisos.js`; tela `/avisos/` (só o administrador, `functions/api/avisos.js`) liga, desliga e testa cada tipo (KV `avisos:config`).
+
+- **Tópicos só no Cloudflare** (Pages › Configurações › Variáveis), nunca no GitHub: `NTFY_TOPICO_TAREFAS` (tudo, menos a piscina) e `NTFY_TOPICO_PISCINA`. Opcionais, para separar: `NTFY_TOPICO_EVENTOS`, `NTFY_TOPICO_PEDIDOS`, `NTFY_TOPICO_WHATSAPP`. Sem a variável o aviso não sai e nada quebra.
+- **Na hora:** 🎉 evento novo (`functions/api/admin/dados.js`, também quando a Nayane cria), 🤖 pedido novo da IA (`/api/ia/pedido`), 🙋 cliente pediu uma pessoa (`/api/zap/atendimento`), 💬 cliente respondeu em conversa esperando ou assumida (`/api/zap/entrada`, no máximo 1 a cada 10 min por conversa, KV `avisos:zap:<conversa>`).
+- **De 30 em 30 min** (`/api/tarefas/lembrete`, workflow `tarefas-lembrete.yml`): ⏰ tarefas dos eventos, 💻 atendimentos, 📋 tarefas e passos com horário da Rotina do Farley ou dos dois (KV `agenda:aviso:<id>`), 👕 encomenda nova da Sports (KV `avisos:sports:vistos`), ☀️ resumo do dia para as 8h (prazos sem hora, assinaturas vencendo hoje e nos 3 dias seguintes, contas, parcelas e pós-venda, festa do dia; KV `avisos:resumo`).
+- 🌊 Piscina segue no `/api/piscina/lembrete` (liga/desliga em `piscina:config.avisos`, a mesma chave que a tela `/avisos/` muda).
+- Os avisos não levam telefone de cliente.

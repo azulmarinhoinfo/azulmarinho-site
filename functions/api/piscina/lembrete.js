@@ -11,7 +11,8 @@
    ========================================================= */
 
 import { conferirAcesso, json } from "../../../lib/acesso.js";
-import { lerConfig, topico } from "../../../lib/piscina.js";
+import { lerConfig } from "../../../lib/piscina.js";
+import { avisar, topicoDe } from "../../../lib/avisos.js";
 import { tarefasDoDia, hojeBrasilia, inicioUTC, INICIO_PADRAO, passosDoDia } from "../../../piscina/agenda.js";
 
 function fmtData(iso) { var p = iso.split("-"); return p[2] + "/" + p[1]; }
@@ -25,30 +26,9 @@ function aviso(t, hoje) {
     };
 }
 
-/* O ntfy.sh limita por IP, e o IP de saída do Cloudflare é dividido com muita
-   gente: às vezes volta 429. Cada nova tentativa costuma sair por outro IP. */
+/* Envio pelo lib/avisos.js (tópico só na variável NTFY_TOPICO_PISCINA do Cloudflare; sem ela, o aviso não sai e nada quebra) */
 async function enviar(env, msg) {
-    var res;
-    for (var i = 0; i < 3; i++) {
-        if (i) await new Promise(function (ok) { setTimeout(ok, 1500 * i); });
-        res = await enviarUmaVez(env, msg);
-        if (res.ok || (res.status && res.status !== 429 && res.status < 500)) break;
-    }
-    return res;
-}
-
-async function enviarUmaVez(env, msg) {
-    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 8000);
-    try {
-        var r = await fetch("https://ntfy.sh/", {
-            method: "POST", signal: ctl.signal,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(Object.assign({ topic: topico(env) }, msg))
-        });
-        return { ok: r.ok, status: r.status };
-    } catch (e) {
-        return { ok: false, erro: String(e && e.message || e) };
-    } finally { clearTimeout(tm); }
+    return avisar(env, "piscina", msg, { forcar: true });
 }
 
 export async function onRequest(context) {
@@ -92,6 +72,7 @@ export async function onRequest(context) {
     }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
     if (!deveAvisar) return json({ hoje: hoje, enviado: false, motivo: t ? "aviso desligado para este dia" : "dia livre" });
+    if (!topicoDe(env, "piscina")) return json({ hoje: hoje, enviado: false, motivo: "falta o tópico NTFY_TOPICO_PISCINA no Cloudflare" });
 
     /* um aviso por dia, mesmo se o agendamento chamar mais de uma vez */
     var marca = "piscina:lembrete:" + hoje;
