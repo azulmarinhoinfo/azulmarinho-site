@@ -1839,10 +1839,23 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     }
     return false;
   }
+  /* 👤 Grupos de cliente (Farley, 25/dez/2026): 🚦 Status (Orçamento, Em atendimento...), 🗺️ Endereço e 👤 Cliente só aparecem em grupo
+     que atende cliente (Informática, Volt, Vigia, Sports, Redes, Manutenção, Automação...) ou subcategoria de atendimento/cliente;
+     no 📥 Geral, 👤 Pessoal, ⛪ Igreja, 💼 Futurotec etc. não aparecem. 💰 Financeiro também some desses grupos sem dinheiro.
+     Se a tarefa já tem o campo preenchido, ele continua aparecendo (para não esconder o que já foi posto). */
+  var GR_CLIENTE = /informatica|automac|eletric|volt|vigia|segur|redes|manutenc|camer|sports|client|atendiment|servic/;
+  var GR_SEM_DINHEIRO = /^(geral|pessoal|igreja|futurotec|rotina|organizac)/;
+  function grupoDeCliente() {
+    var l = lista($("tf-lista").value), sc = (l.subs || []).filter(function (x) { return x.id === $("tf-subcat").value; })[0];
+    var seg = (window.SEGMENTOS || []).filter(function (sg) { return sg.vende && (sg.id === l.id || normal(sg.nome) === normal(l.nome)); })[0];
+    return !!seg || GR_CLIENTE.test(normal(l.nome)) || GR_CLIENTE.test(normal(l.id)) || !!(sc && /atendiment|client/.test(normal(sc.nome)));
+  }
   function opcPode(k) {
     var l = (D.listas || []).filter(function (x) { return x.id === $("tf-lista").value; })[0];
     if (k === "local") return !!(l && normal(l.nome).indexOf("casa") >= 0);     /* 📍 Cômodo só no grupo Casa (17/dez) */
-    if (k === "fin" || k === "cli") return ehAdmin();
+    if (k === "st" || k === "end") return grupoDeCliente() || (k === "st" ? !!stSel : !!$("tf-end").value.trim());
+    if (k === "cli") return ehAdmin() && (grupoDeCliente() || !!cliSel);
+    if (k === "fin") return ehAdmin() && (!GR_SEM_DINHEIRO.test(normal(l ? l.nome : "geral")) || grupoDeCliente() || $("tf-fin").checked);
     if (k === "priv") return ehAdmin() && respSel !== "ambos" && !(l && l.particular);
     if (k === "min") return !tempoTf({ sub: passos, min: +$("tf-min").value || 0 }).passos;
     return true;
@@ -1859,7 +1872,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     opcVis();
     if (OPC_FOCO[k]) { try { $(OPC_FOCO[k]).focus(); } catch (er) {} }
   });
-  ["tf-subcat", "tf-flag", "tf-fin", "tf-priv", "tf-repete", "tf-prazo", "tf-prazo-h"].forEach(function (id) { $(id).addEventListener("change", opcVis); });
+  ["tf-lista", "tf-subcat", "tf-flag", "tf-fin", "tf-priv", "tf-repete", "tf-prazo", "tf-prazo-h"].forEach(function (id) { $(id).addEventListener("change", opcVis); });
   /* 👥 Cliente da tarefa (22/dez): lista vem de /api/clientes (só o Farley). Tudo da tarefa vai para o histórico do cliente. */
   var CLI = [], cliSel = "", cliCarregado = false;
   function carregarCli() {
