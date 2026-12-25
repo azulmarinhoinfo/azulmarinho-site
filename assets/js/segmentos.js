@@ -65,7 +65,7 @@ window.SEG_RESTRITO = {
     /* 🎫 Atendimentos do Volt e do Vigia = a mesma tela da Informática (24/dez/2026), cada um com os seus dados; 🏡 Minha casa é a última guia */
     seguranca: [["/atendimentos/?emp=vigia", "🛡️", "Atendimentos do Vigia"], ["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true], ["/atendimentos/?emp=vigia#casa", "🏡", "Minha casa (Vigia)", true]],
     eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/admin/whatsapp/", "💬", "WhatsApp automático", true]],
-    sports: [["/sports/admin/", "🛒", "Painel da loja"], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true]],
+    sports: [["/loja/", "👕", "Gestão da loja", true], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true], ["/sports/admin/", "🛒", "Painel completo da loja"]],
     assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true], ["/assinaturas/#pessoas", "👥", "Pessoas", true], ["/assinaturas/#falta", "⚠️", "Falta pagar", true],
         ["/assinaturas/#acessos", "🔑", "Acessos (logins)", true], ["/assinaturas/#caixa", "📊", "Caixa das assinaturas", true]],
     piscina: [["/casa/", "🏠", "Casa", true]],

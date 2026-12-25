@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<title>Gestão da Sports | Azul Marinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
+  --brand:#0F1F47; --brand-soft:#FFF1E8; --cor:#EA580C;
+  --ok:#e3f4e6; --ok-ink:#1e6b33; --warn:#fff6d6; --warn-ink:#7a5a00; --bad:#fde3e3; --bad-ink:#9b1c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+    --brand:#00ADEF; --brand-soft:#3a2414;
+    --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+  --brand:#00ADEF; --brand-soft:#3a2414;
+  --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:inherit}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(234,88,12,.45),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:32px 48px}
+header.hero .wrap{padding-block:0}
+header.hero h1{margin:0 0 6px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
+header.hero p{margin:0;opacity:.92;max-width:680px}
+.atalhos{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.atalhos a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600}
+.abas{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:-26px 0 0;position:relative}
+.abas button{font:inherit;font-weight:700;font-size:15px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:12px 6px;border-radius:14px;cursor:pointer;box-shadow:0 4px 14px rgba(15,40,80,.08)}
+.abas button[aria-selected="true"]{border-color:var(--cor);background:var(--brand-soft)}
+.abas small{display:block;font-weight:500;font-size:12.5px;color:var(--muted)}
+@media (max-width:640px){.abas{grid-template-columns:repeat(3,1fr)}}
+.resumo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media (max-width:640px){.resumo{grid-template-columns:repeat(2,1fr)}}
+.resumo div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.resumo b{display:block;font-size:24px;line-height:1.1}
+.resumo span{color:var(--muted);font-size:14px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px;align-items:center}
+.busca,select,input[type=text],textarea{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);min-width:0}
+.busca{flex:1 1 220px}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--cor)}
+.btn.prim{background:var(--cor);border-color:var(--cor);color:#fff}
+.btn.zap{background:#e6f9ee;border-color:#9ad9b2;color:#11663a}
+.btn.perigo{color:var(--bad-ink)}
+.btn.peq{font-size:13.5px;padding:6px 10px;border-radius:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--cor);background:var(--brand-soft);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.card h3{margin:0 0 4px;font-size:17px}
+.mut{color:var(--muted);font-size:14px}
+.selo{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--brand-soft);color:var(--ink)}
+.selo.ok{background:var(--ok);color:var(--ok-ink)} .selo.bad{background:var(--bad);color:var(--bad-ink)} .selo.warn{background:var(--warn);color:var(--warn-ink)}
+.itens{margin:8px 0;padding-left:18px;font-size:14.5px}
+.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:14.5px;vertical-align:top}
+th{font-size:13px;color:var(--muted)}
+.num{text-align:right;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw}
+details summary{cursor:pointer;color:var(--muted);font-size:14px}
+.carregando{padding:30px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1>👕 Gestão da Sports</h1>
+    <p>Encomendas, etapas, estoque, preços e quem deve da Azul Marinho Sports. A loja pública continua igual.</p>
+    <div class="atalhos">
+      <a href="/agenda/?seg=sports#tarefas">✅ Tarefas</a>
+      <a href="/agenda/?seg=sports#agenda">📅 Agenda</a>
+      <a href="/clientes/?seg=sports">👥 Clientes</a>
+      <a href="/whatsapp/?seg=sports">💬 WhatsApp</a>
+      <a href="/sports/">🛍️ Loja pública</a>
+      <a id="lk-painel" href="https://sports.azulmarinhoinfo.com.br/admin/">🛒 Painel completo da loja</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="abas" role="tablist">
+    <button type="button" data-aba="inicio" aria-selected="true">🏠 Início<small>visão geral</small></button>
+    <button type="button" data-aba="enc" aria-selected="false">📦 Encomendas<small id="n-enc">–</small></button>
+    <button type="button" data-aba="est" aria-selected="false">🏷️ Estoque<small id="n-est">–</small></button>
+    <button type="button" data-aba="pre" aria-selected="false">💲 Preços<small id="n-pre">só ver</small></button>
+    <button type="button" data-aba="deve" aria-selected="false">💸 Quem deve<small id="n-deve">–</small></button>
+  </div>
+  <div id="carregando" class="carregando">Carregando a loja…</div>
+  <div id="erro" class="card" hidden></div>
+
+  <section id="aba-inicio">
+    <div class="resumo" id="resumo"></div>
+    <div class="card"><h3>Por etapa</h3><div id="por-etapa" class="chips"></div>
+      <p class="mut">Cada etapa de uma encomenda aberta vira uma tarefa no grupo 👕 Sports › Encomendas da <a href="/agenda/?seg=sports#tarefas">agenda</a>. Ao passar para a próxima etapa, a tarefa anterior é concluída e nasce a nova.</p>
+      <p class="mut" id="sync-info"></p>
+      <button type="button" class="btn peq" id="b-sync">🔄 Sincronizar clientes e tarefas agora</button>
+    </div>
+  </section>
+
+  <section id="aba-enc" hidden>
+    <div class="barra"><input class="busca" id="q-enc" type="search" placeholder="🔎 Procurar nome, WhatsApp, nº ou camisa"></div>
+    <div class="chips" id="f-etapa"></div>
+    <div id="l-enc"></div>
+  </section>
+
+  <section id="aba-est" hidden>
+    <div class="barra"><input class="busca" id="q-est" type="search" placeholder="🔎 Procurar camisa ou tamanho"></div>
+    <p class="mut">Pronta entrega. Para cadastrar camisa nova no estoque, use o painel completo da loja (aba 🏷️ Estoque).</p>
+    <table><thead><tr><th>Camisa</th><th>Tam.</th><th class="num">Qtd</th><th></th></tr></thead><tbody id="l-est"></tbody></table>
+    <details style="margin-top:12px"><summary>🕘 Últimos movimentos</summary><table><tbody id="l-mov"></tbody></table></details>
+  </section>
+
+  <section id="aba-pre" hidden>
+    <p class="mut">Preços de venda que a loja mostra hoje (só leitura; mudar preço só no painel completo da loja).</p>
+    <table><thead><tr><th>Produto</th><th>Tipo</th><th class="num">Preço</th></tr></thead><tbody id="l-pre"></tbody></table>
+  </section>
+
+  <section id="aba-deve" hidden>
+    <p class="mut">Parcelas em aberto das encomendas (receber e dar baixa: pela tarefa 💰 da agenda ou pelo painel completo da loja).</p>
+    <div id="l-deve"></div>
+  </section>
+</main>
+<div id="toast" hidden></div>
+
+<script>
+(function () {
+  var D = null, aba = "inicio", fEtapa = "abertas";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function brl(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function diaBR(iso) { var d = String(iso || "").slice(0, 10); return d.length === 10 ? d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : ""; }
+  function n4(n) { return String(n || 0).padStart(4, "0"); }
+  function toast(t) { var x = $("toast"); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { x.hidden = true; }, 3500); }
+  function etapa(id) { return (D.etapas || []).filter(function (x) { return x.id === id; })[0] || { id: id, n: id, i: "•" }; }
+  function aberta(e) { return e.status !== "entregue" && e.status !== "cancelado"; }
+  function soma(l, k) { return (l || []).reduce(function (s, x) { return s + (+x[k] || 0); }, 0); }
+  function pecas(e) { return soma(e.itens, "qty"); }
+
+  async function api(metodo, corpo) {
+    var r = await fetch("/api/sports", { method: metodo, headers: corpo ? { "Content-Type": "application/json" } : {}, body: corpo ? JSON.stringify(corpo) : undefined, cache: "no-store" });
+    var d = {}; try { d = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(d.erro || "Erro " + r.status);
+    return d;
+  }
+  async function carregar() {
+    try {
+      D = await api("GET");
+      $("carregando").hidden = true; $("erro").hidden = true;
+      if (D.painel) $("lk-painel").href = D.painel;
+      tudo();
+      var m = /#enc=([a-z0-9]+)/.exec(location.hash);
+      if (m) { fEtapa = "todas"; $("q-enc").value = ""; mostrar("enc"); setTimeout(function () { var el = $("e-" + m[1]); if (el) { el.scrollIntoView({ block: "center" }); el.style.outline = "2px solid var(--cor)"; } }, 50); }
+    } catch (e) { $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "⚠️ " + e.message; }
+  }
+  function tudo() { inicio(); encomendas(); estoque(); precos(); deve(); }
+
+  function inicio() {
+    var ab = D.encomendas.filter(aberta), est = (D.estoque.itens || []), receber = 0, nDeve = 0;
+    D.encomendas.forEach(function (e) { if (e.status === "cancelado") return; var p = soma(e.parcelas, "valor"); if (p > 0) { receber += p; nDeve++; } });
+    $("resumo").innerHTML = '<div><b>' + ab.length + '</b><span>encomendas abertas</span></div>' +
+      '<div><b>' + ab.reduce(function (s, e) { return s + pecas(e); }, 0) + '</b><span>peças a caminho/entregar</span></div>' +
+      '<div><b>' + est.reduce(function (s, x) { return s + (+x.qty || 0); }, 0) + '</b><span>peças no estoque</span></div>' +
+      '<div><b>' + brl(receber) + '</b><span>a receber (' + nDeve + ')</span></div>';
+    $("por-etapa").innerHTML = D.etapas.filter(function (x) { return x.id !== "pago" || D.encomendas.some(function (e) { return e.status === "pago"; }); }).map(function (x) {
+      var n = D.encomendas.filter(function (e) { return e.status === x.id; }).length;
+      return '<button type="button" class="chip" data-et="' + x.id + '">' + x.i + " " + esc(x.n) + " · " + n + "</button>";
+    }).join("");
+    $("n-enc").textContent = ab.length + " abertas";
+    $("n-est").textContent = est.length + " camisas";
+    $("n-deve").textContent = nDeve ? nDeve + " · " + brl(receber) : "ninguém";
+    var s = D.sync;
+    $("sync-info").textContent = s && !s.erro ? "Agora: " + (s.clientesNovos || 0) + " cliente(s) novo(s) no cadastro, " + (s.clientesLigados || 0) + " já cadastrado(s) ganhou(aram) a Sports" + (s.tarefas ? ", tarefas atualizadas." : ".") : (s && s.erro ? "⚠️ " + s.erro : "");
+  }
+
+  function encomendas() {
+    var chips = [["abertas", "📂 Abertas"], ["todas", "Todas"]].concat(D.etapas.filter(function (x) { return x.id !== "pago" || D.encomendas.some(function (e) { return e.status === "pago"; }); }).map(function (x) { return [x.id, x.i + " " + x.n]; }));
+    $("f-etapa").innerHTML = chips.map(function (c) { return '<button type="button" class="chip" data-f="' + c[0] + '" aria-pressed="' + (fEtapa === c[0]) + '">' + esc(c[1]) + "</button>"; }).join("");
+    var q = $("q-enc").value.trim().toLowerCase();
+    var l = D.encomendas.filter(function (e) {
+      if (fEtapa === "abertas" && !aberta(e)) return false;
+      if (fEtapa !== "abertas" && fEtapa !== "todas" && e.status !== fEtapa) return false;
+      if (!q) return true;
+      var t = [e.nome, e.whats, "nº " + e.numero, n4(e.numero), e.rastreio].concat((e.itens || []).map(function (it) { return it.title + " " + it.size; })).join(" ").toLowerCase();
+      return t.indexOf(q) >= 0;
+    });
+    $("l-enc").innerHTML = l.length ? l.slice(0, 200).map(cartao).join("") : '<p class="mut">Nenhuma encomenda aqui.</p>';
+  }
+  function cartao(e) {
+    var et = etapa(e.status), prox = e.prox ? etapa(e.prox) : null;
+    var pago = soma(e.pagamentos, "valor"), parc = soma(e.parcelas, "valor"), venda = e.valores && e.valores.venda || 0;
+    var whats = String(e.whats || "").replace(/\D/g, "");
+    var itens = (e.itens || []).map(function (it) {
+      return "<li>" + (it.qty || 1) + "× <a href=\"/sports/#p=" + encodeURIComponent(it.path || "") + "\" target=\"_blank\" rel=\"noopener\">" + esc(it.title) + "</a> · " + esc(it.size) +
+        (it.perso ? " · ✍️ " + esc([it.perso.nome, it.perso.numero].filter(Boolean).join(" ")) : "") + (it.pronta ? " · ⚡ pronta entrega" : "") + "</li>";
+    }).join("");
+    var outras = D.etapas.filter(function (x) { return x.id !== e.status && x.id !== "pago"; }).map(function (x) { return '<option value="' + x.id + '">' + x.i + " " + esc(x.n) + "</option>"; }).join("");
+    return '<div class="card" id="e-' + e.id + '">' +
+      '<h3>Nº ' + n4(e.numero) + " — " + esc(e.paraEstoque ? "🏷️ Compra para o estoque" : e.nome) + ' <span class="selo' + (e.status === "entregue" ? " ok" : e.status === "cancelado" ? " bad" : "") + '">' + et.i + " " + esc(et.n) + "</span></h3>" +
+      '<div class="mut">Feita em ' + diaBR(e.em) + " · " + pecas(e) + " peça(s)" + (e.rastreio ? " · 🚚 " + esc(e.rastreio) : "") +
+        (venda ? " · venda " + brl(venda) : "") + (pago ? " · pago " + brl(pago) : "") + (parc ? ' · <b style="color:var(--bad-ink)">falta ' + brl(parc) + "</b>" : "") + "</div>" +
+      '<ul class="itens">' + itens + "</ul>" +
+      (e.obs ? '<div class="mut">💬 ' + esc(e.obs) + "</div>" : "") +
+      (e.nota ? '<div class="mut">📝 ' + esc(e.nota) + "</div>" : "") +
+      '<div class="acoes">' +
+        (prox ? '<button type="button" class="btn prim peq" data-prox="' + e.id + '" data-para="' + prox.id + '">➡️ ' + prox.i + " " + esc(prox.n) + "</button>" : "") +
+        '<select data-etapa="' + e.id + '" aria-label="Mudar etapa"><option value="">Mudar etapa…</option>' + outras + "</select>" +
+        '<button type="button" class="btn peq" data-rast="' + e.id + '">🚚 Rastreio</button>' +
+        '<button type="button" class="btn peq" data-nota="' + e.id + '">📝 Anotar</button>' +
+        (whats && !e.paraEstoque ? '<a class="btn zap peq" href="https://wa.me/' + whats + '" target="_blank" rel="noopener">📲 WhatsApp</a>' : "") +
+      "</div>" +
+      ((e.hist || []).length ? '<details style="margin-top:8px"><summary>🕘 Histórico</summary><div class="mut">' + e.hist.map(function (h) { return new Date(h.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + " · " + esc(h.desc || "mudança"); }).join("<br>") + "</div></details>" : "") +
+      "</div>";
+  }
+  async function mudar(id, o, msg) {
+    try {
+      var r = await api("POST", Object.assign({ acao: "enc", id: id }, o));
+      D.encomendas = D.encomendas.map(function (e) { return e.id === id ? r.encomenda : e; });
+      tudo(); toast(msg || "✅ Salvo");
+    } catch (e) { toast("⚠️ " + e.message); }
+  }
+
+  function estoque() {
+    var q = $("q-est").value.trim().toLowerCase();
+    var l = (D.estoque.itens || []).filter(function (x) { return !q || (x.title + " " + x.size).toLowerCase().indexOf(q) >= 0; })
+      .sort(function (a, b) { return String(a.title).localeCompare(String(b.title)); });
+    $("l-est").innerHTML = l.length ? l.map(function (x) {
+      return "<tr><td>" + esc(x.title) + (x.obs ? '<div class="mut">' + esc(x.obs) + "</div>" : "") + "</td><td>" + esc(x.size) + '</td><td class="num"><b>' + x.qty + "</b></td>" +
+        '<td class="num"><button type="button" class="btn peq" data-est="' + x.id + '" data-q="-1">➖</button> <button type="button" class="btn peq" data-est="' + x.id + '" data-q="1">➕</button></td></tr>';
+    }).join("") : '<tr><td colspan="4" class="mut">Nada no estoque.</td></tr>';
+    $("l-mov").innerHTML = (D.estoque.mov || []).map(function (m) {
+      return "<tr><td>" + diaBR(m.em) + "</td><td>" + esc(m.title) + " · " + esc(m.size) + '</td><td class="num">' + (m.qtd > 0 ? "+" : "") + m.qtd + "</td><td>" + esc(m.motivo) + "</td></tr>";
+    }).join("") || '<tr><td class="mut">Sem movimentos.</td></tr>';
+  }
+
+  function precos() {
+    var p = D.precos || {}, it = p.itens || [];
+    $("l-pre").innerHTML = it.length ? it.map(function (x) { return "<tr><td>" + esc(x.n) + "</td><td>" + esc(x.obs || "") + '</td><td class="num">' + brl(x.p) + "</td></tr>"; }).join("")
+      : '<tr><td colspan="3" class="mut">' + esc(p.erro ? "⚠️ " + p.erro : "Sem preços para mostrar (a loja mostra \"Consulte\").") + "</td></tr>";
+    $("n-pre").textContent = it.length ? it.length + " preços" : "só ver";
+  }
+
+  function deve() {
+    var l = D.encomendas.filter(function (e) { return e.status !== "cancelado" && soma(e.parcelas, "valor") > 0; })
+      .sort(function (a, b) { var va = (a.parcelas || []).map(function (p) { return p.vence; }).sort()[0] || "", vb = (b.parcelas || []).map(function (p) { return p.vence; }).sort()[0] || ""; return va < vb ? -1 : 1; });
+    var hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    $("l-deve").innerHTML = l.length ? l.map(function (e) {
+      var whats = String(e.whats || "").replace(/\D/g, "");
+      return '<div class="card"><h3>' + esc(e.nome) + ' <span class="mut">· nº ' + n4(e.numero) + "</span></h3>" +
+        (e.parcelas || []).slice().sort(function (a, b) { return a.vence < b.vence ? -1 : 1; }).map(function (p) {
+          return '<div>' + brl(p.valor) + " · vence " + diaBR(p.vence) + (p.vence < hoje ? ' <span class="selo bad">vencida</span>' : p.vence === hoje ? ' <span class="selo warn">hoje</span>' : "") + "</div>";
+        }).join("") +
+        (whats ? '<div class="acoes"><a class="btn zap peq" href="https://wa.me/' + whats + '" target="_blank" rel="noopener">📲 WhatsApp</a></div>' : "") + "</div>";
+    }).join("") : '<p class="mut">Ninguém devendo parcela. 🎉</p>';
+  }
+
+  function mostrar(a) {
+    aba = a;
+    document.querySelectorAll(".abas button").forEach(function (b) { b.setAttribute("aria-selected", String(b.dataset.aba === a)); });
+    ["inicio", "enc", "est", "pre", "deve"].forEach(function (x) { $("aba-" + x).hidden = x !== a; });
+    encomendas();
+  }
+  document.querySelector(".abas").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-aba]"); if (b) mostrar(b.dataset.aba); });
+  $("por-etapa").addEventListener("click", function (ev) { var b = ev.target.closest("[data-et]"); if (b) { fEtapa = b.dataset.et; mostrar("enc"); } });
+  $("f-etapa").addEventListener("click", function (ev) { var b = ev.target.closest("[data-f]"); if (b) { fEtapa = b.dataset.f; encomendas(); } });
+  $("q-enc").addEventListener("input", encomendas);
+  $("q-est").addEventListener("input", estoque);
+  $("l-enc").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button"); if (!b) return;
+    if (b.dataset.prox) mudar(b.dataset.prox, { status: b.dataset.para }, "✅ Encomenda passou para " + etapa(b.dataset.para).n);
+    else if (b.dataset.rast) { var e = D.encomendas.filter(function (x) { return x.id === b.dataset.rast; })[0]; var r = prompt("Código de rastreio (vazio apaga):", e && e.rastreio || ""); if (r !== null) mudar(b.dataset.rast, { rastreio: r }); }
+    else if (b.dataset.nota) { var e2 = D.encomendas.filter(function (x) { return x.id === b.dataset.nota; })[0]; var n = prompt("Anotação da encomenda:", e2 && e2.nota || ""); if (n !== null) mudar(b.dataset.nota, { nota: n }); }
+  });
+  $("l-enc").addEventListener("change", function (ev) {
+    var s = ev.target.closest("select[data-etapa]"); if (!s || !s.value) return;
+    var para = s.value; s.value = "";
+    if (para === "cancelado" && !confirm("Cancelar esta encomenda? As peças de pronta entrega voltam para o estoque.")) return;
+    mudar(s.dataset.etapa, { status: para }, "✅ Etapa: " + etapa(para).n);
+  });
+  $("l-est").addEventListener("click", async function (ev) {
+    var b = ev.target.closest("button[data-est]"); if (!b) return;
+    b.disabled = true;
+    try { var r = await api("POST", { acao: "estoque", id: b.dataset.est, qtd: +b.dataset.q }); D.estoque = r.estoque; estoque(); inicio(); toast(+b.dataset.q > 0 ? "➕ Entrou 1 peça" : "➖ Saiu 1 peça"); }
+    catch (e) { toast("⚠️ " + e.message); b.disabled = false; }
+  });
+  $("b-sync").addEventListener("click", async function () {
+    this.disabled = true;
+    try { var r = await api("POST", { acao: "sync" }); D.sync = r.sync; inicio(); toast("🔄 Sincronizado"); } catch (e) { toast("⚠️ " + e.message); }
+    this.disabled = false;
+  });
+  carregar();
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+<script src="/assets/js/segmentos.js?v=20261225s" data-seg="sports"></script>
+</body>
+</html>

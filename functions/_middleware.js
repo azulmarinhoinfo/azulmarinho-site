@@ -17,7 +17,7 @@
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
    🧾 Notas fiscais (/nota/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/), a 👕 Gestão da Sports (/loja/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
    A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
 
@@ -98,6 +98,12 @@ async function rotear(context) {
         var acessoP = await conferirAcesso(context.request, context.env);
         if (acessoP.erro) return paginaSenha(acessoP.codigo === "sem-login", { titulo: "Central do WhatsApp", icone: "💬", aberto: "" });
         /* A Nayane (operador) entra para atender as filas dela; a Gestão só aparece para o administrador (a API confere) */
+    }
+    /* 👕 Gestão da Sports (/loja/, 25/dez/2026): só o administrador, como os Clientes */
+    if (caminho === "/loja" || caminho.indexOf("/loja/") === 0) {
+        var acessoL = await conferirAcesso(context.request, context.env);
+        if (acessoL.erro) return paginaSenha(acessoL.codigo === "sem-login", { titulo: "Gestão da Sports", icone: "👕", aberto: "" });
+        if (acessoL.papel === "operador") return paginaSenha(false, { titulo: "Gestão da Sports", icone: "👕", aberto: "", soAdmin: true });
     }
     if (caminho === "/clientes" || caminho.indexOf("/clientes/") === 0) {
         var acessoC = await conferirAcesso(context.request, context.env);
