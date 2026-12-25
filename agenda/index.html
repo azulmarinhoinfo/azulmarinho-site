@@ -1739,7 +1739,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!pagItens.length) pagItens = [{ d: "", v: pg.v ? String(pg.v).replace(".", ",") : "" }];
     $("tf-pag-forma").value = pg.forma || ""; $("tf-pag-nf").value = pg.nf || ""; parcVis(pg.parc || 1);
     desenharItens(); pagCliSt();
-    passos = (x.sub || []).map(function (s) { var p = { t: s.t, f: s.f }; ["dia", "ini", "min", "v", "tel", "cli", "area", "ref", "pg"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); p.det = !!(s.dia || s.min); return p; }); desenharPassos();
+    passos = (x.sub || []).map(function (s) { var p = { t: s.t, f: s.f }; ["dia", "ini", "min", "v", "tel", "cli", "area", "ref", "pg"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); p.det = !!(s.dia || s.min); return p; }); psOcup = -1; desenharPassos();
     $("tf-priv").checked = !!x.privada && respSel !== "ambos"; privVis();
     $("tf-apagar").hidden = !t || !podeApagar(t);
     var ro = t && !podeEditar(t);
@@ -2179,10 +2179,33 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
           (!s.pg && ehAdmin() && pagTipo !== "pagar" ? '<button type="button" class="pcob" data-pcob="' + i + '" title="Mandar a cobrança no WhatsApp" aria-label="Cobrar no WhatsApp">📲</button>' : "") : "") +
         '<button type="button" class="det" data-pdet="' + i + '" aria-pressed="' + !!s.det + '" title="Dia, hora e tempo do passo" aria-label="Dia, hora e tempo do passo">📅</button><button type="button" data-px="' + i + '" aria-label="Tirar passo">✖</button></div>' +
         (s.det ? '<div class="ps-det">Dia <input type="date" data-pd="' + i + '" value="' + esc(s.dia || "") + '"> Hora <input type="time" data-ph="' + i + '" value="' + esc(s.ini || "") + '"> ⏱ <input type="number" min="0" max="1440" inputmode="numeric" data-pm="' + i + '" value="' + esc(s.min || "") + '" placeholder="min"> min' +
-          (ehAdmin() && $("tf-fin").checked ? '<br>💰 R$ <input data-pv="' + i + '" inputmode="decimal" value="' + esc(s.v ? String(s.v).replace(".", ",") : "") + '" placeholder="valor"' + (s.pg ? " disabled" : "") + '> 📲 <input data-ptel="' + i + '" inputmode="tel" value="' + esc(s.tel || "") + '" placeholder="WhatsApp"> <select data-parea="' + i + '">' + opsArea(s.area || $("tf-pag-area").value || "outro") + "</select>" : "") + "</div>" : "");
+          (ehAdmin() && $("tf-fin").checked ? '<br>💰 R$ <input data-pv="' + i + '" inputmode="decimal" value="' + esc(s.v ? String(s.v).replace(".", ",") : "") + '" placeholder="valor"' + (s.pg ? " disabled" : "") + '> 📲 <input data-ptel="' + i + '" inputmode="tel" value="' + esc(s.tel || "") + '" placeholder="WhatsApp"> <select data-parea="' + i + '">' + opsArea(s.area || $("tf-pag-area").value || "outro") + "</select>" : "") +
+          (s.dia ? '<br><button type="button" class="btn peq" data-pocup="' + i + '" aria-pressed="' + (psOcup === i) + '" style="margin-top:6px">📋 O que tem no dia</button>' + (psOcup === i ? ocupPasso(i) : "") : "") + "</div>" : "");
     }).join("");
     tempoForm();
   }
+  /* 📋 O que tem no dia também dentro dos passos (Farley, 25/dez/2026): o que a pessoa já tem no dia do passo e as horas vagas (tocar põe a hora no passo) */
+  var psOcup = -1;
+  function ocupPasso(i) {
+    var s = passos[i], dia = s.dia, dur = +s.min || 60, tid = atual ? atual.id : "";
+    var com = todosItens().filter(function (x) { return x.dia === dia && !x.feito && !x.naoFez && x.tid !== tid && x.ini && !x.prazo && (respSel === "ambos" ? true : daPessoa(x.quem, respSel)); }).sort(ordHora);
+    var outrosPs = passos.filter(function (o, k) { return k !== i && !o.f && o.dia === dia && o.ini; }).map(function (o) { return { ini: o.ini, fim: hhmm(min(o.ini) + (+o.min || 30)), t: "✔️ " + o.t, fonte: "tarefa", quem: respSel }; });
+    var tudo = com.concat(outrosPs).sort(ordHora);
+    var livres = [];
+    for (var h = 8 * 60; h + dur <= 22 * 60 && livres.length < 8; h += 30) {
+      if (dia === hojeISO() && h < agoraMin()) continue;
+      if (!tudo.some(function (x) { var f = faixa(x); return f[0] < h + dur && h < f[1]; })) livres.push(h);
+    }
+    return '<div class="dia-ocupado" style="margin-top:6px"><p><b>' + esc(diaCurto(dia)) + "</b></p>" +
+      (tudo.length ? tudo.map(function (x) { var f = faixa(x); return "<p>" + esc(hhmm(f[0]) + "–" + hhmm(f[1])) + " " + esc((FONTES[x.fonte] || {}).ic || "") + " " + esc(x.t) + "</p>"; }).join("") : "<p>Nada com horário ✅</p>") +
+      (livres.length ? '<div class="livres">' + livres.map(function (h) { return '<button type="button" data-plivre="' + i + "|" + hhmm(h) + '">' + hhmm(h) + "–" + hhmm(h + dur) + "</button>"; }).join("") + "</div>" : "<p>Nenhuma hora vaga entre 8h e 22h.</p>") + "</div>";
+  }
+  $("tf-passos").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pocup]");
+    if (b) { var i = +b.dataset.pocup; psOcup = psOcup === i ? -1 : i; desenharPassos(); return; }
+    b = e.target.closest("[data-plivre]");
+    if (b) { var p = b.dataset.plivre.split("|"); if (passos[+p[0]]) { passos[+p[0]].ini = p[1]; desenharPassos(); } }
+  });
   function tempoForm() {
     var tp = tempoTf({ sub: passos, min: +$("tf-min").value || 0 });
     opcVis();
@@ -2206,8 +2229,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (ehAdmin() && atual && ps.v > 0 && (e.target.checked ? !ps.pg : !!ps.pg)) { e.target.checked = !e.target.checked; receberPasso(+d.pf, !ps.pg); return; }
       ps.f = e.target.checked; tempoForm();
     }
-    if (d.pd != null) passos[+d.pd].dia = e.target.value;
-    if (d.ph != null) passos[+d.ph].ini = e.target.value;
+    if (d.pd != null) { passos[+d.pd].dia = e.target.value; if (psOcup === +d.pd || !e.target.value) desenharPassos(); }
+    if (d.ph != null) { passos[+d.ph].ini = e.target.value; if (psOcup === +d.ph) desenharPassos(); }
   });
   $("tf-passos").addEventListener("click", function (e) {
     var b = e.target.closest("[data-px]"); if (b) { passos.splice(+b.dataset.px, 1); desenharPassos(); return; }
