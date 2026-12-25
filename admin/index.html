@@ -972,6 +972,7 @@ li.rc-linha.rc-linha input[data-rc=prod]{ flex:2 1 160px; min-width:130px; } li.
 .custo-itens{ flex-basis:100%; margin:2px 0 0 4px; padding-left:14px; font-size:13px; border-left:3px solid var(--ciano); list-style:none; }
 .cxb-valor{ font-weight:700; color:var(--marinho); font-size:14px; white-space:nowrap; } .cxb-valor small{ color:var(--texto-claro); font-weight:400; }
 .cx-add{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.cx-item .cx-q{ width:56px; } .cx-item .cx-x{ color:var(--suave, #64748B); } .cx-item .cx-tot{ white-space:nowrap; font-size:14px; }
 .cx-add input, .cx-add select{ padding:8px 10px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
 .cx-add #cx-d{ flex:1; min-width:160px; } .cx-add #cx-v{ width:100px; }
 .dica-cx{ font-size:13px; color:var(--texto-claro); margin:6px 0 0; }
@@ -3164,7 +3165,8 @@ a.ini-t{ text-decoration:none; }
         html += '<div class="subtitulo-resp">➕ Lançar um gasto</div><div class="cx-add">' +
             '<select id="cx-cat" aria-label="Categoria">' + tiposC.map(function (t) { return '<option value="' + esc(t) + '"' + (t === catSel ? ' selected' : '') + '>' + emojiTipo(t) + ' ' + esc(nomeCat(t)) + '</option>'; }).join("") + '<option value="__e"' + (catSel === "__e" ? ' selected' : '') + '>➕ Entrada (dinheiro que entrou)</option></select>' +
             '<input id="cx-d" placeholder="O que foi (ex.: Balão)" autocomplete="off" aria-label="Descrição">' +
-            '<input id="cx-v" type="text" inputmode="decimal" placeholder="R$" aria-label="Valor">' +
+            '<input id="cx-q" type="text" inputmode="decimal" placeholder="Qtd" aria-label="Quantidade" style="width:70px">' +
+            '<input id="cx-v" type="text" inputmode="decimal" placeholder="R$ cada" aria-label="Valor de cada">' +
             (fornCat.length && catSel !== "__e" ? '<select id="cx-forn" aria-label="De qual fornecedor"><option value="">Sem fornecedor</option>' + fornCat.map(function (f, j) { return '<option value="' + esc(f.nome) + '"' + (j === 0 ? ' selected' : '') + '>De ' + esc(f.nome) + '</option>'; }).join("") + '</select>' : '') +
             '<label class="marca conf"><input type="checkbox" id="cx-pago"> Pago</label>' +
             '<button class="b cheio" data-acao="cx-add">Lançar</button></div>' +
@@ -3180,7 +3182,11 @@ a.ini-t{ text-decoration:none; }
             var dis = '';     // operadora: cada campo é conferido em permitido() (14/dez: marca pago e preenche o vazio nos do Farley)
             return '<li class="cx-item' + (dentro ? ' dentro' : '') + (x.pago ? ' pago' : '') + '">' +
                 '<input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="O que foi" aria-label="Descrição"' + dis + '>' +
-                '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor"' + dis + '>' +
+                /* 🔢 Quantidade × valor de cada (Farley, 25/dez/2026): o total do item é a conta; sem quantidade, o valor é o total como antes */
+                (x.e ? '' : '<input type="text" inputmode="decimal" class="cx-q" data-cx="q" data-id="' + x.id + '" value="' + esc(x.q || "") + '" placeholder="Qtd" aria-label="Quantidade"' + dis + '>' +
+                    '<span class="cx-x">×</span><input type="text" inputmode="decimal" class="cx-v" data-cx="vu" data-id="' + x.id + '" value="' + esc(x.vu || (x.q ? "" : x.v) || "") + '" placeholder="R$ cada" aria-label="Valor de cada"' + dis + '>' +
+                    '<b class="cx-tot" title="Total do item">= ' + reais(valorReais(x.v)) + '</b>') +
+                (x.e ? '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor"' + dis + '>' : '') +
                 '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + dis + '> Pago</label>' +
                 (x.e ? '' : pagHTML("cx:" + x.id, x.pg, valorReais(x.v))) +
                 (x.por ? '<small class="selo-por">lançado por ' + esc(nomePor(x.por)) + '</small>' : '') +
@@ -3330,10 +3336,19 @@ a.ini-t{ text-decoration:none; }
         var cx = caixaDe(ev), x = cx.itens.filter(function (y) { return y.id === el.getAttribute("data-id"); })[0], campo = el.getAttribute("data-cx");
         if (!x || (ehOperador() && !permitido(el))) return;
         if (el.type === "checkbox") { if (el.checked) x[campo] = true; else delete x[campo]; } else x[campo] = el.value;
+        /* 🔢 Quantidade × valor de cada = valor do item (x.v continua sendo o total, que todo o resto do painel soma) */
+        if (campo === "q" || campo === "vu") {
+            if (!x.q) delete x.q; if (!x.vu) delete x.vu;
+            var qn = valorReais(x.q) || 1, vu = valorReais(x.vu);
+            if (!vu && !x.q) x.v = "";
+            else x.v = String((Math.round(qn * vu * 100) / 100).toFixed(2)).replace(".", ",");
+            var tt = el.parentNode && el.parentNode.querySelector(".cx-tot"); if (tt) tt.textContent = "= " + reais(valorReais(x.v));
+        }
         if (x.forn) (estado.fornecedores[ev.id] || []).forEach(function (f) { if (chaveNome(f.nome) === chaveNome(x.forn) && f.tipo === x.cat) sincronizarForn(ev, f); });
         marcarSujo();
         if (el.type === "checkbox") redesenharCaixa();
     }
+    function qtdTxt(x) { return x && x.q ? " (" + x.q + " × " + reais(valorReais(x.vu)) + ")" : ""; }
     function textoCaixa(ev) {
         var k = contaCaixa(ev), t = "💰 Caixa — " + ev.titulo + "\n\n";
         k.cats.forEach(function (c) {
@@ -3341,9 +3356,9 @@ a.ini-t{ text-decoration:none; }
             t += c.emoji + " " + nomeCat(c.tipo) + ": " + reais(c.total) + (c.total - c.pago > 0.004 ? " (falta " + reais(c.total - c.pago) + ")" : " ✓") + "\n";
             c.linhas.forEach(function (l) {
                 if (l.k === "forn") {
-                    if (l.itens.length) { t += "   " + l.f.nome + ":\n"; l.itens.forEach(function (x) { t += "      • " + (x.d || "item") + " " + reais(valorReais(x.v)) + (x.pago ? " ✓" : "") + "\n"; }); }
+                    if (l.itens.length) { t += "   " + l.f.nome + ":\n"; l.itens.forEach(function (x) { t += "      • " + (x.d || "item") + qtdTxt(x) + " " + reais(valorReais(x.v)) + (x.pago ? " ✓" : "") + "\n"; }); }
                     else if (l.v) t += "   • " + l.f.nome + " " + reais(l.v) + (l.pago ? " ✓" : "") + "\n";
-                } else if (l.v) t += "   • " + (l.k === "item" ? l.x.d || "item" : l.d) + " " + reais(l.v) + (l.pago ? " ✓" : "") + "\n";
+                } else if (l.v) t += "   • " + (l.k === "item" ? (l.x.d || "item") + qtdTxt(l.x) : l.d) + " " + reais(l.v) + (l.pago ? " ✓" : "") + "\n";
             });
         });
         t += "\n💸 Total: " + reais(k.total) + "\n✅ Pago: " + reais(k.pago) + "\n⏳ Falta pagar: " + reais(k.falta) + "\n";
@@ -9208,9 +9223,9 @@ a.ini-t{ text-decoration:none; }
         if (aba !== "caixa" || !el || !el.getAttribute) return;
         if (el.id === "cx-cat") {
             cxUltimaCat = el.value;
-            var dd = document.getElementById("cx-d").value, vv = document.getElementById("cx-v").value;
+            var dd = document.getElementById("cx-d").value, vv = document.getElementById("cx-v").value, qq = document.getElementById("cx-q").value;
             redesenharCaixa();
-            document.getElementById("cx-d").value = dd; document.getElementById("cx-v").value = vv;
+            document.getElementById("cx-d").value = dd; document.getElementById("cx-v").value = vv; document.getElementById("cx-q").value = qq;
             return;
         }
         if ((el.hasAttribute("data-cx") && el.type !== "checkbox") || el.hasAttribute("data-fo") || el.id === "cx-meta") setTimeout(redesenharCaixa, 0);
@@ -10671,6 +10686,8 @@ a.ini-t{ text-decoration:none; }
                 if (!cD.value.trim()) { cD.focus(); mostrarBarra("Escreva o que foi (ex.: Balão).", true); break; }
                 if (!valorReais(cV.value)) { cV.focus(); mostrarBarra("Coloque o valor.", true); break; }
                 var cF = document.getElementById("cx-forn"), novoG = { id: "x" + novoCodigo().slice(0, 8), cat: cCat === "__e" ? "Entradas" : cCat, d: cD.value.trim(), v: cV.value.trim() };
+                var cQ = document.getElementById("cx-q"), qN = cQ ? valorReais(cQ.value) : 0;
+                if (qN && cCat !== "__e") { novoG.q = cQ.value.trim(); novoG.vu = cV.value.trim(); novoG.v = (Math.round(qN * valorReais(cV.value) * 100) / 100).toFixed(2).replace(".", ","); }
                 if (cCat === "__e") novoG.e = true;
                 if (document.getElementById("cx-pago").checked) novoG.pago = true;
                 if (cF && cF.value && cCat !== "__e") novoG.forn = cF.value;
