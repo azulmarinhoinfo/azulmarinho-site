@@ -38,7 +38,7 @@ export async function onRequest(context) {
         var res = await avisar(env, t.id, msg, { forcar: true });
         var tp = topicoDe(env, t.id);
         /* a mensagem volta junto para a página poder mandar direto do navegador se o ntfy recusar o servidor */
-        return json({ enviado: res, mensagem: tp ? Object.assign({ topic: tp }, msg) : null });
+        return json({ enviado: res, topico: tp, servidor: "ntfy.sh", mensagem: tp ? Object.assign({ topic: tp }, msg) : null });
     }
 
     var corpo = {};

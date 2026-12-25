@@ -56,7 +56,8 @@ a{color:var(--ciano)}
     <ol>
       <li>Instale o app gratuito <b>ntfy</b> no iPhone (App Store). Não precisa criar conta.</li>
       <li>No app, toque em <b>+</b> e inscreva-se em cada tópico abaixo (toque em 📋 para copiar).</li>
-      <li>Para chegar mesmo no Foco: <b>Ajustes</b> → <b>Notificações</b> → <b>ntfy</b> → ligue <b>Notificações Sensíveis ao Tempo</b>.</li>
+      <li>No iPhone: <b>Ajustes</b> → <b>Notificações</b> → <b>ntfy</b> → ligue <b>Permitir Notificações</b> e <b>Notificações Sensíveis ao Tempo</b> (para chegar mesmo no Foco).</li>
+      <li>Servidor: o padrão, <b>ntfy.sh</b> (deixe "Use another server" desligado).</li>
       <li>Toque em <b>Testar</b> ao lado de um aviso e veja se chegou.</li>
     </ol>
     <div id="topicos"></div>
@@ -107,16 +108,24 @@ a{color:var(--ciano)}
     st.textContent = "Enviando teste…";
     var r = await fetch("/api/avisos?teste=" + encodeURIComponent(b.getAttribute("data-teste")), { method: "POST", credentials: "same-origin" }).catch(function () { return null; });
     var d = r ? await r.json().catch(function () { return {}; }) : {};
-    if (d.enviado && d.enviado.ok) { st.textContent = "Teste enviado. Confira o celular."; return; }
+    if (d.enviado && d.enviado.ok) { mostrarEnvio(d.topico, d.enviado.id, "pelo site"); return; }
     if (d.enviado && d.enviado.semTopico) { st.textContent = "Esse aviso ainda não tem tópico no Cloudflare."; return; }
     /* o ntfy às vezes recusa o servidor (limite por IP); aí manda direto daqui */
     if (d.mensagem) {
       var r2 = await fetch("https://ntfy.sh/", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.mensagem) }).catch(function () { return null; });
-      st.textContent = r2 && r2.ok ? "Teste enviado. Confira o celular." : "O teste não saiu (ntfy respondeu " + (r2 ? r2.status : "sem conexão") + "). Tente daqui a pouco.";
+      var j2 = r2 && r2.ok ? await r2.json().catch(function () { return null; }) : null;
+      if (j2 && j2.id && j2.topic === d.mensagem.topic) { mostrarEnvio(d.mensagem.topic, j2.id, "por este navegador (o servidor do site falhou: " + esc((d.enviado && (d.enviado.status || d.enviado.erro)) || "?") + ")"); return; }
+      st.textContent = "O teste não saiu (ntfy respondeu " + (r2 ? r2.status : "sem conexão") + "). Tente daqui a pouco.";
       return;
     }
     st.textContent = d.erro || "O teste não saiu. Tente de novo.";
   });
+  /* Mostra a prova de que o ntfy guardou o aviso: servidor, tópico, número da mensagem e o link para ver o tópico no navegador */
+  function mostrarEnvio(tp, id, como) {
+    st.innerHTML = "✅ O ntfy.sh confirmou o aviso " + como + " (nº " + esc(id) + ") no tópico <code>" + esc(tp) + "</code>. " +
+      'Não chegou no iPhone? Abra o tópico no app ntfy e puxe para atualizar: se o aviso aparece lá, o problema é a permissão de notificação do iPhone. ' +
+      '<a href="https://ntfy.sh/' + encodeURIComponent(tp) + '" target="_blank" rel="noopener">Ver este tópico no navegador</a>.';
+  }
   carregar();
 })();
 </script>
