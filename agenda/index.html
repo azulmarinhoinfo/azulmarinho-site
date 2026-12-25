@@ -1080,7 +1080,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   var MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
   function ehAdmin() { return D.papel === "admin"; }
-  function nomePessoa(id) { if (id === "ambos") return "Os dois"; var p = D.pessoas.filter(function (x) { return x.id === id; })[0]; return p ? p.nome : (id === "admin" ? "Farley" : id); }
+  function nomePessoa(id) { if (id === "ambos") return "Os dois"; var p = D.pessoas.filter(function (x) { return x.id === id; })[0]; return p ? p.nome : (id === "admin" ? "Farley" : id === "jarvis" ? "Jarvis 🤖" : id); }
   function corPessoa(id) { if (id === "ambos") return "#7C3AED"; if (id === "jarvis") return "#0F766E"; if (id === "sexta") return "#C2410C"; var i = D.pessoas.map(function (p) { return p.id; }).indexOf(id); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
   function seloPessoa(id) { return '<span class="pes" style="--pc:' + corPessoa(id) + '">' + (id === "ambos" ? "👥" : id === "jarvis" || id === "sexta" ? "🤖" : "👤") + " " + esc(nomePessoa(id)) + "</span>"; }
   function lista(id) { return D.listas.filter(function (l) { return l.id === id; })[0] || { id: "geral", nome: "Geral", icone: "📥", cor: "#00ADEF" }; }

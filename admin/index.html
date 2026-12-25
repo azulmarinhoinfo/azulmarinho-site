@@ -972,6 +972,17 @@ li.rc-linha.rc-linha input[data-rc=prod]{ flex:2 1 160px; min-width:130px; } li.
 .custo-itens{ flex-basis:100%; margin:2px 0 0 4px; padding-left:14px; font-size:13px; border-left:3px solid var(--ciano); list-style:none; }
 .cxb-valor{ font-weight:700; color:var(--marinho); font-size:14px; white-space:nowrap; } .cxb-valor small{ color:var(--texto-claro); font-weight:400; }
 .cx-add{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.pd-tempos{ display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:6px 0 8px; font-size:14px; }
+.pd-tempos span:last-child .b{ margin-right:6px; }
+.pd-detalhes{ background:var(--fundo, #F1F5F9); border-radius:10px; padding:8px 10px; margin:0 0 10px; font-size:14px; }
+.pd-detalhes p{ margin:2px 0; }
+.pd-mais-dias{ margin:10px 0 4px; padding-top:8px; border-top:1px dashed var(--borda); font-size:14px; }
+.pd-mais-dias small{ display:block; color:var(--texto-claro); margin-bottom:6px; }
+.pd-md-l{ align-items:end; grid-template-columns:2fr 1fr 1fr auto !important; }
+.pd-zoom{ display:inline-flex; gap:4px; }
+.mais-dias{ grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:4px 0 0 30px; font-size:13px; }
+.mais-dias .md-l{ display:inline-flex; gap:4px; align-items:center; }
+.mais-dias input{ font:inherit; font-size:13px; padding:3px 5px; border:1px solid var(--borda); border-radius:6px; }
 .cx-item .cx-q{ width:56px; } .cx-item .cx-x{ color:var(--suave, #64748B); } .cx-item .cx-tot{ white-space:nowrap; font-size:14px; }
 .cx-add input, .cx-add select{ padding:8px 10px; border:1px solid var(--borda); border-radius:8px; font:inherit; }
 .cx-add #cx-d{ flex:1; min-width:160px; } .cx-add #cx-v{ width:100px; }
@@ -1281,7 +1292,7 @@ a.ini-t{ text-decoration:none; }
     /* A quem a tarefa está atribuída (12/dez): "resp" ("" = o administrador); sem "resp", quem criou ("por"); sem os dois, o administrador.
        Mesma regra do servidor (responsavel em lib/operador.js). */
     function respDe(t) { return !t ? "" : typeof t.resp === "string" ? t.resp : t.por ? String(t.por) : ""; }
-    function nomeResp(uid) { return uid === "ambos" ? nomeAmbos() : uid ? nomePor(uid) : NOME_ADMIN; }
+    function nomeResp(uid) { return uid === "ambos" ? nomeAmbos() : uid === "jarvis" ? "Jarvis 🤖" : uid ? nomePor(uid) : NOME_ADMIN; }
     /* "ambos" = o administrador e a(s) operadora(s) juntos (12/dez: definir tema, data, convites...) */
     function nomeAmbos() { var l = Object.keys(PESSOAS).map(function (k) { return PESSOAS[k]; }); return l.length ? NOME_ADMIN + " e " + l.join(" e ") : "Os dois"; }
     function fazParte(t, uid) { var r = respDe(t); return r === (uid || "") || (r === "ambos" && (uid || "") !== "ambos"); }
@@ -1290,7 +1301,8 @@ a.ini-t{ text-decoration:none; }
     /* Quem pode receber tarefas: o administrador e cada operador(a) cadastrado */
     function pessoasTarefa() { return [["", NOME_ADMIN]].concat(Object.keys(PESSOAS).map(function (id) { return [id, PESSOAS[id]]; })); }
     /* Opções do "quem faz": cada pessoa e, com operador(a) cadastrado, os dois juntos */
-    function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : []); }
+    /* 🤖 Jarvis (o atendente do WhatsApp) também pode ficar com uma tarefa (Farley, 25/dez/2026); só o administrador escolhe */
+    function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : [], ehOperador() ? [] : [["jarvis", "Jarvis 🤖"]]); }
     /* 14/dez: a operadora pode PEGAR para ela (ou para os dois) a tarefa do administrador, e devolver a que ela pegou ("pegou").
        A que o administrador passou para ela, ela não devolve. Lista vazia = só mostra o selo. */
     function opcoesRespPara(t) {
@@ -1301,7 +1313,7 @@ a.ini-t{ text-decoration:none; }
         return [];
     }
     var CORES_PESSOA = ["#0F1F47", "#DB2777", "#7C3AED", "#EA580C", "#0D9488"];
-    function corPessoa(uid) { if (uid === "ambos") return "#7C3AED"; var l = pessoasTarefa().map(function (x) { return x[0]; }), i = l.indexOf(uid || ""); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
+    function corPessoa(uid) { if (uid === "ambos") return "#7C3AED"; if (uid === "jarvis") return "#0F766E"; var l = pessoasTarefa().map(function (x) { return x[0]; }), i = l.indexOf(uid || ""); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
     function seloResp(t) { var r = respDe(t); return '<span class="selo-resp" style="--cor:' + corPessoa(r) + '">' + (r === "ambos" ? "👥 " : "👤 ") + esc(nomeResp(r)) + '</span>'; }
 
     /* ---------------- Utilidades ---------------- */
@@ -2333,7 +2345,7 @@ a.ini-t{ text-decoration:none; }
        com horário, quem faz (visão de cada um e em conjunto) e arrastar na agenda.
        É o MESMO cronograma padrão de sempre (estado.tarefasPadrao e tarefasPadraoSabado): [grupo, nome, dias da festa, início, fim, quem faz].
        Dia N = N − 26 dias da festa. Horário em número = conta do horário da festa (aqui mostrado com a festa às 15h). */
-    var PAD_DIAS = 26, PAD_PX = 44, PAD_INI = 6 * 60, PAD_FIM = 24 * 60, PAD_FESTA = 15 * 60;
+    var PAD_DIAS = 26, PAD_PX = (function () { try { var z = +localStorage.getItem("pd:zoom"); return z >= 22 && z <= 150 ? z : 44; } catch (e) { return 44; } })(), PAD_INI = 6 * 60, PAD_FIM = 24 * 60, PAD_FESTA = 15 * 60;
     var padQual = "domingo", padPessoa = "todos", padVista = "agenda", padSoCheios = false, padEdit = null, padArr = null;
     var EV_PADRAO = { hora: "", data: "" };
     function padLista(q) { q = q || padQual; return q === "sabado" ? (estado.tarefasPadraoSabado || padraoSabadoSugerido(EV_PADRAO)) : padraoDomingo(); }
@@ -2347,7 +2359,7 @@ a.ini-t{ text-decoration:none; }
             if (!Array.isArray(x)) return null;
             var rel = typeof x[3] === "number", ini = rel ? hhmm(PAD_FESTA + x[3]) : String(x[3] || "");
             var fim = typeof x[4] === "number" ? hhmm((minutos(ini) || 0) + x[4]) : String(x[4] || "");
-            return { i: i, g: x[0] || "Outras", t: String(x[1] || ""), d: +x[2] || 0, ini: ini, fim: fim, r: x[5] ? String(x[5]) : "", rel: rel };
+            return { i: i, g: x[0] || "Outras", t: String(x[1] || ""), d: +x[2] || 0, ini: ini, fim: fim, r: x[5] ? String(x[5]) : "", rel: rel, mais: Array.isArray(x[6]) ? x[6] : [] };
         }).filter(Boolean);
     }
     function minPorPessoa(l) { var m = {}; l.forEach(function (x) { var k = x.r || ""; m[k] = (m[k] || 0) + minutosTarefa(x); }); return m; }
@@ -2426,7 +2438,7 @@ a.ini-t{ text-decoration:none; }
         var fx = faixa(x), dur = fx.f - fx.i, cor = corPessoa(x.r);
         var est = solto ? '' : ' style="top:' + Math.max(0, (Math.max(fx.i, PAD_INI) - PAD_INI) / 60 * PAD_PX) + 'px;height:' + Math.max(22, dur / 60 * PAD_PX - 2) + 'px;--cor:' + cor + '"';
         return '<div class="pd-card' + (solto ? ' solto' : '') + (dur <= 20 ? ' curto' : '') + (padChMapa[x.i] ? ' choque' : '') + '" data-i="' + x.i + '" data-dur="' + dur + '"' + (solto ? ' style="--cor:' + cor + '"' : est) + '>' +
-            '<span class="pd-arr" data-pd-arr title="Segure e arraste para outro dia ou horário" aria-label="Arrastar">⠿</span>' +
+            (x.extra ? '' : '<span class="pd-arr" data-pd-arr title="Segure e arraste para outro dia ou horário" aria-label="Arrastar">⠿</span>') +
             '<button type="button" class="pd-abre" data-acao="pd-editar" data-i="' + x.i + '"><b>' + iconeGrupo(x.g) + ' ' + esc(x.t) + '</b>' +
                 '<small>' + esc(x.ini || "sem horário") + (x.fim ? '–' + esc(x.fim) : '') + (x.rel ? ' ⏰' : '') + ' · ' + (x.r === "ambos" ? "👥 " : "👤 ") + esc(nomeResp(x.r)) + (solto && x.d < 1 - PAD_DIAS ? ' · ' + -x.d + ' dias antes' : '') + '</small></button>' +
         '</div>';
@@ -2448,13 +2460,15 @@ a.ini-t{ text-decoration:none; }
     function padraoHTML() {
         var itens = padItens(), vis = itens.filter(padPassa), pessoas = pessoasTarefa(), meu = padQual === "sabado" ? estado.tarefasPadraoSabado : estado.tarefasPadrao;
         var mp = minPorPessoa(itens), antes = vis.filter(function (x) { return x.d < 1 - PAD_DIAS; });
-        padCarregarRes();
+        padCarregarRes(); if (!temposCarregados) carregarTempos();
+        /* 🔁 a mesma tarefa nos outros dias dela aparece também lá (🔁 no nome; tocar abre a tarefa) */
+        var visX = vis.concat([].concat.apply([], vis.map(function (x) { return (x.mais || []).map(function (m, k) { return { i: x.i, g: x.g, t: "🔁 " + x.t, d: +m.d || 0, ini: m.ini || "", fim: m.fim || "", r: x.r, extra: k + 1 }; }); })));
         var ch = padChoques(itens); padChMapa = ch.mapa;
         var dias = [];
         for (var d = 1 - PAD_DIAS; d <= 0; d++) dias.push(d);
         var maxD = itens.reduce(function (m, x) { return Math.max(m, x.d); }, 1);
         for (var d2 = 1; d2 <= Math.min(maxD, 7); d2++) dias.push(d2);
-        if (padSoCheios) dias = dias.filter(function (dd) { return dd === 0 || vis.some(function (x) { return x.d === dd; }); });
+        if (padSoCheios) dias = dias.filter(function (dd) { return dd === 0 || visX.some(function (x) { return x.d === dd; }); });
         function botao(acao, v, atual, texto) { return '<button type="button" data-acao="' + acao + '" data-v="' + esc(v) + '"' + (v === atual ? ' class="ativa" aria-pressed="true"' : ' aria-pressed="false"') + '>' + texto + '</button>'; }
         var html = '<div class="voltar-lista"><button class="b pequeno" data-acao="ini-voltar">← Voltar ao painel</button></div>' +
             '<section class="caixa pd-tela"><div class="pd-topo"><h2>🗓️ Padronização do evento</h2>' +
@@ -2475,11 +2489,12 @@ a.ini-t{ text-decoration:none; }
                 '<span class="opcoes" role="group" aria-label="Como ver">' + botao("pd-vista", "agenda", padVista, "📅 Agenda") + botao("pd-vista", "lista", padVista, "📋 Lista") + '</span></div>' +
             '<div class="pd-linha"><button class="b cheio pequeno" data-acao="pd-novo" data-d="-' + (PAD_DIAS - 1) + '">＋ Nova tarefa padrão</button>' +
                 '<label class="pd-check"><input type="checkbox" data-acao="pd-cheios"' + (padSoCheios ? ' checked' : '') + '> Só os dias com tarefas</label>' +
+                (padVista === "agenda" ? '<span class="pd-zoom" role="group" aria-label="Zoom"><button type="button" class="b pequeno" data-acao="pd-zoom" data-v="-1" title="Diminuir" aria-label="Diminuir">🔍−</button><button type="button" class="b pequeno" data-acao="pd-zoom" data-v="1" title="Aumentar para ver as tarefas próximas" aria-label="Aumentar">🔍＋</button></span>' : '') +
                 (padVista === "agenda" ? '<span class="pd-ir">Ir para: <button type="button" class="b pequeno" data-acao="pd-ir" data-d="' + (1 - PAD_DIAS) + '">Dia 1</button><button type="button" class="b pequeno" data-acao="pd-ir" data-d="-6">Última semana</button><button type="button" class="b pequeno" data-acao="pd-ir" data-d="0">🎉 Festa</button></span>' : '') + '</div>' +
             '</div>';
         if (antes.length) html += '<div class="pd-antes"><p>⚠️ <b>' + plural(antes.length, "tarefa está", "tarefas estão") + ' antes do Dia 1</b> (no padrão antigo). Arraste pelo ⠿ para um dia ou toque em <b>Pôr no Dia 1</b>.</p>' +
             antes.map(function (x) { return '<div class="pd-antes-it">' + padCardHTML(x, true) + '<button class="b pequeno" data-acao="pd-dia1" data-i="' + x.i + '">Pôr no Dia 1</button></div>'; }).join("") + '</div>';
-        html += padVista === "lista" ? padListaHTML(dias, vis) : padAgendaHTML(dias, vis, pessoas);
+        html += padVista === "lista" ? padListaHTML(dias, visX) : padAgendaHTML(dias, visX, pessoas);
         html += '<p class="pd-nota">⏰ = horário que conta a partir do horário da festa (aqui mostrado com a festa às 15h; num evento às 17h, vai 2h depois). ' +
             'No celular, arraste segurando o ⠿. Toque na tarefa para mudar nome, dia, horário, grupo e quem faz.</p>';
         html += '</section>' + padEditorHTML();
@@ -2520,8 +2535,8 @@ a.ini-t{ text-decoration:none; }
             var corpo = '<ul class="pd-itens">' + l.map(function (x) {
                 return '<li style="--cor:' + corPessoa(x.r) + '"><span class="pd-h">' + esc(x.ini || "—") + (x.fim ? '<small>' + esc(x.fim) + '</small>' : '') + '</span>' +
                     '<button type="button" class="pd-abre" data-acao="pd-editar" data-i="' + x.i + '"><b>' + iconeGrupo(x.g) + ' ' + esc(x.t) + (x.rel ? ' ⏰' : '') + '</b><small>' + esc(x.g) + ' · ' + (x.r === "ambos" ? "👥 " : "👤 ") + esc(nomeResp(x.r)) + '</small></button>' +
-                    '<span class="pd-mover"><button type="button" class="b pequeno" data-acao="pd-dia" data-i="' + x.i + '" data-v="-1" title="Um dia antes" aria-label="Um dia antes">◀</button>' +
-                    '<button type="button" class="b pequeno" data-acao="pd-dia" data-i="' + x.i + '" data-v="1" title="Um dia depois" aria-label="Um dia depois">▶</button></span></li>';
+                    (x.extra ? '' : '<span class="pd-mover"><button type="button" class="b pequeno" data-acao="pd-dia" data-i="' + x.i + '" data-v="-1" title="Um dia antes" aria-label="Um dia antes">◀</button>' +
+                    '<button type="button" class="b pequeno" data-acao="pd-dia" data-i="' + x.i + '" data-v="1" title="Um dia depois" aria-label="Um dia depois">▶</button></span>') + '</li>';
             }).join("") + '</ul><button type="button" class="b pequeno" data-acao="pd-novo" data-d="' + d + '">＋ Tarefa neste dia</button>';
             return '<div class="pd-dia' + (d === 0 ? ' festa' : '') + '">' + detalhar("pd-dia-" + d, resumo, corpo, d === 0) + '</div>';
         }).join("") + '</div>';
@@ -2534,16 +2549,35 @@ a.ini-t{ text-decoration:none; }
         if (x.d < 1 - PAD_DIAS) opD += '<option value="' + x.d + '" selected>Antes do Dia 1 (' + -x.d + ' dias antes)</option>';
         for (var d = 1 - PAD_DIAS; d <= 3; d++) opD += '<option value="' + d + '"' + (d === x.d ? ' selected' : '') + '>' + padDiaNome(d) + (d < 0 ? ' (' + padDiaSub(d) + ')' : '') + '</option>';
         var novo = padEdit.i == null;
+        if (!padEdit.mais) padEdit.mais = (x.mais || []).map(function (m) { return { d: +m.d || 0, ini: m.ini || "", fim: m.fim || "" }; });
+        if (!padEdit.vals) padEdit.vals = { t: x.t || "", d: x.d, ini: x.ini || "", fim: x.fim || "", g: x.g || "Outras", r: x.r || "" };
+        var V = padEdit.vals, fxE = faixa({ ini: V.ini, fim: V.fim }), durE = V.ini && V.fim ? fxE.f - fxE.i : null;
+        function opDias(sel) { var o = ""; for (var dd = 1 - PAD_DIAS; dd <= 3; dd++) o += '<option value="' + dd + '"' + (dd === sel ? ' selected' : '') + '>' + padDiaNome(dd) + (dd < 0 ? ' (' + padDiaSub(dd) + ')' : '') + '</option>'; return o; }
+        /* 📋 Todos os detalhes da tarefa (Farley, 25/dez/2026) + ⏱️ tempo maior e médio dos eventos + 🔁 outros dias */
+        var detalhes = novo ? '' : '<div class="pd-detalhes"><p>📅 <b>' + esc(padDiaNome(V.d)) + '</b> · ' + SEMANA[padSemana(V.d)] + ' · ' + esc(padDiaSub(V.d)) +
+                (V.ini ? ' · 🕒 ' + esc(V.ini) + (V.fim ? '–' + esc(V.fim) : '') : ' · sem horário') + (durE ? ' · dura <b>' + tempoFmt(durE) + '</b>' : '') + '</p>' +
+            '<p>' + iconeGrupo(V.g) + ' ' + esc(V.g) + ' · ' + (V.r === "ambos" ? "👥 " : "👤 ") + esc(nomeResp(V.r)) + (x.rel ? ' · ⏰ conta do horário da festa' : '') +
+                (padEdit.mais.length ? ' · 🔁 em ' + plural(padEdit.mais.length + 1, "dia", "dias") : '') + '</p>' +
+            statsTempoHTML(V.t, true) + '</div>';
+        var maisH = '<div class="pd-mais-dias"><b>🔁 Também em outros dias</b> <small>a mesma tarefa ocupa o horário nesses dias; concluiu no primeiro, ela sai dos outros</small>' +
+            padEdit.mais.map(function (m, k) {
+                return '<div class="pd-2 pd-md-l"><label class="pd-campo">Dia<select data-pdm="d" data-k="' + k + '">' + opDias(m.d) + '</select></label>' +
+                    '<label class="pd-campo">Começa<input type="time" data-pdm="ini" data-k="' + k + '" value="' + esc(m.ini) + '"></label>' +
+                    '<label class="pd-campo">Termina<input type="time" data-pdm="fim" data-k="' + k + '" value="' + esc(m.fim) + '"></label>' +
+                    '<button type="button" class="b pequeno" data-acao="pd-mais-tirar" data-k="' + k + '" aria-label="Tirar este dia">✖</button></div>';
+            }).join("") + '<button type="button" class="b pequeno" data-acao="pd-mais-dia">＋ Outro dia</button></div>';
         return '<div class="pop-tarefa-fundo" data-acao="pd-fechar"></div>' +
             '<div class="pop-tarefa pd-editor" role="dialog" aria-modal="true" aria-label="Tarefa padrão">' +
                 '<div class="pop-cab"><b>' + (novo ? "＋ Nova tarefa padrão" : "✏️ Tarefa padrão") + '</b><button type="button" class="pop-x" data-acao="pd-fechar" aria-label="Fechar">×</button></div>' +
-                '<label class="pd-campo">O que fazer<input id="pd-e-t" value="' + esc(x.t || "") + '" placeholder="Ex.: Encher balões" autocomplete="off"></label>' +
-                '<label class="pd-campo">Dia<select id="pd-e-d">' + opD + '</select></label>' +
-                '<div class="pd-2"><label class="pd-campo">Começa<input id="pd-e-ini" type="time" value="' + esc(x.ini || "") + '"></label>' +
-                    '<label class="pd-campo">Termina<input id="pd-e-fim" type="time" value="' + esc(x.fim || "") + '"></label></div>' +
+                detalhes +
+                '<label class="pd-campo">O que fazer<input id="pd-e-t" value="' + esc(V.t) + '" placeholder="Ex.: Encher balões" autocomplete="off"></label>' +
+                '<label class="pd-campo">Dia<select id="pd-e-d">' + opD.replace(' selected', '').replace('value="' + V.d + '"', 'value="' + V.d + '" selected') + '</select></label>' +
+                '<div class="pd-2"><label class="pd-campo">Começa<input id="pd-e-ini" type="time" value="' + esc(V.ini) + '"></label>' +
+                    '<label class="pd-campo">Termina<input id="pd-e-fim" type="time" value="' + esc(V.fim) + '"></label></div>' +
                 (x.rel ? '<p class="pd-nota">⏰ Esta tarefa conta do horário da festa (aqui com a festa às 15h). Se continuar no dia da festa, continua contando assim.</p>' : '') +
-                '<div class="pd-2"><label class="pd-campo">Grupo<select id="pd-e-g">' + GRUPOS_TAREFA.map(function (g) { return '<option value="' + g[0] + '"' + (g[0] === (x.g || "Outras") ? ' selected' : '') + '>' + g[1] + ' ' + g[0] + '</option>'; }).join("") + '</select></label>' +
-                    '<label class="pd-campo">Quem faz<select id="pd-e-r">' + opcoesResp().map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === (x.r || "") ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select></label></div>' +
+                '<div class="pd-2"><label class="pd-campo">Grupo<select id="pd-e-g">' + opcoesGrupoHTML(V.g) + '</select></label>' +
+                    '<label class="pd-campo">Quem faz<select id="pd-e-r">' + opcoesResp().map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === V.r ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : pp[0] === "jarvis" ? "" : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select></label></div>' +
+                maisH +
                 '<div class="pop-acoes">' + (novo ? '' : '<button type="button" class="b perigo" data-acao="pd-tirar">🗑️ Tirar do padrão</button>') +
                     '<button type="button" class="b" data-acao="pd-fechar">Cancelar</button><button type="button" class="b cheio" data-acao="pd-salvar">' + (novo ? "Adicionar" : "Salvar") + '</button></div>' +
             '</div>';
@@ -2555,6 +2589,9 @@ a.ini-t{ text-decoration:none; }
         if (x && typeof x[3] === "number" && novo.d === 0 && i != null) { lin.push(i - PAD_FESTA, f != null && f > i ? f - i : 30); }
         else lin.push(novo.ini || "", novo.fim || "");
         if (novo.r) lin.push(novo.r);
+        /* 🔁 Outros dias da mesma tarefa: [ { d, ini, fim } ] na 7ª posição */
+        var mais = novo.mais !== undefined ? novo.mais : x && Array.isArray(x[6]) ? x[6] : [];
+        if (mais && mais.length) { lin[5] = novo.r || ""; lin[6] = mais; }
         return lin;
     }
     function padMover(i, d, ini, r) {
@@ -2566,9 +2603,34 @@ a.ini-t{ text-decoration:none; }
         l[i] = padGravar(x, novo);
         marcarSujo();
     }
+    /* Guarda o que já foi digitado no editor antes de redesenhar (➕ outro dia, ✖) */
+    function padLerEditor() {
+        if (!padEdit || !document.getElementById("pd-e-t")) return;
+        padEdit.vals = { t: document.getElementById("pd-e-t").value, d: +document.getElementById("pd-e-d").value, ini: document.getElementById("pd-e-ini").value, fim: document.getElementById("pd-e-fim").value,
+            g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value };
+        painel.querySelectorAll("[data-pdm]").forEach(function (c) { var m = padEdit.mais[+c.getAttribute("data-k")]; if (m) m[c.getAttribute("data-pdm")] = c.getAttribute("data-pdm") === "d" ? +c.value : c.value; });
+    }
     function padAcao(acao, el) {
         var i = el.hasAttribute("data-i") ? +el.getAttribute("data-i") : null;
         switch (acao) {
+            case "pd-zoom":
+                PAD_PX = Math.max(22, Math.min(150, Math.round(PAD_PX * (+el.getAttribute("data-v") > 0 ? 1.5 : 1 / 1.5))));
+                try { localStorage.setItem("pd:zoom", PAD_PX); } catch (e) {}
+                padRedesenhar(); return true;
+            case "pd-usar": {
+                var iniU = minutos(document.getElementById("pd-e-ini").value);
+                if (iniU == null) { alert("Coloque primeiro o horário de começar."); document.getElementById("pd-e-ini").focus(); return true; }
+                document.getElementById("pd-e-fim").value = hhmm(Math.min(iniU + +el.getAttribute("data-min"), 24 * 60 - 1));
+                mostrarBarra("⏱️ Termina às " + document.getElementById("pd-e-fim").value + ". Toque em Salvar para guardar.", false);
+                return true;
+            }
+            case "pd-mais-dia": {
+                padLerEditor();
+                var ult = padEdit.mais.length ? padEdit.mais[padEdit.mais.length - 1] : padEdit.vals;
+                padEdit.mais.push({ d: Math.min(3, (+ult.d || 0) + 1), ini: ult.ini || padEdit.vals.ini, fim: ult.fim || padEdit.vals.fim });
+                padRedesenhar(); return true;
+            }
+            case "pd-mais-tirar": padLerEditor(); padEdit.mais.splice(+el.getAttribute("data-k"), 1); padRedesenhar(); return true;
             case "ini-padrao": telaPadrao = true; padEdit = null; history.pushState(null, "", "#padrao"); desenhar(); window.scrollTo(0, 0); return true;
             case "ini-voltar": telaPadrao = false; padEdit = null; if (location.hash === "#padrao") history.replaceState(null, "", location.pathname + location.search); desenhar(); window.scrollTo(0, 0); return true;
             case "ini-ir":
@@ -2610,8 +2672,10 @@ a.ini-t{ text-decoration:none; }
             case "pd-salvar": {
                 var nome = (document.getElementById("pd-e-t").value || "").trim();
                 if (!nome) { document.getElementById("pd-e-t").focus(); return true; }
+                padLerEditor();
                 var nv = { t: nome, d: +document.getElementById("pd-e-d").value, ini: document.getElementById("pd-e-ini").value, fim: document.getElementById("pd-e-fim").value,
-                    g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value };
+                    g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value,
+                    mais: padEdit.mais.filter(function (m) { return m.d !== +document.getElementById("pd-e-d").value || m.ini !== document.getElementById("pd-e-ini").value; }) };
                 if (nv.ini && nv.fim && minutos(nv.fim) <= minutos(nv.ini)) { alert("O horário de terminar está antes do de começar."); return true; }
                 if (!padConfirmaRes(nome, nv.d, nv.ini, nv.fim, nv.r, padEdit.i != null ? padItens().filter(function (z) { return z.i === padEdit.i; })[0] : null)) return true;
                 var l = padMeu();
@@ -4973,7 +5037,47 @@ a.ini-t{ text-decoration:none; }
     function minutos(h) { var m = /^(\d{1,2}):(\d{2})/.exec(h || ""); return m ? +m[1] * 60 + +m[2] : null; }
     function hhmm(min) { min = Math.max(0, Math.min(23 * 60 + 59, min)); return dois(Math.floor(min / 60)) + ":" + dois(min % 60); }
     function diaCurto(s) { var d = deISO(s); return SEMANA[d.getDay()] + ", " + dois(d.getDate()) + "/" + dois(d.getMonth() + 1); }
-    function iconeGrupo(g) { var x = GRUPOS_TAREFA.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : "📌"; }
+    function iconeGrupo(g) { var x = gruposTarefa().filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : "📌"; }
+    /* ➕ Grupo novo ao editar a tarefa (Farley, 25/dez/2026): "＋ Novo grupo…" no Grupo pergunta o nome; fica guardado em ajustes.grupos */
+    function gruposTarefa() {
+        var ex = ((estado.ajustes || {}).grupos || []).filter(function (g) { return Array.isArray(g) && g[0] && !GRUPOS_TAREFA.some(function (y) { return y[0] === g[0]; }); });
+        return GRUPOS_TAREFA.slice(0, -1).concat(ex, GRUPOS_TAREFA.slice(-1));
+    }
+    function opcoesGrupoHTML(atual) {
+        var l = gruposTarefa(); atual = atual || "Outras";
+        if (!l.some(function (g) { return g[0] === atual; })) l = [[atual, "📌"]].concat(l);
+        return l.map(function (g) { return '<option value="' + esc(g[0]) + '"' + (g[0] === atual ? " selected" : "") + '>' + g[1] + " " + esc(g[0]) + '</option>'; }).join("") +
+            (ehOperador() ? '' : '<option value="__novo">＋ Novo grupo…</option>');
+    }
+    function grupoNovo(sel) {
+        var nome = (prompt("Nome do grupo novo (ex.: Decoração):") || "").trim().slice(0, 40);
+        if (!nome) { sel.value = sel._antes || "Outras"; return; }
+        var aj = estado.ajustes = estado.ajustes || {};
+        if (!gruposTarefa().some(function (g) { return chaveNome(g[0]) === chaveNome(nome); })) { aj.grupos = (aj.grupos || []).concat([[nome, "📌"]]); marcarSujo(); }
+        else nome = gruposTarefa().filter(function (g) { return chaveNome(g[0]) === chaveNome(nome); })[0][0];
+        if (![].some.call(sel.options, function (o) { return o.value === nome; })) { var o = document.createElement("option"); o.value = nome; o.textContent = "📌 " + nome; sel.insertBefore(o, sel.lastElementChild); }
+        sel.value = nome;
+    }
+    document.addEventListener("focusin", function (e) { if (e.target && e.target.tagName === "SELECT") e.target._antes = e.target.value; }, true);
+    ["input", "change"].forEach(function (tipo) { document.addEventListener(tipo, function (e) { var el = e.target; if (el && el.tagName === "SELECT" && el.value === "__novo") grupoNovo(el); }, true); });
+    /* ⏱️ Tempo maior e tempo médio de uma tarefa, de todos os eventos cronometrados (página ⏱️ Tempo das tarefas) */
+    function statsTempo(nome) {
+        var k = chaveNome(nome), l = [];
+        Object.keys(temposEv).forEach(function (evId) {
+            var tp = temposEv[evId] || {}, achou = null;
+            Object.keys(tp).forEach(function (id) { var y = tp[id]; if (achou == null && y && y.min != null && chaveNome(y.t) === k) achou = y.min; });
+            if (achou != null) l.push(achou);
+        });
+        if (!l.length) return null;
+        return { max: Math.max.apply(null, l), media: Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length), n: l.length };
+    }
+    function statsTempoHTML(nome, comBotoes) {
+        if (!temposCarregados) { carregarTempos(); return '<p class="pd-nota">⏱️ Carregando os tempos dos eventos…</p>'; }
+        var st = statsTempo(nome);
+        if (!st) return '<p class="pd-nota">⏱️ Tempo maior gasto: — · Tempo médio: — <small>(ainda não foi cronometrada em nenhum evento)</small></p>';
+        return '<div class="pd-tempos"><span>⏱️ Tempo maior gasto: <b>' + tempoFmt(st.max) + '</b></span><span>📊 Tempo médio: <b>' + tempoFmt(st.media) + '</b> <small>(' + plural(st.n, "evento", "eventos") + ')</small></span>' +
+            (comBotoes ? '<span><button type="button" class="b pequeno" data-acao="pd-usar" data-min="' + st.media + '">Usar o médio</button><button type="button" class="b pequeno" data-acao="pd-usar" data-min="' + st.max + '">Usar o maior</button></span>' : '') + '</div>';
+    }
     function ordemTarefa(a, b) { return (a.dia + (a.ini || "")).localeCompare(b.dia + (b.ini || "")); }
 
     /* Horário do evento ("15:00" ou "15:00 às 21:00"); sem horário, conta 15h às 19h */
@@ -5487,6 +5591,8 @@ a.ini-t{ text-decoration:none; }
             var fim = typeof x[4] === "number" ? hhmm(minutos(ini) + x[4]) : x[4];
             var nt = { id: "t" + novoCodigo().slice(0, 8), g: x[0], t: x[1], p: x[1], dia: somarDias(ev.data, x[2]), ini: ini, fim: fim };
             if (x[5]) nt.resp = String(x[5]);       // no padrão já estava com a Nayane: o evento novo já nasce com ela
+            /* 🔁 a mesma tarefa em outros dias (ocupa o horário lá; concluiu, sai de todos) */
+            if (Array.isArray(x[6]) && x[6].length) nt.mais = x[6].map(function (m) { return { dia: somarDias(ev.data, +m.d || 0), ini: m.ini || "", fim: m.fim || "" }; });
             return nt;
         }).sort(ordemTarefa);
     }
@@ -6025,7 +6131,7 @@ a.ini-t{ text-decoration:none; }
         var cP = { base: c.base, itens: c.itens.filter(passaPessoa), escondidas: c.escondidas };      // filtro por pessoa vale também no andamento e no calendário
         var pop = popTarefaHTML(ev, a);
         if (vistaTarefas === "andamento") return html + andamentoHTML(ev, cP, a) + pop;
-        if (vistaTarefas === "calendario") return html + calendarioHTML(ev, cP, a) + pop;
+        if (vistaTarefas === "calendario") return html + calendarioHTML(ev, { base: cP.base, itens: comMaisDias(cP.itens), escondidas: cP.escondidas }, a) + pop;
         return html + listaTarefasHTML(ev, c, a) + pop;
     }
     /* 🪟 Tocou numa tarefa (calendário, andamento): abre aqui mesmo, sem trocar de tela */
@@ -6038,6 +6144,7 @@ a.ini-t{ text-decoration:none; }
             '<div class="pop-tarefa" role="dialog" aria-modal="true" aria-label="Tarefa">' +
                 '<div class="pop-cab"><b>' + iconeGrupo(t.g) + " " + esc(t.t) + '</b><button type="button" class="pop-x" data-acao="pop-fechar" aria-label="Fechar">×</button></div>' +
                 '<ul class="pop-lista">' + linhaTarefaHTML(ev, t, a, choques(cronograma(ev).itens), true) + '</ul>' +
+                (t.pis ? '' : statsTempoHTML(t.p || t.t, false)) +
                 '<div class="pop-acoes">' + (t.feito ? '<button type="button" class="b" data-acao="tarefa-desfazer" data-id="' + t.id + '">↶ Desfazer ' + (t.naoFez ? '"não fiz"' : '"feita"') + '</button>' : '<button type="button" class="b" data-acao="tarefa-naofiz" data-id="' + t.id + '">✖ Não fiz</button>') +
                     (t.pis || ehOperador() ? '' : '<button type="button" class="b" data-acao="tarefa-fora" data-id="' + t.id + '">🚫 Não vai ter neste evento</button>') +
                     '<button type="button" class="b" data-acao="pop-lista">📋 Ver na lista</button>' +
@@ -6127,10 +6234,7 @@ a.ini-t{ text-decoration:none; }
         if (!tarefaEditando[t.id] || (t.pis && ehOperador()) || (!t.pis && !podeEditarTarefa(t))) return "";
         if (t.pis) return '<div class="obs-tarefa editar-tarefa"><label><small>🗒️ Anotação deste dia da piscina (aparece também na agenda e na página da Piscina)</small>' +
             '<textarea data-tf="nota" data-id="' + t.id + '" placeholder="Ex.: pH estava alto, corrigi com redutor">' + esc(t.nota || "") + '</textarea></label></div>';
-        var gruposE = GRUPOS_TAREFA.some(function (g) { return g[0] === (t.g || "Outras"); }) ? GRUPOS_TAREFA : [[t.g, "📌"]].concat(GRUPOS_TAREFA);
-        return '<div class="obs-tarefa editar-tarefa"><label><small>Grupo</small><select data-tf="g" data-id="' + t.id + '">' + gruposE.map(function (g) {
-                    return '<option value="' + esc(g[0]) + '"' + (g[0] === (t.g || "Outras") ? " selected" : "") + '>' + g[1] + " " + esc(g[0]) + '</option>';
-                }).join("") + '</select></label>' +
+        return '<div class="obs-tarefa editar-tarefa"><label><small>Grupo</small><select data-tf="g" data-id="' + t.id + '">' + opcoesGrupoHTML(t.g) + '</select></label>' +
             '<label><small>🗒️ Anotação só deste evento (o nome, o dia e os horários você muda direto na linha)</small>' +
             '<textarea data-tf="nota" data-id="' + t.id + '" placeholder="Ex.: comprar na loja do centro, levar a sacola grande">' + esc(t.nota || "") + '</textarea></label>' +
             (ehOperador() ? '' : '<button type="button" class="b" data-acao="tarefa-fora" data-id="' + t.id + '" title="Some só deste evento. Os próximos eventos continuam com ela.">🚫 Não vai ter neste evento</button>') + '</div>';
@@ -6163,11 +6267,30 @@ a.ini-t{ text-decoration:none; }
                 '<input type="time" data-tf="fim" data-id="' + t.id + '" value="' + esc(t.fim || "") + '" aria-label="Termina"' + tranca + '>' +
             '</span>' +
             (t.pis ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="tarefa-remover" data-id="' + t.id + '" title="Apagar tarefa" aria-label="Apagar ' + esc(t.t) + '">×</button>') +
-            obsHTML(t) + editarTarefaHTML(t) +
+            obsHTML(t) + editarTarefaHTML(t) + maisDiasHTML(t, noPop) +
             (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : '') +
         '</li>';
     }
 
+    /* 🔁 A mesma tarefa em mais de um dia (Farley, 25/dez/2026): t.mais = [ { dia, ini, fim } ]. Ocupa o horário nesses dias
+       (agenda daqui e /agenda/); concluiu (ou ✖ não fiz), sai de todos. Na janelinha da tarefa dá para pôr ou tirar dias. */
+    function maisDiasHTML(t, noPop) {
+        var l = Array.isArray(t.mais) ? t.mais : [], pode = !t.pis && podeEditarTarefa(t);
+        if (t.pis || (!l.length && !noPop)) return '';
+        if (t.feito) return l.length ? '<div class="mais-dias"><small>🔁 Estava também em ' + l.map(function (m) { return esc(dataCurta(m.dia) + (m.ini ? " " + m.ini : "")); }).join(", ") + ' (saiu de lá porque foi concluída)</small></div>' : '';
+        return '<div class="mais-dias"><small>🔁 <b>Também em outros dias</b> (concluiu num, sai dos outros)</small>' + l.map(function (m, k) {
+            return '<span class="md-l"><input type="date" data-tfm="dia" data-id="' + t.id + '" data-k="' + k + '" value="' + esc(m.dia || "") + '" aria-label="Outro dia"' + (pode ? '' : ' disabled') + '>' +
+                '<input type="time" data-tfm="ini" data-id="' + t.id + '" data-k="' + k + '" value="' + esc(m.ini || "") + '" aria-label="Começa"' + (pode ? '' : ' disabled') + '><span class="as">às</span>' +
+                '<input type="time" data-tfm="fim" data-id="' + t.id + '" data-k="' + k + '" value="' + esc(m.fim || "") + '" aria-label="Termina"' + (pode ? '' : ' disabled') + '>' +
+                (pode ? '<button type="button" class="b pequeno" data-acao="tfm-tirar" data-id="' + t.id + '" data-k="' + k + '" aria-label="Tirar este dia">✖</button>' : '') + '</span>';
+        }).join("") + (pode && noPop ? '<button type="button" class="b pequeno" data-acao="tfm-mais" data-id="' + t.id + '">＋ Outro dia</button>' : '') + '</div>';
+    }
+    /* Os outros dias aparecem no calendário como mais um bloco 🔁 (tocar abre a tarefa) */
+    function comMaisDias(itens) {
+        var r = itens.slice();
+        itens.forEach(function (t) { if (!t.feito && Array.isArray(t.mais)) t.mais.forEach(function (m) { if (m && m.dia) r.push(Object.assign({}, t, { dia: m.dia, ini: m.ini || "", fim: m.fim || "", t: "🔁 " + t.t, _extra: true })); }); });
+        return r;
+    }
     function listaTarefasHTML(ev, c, a) {
         COPIAS = {};
         var ch = choques(c.itens), dias = [], porDia = {}, temC = itensCompras(ev);
@@ -9218,6 +9341,16 @@ a.ini-t{ text-decoration:none; }
         marcarItem(ev, t, it, el.checked);
         var li = el.closest("li"); if (li) li.classList.toggle("marcado", el.checked);
     });
+    /* 🔁 Mudou um dos outros dias da tarefa (dia, começa, termina) */
+    painel.addEventListener("change", function (e) {
+        var el = e.target, k = el && el.getAttribute && el.getAttribute("data-tfm"), ev = k && atual && evento(atual);
+        if (!k || !ev) return;
+        var t = tarefa(ev, el.getAttribute("data-id")), m = t && Array.isArray(t.mais) && t.mais[+el.getAttribute("data-k")];
+        if (!m || !podeEditarTarefa(t)) return;
+        m[k] = el.value;
+        if (ehOperador()) t.ed = EU.uid;
+        marcarSujo();
+    });
     /* 💰 Caixa: trocou a categoria do lançamento (mostra os fornecedores dela) ou saiu de um valor (atualiza os totais) */
     painel.addEventListener("change", function (e) {
         var el = e.target;
@@ -10524,6 +10657,18 @@ a.ini-t{ text-decoration:none; }
                 redesenharTarefas();
                 break;
 
+            case "tfm-mais":
+            case "tfm-tirar": {
+                var tm = ev && tarefa(ev, alvo.getAttribute("data-id"));
+                if (!tm || tm.pis || !podeEditarTarefa(tm)) break;
+                tm.mais = Array.isArray(tm.mais) ? tm.mais : [];
+                if (alvo.getAttribute("data-acao") === "tfm-tirar") tm.mais.splice(+alvo.getAttribute("data-k"), 1);
+                else { var ul = tm.mais.length ? tm.mais[tm.mais.length - 1] : tm; tm.mais.push({ dia: ul.dia ? somarDias(ul.dia, 1) : ev.data, ini: ul.ini || "", fim: ul.fim || "" }); }
+                if (!tm.mais.length) delete tm.mais;
+                if (ehOperador()) tm.ed = EU.uid;
+                marcarSujo(); redesenharTarefas();
+                break;
+            }
             case "tarefa-fora":
             case "tarefa-vaiter":
                 var tfo = ev && !ehOperador() && tarefa(ev, alvo.getAttribute("data-id"));
