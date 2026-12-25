@@ -72,7 +72,8 @@ window.SEG_RESTRITO = {
     financeiro: [["/financeiro/#lanc", "💳", "Lançamentos"], ["/financeiro/#contas", "🏦", "Contas"], ["/financeiro/#empresas", "🏢", "Empresas"], ["/financeiro/#metas", "🎯", "Metas"],
         ["/financeiro/bancos.html", "🏦", "Bancos"], ["/financeiro/#emprest", "💸", "Empréstimos"]],
     automacao: [["/atendimentos/?emp=volt", "⚡", "Atendimentos do Volt"], ["/clientes/?seg=automacao", "👥", "Clientes do Volt", true], ["/atendimentos/?emp=volt#casa", "🤖", "Automação da casa", true]],
-    casa: [["/financeiro/", "💰", "Financeiro", true], ["/atendimentos/?emp=volt#casa", "⚡", "Volt (minha casa)", true], ["/automacao/", "🤖", "Automação da casa", true], ["/atendimentos/#casa", "🌐", "Redes da casa", true], ["/piscina/", "🌊", "Piscina", true], ["/atendimentos/?emp=vigia#casa", "🛡️", "Vigia (minha casa)", true]]
+    /* 🏠 Casa, na ordem pedida pelo Farley (25/dez/2026): Redes, Volt, Automação, Vigia, Piscina (o 💰 Financeiro fica no topo do menu) */
+    casa: [["/atendimentos/#casa", "🌐", "Redes da casa", true], ["/atendimentos/?emp=volt#casa", "⚡", "Volt (minha casa)", true], ["/automacao/", "🤖", "Automação da casa", true], ["/atendimentos/?emp=vigia#casa", "🛡️", "Vigia (minha casa)", true], ["/piscina/", "🌊", "Piscina", true]]
 };
 /* Atalhos que valem em qualquer página (os só-admin não aparecem para o operador) */
 window.SEG_GERAL = [
@@ -147,7 +148,18 @@ window.SEG_GERAL.splice(3, 0, ["/whatsapp/campanhas/", "📣", "Campanhas do Wha
             var desta = ((s && window.SEG_RESTRITO[s.id]) || []).filter(pode);
             var vistos = {};
             desta.forEach(function (x) { vistos[x[0]] = 1; });
-            var geral = window.SEG_GERAL.filter(function (x) { return pode(x) && !vistos[x[0]]; });
+            /* 👤 Topo do menu, ao lado do nome (Farley, 25/dez/2026: "tudo que o Farley consegue administrar"): 5 botões
+               ✅ Tarefas, 📅 Agenda, 💰 Financeiro, 🗺️ Rotas do dia e 💬 Central do WhatsApp. Eles saem dos Atalhos; 📺 Assinaturas sai dos Atalhos (já está no menu do site). */
+            var base = s && !(s.admin && op) ? "/agenda/?seg=" + s.id : "/agenda/";
+            var topo = [[base + "#tarefas", "✅", "Tarefas"], [base + "#agenda", "📅", "Agenda"], ["/financeiro/", "💰", "Financeiro", true], ["/rotas/", "🗺️", "Rotas do dia"], ["/whatsapp/", "💬", "Central do WhatsApp", true]]
+                .filter(function (x) { return !(x[3] && op); });
+            var noTopo = { "/financeiro/": 1, "/rotas/": 1, "/whatsapp/": 1, "/assinaturas/": 1 };
+            desta = desta.filter(function (x) { return !noTopo[x[0]]; });
+            var geral = window.SEG_GERAL.filter(function (x) { return pode(x) && !vistos[x[0]] && !noTopo[x[0]]; });
+            function bloco(x) {
+                return '<a href="' + x[0] + '" title="' + esc(x[2]) + '" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:10px;color:#0F1F47;text-decoration:none;font-weight:600;font-size:11.5px;line-height:1.15;text-align:center;background:#F1F5F9">' +
+                    '<span style="font-size:20px">' + x[1] + '</span>' + esc(x[2]) + '</a>';
+            }
             function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
             function link(x) {
                 return '<a href="' + x[0] + '" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#0F1F47;text-decoration:none;font-weight:600">' +
@@ -166,11 +178,12 @@ window.SEG_GERAL.splice(3, 0, ["/whatsapp/campanhas/", "📣", "Campanhas do Wha
             var menu = document.createElement("div");
             menu.id = "seg-restrito-menu";
             menu.hidden = true;
-            menu.style.cssText = "position:absolute;left:0;bottom:54px;min-width:230px;max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:#fff;border-radius:14px;" +
+            menu.style.cssText = "position:absolute;left:0;bottom:54px;min-width:min(320px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:70vh;overflow:auto;background:#fff;border-radius:14px;" +
                 "box-shadow:0 10px 30px rgba(15,31,71,.3);padding:8px;font:15px/1.3 system-ui,-apple-system,Segoe UI,sans-serif";
             var tit = "font-size:12px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;padding:8px 12px 4px";
             menu.innerHTML =
                 '<div style="' + tit + ';text-transform:none;letter-spacing:0;font-size:13px;color:#0F1F47">👤 ' + esc(d.nome || "Você") + (op ? " · operador" : "") + '</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(' + topo.length + ',1fr);gap:4px;padding:2px 4px 6px">' + topo.map(bloco).join("") + '</div>' +
                 (desta.length ? '<div style="' + tit + '">' + esc(s.titulo) + '</div>' + desta.map(link).join("") : "") +
                 (geral.length ? '<div style="' + tit + '">Atalhos</div>' + geral.map(link).join("") : "") +
                 '<div style="border-top:1px solid #e2e8f0;margin:6px 0 0;padding-top:6px">' + link(["/entrar/", "👤", "Minha conta"]) +
