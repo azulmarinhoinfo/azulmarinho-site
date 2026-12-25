@@ -60,6 +60,7 @@ import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, de
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
+import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
@@ -131,6 +132,8 @@ export async function onRequest(context) {
     var ehAdmin = acesso.papel !== "operador";
     var eu = ehAdmin ? "admin" : String(acesso.uid || "");
     var autor = String(acesso.nome || (ehAdmin ? nomeAdmin(env) : "")).slice(0, 40);
+    /* 👕 Etapas das encomendas da Sports viram tarefas (lib/sports.js; no máximo 1 vez a cada 2 min, antes de ler as tarefas) */
+    if (ehAdmin && request.method === "GET") { try { await sincronizarSports(env, false); } catch (e) {} }
     var dados = await lerDados(env);
     var config = await ler(env, CH_CONFIG, {});
     if (!config.ics || typeof config.ics !== "object") config.ics = {};
