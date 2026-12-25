@@ -262,6 +262,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grade .col{position:relative;border-left:1px solid var(--line);background:repeating-linear-gradient(to bottom,transparent 0,transparent 47px,var(--line) 47px,var(--line) 48px)}
 .grade .bl{position:absolute;border-radius:7px;padding:2px 5px;font-size:11.5px;line-height:1.25;color:#fff;background:var(--cor);overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.6)}
 .grade .bl.feito{opacity:.5;text-decoration:line-through}
+.grade .bl.fora{opacity:.55;border-style:dashed}
+.ag.fora{opacity:.6}
 .grade .bl.mexe{cursor:grab;user-select:none;-webkit-user-select:none}
 .grade .bl.arrastando{opacity:.85;cursor:grabbing;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .grade .td span.mexe{cursor:grab;user-select:none;-webkit-user-select:none}
@@ -555,7 +557,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         <button type="button" data-modo="lista">📃 Lista</button><button type="button" data-modo="grade">🗓️ Grade</button>
       </div>
       <div class="filtros" id="ag-ver" role="group" aria-label="Mostrar feitas e não feitas" style="margin:0">
-        <button type="button" id="ag-b-feitas" aria-pressed="true" title="Mostra ou esconde na agenda o que já foi concluído">✓ Concluídas</button><button type="button" id="ag-b-naofiz" aria-pressed="true" title="Mostra ou esconde na agenda o que foi marcado como ✖ Não fiz">✖ Não fiz</button>
+        <button type="button" id="ag-b-feitas" aria-pressed="true" title="Mostra ou esconde na agenda o que já foi concluído">✓ Concluídas</button><button type="button" id="ag-b-naofiz" aria-pressed="true" title="Mostra ou esconde na agenda o que foi marcado como ✖ Não fiz">✖ Não fiz</button><button type="button" id="ag-b-outras" aria-pressed="true" hidden title="Mostra em cinza o que está nas outras agendas (para não marcar dois compromissos no mesmo horário)">👀 Outras agendas</button>
       </div>
     </div>
     <div class="nav-sem">
@@ -986,8 +988,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   var D = { listas: [], ocultas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
   var aba = "painel", grupo = "hoje", tag = "", ordem = "data", verFeitas = false, verNaoFiz = true, agNaoFiz = true, agFeitas = true, subSel = "", comSel = "";
   var pessoaTf = "eu", pessoaAg = "geral", pessoaPn = "eu", modo = window.innerWidth >= 900 ? "grade" : "lista", per = window.innerWidth >= 900 ? "semana" : "dia";
-  var semIni = "", fontesOff = {};
-  try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; if (g.verNaoFiz === false) verNaoFiz = false; if (g.agNaoFiz === false) agNaoFiz = false; if (g.agFeitas === false) agFeitas = false; } catch (e) {}
+  var semIni = "", fontesOff = {}, agOutras = true;
+  try { var g = JSON.parse(localStorage.getItem("agenda:pref") || "{}"); if (g.grupo) grupo = g.grupo; if (g.ordem) ordem = g.ordem; if (g.modo) { modo = g.modo === "semana" ? "grade" : g.modo === "grade" ? "grade" : "lista"; per = g.per || "semana"; } if (g.pessoaAg) pessoaAg = g.pessoaAg; if (g.fontesOff) fontesOff = g.fontesOff; if (g.verNaoFiz === false) verNaoFiz = false; if (g.agNaoFiz === false) agNaoFiz = false; if (g.agFeitas === false) agFeitas = false; if (g.agOutras === false) agOutras = false; } catch (e) {}
   /* 📋 Agenda e tarefas de um segmento (/agenda/?seg=eventos): a MESMA agenda, mostrando só o que é do segmento.
      Lista dos segmentos em /assets/js/segmentos.js. O grupo do segmento é criado sozinho se ainda não existir. */
   /* 📅 Aberta por cima de outra página (Farley, 23/dez/2026): salvou ou fechou a tarefa, avisa a página e ela fecha a janela */
@@ -1021,7 +1023,24 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!x.tid && x.fonte === "atendimento" && x.seg) return x.seg === SEG.id;   /* 💻 Informática, ⚡ Volt ou 🛡️ Vigia: cada um no seu segmento */
     return x.tid ? !!segCache.ids[x.tid] : (SEG.fontes || []).indexOf(x.fonte) >= 0;
   }
-  function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: SEG ? grupoMain : grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff, verNaoFiz: verNaoFiz, agNaoFiz: agNaoFiz, agFeitas: agFeitas })); } catch (e) {} }
+  /* 🔘 Botões "O que mostrar" (Farley, 25/dez/2026: ao desligar 📺 Assinaturas, umas sumiam e outras não): a tarefa do grupo de uma página
+     (📺 Assinaturas, 🎉 Eventos, 🌊 Piscina, 👕 Sports, 💰 Financeiro, ou a subcategoria com esse nome) obedece ao botão daquela página, não ao 📋 Tarefas. */
+  var FILTRO_GRUPO = { assinaturas: "assinatura", eventos: "evento", piscina: "piscina", sports: "sports", financeiro: "financeiro" };
+  var chaveCache = { ref: null, m: {} };
+  function chaveFiltro(x) {
+    if (!x.tid) return x.fonte;
+    if (chaveCache.ref !== D.tarefas) {
+      chaveCache = { ref: D.tarefas, m: {} };
+      var porNome = {}; (window.SEGMENTOS || []).forEach(function (sg) { if (FILTRO_GRUPO[sg.id]) { porNome[normSeg(sg.nome)] = FILTRO_GRUPO[sg.id]; porNome[sg.id] = FILTRO_GRUPO[sg.id]; } });
+      D.tarefas.forEach(function (t) {
+        var l = lista(t.lista) || {}, sc = (l.subs || []).filter(function (y) { return y.id === t.subcat; })[0];
+        var k = porNome[l.id] || porNome[normSeg(l.nome)] || (sc && porNome[normSeg(sc.nome)]);
+        if (k && FONTES[k]) chaveCache.m[t.id] = k;
+      });
+    }
+    return chaveCache.m[x.tid] || x.fonte;
+  }
+  function guardarPref() { try { localStorage.setItem("agenda:pref", JSON.stringify({ grupo: SEG ? grupoMain : grupo, ordem: ordem, modo: modo, per: per, pessoaAg: pessoaAg, fontesOff: fontesOff, verNaoFiz: verNaoFiz, agNaoFiz: agNaoFiz, agFeitas: agFeitas, agOutras: agOutras })); } catch (e) {} }
 
   var FONTES = {
     tarefa: { nome: "Tarefas", ic: "📋", cor: "#0b7fb0" },
@@ -2770,9 +2789,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function cartaoAg(x, comDia) {
     var f = FONTES[x.fonte] || {}, h = x.ini ? x.ini + (x.fim ? "<small>até " + esc(x.fim) + "</small>" : "") : "<small>dia todo</small>";
     var ch = x.choques && x.choques.length ? '<div class="choq">⚠️ Cruza com: ' + x.choques.slice(0, 3).map(esc).join(" · ") + "</div>" : "";
-    return '<div class="ag' + (x.feito ? " feito" : "") + (x.oculta ? " oculta" : "") + (ch ? " choque" : "") + (!x.ini ? " dia-todo" : "") + '" style="--cor:' + esc(x.cor || f.cor) + '">' +
+    return '<div class="ag' + (x.feito ? " feito" : "") + (x.fora ? " fora" : "") + (x.oculta ? " oculta" : "") + (ch ? " choque" : "") + (!x.ini ? " dia-todo" : "") + '" style="--cor:' + esc(x.cor || f.cor) + '">' +
       '<div class="hora">' + h + "</div>" +
-      '<div class="txt" data-item="' + esc(x.id) + '" style="cursor:pointer"><div class="fonte">' + esc((f.ic || "") + " " + (f.nome || "")) + (comDia ? " · " + esc(quando(x.dia)) : "") + "</div><b>" + esc(x.t) + "</b>" +
+      '<div class="txt" data-item="' + esc(x.id) + '" style="cursor:pointer"><div class="fonte">' + (x.fora ? "👀 Outra agenda · " : "") + esc((f.ic || "") + " " + (f.nome || "")) + (comDia ? " · " + esc(quando(x.dia)) : "") + "</div><b>" + esc(x.t) + "</b>" +
       (x.sub ? '<div class="sub">' + esc(x.sub) + "</div>" : "") +
       (D.pessoas.length > 1 || x.quem === "ambos" ? '<div class="sub">' + seloPessoa(x.quem) + "</div>" : "") +
       cronCard(x.tid ? (x.passo == null ? (acharTf(x.tid) || {}).tempo : null) : x.tempo) + ch + "</div></div>";
@@ -2814,8 +2833,14 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var todos = todosItens(), ch = marcarChoques(todos);
     var vDe = de, vAte = ate;
     if (per === "mes" && modo === "grade") { vDe = domingo(de); vAte = mais(domingo(ate), 6); }
-    var naFaixa = todos.filter(function (x) { return x.dia >= vDe && x.dia <= vAte && !fontesOff[x.fonte] && daPessoa(x.quem, pessoaAg) && itemNaSeg(x); });
+    var naFaixa = todos.filter(function (x) { return x.dia >= vDe && x.dia <= vAte && !fontesOff[chaveFiltro(x)] && daPessoa(x.quem, pessoaAg) && itemNaSeg(x); });
     var itens = naFaixa.filter(verNaAg);
+    /* 👀 Agenda de um segmento (Farley, 25/dez/2026: "eu vejo tudo que está na minha agenda de todos os lugares, porque senão eu não consigo definir o horário certo"):
+       o que é das outras agendas aparece em cinza, só para ver o horário ocupado. O botão 👀 Outras agendas esconde. */
+    $("ag-b-outras").hidden = !SEG; $("ag-b-outras").setAttribute("aria-pressed", agOutras);
+    $("ag-b-outras").textContent = agOutras ? "👀 Outras agendas: mostrando" : "🙈 Outras agendas: escondidas";
+    if (SEG && agOutras) itens = itens.concat(todos.filter(function (x) { return x.dia >= vDe && x.dia <= vAte && !x.feito && !x.naoFez && daPessoa(x.quem, pessoaAg) && !itemNaSeg(x); })
+      .map(function (x) { return Object.assign({}, x, { cor: "#94A3B8", fora: true }); }));
     var nAgNf = naFaixa.filter(function (x) { return x.naoFez; }).length, nAgF = naFaixa.filter(function (x) { return x.feito && !x.naoFez; }).length;
     $("ag-b-naofiz").setAttribute("aria-pressed", agNaoFiz);
     $("ag-b-naofiz").textContent = (agNaoFiz ? "✖ Não fiz: mostrando" : "🙈 Não fiz: escondidas") + (nAgNf ? " (" + nAgNf + ")" : "");
@@ -2879,7 +2904,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       grupos.forEach(function (gr) { var n = Math.max.apply(null, gr.map(function (x) { return x._p; })) + 1; gr.forEach(function (x) { x._n = n; }); });
       var bl = l.map(function (x) {
         var top = Math.max(0, (x._f[0] - H0 * 60) / 60 * PX), alt = Math.max(18, (x._f[1] - Math.max(x._f[0], H0 * 60)) / 60 * PX - 2);
-        return '<div class="bl' + (x.feito ? " feito" : "") + (podeMexer(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
+        return '<div class="bl' + (x.feito ? " feito" : "") + (x.fora ? " fora" : "") + (podeMexer(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
       }).join("");
       var linhaAgora = d === h && agoraMin() > H0 * 60 ? '<div class="agora" style="top:' + (agoraMin() - H0 * 60) / 60 * PX + 'px"></div>' : "";
       var rz = reservasDoDia(d).map(function (r) {
@@ -2895,6 +2920,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
   $("ag-b-naofiz").addEventListener("click", function () { agNaoFiz = !agNaoFiz; guardarPref(); desenharAgenda(); });
   $("ag-b-feitas").addEventListener("click", function () { agFeitas = !agFeitas; guardarPref(); desenharAgenda(); });
+  $("ag-b-outras").addEventListener("click", function () { agOutras = !agOutras; guardarPref(); desenharAgenda(); });
   $("ag-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaAg = b.dataset.p; guardarPref(); desenharAgenda(); } });
   $("ag-modo").addEventListener("click", function (e) {
     var b = e.target.closest("[data-per]"); if (!b) return;
@@ -3086,7 +3112,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* 🔎 Procurar em tudo que a agenda carregou (umas 10 semanas), não só nesta semana */
   function normal(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim(); }
   function desenharBusca(q, todos) {
-    var achados = todos.filter(function (x) { return !fontesOff[x.fonte] && verNaAg(x) && Busca.bate([x.t, x.sub, x.nota, x.quem, x.local, x.fonte, x.g].filter(Boolean).join(" "), q); })
+    var achados = todos.filter(function (x) { return !fontesOff[chaveFiltro(x)] && verNaAg(x) && Busca.bate([x.t, x.sub, x.nota, x.quem, x.local, x.fonte, x.g].filter(Boolean).join(" "), q); })
       .sort(function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : ordHora(a, b); });
     $("ag-choques").innerHTML = "";
     $("ag-corpo").innerHTML = '<p class="dica">' + (achados.length ? achados.length + (achados.length > 1 ? " encontrados" : " encontrado") : "Nada encontrado") +
