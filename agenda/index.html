@@ -263,6 +263,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grade .bl{position:absolute;border-radius:7px;padding:2px 5px;font-size:11.5px;line-height:1.25;color:#fff;background:var(--cor);overflow:hidden;cursor:pointer;border:1px solid rgba(255,255,255,.6)}
 .grade .bl.feito{opacity:.5;text-decoration:line-through}
 .grade .bl.fora{opacity:.55;border-style:dashed}
+.lit-box{border:1px solid var(--line);border-left:5px solid var(--lc,#64748B);border-radius:10px;padding:8px 10px;margin:-4px 0 10px;font-size:14px}
+.lit-box b{display:block}.lit-box a{margin-right:12px;font-weight:600}
 .ag.fora{opacity:.6}
 .grade .bl.mexe{cursor:grab;user-select:none;-webkit-user-select:none}
 .grade .bl.arrastando{opacity:.85;cursor:grabbing;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25)}
@@ -624,6 +626,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   <form method="dialog" id="f-tf" autocomplete="off">
     <h3 id="tf-tit">Tarefa</h3>
     <label class="campo">Tarefa<input id="tf-t" maxlength="200" required></label>
+    <div class="lit-box" id="tf-lit" hidden></div>
     <div class="cron-box leve" id="tf-cron" hidden></div>
     <!-- 22/dez: só o essencial aparece; o resto abre ao tocar (campo vazio não aparece) -->
     <div class="pilulas">
@@ -977,7 +980,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
-<script src="/assets/js/segmentos.js?v=20261222n"></script>
+<script src="/assets/js/segmentos.js?v=20261225a"></script>
+<script src="/assets/js/liturgia.js?v=20261225a"></script>
 <script src="/assets/js/site.js"></script>
 <script>
 (function () {
@@ -1198,8 +1202,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     }
     return r;
   }
+  /* ⛪ Tarefa da missa (Farley, 25/dez/2026): mostra sozinha a liturgia daquele dia (nome do domingo ou da festa e a cor) */
+  function ehMissa(t) { return /\bmissa\b/.test(normal(t)); }
+  function litDe(dia) { try { return window.Liturgia && dia ? window.Liturgia.dia(dia) : null; } catch (e) { return null; } }
   function todosItens() {
-    var r = itensTarefas().concat(D.externos.map(function (x) { var y = Object.assign({ cor: FONTES[x.fonte] ? FONTES[x.fonte].cor : "#64748B" }, x); if (x.naoFez) y.t = "✖ " + x.t; return y; }));
+    var r = itensTarefas().map(function (x) { if (ehMissa(x.t) && x.dia) { var lt = litDe(x.dia); if (lt) x.sub = "⛪ " + lt.nome + " · " + lt.cor + (lt.domingo ? " · Ano " + lt.ano : ""); } return x; }).concat(D.externos.map(function (x) { var y = Object.assign({ cor: FONTES[x.fonte] ? FONTES[x.fonte].cor : "#64748B" }, x); if (x.naoFez) y.t = "✖ " + x.t; return y; }));
     return r;
   }
   /* Choques: duas coisas com horário, no mesmo dia, que se cruzam, da mesma pessoa (👥 os dois contam para cada um) */
@@ -1914,6 +1921,23 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
   $("tf-ped-c").addEventListener("click", function (e) { var b = e.target.closest("[data-ped]"); if (b) { pedSel = normal(pedSel) === normal(b.dataset.ped) ? "" : b.dataset.ped; desenharPed(); } });
   $("tf-t").addEventListener("change", function () { if (!$("tf-ped").hidden) desenharPed(); });
+  /* ⛪ Liturgia na tarefa da missa: dia da tarefa (ou a próxima vez dela, ou o próximo domingo) */
+  function litTf() {
+    var box = $("tf-lit");
+    if (!ehMissa($("tf-t").value) || !window.Liturgia) { box.hidden = true; return; }
+    var h = hojeISO(), d = $("tf-ag-dia").value || $("tf-prazo").value;
+    if (d && d < h && $("tf-repete").value) { while (d < h) d = mais(d, 7); }
+    if (!d || d < h) { d = h; while (dUTC(d).getUTCDay() !== 0) d = mais(d, 1); }
+    var lt = litDe(d); if (!lt) { box.hidden = true; return; }
+    box.style.setProperty("--lc", lt.corHex);
+    box.innerHTML = "<b>⛪ " + esc(diaCurto(d)) + ": " + esc(lt.nome) + "</b>" + esc("Cor " + lt.cor + (lt.domingo ? " · Ano " + lt.ano : "") + " · " + lt.tempo) +
+      '<br><a href="' + esc(lt.link) + '" target="_blank" rel="noopener">📖 Leituras do dia (Vatican News)</a><a href="' + esc(lt.linkCN) + '" target="_blank" rel="noopener">Liturgia diária (Canção Nova)</a><a href="/igreja/">⛪ Página Igreja</a>';
+    box.hidden = false;
+  }
+  ["tf-t", "tf-ag-dia", "tf-prazo", "tf-repete"].forEach(function (id) { $(id).addEventListener("change", litTf); });
+  $("tf-t").addEventListener("input", litTf);
+  var abrirTfAntes = abrirTf;
+  abrirTf = function () { var r = abrirTfAntes.apply(this, arguments); try { litTf(); } catch (e) {} return r; };
   /* Pessoa ou empresa no cadastro rápido */
   var cliTipo = "pf";
   $("tf-cli-tipo").addEventListener("click", function (e) { var b = e.target.closest("[data-ctipo]"); if (!b) return; cliTipo = b.dataset.ctipo; $("tf-cli-tipo").querySelectorAll("[data-ctipo]").forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.ctipo === cliTipo)); }); $("tf-cli-resp").hidden = cliTipo !== "pj"; });
@@ -2970,7 +2994,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       var linhaAgora = d === h && agoraMin() > H0 * 60 ? '<div class="agora" style="top:' + (agoraMin() - H0 * 60) / 60 * PX + 'px"></div>' : "";
       var rz = reservasDoDia(d).map(function (r) {
         var a = Math.max(r.i, H0 * 60), b = Math.min(r.f, H1 * 60); if (b <= a) return "";
-        return '<div class="res" style="--rc:' + esc(r.r.cor) + ";top:" + (a - H0 * 60) / 60 * PX + "px;height:" + (b - a) / 60 * PX + 'px" title="' + esc("Reservado: " + r.r.nome + " " + hhmm(r.i) + "–" + hhmm(r.f)) + '"><span>' + esc(r.r.ic + " " + r.r.nome) + "</span></div>";
+        var ltR = ehMissa(r.r.nome) ? litDe(d) : null;     /* ⛪ horário da missa: mostra a liturgia do dia */
+        return '<div class="res" style="--rc:' + esc(r.r.cor) + ";top:" + (a - H0 * 60) / 60 * PX + "px;height:" + (b - a) / 60 * PX + 'px" title="' + esc("Reservado: " + r.r.nome + " " + hhmm(r.i) + "–" + hhmm(r.f) + (ltR ? " · ⛪ " + ltR.nome + " (" + ltR.cor + ")" : "")) + '"><span>' + esc(r.r.ic + " " + r.r.nome + (ltR ? " · " + ltR.nome : "")) + "</span></div>";
       }).join("");
       return '<div class="col' + ferCls(ferDe(d)) + '" data-dia="' + d + '" style="height:' + alto + 'px">' + rz + bl + linhaAgora + "</div>";
     }).join("");
