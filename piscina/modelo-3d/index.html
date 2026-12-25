@@ -3,168 +3,298 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Piscina em 3D | Azul Marinho</title>
-<!-- Desenho 3D aproximado da piscina e da casa de máquinas (feito a partir das fotos de 20/dez/2026).
-     Aberto dentro da página /piscina/ (seção Casa de máquinas) com ?embed=1, ou sozinho. -->
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<!-- Desenho 3D aproximado da piscina e da casa de máquinas (refeito em 25/dez/2026 a partir das fotos de 20/dez/2026).
+     Cada equipamento tem um número: tocar na lista (ou no número) leva a câmera até ele e explica para que serve
+     e se pode mexer. ▶ Passeio guiado mostra um por um, sozinho. Aba "Válvula" mostra por onde a água passa em cada posição.
+     Aberto dentro da página /piscina/ (Guia › Casa de máquinas) com ?embed=1, ou sozinho. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0b1a2b;--ink:#eaf3ff;--muted:#9db4cc;--acc:#38d6ff;--warn:#ff9f43}
+:root{color-scheme:dark;--bg:#0b1a2b;--card:#12283f;--line:#2d4b69;--ink:#eaf3ff;--muted:#9db4cc;--acc:#38d6ff;--ok:#5ee08a;--warn:#ffc65c;--bad:#ff7b7b}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 header{padding:16px 16px 8px;max-width:1240px;margin:auto}
 header a{color:var(--acc);font-size:14px;text-decoration:none}
-h1{font:700 30px/1.05 "Space Grotesk",sans-serif;margin:6px 0 4px}
-header p,.dica{margin:0;color:var(--muted);font-size:14px}
-.dica{padding:10px 16px 0;max-width:1240px;margin:auto}
-#wrap{position:relative;height:62vh;min-height:360px;max-width:1240px;margin:auto}
-body.embed #wrap{height:58vh;min-height:320px}
+h1{font:700 28px/1.1 Inter,sans-serif;margin:6px 0 4px}
+header p{margin:0;color:var(--muted);font-size:14px}
 body.embed header{display:none}
+.lay{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;padding:0 12px 20px}
+body.embed .lay{padding-top:12px}
+@media (max-width:860px){.lay{grid-template-columns:1fr}}
+#wrap{position:relative;height:64vh;min-height:360px;border-radius:14px;overflow:hidden;background:#0d2135}
+body.embed #wrap{height:58vh;min-height:320px}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.lb{position:absolute;transform:translate(-50%,-100%);background:rgba(8,20,34,.82);border:1px solid #2d4b69;color:#dfefff;font-size:12px;padding:2px 7px;border-radius:6px;white-space:nowrap}
-.lb.on{border-color:var(--acc);color:#fff}
-#ui{max-width:1240px;margin:auto;padding:10px 16px 28px}
-.modes{display:flex;flex-wrap:wrap;gap:8px}
-button{font:600 14px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #2d4b69;background:#12283f;color:var(--ink);cursor:pointer}
+.pin{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;width:26px;height:26px;border-radius:50%;background:#0b1a2b;border:2px solid var(--acc);color:#fff;font:700 12px/22px Inter,sans-serif;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.pin.c-nao{border-color:var(--bad)} .pin.c-farley{border-color:var(--warn)} .pin.c-pode{border-color:var(--ok)}
+.pin.on{background:var(--acc);color:#04202d;transform:translate(-50%,-50%) scale(1.25);z-index:2}
+.nome{position:absolute;transform:translate(-50%,-150%);background:rgba(8,20,34,.92);border:1px solid var(--acc);color:#fff;font-size:13px;font-weight:700;padding:3px 9px;border-radius:8px;white-space:nowrap;pointer-events:none}
+#legenda{position:absolute;left:10px;right:10px;bottom:10px;background:rgba(8,20,34,.9);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14.5px;display:none}
+#legenda b{color:var(--acc)}
+.topbar{position:absolute;left:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap}
+button{font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.on{background:var(--acc);color:#04202d;border-color:var(--acc)}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-#desc{margin:14px 0 0;font-size:16px;max-width:70ch}
+.lado{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;max-height:64vh;overflow:auto}
+body.embed .lado{max-height:none}
+@media (max-width:860px){.lado{max-height:none}}
+.tabs{display:flex;gap:6px}
+.tabs button{flex:1;font-size:13.5px}
+.visita{background:#10324a;border:1px solid #1f5577;border-radius:12px;padding:10px 12px;font-size:14.5px}
+.visita b{display:block;margin-bottom:4px}
+.visita ul{margin:4px 0 0;padding-left:18px}
+.leg{display:flex;flex-wrap:wrap;gap:8px;font-size:12.5px;color:var(--muted);margin-top:10px}
+.leg span{display:inline-flex;align-items:center;gap:5px}
+.leg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.grupo{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700;margin:10px 0 4px}
+.lista{display:grid;gap:6px}
+.it{display:flex;gap:10px;align-items:center;text-align:left;width:100%;min-height:44px;padding:6px 10px}
+.it .n{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--acc);font-size:12px;font-weight:700;display:grid;place-items:center}
+.it.c-nao .n{border-color:var(--bad)} .it.c-farley .n{border-color:var(--warn)} .it.c-pode .n{border-color:var(--ok)}
+.it.on{background:#1b3b5a;border-color:var(--acc);color:var(--ink)}
+#ficha{background:#0d2135;border:1px solid var(--acc);border-radius:12px;padding:10px 12px;display:none;margin-top:10px}
+#ficha h2{margin:0 0 4px;font-size:18px}
+#ficha p{margin:4px 0;font-size:14.5px}
+.mx{display:inline-block;font-size:13px;font-weight:700;border-radius:999px;padding:2px 9px;margin-top:2px}
+.mx.pode{background:#163c27;color:var(--ok)} .mx.farley{background:#3b3115;color:var(--warn)} .mx.nao{background:#3d1a1a;color:var(--bad)}
+#desc{font-size:14.5px;margin:0 0 8px}
 #desc b{color:var(--acc)}
-.row2{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-small{display:block;color:var(--muted);margin-top:14px;font-size:13px}
+.modes{display:grid;gap:6px}
+small{display:block;color:var(--muted);font-size:12.5px;margin-top:6px}
 </style></head><body>
-<header><a href="/piscina/#casa">‹ Voltar para a Piscina</a><h1>Sua piscina por dentro</h1><p>Arraste para girar, use dois dedos para aproximar. Toque numa posição da válvula para ver a água correr.</p></header>
-<p class="dica" id="dica-embed" hidden>Arraste para girar, dois dedos para aproximar. Toque numa posição da válvula.</p>
-<div id="wrap"><canvas id="c"></canvas><div id="labels"></div></div>
-<div id="ui">
-<div class="modes" id="modes"></div>
-<p id="desc"></p>
-<div class="row2"><button id="tour">Passeio automático: ligado</button><button id="view">Ver casa de máquinas</button></div>
-<small>Desenho aproximado, feito a partir das fotos. As medidas e o traçado dos canos não são exatos. Sempre desligue a bomba antes de girar a válvula.</small>
+<header><a href="/piscina/#casa">‹ Voltar para a Piscina</a><h1>Piscina e casa de máquinas em 3D</h1><p>Arraste para girar e use dois dedos para aproximar. Toque num número para saber o que é e se pode mexer.</p></header>
+<div class="lay">
+  <div id="wrap">
+    <canvas id="c" aria-label="Desenho 3D da piscina e da casa de máquinas"></canvas>
+    <div id="labels"></div>
+    <div class="topbar">
+      <button type="button" id="b-tour">▶ Passeio guiado</button>
+      <button type="button" id="b-casa">⚙️ Casa de máquinas</button>
+      <button type="button" id="b-pis">🌊 Piscina</button>
+    </div>
+    <div id="legenda" aria-live="polite"></div>
+  </div>
+  <aside class="lado">
+    <div class="tabs" role="tablist">
+      <button type="button" class="on" data-t="eq">Equipamentos</button>
+      <button type="button" data-t="va">Válvula: por onde a água passa</button>
+    </div>
+    <div id="t-eq">
+      <div class="visita"><b>Vai usar a piscina?</b>Você não precisa mexer em nada da casa de máquinas.
+        <ul><li>🚫 Não mexa na alavanca preta da válvula nem nos registros (alavancas laranja e amarelas).</li>
+        <li>🧊 O flutuador com a pastilha de cloro fica fora da água durante o uso. Não encoste na pastilha.</li>
+        <li>⚠️ Barulho estranho na bomba, vazamento ou água turva: avise o Farley.</li></ul></div>
+      <div class="leg"><span><i style="background:var(--ok)"></i>Pode olhar</span><span><i style="background:var(--warn)"></i>Só quem cuida da piscina</span><span><i style="background:var(--bad)"></i>Não mexer</span></div>
+      <div id="ficha" aria-live="polite"></div>
+      <div id="lista"></div>
+    </div>
+    <div id="t-va" hidden>
+      <p id="desc"></p>
+      <div class="modes" id="modes"></div>
+      <small>Sempre desligue a bomba antes de girar a válvula.</small>
+    </div>
+    <small>Desenho aproximado, feito a partir das fotos de dez/2026. Medidas, posições e o traçado dos canos não são exatos.</small>
+  </aside>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
-if(/[?&]embed=1/.test(location.search)){document.body.classList.add('embed');document.getElementById('dica-embed').hidden=false}
+if(/[?&]embed=1/.test(location.search))document.body.classList.add('embed');
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const cv=document.getElementById('c'),wrap=document.getElementById('wrap');
 const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
-const S=new THREE.Scene();S.background=new THREE.Color(0x0b1a2b);S.fog=new THREE.Fog(0x0b1a2b,22,45);
-const cam=new THREE.PerspectiveCamera(45,1,.1,100);cam.position.set(-2,9,13);
-const ctl=new THREE.OrbitControls(cam,cv);ctl.target.set(-1.5,0,0);ctl.enableDamping=true;ctl.autoRotate=true;ctl.autoRotateSpeed=.6;ctl.maxPolarAngle=1.45;
-S.add(new THREE.HemisphereLight(0xcfe6ff,0x203040,.85));
-const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(5,12,6);S.add(sun);
+const S=new THREE.Scene();S.background=new THREE.Color(0x0d2135);S.fog=new THREE.Fog(0x0d2135,26,52);
+const cam=new THREE.PerspectiveCamera(45,1,.1,120);
+const ctl=new THREE.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.maxPolarAngle=1.48;ctl.minDistance=2;ctl.maxDistance=34;
+S.add(new THREE.HemisphereLight(0xdfefff,0x2a3a48,.95));
+const sun=new THREE.DirectionalLight(0xffffff,.65);sun.position.set(6,14,8);S.add(sun);
 const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7},o));
-const add=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);S.add(o);return o};
-// chão e deck
-add(new THREE.BoxGeometry(24,.2,12),M(0x2f4a3a),0,-.12-1.8+1.7,0).position.y=-.11;
-const deck=M(0xd9cbb0);
-[[-5,-2.6,9.4,1.2],[-5,2.6,9.4,1.2],[-9.6,0,.8,4],[-.4,0,.8,4]].forEach(([x,z,w,d])=>add(new THREE.BoxGeometry(w,.06,d),deck,x,.02,z));
-// piscina (fibra azul)
-const shell=M(0x2b8fd6,{side:THREE.DoubleSide,roughness:.4});
-add(new THREE.BoxGeometry(8.4,.05,4),shell,-5,-1.4,0);
-[[-5,-.7,-2,8.4,1.4,.05],[-5,-.7,2,8.4,1.4,.05],[-9.2,-.7,0,.05,1.4,4],[-.8,-.7,0,.05,1.4,4]].forEach(([x,y,z,w,h,d])=>add(new THREE.BoxGeometry(w,h,d),shell,x,y,z));
-const water=add(new THREE.BoxGeometry(8.38,1.28,3.98),new THREE.MeshStandardMaterial({color:0x5fd3ff,transparent:true,opacity:.35,roughness:.1}),-5,-.75,0);
-// escada inox
-const inox=M(0xcfd6dc,{metalness:.8,roughness:.3});
-[-1.7,-1.2].forEach(x=>{add(new THREE.CylinderGeometry(.03,.03,1.4),inox,x,0,1.85)});
-// cascata
-add(new THREE.BoxGeometry(.6,.7,.15),M(0x8a8f96),-5,.35,-2.25);
-// casa de máquinas: piso e paredes baixas
-add(new THREE.BoxGeometry(4.6,.08,4.6),M(0x6b6f74),4.2,0,0);
-add(new THREE.BoxGeometry(4.6,1.2,.15),M(0xb5653a),4.2,.6,-2.3);
-add(new THREE.BoxGeometry(.15,1.2,4.6),M(0xb5653a),6.5,.6,0);
-// bancada de granito
-add(new THREE.BoxGeometry(3,.06,.6),M(0x1d2226,{roughness:.3}),3.6,1.1,-1.95);
-// bomba + pré-filtro
-add(new THREE.CylinderGeometry(.28,.28,.7,24),M(0x1b1d20),3.2,.35,0).rotation.z=Math.PI/2;
-add(new THREE.CylinderGeometry(.25,.25,.45,24),M(0x22272b),2.55,.45,0);
-add(new THREE.CylinderGeometry(.22,.22,.04,24),new THREE.MeshStandardMaterial({color:0x9fd8ff,transparent:true,opacity:.6}),2.55,.69,0);
-// filtro de areia + válvula
-add(new THREE.CylinderGeometry(.45,.45,1.1,32),M(0xe8e2d4,{roughness:.5}),5,.6,0);
-add(new THREE.SphereGeometry(.45,32,16,0,Math.PI*2,0,Math.PI/2),M(0xe8e2d4,{roughness:.5}),5,1.15,0);
-add(new THREE.CylinderGeometry(.22,.22,.25,6),M(0x1b1d20),5,1.62,0);
-const knob=add(new THREE.BoxGeometry(.5,.06,.08),M(0x2a7bd6),5,1.8,0);
-add(new THREE.CylinderGeometry(.08,.08,.04,16),M(0xffffff),5.25,1.62,.2).rotation.x=Math.PI/2;
-// ionizador
-add(new THREE.CylinderGeometry(.1,.1,.5,16),M(0x9aa3ab,{metalness:.6}),4.2,1.9,-1.4).rotation.z=Math.PI/2;
-// caixa d'água
-add(new THREE.CylinderGeometry(.8,.7,1.1,24),M(0x1f4f7a),1.3,.55,3.3);
-add(new THREE.ConeGeometry(.85,.35,24),M(0x1f4f7a),1.3,1.27,3.3);
+const add=(g,m,x,y,z,par)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);(par||S).add(o);return o};
+const box=(w,h,d,c,x,y,z,o)=>add(new THREE.BoxGeometry(w,h,d),M(c,o),x,y,z);
 
-// canos
-const PIPE=0xa58a73;
+/* ---------- chão, deck, piscina, casa de máquinas ---------- */
+box(30,.1,14,0x34523f,-1,-.06,0);
+const DK=0xd9cbb0;
+box(9.6,.06,1,DK,-6,.02,-2.5);box(9.6,.06,1,DK,-6,.02,2.5);box(.8,.06,6,DK,-10.4,.02,0);box(.8,.06,6,DK,-1.6,.02,0);
+const fib=M(0x2b8fd6,{side:THREE.DoubleSide,roughness:.4});        // piscina de fibra: x -10..-2, z -2..2
+add(new THREE.BoxGeometry(8,.05,4),fib,-6,-1.4,0);
+[[-6,-.7,-2,8,1.4,.05],[-6,-.7,2,8,1.4,.05],[-10,-.7,0,.05,1.4,4],[-2,-.7,0,.05,1.4,4]].forEach(([x,y,z,w,h,d])=>add(new THREE.BoxGeometry(w,h,d),fib,x,y,z));
+const water=add(new THREE.BoxGeometry(7.96,1.3,3.96),new THREE.MeshStandardMaterial({color:0x5fd3ff,transparent:true,opacity:.3,roughness:.1,depthWrite:false}),-6,-.75,0);
+box(8.4,.08,3.6,0x6b6f74,4,.02,0);                                  // piso da casa de máquinas
+box(8.4,2.4,.18,0xb5653a,4,1.2,-1.7);box(.18,2.4,3.6,0xb5653a,8.2,1.2,0);   // muro de tijolos
+add(new THREE.CylinderGeometry(.8,.7,1.1,24),M(0x1f4f7a),3,.58,3.1);add(new THREE.ConeGeometry(.85,.35,24),M(0x1f4f7a),3,1.3,3.1);  // caixa d'água
+
+/* ---------- equipamentos ---------- */
+const eq={};
+const reg=(id,...ms)=>{eq[id]=(eq[id]||[]).concat(ms);return ms[0]};
+const preto=0x1b1d20;
+box(1.6,.4,.9,0x8d9196,3.1,.2,.25);                                  // bloco de concreto
+reg('bomba',add(new THREE.CylinderGeometry(.28,.28,.75,24),M(preto),3.35,.7,.25)).rotation.z=Math.PI/2;
+reg('bomba',add(new THREE.CylinderGeometry(.3,.3,.2,24),M(0x2a2e33),3.85,.7,.25)).rotation.z=Math.PI/2;
+reg('pre',add(new THREE.CylinderGeometry(.24,.24,.5,24),M(0x22272b),2.6,.68,.25));
+reg('pre',add(new THREE.CylinderGeometry(.22,.22,.05,24),new THREE.MeshStandardMaterial({color:0x9fd8ff,transparent:true,opacity:.65}),2.6,.95,.25));
+reg('pre',add(new THREE.CylinderGeometry(.04,.04,.02,12),M(0xd02020),2.6,.98,.4));
+const filtroM=M(0xe8e2d4,{roughness:.5});
+reg('filtro',add(new THREE.CylinderGeometry(.45,.45,1.05,32),filtroM,5.5,.55,.35));
+reg('filtro',add(new THREE.SphereGeometry(.45,32,16,0,Math.PI*2,0,Math.PI/2),filtroM,5.5,1.07,.35));
+reg('valvula',add(new THREE.CylinderGeometry(.3,.3,.18,6),M(preto),5.5,1.48,.35));
+const alav=reg('valvula',add(new THREE.BoxGeometry(.55,.07,.09),M(0x111111),5.5,1.62,.35));
+reg('mano',add(new THREE.CylinderGeometry(.09,.09,.04,20),M(0xffffff),5.5,1.72,.02)).rotation.x=Math.PI/2;
+reg('mano',add(new THREE.CylinderGeometry(.06,.06,.045,20,1,false,0,Math.PI),M(0xe04a3a),5.5,1.72,.025)).rotation.x=Math.PI/2;
+reg('ion',add(new THREE.CylinderGeometry(.12,.12,.55,16),M(0x9aa3ab,{metalness:.6,roughness:.35}),4,2.15,-1.35));
+reg('fonte',box(.3,.22,.08,0x2b2f34,4.7,1.55,-1.58));
+reg('fonte',add(new THREE.SphereGeometry(.035,10,8),new THREE.MeshBasicMaterial({color:0x37ff6a}),4.7,1.55,-1.53));
+reg('auto',box(.42,.34,.1,0xe6e6e6,2.4,1.55,-1.58));
+reg('auto',box(.26,.1,.02,0x1f6fb2,2.4,1.6,-1.52));
+
+/* ---------- canos (com o caminho da água) ---------- */
+const CANO=0xa58a73;
 const P={
- fundo:[V(-4,-1.35,0),V(-4,-1.7,0),V(.6,-1.7,0),V(.6,-.3,0),V(2.3,.3,0)],
- lateral:[V(-1.1,-.25,2.05),V(-1.1,-.5,2.3),V(.6,-.5,2.3),V(.6,-.3,0)],
- pump:[V(2.3,.3,0),V(2.55,.3,0),V(3.6,.3,0),V(3.9,.3,0),V(3.9,1.62,0),V(4.8,1.62,0)],
- down:[V(5,1.5,0),V(5,.15,0)],
- up:[V(5,.15,0),V(5,1.5,0)],
- ret:[V(5,1.62,-.2),V(5,1.9,-.8),V(5,1.9,-1.4),V(2.2,1.9,-1.4),V(2.2,-.4,-1.4),V(.6,-.4,-2.6)],
- retorno:[V(.6,-.4,-2.6),V(-9.6,-.4,-2.6),V(-9.6,-.4,-1),V(-9.2,-.4,-1)],
- escada:[V(.6,-.4,-2.6),V(-1.5,-.4,-2.6),V(-1.5,-.5,-2.05)],
- cascata:[V(.6,-.4,-2.6),V(-5,-.4,-2.6),V(-5,.55,-2.6),V(-5,.55,-2.2),V(-5,-.05,-1.9)],
- esgoto:[V(5.2,1.62,.2),V(5.8,1.62,.2),V(5.8,-.3,.2),V(5.8,-.3,2.6),V(9,-.3,2.6)],
- poco:[V(9,-.3,-3.2),V(.6,-.3,-3.2),V(-.4,-.3,-3.2),V(-.4,-.3,-2.2),V(-.9,-.2,-1.6)]
+ fundo:[V(-6,-1.38,0),V(-6,-1.8,0),V(1.3,-1.8,0),V(1.3,-1.8,-1.35),V(1.3,.4,-1.35),V(2.25,.4,-1.35),V(2.25,.4,.25),V(2.45,.55,.25)],
+ lateral:[V(-2.02,-.55,-1),V(-1.4,-.55,-1),V(-1.4,-.55,-1.35),V(1.7,-.55,-1.35),V(1.7,.4,-1.35),V(2.25,.4,-1.35)],
+ bomba:[V(2.6,.55,.25),V(3,.7,.25),V(3.95,.7,.25),V(4.15,.7,.25),V(4.15,1.48,.25),V(5.2,1.48,.35)],
+ desce:[V(5.5,1.35,.35),V(5.5,.12,.35)],
+ sobe:[V(5.5,.12,.35),V(5.5,1.35,.35)],
+ ret:[V(5.5,1.48,.05),V(5.5,1.48,-1.35),V(5.5,2.15,-1.35),V(.8,2.15,-1.35)],
+ retorno:[V(.8,2.15,-1.35),V(.8,-.4,-1.35),V(.8,-.4,-2.7),V(-10.4,-.4,-2.7),V(-10.4,-.4,-1),V(-9.97,-.4,-1)],
+ retorno2:[V(-10.4,-.4,-1),V(-10.4,-.4,1),V(-9.97,-.4,1)],
+ escada:[V(.8,2.15,-1.35),V(.6,2.15,-1.35),V(.6,-.45,-1.35),V(.6,-.45,2.4),V(-2.9,-.45,2.4),V(-2.9,-.45,1.97)],
+ cascata:[V(.6,2.15,-1.35),V(.4,2.15,-1.35),V(.4,-.5,-1.35),V(.4,-.5,-3),V(-6,-.5,-3),V(-6,.55,-3),V(-6,.55,-2.25),V(-6,.1,-1.97)],
+ esgoto:[V(5.8,1.48,.35),V(6.5,1.48,.35),V(6.5,.12,.35),V(6.5,.12,2.3),V(9.5,.12,2.3)],
+ poco:[V(9.5,.95,-1.35),V(.2,.95,-1.35),V(.2,-.6,-1.35),V(.2,-.6,-3.3),V(-8,-.6,-3.3),V(-8,-.6,-2.4),V(-8,-.3,-1.97)]
 };
-const curves={},tubes={};
-for(const k in P){const cp=new THREE.CurvePath();const p=P[k];for(let i=1;i<p.length;i++)cp.add(new THREE.LineCurve3(p[i-1],p[i]));curves[k]=cp;
- if(k==='down'||k==='up')continue;
- const g=new THREE.Group();for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=a.distanceTo(b);const m=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,L,10),M(PIPE));m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());g.add(m)}
- S.add(g);tubes[k]=g}
+const curvas={},canos={};
+for(const k in P){const cp=new THREE.CurvePath(),p=P[k];for(let i=1;i<p.length;i++)cp.add(new THREE.LineCurve3(p[i-1],p[i]));curvas[k]=cp;
+ if(k==='desce'||k==='sobe')continue;
+ const g=new THREE.Group(),mat=M(CANO);
+ for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i],L=a.distanceTo(b);if(L<.001)continue;const m=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,L,10),mat);m.position.copy(a).add(b).multiplyScalar(.5);m.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize());g.add(m);
+  if(i<p.length-1){const j=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),mat);j.position.copy(b);g.add(j)}}
+ S.add(g);canos[k]=g}
+reg('retCano',...canos.ret.children);reg('esgoto',...canos.esgoto.children);
+const visor=add(new THREE.CylinderGeometry(.085,.085,.3,16),new THREE.MeshStandardMaterial({color:0xcfefff,transparent:true,opacity:.55}),5.5,1.48,-.5);visor.rotation.x=Math.PI/2;reg('visor',visor);
+/* registros laranja (escada, cascata, aspiração lateral, aspiração de fundo) e amarelos (poço) */
+const laranja=M(0xff7a1a),amarelo=M(0xffc61a);
+[[.6,1.1],[.4,1.25],[1.7,0],[1.3,0]].forEach(([x,y])=>{reg('reg',add(new THREE.CylinderGeometry(.1,.1,.16,12),M(0xb89a82),x,y,-1.35));reg('reg',add(new THREE.BoxGeometry(.32,.06,.06),laranja,x,y,-1.18))});
+[6.9,7.4].forEach(x=>{reg('poco',add(new THREE.CylinderGeometry(.08,.08,.12,12),M(0xb89a82),x,.95,-1.35));reg('poco',add(new THREE.BoxGeometry(.2,.05,.05),amarelo,x,.95,-1.22))});
+/* na piscina */
+reg('ralo',add(new THREE.CylinderGeometry(.22,.22,.03,24),M(0xeeeeee),-6,-1.36,0));
+reg('bocal',add(new THREE.CylinderGeometry(.09,.09,.06,16),M(0xeeeeee),-2.04,-.55,-1)).rotation.z=Math.PI/2;
+[-1,1].forEach(z=>{reg('retornos',add(new THREE.CylinderGeometry(.07,.07,.06,16),M(0xeeeeee),-9.97,-.4,z)).rotation.z=Math.PI/2});
+reg('cascata',box(.7,.75,.16,0x8a8f96,-6,.38,-2.3));
+const inox=M(0xcfd6dc,{metalness:.8,roughness:.3});
+[-3.3,-2.6].forEach(x=>{reg('escada',add(new THREE.CylinderGeometry(.03,.03,1.5,10),inox,x,.05,1.9));reg('escada',add(new THREE.TorusGeometry(.18,.03,8,16,Math.PI),inox,x,.8,1.72))});
+[-.35,-.75,-1.1].forEach(y=>reg('escada',add(new THREE.BoxGeometry(.75,.04,.18),inox,-2.95,y,1.82)));
+const solar=new THREE.Group();solar.position.set(-4.6,-.05,.8);S.add(solar);
+reg('solar',add(new THREE.CylinderGeometry(.22,.22,.08,20),M(0x1a1a1a),0,0,0,solar));reg('solar',add(new THREE.BoxGeometry(.26,.02,.26),M(0x2b5fa8,{metalness:.4}),0,.05,0,solar));
+const flut=new THREE.Group();flut.position.set(-7.6,-.04,-.9);S.add(flut);
+reg('flut',add(new THREE.CylinderGeometry(.2,.24,.12,20),M(0xf2f2f2),0,0,0,flut));reg('flut',add(new THREE.CylinderGeometry(.1,.1,.08,16),M(0x2f9fe0),0,.09,0,flut));
 
-// posições da válvula (nomes e números da válvula Epex dele)
-const MODES=[
- {n:'1 · FILTRAR',k:0,p:['fundo','lateral','pump','down','ret','retorno','escada','cascata'],d:'<b>1 · FILTRAR</b> (o dia a dia): a água sai pela aspiração de fundo e pela lateral, passa pelo pré-filtro e pela bomba, atravessa a areia do filtro, passa pelo ionizador e volta pelo retorno, pela escada e pela cascata.'},
- {n:'2 · LAVAR',k:1,p:['fundo','lateral','pump','up','esgoto'],d:'<b>2 · LAVAR</b>: a água entra por baixo da areia, sobe soltando a sujeira e vai para o esgoto. De 2 a 3 minutos, até o visor clarear.'},
- {n:'3 · FILTRAR AO ESGOTO',k:2,p:['fundo','lateral','pump','down','esgoto'],d:'<b>3 · FILTRAR AO ESGOTO</b>: logo depois do LAVAR, a água passa pela areia no sentido normal e vai para o esgoto por uns 30 segundos, para assentar a areia.'},
- {n:'4 · ASPIRAR AO ESGOTO / DRENAR',k:3,p:['fundo','pump','esgoto'],d:'<b>4 · ASPIRAR AO ESGOTO / DRENAR</b>: a água aspirada não passa pela areia e vai direto para o esgoto. Para sujeira pesada ou para baixar o nível. A água baixa: completar depois.'},
- {n:'5 · RECIRCULAR',k:4,p:['fundo','lateral','pump','ret','retorno','escada','cascata'],d:'<b>5 · RECIRCULAR</b>: a água passa pela bomba e volta para a piscina sem passar pela areia. Serve para misturar produtos.'},
- {n:'6 · FECHAR',k:5,p:[],d:'<b>6 · FECHAR</b>: nada passa. Nunca ligar a bomba nessa posição.'},
- {n:'Encher com o poço',k:0,p:['poco'],d:'<b>Poço</b>: a água do poço entra na piscina pelos registros amarelos marcados POÇO, para completar o nível.'}
+/* ---------- o que é cada um (mexer: pode = pode olhar · farley = só quem cuida da piscina · nao = não mexer) ---------- */
+const ITENS=[
+ {id:'bomba',g:'casa',nome:'Bomba (motor)',mexer:'farley',p:V(3.4,.75,.25),serve:'Puxa a água da piscina e empurra para o filtro. Liga e desliga sozinha pela automação.',dica:'Barulho estranho ou cheiro de queimado: desligar e avisar.'},
+ {id:'pre',g:'casa',nome:'Pré-filtro',mexer:'farley',p:V(2.6,.9,.25),serve:'Tampa transparente com um cesto dentro que segura folhas antes da bomba.',dica:'Limpar na sexta, sábado e domingo. Nunca ligar a bomba com ele vazio (aviso vermelho na tampa).'},
+ {id:'filtro',g:'casa',nome:'Filtro de areia Epex AV 3',mexer:'nao',p:V(5.5,.7,.35),serve:'O tanque branco. Os 40 kg de areia dentro seguram a sujeira fina da água.',dica:'Dá conta de piscinas até 40 m³ (a sua tem 27).'},
+ {id:'valvula',g:'casa',nome:'Válvula (alavanca preta "BOMBA FILTRO")',mexer:'farley',p:V(5.5,1.6,.35),serve:'Escolhe o caminho da água: FILTRAR, LAVAR, FILTRAR AO ESGOTO, ASPIRAR AO ESGOTO / DRENAR, RECIRCULAR e FECHAR. Veja a aba Válvula.',dica:'No dia a dia fica em FILTRAR. Só girar com a bomba desligada: aperte e gire.'},
+ {id:'mano',g:'casa',nome:'Manômetro',mexer:'pode',p:V(5.5,1.75,.02),serve:'O relógio em cima da válvula mostra a pressão do filtro, com a bomba ligada.',dica:'Ponteiro no verde: filtro bom. No vermelho: hora de fazer o LAVAR.'},
+ {id:'visor',g:'casa',nome:'Visor',mexer:'pode',p:V(5.5,1.5,-.5),serve:'Pedaço transparente no cano, logo depois da válvula.',dica:'No LAVAR, a água passa turva e vai clareando. Saiu limpa: pode desligar.'},
+ {id:'retCano',g:'casa',nome:'Cano do retorno (RETORNO PISCINA)',mexer:'pode',p:V(3,2.15,-1.35),serve:'Leva a água limpa da válvula, passando pelo ionizador, de volta para a piscina.',dica:'Todos os canos têm etiqueta com o nome e a seta do FLUXO.'},
+ {id:'ion',g:'casa',nome:'Ionizador da tubulação',mexer:'nao',p:V(4,2.2,-1.35),serve:'Cilindro no cano depois do filtro. Solta cobre na água, que ajuda o cloro contra algas.',dica:'Só funciona com a bomba ligada. Por causa dele o algicida vai em dose menor.'},
+ {id:'fonte',g:'casa',nome:'Fonte do ionizador',mexer:'pode',p:V(4.7,1.55,-1.58),serve:'Liga o ionizador da tubulação na tomada.',dica:'Luz verde acesa: ligado.'},
+ {id:'auto',g:'casa',nome:'Automação do filtro',mexer:'farley',p:V(2.4,1.55,-1.58),serve:'Liga e desliga a bomba sozinha nos horários programados.',dica:'Domingo e sábado 6 h, sexta 4 h, quarta 2 h, demais dias 1 h.'},
+ {id:'reg',g:'casa',nome:'Registros (alavancas laranja)',mexer:'nao',p:V(1,.6,-1.2),serve:'Cada um abre ou fecha um cano: escada, cascata, aspiração lateral e aspiração de fundo.',dica:'Alavanca no sentido do cano: aberto. Atravessada: fechado. No dia a dia, deixar como estão.'},
+ {id:'poco',g:'casa',nome:'Registros do poço (alavancas amarelas)',mexer:'farley',p:V(7.15,.95,-1.25),serve:'Deixam a água do poço entrar para completar o nível da piscina.',dica:'Completar antes de medir: a água do poço muda o pH.'},
+ {id:'esgoto',g:'casa',nome:'Cano do esgoto',mexer:'nao',p:V(6.5,.8,.35),serve:'Sai do lado da válvula. Por ele vai a água do LAVAR, do FILTRAR AO ESGOTO e do ASPIRAR AO ESGOTO / DRENAR.',dica:'Com a válvula em FILTRAR não sai água por ele.'},
+ {id:'flut',g:'pis',nome:'Flutuador da pastilha de cloro',mexer:'farley',p:V(-7.6,.1,-.9),serve:'Boia com 1 pastilha de cloro que vai dissolvendo devagar.',dica:'Fica fora da água enquanto alguém usa a piscina. Não encostar na pastilha.'},
+ {id:'solar',g:'pis',nome:'Ionizador solar',mexer:'pode',p:V(-4.6,.1,.8),serve:'Flutua na água e solta cobre aos poucos com a luz do sol.',dica:'Não precisa tirar para usar a piscina.'},
+ {id:'ralo',g:'pis',nome:'Ralo de fundo (aspiração de fundo)',mexer:'pode',p:V(-6,-1.3,0),serve:'Por aqui a bomba puxa a água do fundo da piscina.',dica:'Não tampar e não brincar em cima dele.'},
+ {id:'bocal',g:'pis',nome:'Bocal de aspiração lateral',mexer:'farley',p:V(-2.05,-.5,-1),serve:'Puxa a água pela parede. É onde se encaixa a mangueira do aspirador.',dica:'Antes de encaixar, afundar a mangueira inteira até sair todo o ar.'},
+ {id:'retornos',g:'pis',nome:'Retornos',mexer:'pode',p:V(-9.97,-.4,0),serve:'De onde a água limpa volta para a piscina.',dica:'Um jato fraco com a bomba ligada é normal.'},
+ {id:'cascata',g:'pis',nome:'Cascata',mexer:'pode',p:V(-6,.8,-2.3),serve:'Na borda, do lado do muro. A água sai por ela quando o registro da cascata está aberto.',dica:''},
+ {id:'escada',g:'pis',nome:'Escada',mexer:'pode',p:V(-2.95,.9,1.8),serve:'Escada de inox para entrar e sair. Ao lado dela tem um retorno de água.',dica:'Degraus molhados escorregam: descer devagar.'}
 ];
-const box=document.getElementById('modes');
-box.innerHTML=MODES.map((m,i)=>`<button type="button" data-i="${i}">${m.n}</button>`).join('');
-let cur=0,parts=[];
-const dropG=new THREE.SphereGeometry(.06,8,6),dropM=new THREE.MeshBasicMaterial({color:0x38d6ff});
-function setMode(i){cur=i;const m=MODES[i];
- box.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===i));
- document.getElementById('desc').innerHTML=m.d;
- for(const k in tubes)tubes[k].children.forEach(c=>{const on=m.p.includes(k);c.material.color.set(on?0x2fb6e6:PIPE);c.material.emissive.set(on?0x0a4a66:0x000000)});
- parts.forEach(p=>S.remove(p.o));parts=[];
- m.p.forEach(k=>{const c=curves[k],n=Math.max(4,Math.round(c.getLength()*2.2));for(let j=0;j<n;j++){const o=new THREE.Mesh(dropG,dropM);S.add(o);parts.push({o,c,t:j/n})}});
- knob.rotation.y=m.k*Math.PI/3;
- lbs.forEach(l=>l.e.classList.toggle('on',l.keys.some(k=>m.p.includes(k))));
+const NOMES_MX={pode:'✅ Pode olhar',farley:'⚠️ Só quem cuida da piscina',nao:'🚫 Não mexer'};
+const lista=document.getElementById('lista'),ficha=document.getElementById('ficha'),leg=document.getElementById('legenda'),lw=document.getElementById('labels');
+ITENS.forEach((i,k)=>{i.n=k+1});
+[['casa','Casa de máquinas'],['pis','Na piscina']].forEach(([g,t])=>{
+ lista.insertAdjacentHTML('beforeend','<p class="grupo">'+t+'</p>');const d=document.createElement('div');d.className='lista';
+ ITENS.filter(i=>i.g===g).forEach(i=>{const b=document.createElement('button');b.type='button';b.className='it c-'+i.mexer;b.innerHTML='<span class="n">'+i.n+'</span><span>'+i.nome+'</span>';b.onclick=()=>{parar();escolher(i)};i.b=b;d.appendChild(b)});
+ lista.appendChild(d)});
+ITENS.forEach(i=>{const e=document.createElement('div');e.className='pin c-'+i.mexer;e.textContent=i.n;e.title=i.nome;e.onclick=()=>{parar();escolher(i)};lw.appendChild(e);i.pin=e});
+const nomeEl=document.createElement('div');nomeEl.className='nome';nomeEl.style.display='none';lw.appendChild(nomeEl);
+let sel=null,goal=null;
+function acender(id,on){(eq[id]||[]).forEach(m=>{if(!m.material||!m.material.emissive)return;
+ if(on){if(!m.userData.mat){m.userData.mat=m.material;m.material=m.material.clone()}m.material.emissive.set(0x1a6f99)}
+ else if(m.userData.mat){m.material.dispose();m.material=m.userData.mat;delete m.userData.mat}})}
+function soltar(){if(sel){acender(sel.id,false);sel.b.classList.remove('on');sel.pin.classList.remove('on');sel=null}}
+function escolher(i,doPasseio){
+ soltar();sel=i;acender(i.id,true);i.b.classList.add('on');i.pin.classList.add('on');
+ ficha.style.display='block';
+ ficha.innerHTML='<h2>'+i.n+'. '+i.nome+'</h2><span class="mx '+i.mexer+'">'+NOMES_MX[i.mexer]+'</span><p>'+i.serve+'</p>'+(i.dica?'<p><b>Dica:</b> '+i.dica+'</p>':'');
+ leg.style.display='block';leg.innerHTML='<b>'+i.n+'. '+i.nome+'</b> · '+NOMES_MX[i.mexer]+'<br>'+i.serve;
+ const dist=i.g==='pis'?4.2:2.6;
+ goal={p:i.p.clone().add(V(dist*.55,dist*.75,dist)),t:i.p.clone()};
 }
-box.onclick=e=>{const b=e.target.closest('button');if(b)setMode(+b.dataset.i)};
-
-// nomes das peças (os mesmos das etiquetas dos canos)
-const LB=[['Aspiração fundo',V(-4,-1.2,0),['fundo']],['Aspiração lateral',V(-1.1,0,2.1),['lateral']],['Pré-filtro',V(2.55,.95,0),['pump']],['Bomba',V(3.2,.8,.3),['pump']],['Filtro de areia',V(5,.4,.55),['down','up']],['Válvula',V(5,2.1,0),['pump']],['Ionizador',V(4.2,2.2,-1.4),['ret']],['Retorno',V(-9.4,0,-1),['retorno']],['Escada',V(-1.5,.4,-1.8),['escada']],['Cascata',V(-5,.95,-2.3),['cascata']],['Esgoto',V(8.5,0,2.6),['esgoto']],['Poço',V(8.5,0,-3.2),['poco']],["Caixa d'água",V(1.3,1.7,3.3),[]]];
-const lw=document.getElementById('labels');
-const lbs=LB.map(([t,p,keys])=>{const e=document.createElement('div');e.className='lb';e.textContent=t;lw.appendChild(e);return{e,p,keys}});
-
-let touring=true;const tb=document.getElementById('tour');
-tb.onclick=()=>{touring=!touring;ctl.autoRotate=touring;tb.textContent='Passeio automático: '+(touring?'ligado':'desligado')};
-let room=false;const vb=document.getElementById('view');
-vb.onclick=()=>{room=!room;vb.textContent=room?'Ver piscina inteira':'Ver casa de máquinas';goal=room?{p:V(1.5,4.5,6.5),t:V(4,.8,0)}:{p:V(-2,9,13),t:V(-1.5,0,0)}};
-let goal=null;
+const VISTA={casa:{p:V(3.6,4.2,6.4),t:V(3.8,1,-.4)},pis:{p:V(-6,6.5,9),t:V(-6,-.6,0)},tudo:{p:V(-1,10,15),t:V(-1.5,0,0)}};
+cam.position.copy(VISTA.tudo.p);ctl.target.copy(VISTA.tudo.t);
+function vista(k){parar();soltar();ficha.style.display='none';leg.style.display='none';goal={p:VISTA[k].p.clone(),t:VISTA[k].t.clone()}}
+document.getElementById('b-casa').onclick=()=>vista('casa');
+document.getElementById('b-pis').onclick=()=>vista('pis');
+/* ▶ Passeio guiado: um equipamento a cada 5 segundos, da piscina para a casa de máquinas */
+let tourTm=null,tourI=0;const bt=document.getElementById('b-tour');
+const ORDEM=['flut','solar','escada','cascata','retornos','ralo','bocal','reg','pre','bomba','valvula','mano','filtro','visor','ion','fonte','auto','esgoto','poco'].map(id=>ITENS.find(i=>i.id===id));
+function parar(){if(tourTm){clearInterval(tourTm);tourTm=null;bt.textContent='▶ Passeio guiado';bt.classList.remove('on')}}
+bt.onclick=()=>{if(tourTm){parar();return}
+ bt.textContent='⏸ Parar passeio';bt.classList.add('on');tourI=0;
+ const passo=()=>{if(tourI>=ORDEM.length){vista('tudo');return}escolher(ORDEM[tourI],true);tourI++};
+ passo();tourTm=setInterval(passo,5000)};
 ctl.addEventListener('start',()=>{goal=null});
 
-const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-if(reduce){ctl.autoRotate=false;touring=false;tb.textContent='Passeio automático: desligado'}
+/* ---------- abas e válvula ---------- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+ document.getElementById('t-eq').hidden=b.dataset.t!=='eq';document.getElementById('t-va').hidden=b.dataset.t!=='va';
+ if(b.dataset.t==='va'){vista('casa');setModo(0)}else setModo(-1)});
+const MODOS=[
+ {n:'1 · FILTRAR',k:0,p:['fundo','lateral','bomba','desce','ret','retorno','retorno2','escada','cascata'],d:'<b>1 · FILTRAR</b> (o dia a dia): a água sai pelo ralo de fundo e pela aspiração lateral, passa pelo pré-filtro e pela bomba, atravessa a areia do filtro, passa pelo visor e pelo ionizador e volta pelos retornos, pela escada e pela cascata.'},
+ {n:'2 · LAVAR',k:1,p:['fundo','lateral','bomba','sobe','esgoto'],d:'<b>2 · LAVAR</b>: a água entra por baixo da areia, sobe soltando a sujeira e vai para o esgoto. De 2 a 3 minutos, até o visor clarear.'},
+ {n:'3 · FILTRAR AO ESGOTO',k:2,p:['fundo','lateral','bomba','desce','esgoto'],d:'<b>3 · FILTRAR AO ESGOTO</b>: logo depois do LAVAR, a água passa pela areia no sentido normal e vai para o esgoto por uns 30 segundos, para assentar a areia.'},
+ {n:'4 · ASPIRAR AO ESGOTO / DRENAR',k:3,p:['fundo','lateral','bomba','esgoto'],d:'<b>4 · ASPIRAR AO ESGOTO / DRENAR</b>: a água aspirada não passa pela areia e vai direto para o esgoto. Para sujeira pesada ou para baixar o nível. A água baixa: completar depois.'},
+ {n:'5 · RECIRCULAR',k:4,p:['fundo','lateral','bomba','ret','retorno','retorno2','escada','cascata'],d:'<b>5 · RECIRCULAR</b>: a água passa pela bomba e volta para a piscina sem passar pela areia.'},
+ {n:'6 · FECHAR',k:5,p:[],d:'<b>6 · FECHAR</b>: nada passa. Nunca ligar a bomba nessa posição.'},
+ {n:'Completar com o poço',k:0,p:['poco'],d:'<b>Poço</b>: a água do poço entra na piscina pelos registros amarelos marcados POÇO, para completar o nível.'}
+];
+const modes=document.getElementById('modes');
+modes.innerHTML=MODOS.map((m,i)=>'<button type="button" data-i="'+i+'">'+m.n+'</button>').join('');
+modes.onclick=e=>{const b=e.target.closest('button');if(b)setModo(+b.dataset.i)};
+let gotas=[];const gG=new THREE.SphereGeometry(.06,8,6),gM=new THREE.MeshBasicMaterial({color:0x38d6ff});
+function setModo(i){
+ modes.querySelectorAll('button').forEach((b,j)=>b.classList.toggle('on',j===i));
+ const m=i>=0?MODOS[i]:{p:[],k:0,d:'Escolha uma posição para ver a água correr.'};
+ document.getElementById('desc').innerHTML=m.d;
+ for(const k in canos){const on=m.p.includes(k),mat=canos[k].children[0].userData.mat||canos[k].children[0].material;mat.color.set(on?0x2fb6e6:CANO);mat.emissive.set(on?0x0a4a66:0x000000)}
+ gotas.forEach(p=>S.remove(p.o));gotas=[];
+ m.p.forEach(k=>{const c=curvas[k],n=Math.max(4,Math.round(c.getLength()*2));for(let j=0;j<n;j++){const o=new THREE.Mesh(gG,gM);S.add(o);gotas.push({o,c,t:j/n})}});
+ alav.rotation.y=m.k*Math.PI/3;
+}
+setModo(-1);
+
+/* ---------- desenho ---------- */
+const reduz=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function size(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 new ResizeObserver(size).observe(wrap);size();
 const clk=new THREE.Clock(),tmp=V(0,0,0);
-function loop(){const dt=Math.min(clk.getDelta(),.05);
- if(goal){cam.position.lerp(goal.p,.05);ctl.target.lerp(goal.t,.05);if(cam.position.distanceTo(goal.p)<.05)goal=null}
- const sp=reduce?0:.12;
- parts.forEach(p=>{p.t=(p.t+dt*sp*4/p.c.getLength())%1;p.o.position.copy(p.c.getPointAt(p.t))});
- water.material.opacity=.33+Math.sin(clk.elapsedTime*1.5)*.03;
+function loop(){const dt=Math.min(clk.getDelta(),.05),t=clk.elapsedTime;
+ if(goal){cam.position.lerp(goal.p,reduz?1:.06);ctl.target.lerp(goal.t,reduz?1:.06);if(cam.position.distanceTo(goal.p)<.04)goal=null}
+ const sp=reduz?0:.5;
+ gotas.forEach(p=>{p.t=(p.t+dt*sp/p.c.getLength())%1;p.o.position.copy(p.c.getPointAt(p.t))});
+ if(!reduz){solar.position.y=-.05+Math.sin(t*1.3)*.02;flut.position.y=-.04+Math.sin(t*1.1+1)*.02;water.material.opacity=.28+Math.sin(t*1.5)*.03}
+ if(sel&&!reduz)(eq[sel.id]||[]).forEach(m=>{if(m.userData.mat)m.material.emissive.setRGB(.05,.25+.2*Math.sin(t*4),.4+.2*Math.sin(t*4))});
  ctl.update();R.render(S,cam);
  const w=wrap.clientWidth,h=wrap.clientHeight;
- lbs.forEach(l=>{tmp.copy(l.p).project(cam);const vis=tmp.z<1;l.e.style.display=vis?'':'none';l.e.style.left=(tmp.x*.5+.5)*w+'px';l.e.style.top=(-tmp.y*.5+.5)*h+'px'});
+ ITENS.forEach(i=>{tmp.copy(i.p).project(cam);const vis=tmp.z<1&&Math.abs(tmp.x)<1.05&&Math.abs(tmp.y)<1.05;i.pin.style.display=vis?'':'none';i.sx=(tmp.x*.5+.5)*w;i.sy=(-tmp.y*.5+.5)*h;i.pin.style.left=i.sx+'px';i.pin.style.top=i.sy+'px'});
+ if(sel&&sel.pin.style.display!=='none'){nomeEl.style.display='';nomeEl.textContent=sel.nome;nomeEl.style.left=sel.sx+'px';nomeEl.style.top=sel.sy+'px'}else nomeEl.style.display='none';
  requestAnimationFrame(loop)}
-setMode(0);loop();
+loop();
 }
 </script>
 </body></html>
