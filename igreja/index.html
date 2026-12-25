@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>⛪ Igreja | Azul Marinho</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Ubuntu:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css">
+<!-- ⛪ Igreja (Farley, 25/dez/2026): liturgia do dia, terço e orações, catecismo e canais. Só o administrador por enquanto (middleware).
+     A liturgia é calculada em /assets/js/liturgia.js (nome do dia, cor, ano A/B/C); as leituras ficam nos links (Vatican News e Canção Nova),
+     sem copiar os textos aqui. As orações são as tradicionais da Igreja. -->
+<style>
+.ig-topo{ background:linear-gradient(135deg, var(--marinho-escuro), var(--marinho) 60%, var(--marinho-medio)); color:#DCE6F7; padding:40px 0 44px; }
+.ig-topo h1{ color:#fff; font-size:clamp(28px, 4vw, 40px); margin-bottom:6px; }
+.ig-topo p{ font-size:17px; max-width:640px; }
+.ig-grade{ display:grid; grid-template-columns:repeat(2, 1fr); gap:18px; }
+.ig-card{ background:#fff; border:1px solid var(--borda); border-top:6px solid var(--c, var(--marinho)); border-radius:var(--raio); padding:18px 20px; color:var(--texto); }
+.ig-card h2{ font-family:"Montserrat",sans-serif; color:var(--marinho); font-size:19px; margin:0 0 10px; }
+.ig-card p{ margin:6px 0; line-height:1.5; }
+.ig-lit b.nome{ display:block; font-size:20px; color:var(--marinho); font-family:"Montserrat",sans-serif; }
+.ig-cor{ display:inline-flex; align-items:center; gap:6px; font-size:14px; color:var(--texto-claro); }
+.ig-cor i{ width:14px; height:14px; border-radius:50%; background:var(--lc); border:1px solid rgba(0,0,0,.15); }
+.ig-nav{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:10px 0 0; }
+.ig-b{ display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:999px; border:1px solid var(--borda); background:#fff; color:var(--marinho); font:600 14px "Ubuntu",sans-serif; text-decoration:none; cursor:pointer; }
+.ig-b.cheio{ background:var(--marinho); color:#fff; border-color:var(--marinho); }
+.ig-dom{ list-style:none; padding:0; margin:8px 0 0; }
+.ig-dom li{ display:flex; gap:10px; align-items:center; padding:6px 0; border-top:1px solid var(--borda); font-size:15px; }
+.ig-dom li small{ color:var(--texto-claro); white-space:nowrap; }
+.ig-dom li i{ flex:none; width:10px; height:10px; border-radius:50%; background:var(--lc); border:1px solid rgba(0,0,0,.15); }
+.ig-mist{ margin:6px 0 0; padding-left:22px; }
+.ig-mist li{ padding:3px 0; }
+.ig-mist li.agora{ font-weight:700; color:var(--marinho); }
+.contas{ display:flex; gap:6px; flex-wrap:wrap; margin:10px 0; }
+.contas button{ width:30px; height:30px; border-radius:50%; border:2px solid var(--marinho); background:#fff; cursor:pointer; font-size:12px; color:var(--marinho); }
+.contas button.ok{ background:var(--marinho); color:#fff; }
+details.ora{ border-top:1px solid var(--borda); padding:8px 0; }
+details.ora summary{ cursor:pointer; font-weight:600; color:var(--marinho); }
+details.ora p{ white-space:pre-line; margin:8px 0 2px; }
+.ig-links a{ display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--borda); color:var(--marinho); font-weight:600; text-decoration:none; }
+.ig-links a small{ color:var(--texto-claro); font-weight:400; }
+@media (max-width:800px){ .ig-grade{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body data-pagina="igreja" data-sem-whats>
+<div id="topo"></div>
+
+<section class="ig-topo">
+    <div class="wrap">
+        <h1>⛪ Igreja</h1>
+        <p>A liturgia de cada dia, o terço com as orações, o Catecismo e os canais que você acompanha.</p>
+    </div>
+</section>
+
+<section class="secao" style="padding-top:30px">
+    <div class="wrap ig-grade">
+        <!-- 📖 Liturgia -->
+        <div class="ig-card ig-lit" id="c-lit" style="--c:#0F1F47">
+            <h2>📖 Liturgia do dia</h2>
+            <div id="lit"></div>
+            <div class="ig-nav">
+                <button class="ig-b" type="button" data-dia="-1" aria-label="Dia anterior">◀</button>
+                <button class="ig-b" type="button" data-dia="0">Hoje</button>
+                <button class="ig-b" type="button" data-dia="1" aria-label="Próximo dia">▶</button>
+                <button class="ig-b" type="button" data-dia="dom">Próximo domingo</button>
+            </div>
+            <h2 style="margin-top:16px;font-size:16px">Próximos domingos</h2>
+            <ul class="ig-dom" id="doms"></ul>
+        </div>
+
+        <!-- 📿 Terço -->
+        <div class="ig-card" style="--c:#2563EB">
+            <h2>📿 Santo Terço</h2>
+            <p id="mist-tit"></p>
+            <ol class="ig-mist" id="mist"></ol>
+            <p style="font-size:14px;color:var(--texto-claro)">Toque nas contas para acompanhar as Ave-Marias de cada mistério.</p>
+            <div class="contas" id="contas"></div>
+            <div class="ig-nav"><button class="ig-b" type="button" id="b-prox-mist">Próximo mistério ▶</button><button class="ig-b" type="button" id="b-zerar">Recomeçar</button></div>
+            <details class="ora"><summary>Como rezar o terço</summary><p>1. Sinal da cruz e o Creio.
+2. Um Pai-Nosso, três Ave-Marias e um Glória.
+3. Em cada um dos 5 mistérios: anuncie o mistério, reze um Pai-Nosso, dez Ave-Marias, um Glória e o "Ó meu Jesus".
+4. No fim, a Salve-Rainha.</p></details>
+        </div>
+
+        <!-- 🙏 Orações -->
+        <div class="ig-card" style="--c:#CA8A04">
+            <h2>🙏 Orações</h2>
+            <details class="ora"><summary>Sinal da cruz</summary><p>Pelo sinal da Santa Cruz, livrai-nos, Deus, Nosso Senhor, dos nossos inimigos.
+Em nome do Pai, do Filho e do Espírito Santo. Amém.</p></details>
+            <details class="ora"><summary>Creio (Símbolo dos Apóstolos)</summary><p>Creio em Deus Pai todo-poderoso, criador do céu e da terra;
+e em Jesus Cristo, seu único Filho, nosso Senhor,
+que foi concebido pelo poder do Espírito Santo;
+nasceu da Virgem Maria; padeceu sob Pôncio Pilatos,
+foi crucificado, morto e sepultado; desceu à mansão dos mortos;
+ressuscitou ao terceiro dia; subiu aos céus,
+está sentado à direita de Deus Pai todo-poderoso,
+donde há de vir a julgar os vivos e os mortos.
+Creio no Espírito Santo, na santa Igreja Católica,
+na comunhão dos santos, na remissão dos pecados,
+na ressurreição da carne, na vida eterna. Amém.</p></details>
+            <details class="ora"><summary>Pai-Nosso</summary><p>Pai nosso que estais nos céus, santificado seja o vosso nome;
+venha a nós o vosso reino; seja feita a vossa vontade, assim na terra como no céu.
+O pão nosso de cada dia nos dai hoje;
+perdoai-nos as nossas ofensas, assim como nós perdoamos a quem nos tem ofendido;
+e não nos deixeis cair em tentação, mas livrai-nos do mal. Amém.</p></details>
+            <details class="ora"><summary>Ave-Maria</summary><p>Ave Maria, cheia de graça, o Senhor é convosco;
+bendita sois vós entre as mulheres, e bendito é o fruto do vosso ventre, Jesus.
+Santa Maria, Mãe de Deus, rogai por nós, pecadores, agora e na hora de nossa morte. Amém.</p></details>
+            <details class="ora"><summary>Glória</summary><p>Glória ao Pai, ao Filho e ao Espírito Santo.
+Como era no princípio, agora e sempre. Amém.</p></details>
+            <details class="ora"><summary>Ó meu Jesus</summary><p>Ó meu Jesus, perdoai-nos, livrai-nos do fogo do inferno,
+levai as almas todas para o céu e socorrei principalmente as que mais precisarem. Amém.</p></details>
+            <details class="ora"><summary>Salve-Rainha</summary><p>Salve, Rainha, Mãe de misericórdia, vida, doçura e esperança nossa, salve!
+A vós bradamos, os degredados filhos de Eva;
+a vós suspiramos, gemendo e chorando neste vale de lágrimas.
+Eia, pois, advogada nossa, esses vossos olhos misericordiosos a nós volvei;
+e depois deste desterro, mostrai-nos Jesus, bendito fruto do vosso ventre,
+ó clemente, ó piedosa, ó doce sempre Virgem Maria.
+Rogai por nós, santa Mãe de Deus, para que sejamos dignos das promessas de Cristo. Amém.</p></details>
+            <details class="ora"><summary>Santo Anjo</summary><p>Santo Anjo do Senhor, meu zeloso guardador,
+se a ti me confiou a piedade divina, sempre me rege, me guarda, me governa e me ilumina. Amém.</p></details>
+            <details class="ora"><summary>São Miguel Arcanjo</summary><p>São Miguel Arcanjo, defendei-nos no combate;
+sede o nosso refúgio contra a maldade e as ciladas do demônio.
+Ordene-lhe Deus, instantemente o pedimos;
+e vós, príncipe da milícia celeste, pela virtude divina,
+precipitai no inferno a Satanás e aos outros espíritos malignos,
+que andam pelo mundo para perder as almas. Amém.</p></details>
+            <details class="ora"><summary>Ato de contrição</summary><p>Meu Deus, eu me arrependo de todo o coração de vos ter ofendido,
+porque sois tão bom e amável.
+Prometo, com a vossa graça, esforçar-me para ser bom.
+Meu Jesus, misericórdia!</p></details>
+        </div>
+
+        <!-- 📚 Catecismo e canais -->
+        <div class="ig-card ig-links" style="--c:#16A34A">
+            <h2>📚 Catecismo e canais</h2>
+            <a href="https://www.vatican.va/archive/cathechism_po/index_new/prologo%201-25_po.html" target="_blank" rel="noopener">📘 Catecismo da Igreja Católica <small>no site do Vaticano</small></a>
+            <a href="https://www.vatican.va/archive/compendium_ccc/documents/archive_2005_compendium-ccc_po.html" target="_blank" rel="noopener">📗 Compêndio do Catecismo <small>perguntas e respostas, no site do Vaticano</small></a>
+            <a href="https://www.youtube.com/results?search_query=Padre+Paulo+Ricardo" target="_blank" rel="noopener">▶️ Padre Paulo Ricardo <small>no YouTube</small></a>
+            <a href="https://www.youtube.com/results?search_query=Frei+Gilson" target="_blank" rel="noopener">▶️ Frei Gilson <small>no YouTube</small></a>
+            <a href="https://www.vaticannews.va/pt.html" target="_blank" rel="noopener">📰 Vatican News <small>notícias do Papa e da Igreja</small></a>
+            <a href="https://liturgia.cancaonova.com/pb/" target="_blank" rel="noopener">📖 Liturgia diária <small>Canção Nova</small></a>
+            <a href="https://www.cnbb.org.br/" target="_blank" rel="noopener">⛪ CNBB <small>Conferência Nacional dos Bispos do Brasil</small></a>
+        </div>
+    </div>
+</section>
+
+<div id="rodape"></div>
+<script src="/assets/js/liturgia.js?v=20261225a"></script>
+<script src="/assets/js/site.js?v=20261222"></script>
+<script>
+(function () {
+    var L = window.Liturgia, $ = function (id) { return document.getElementById(id); };
+    function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    function hoje() { return new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); }
+    var SEM = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"], MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    function dUTC(s) { var p = s.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+    function longo(s) { var d = dUTC(s); return SEM[d.getUTCDay()] + ", " + d.getUTCDate() + " de " + MES[d.getUTCMonth()]; }
+    function proxDom(s) { var d = L.mais(s, 1); while (dUTC(d).getUTCDay() !== 0) d = L.mais(d, 1); return d; }
+    var dia = hoje();
+    function desenharLit() {
+        var lt = L.dia(dia);
+        $("c-lit").style.setProperty("--c", lt.corHex);
+        $("lit").innerHTML = '<p>' + (dia === hoje() ? "Hoje · " : "") + esc(longo(dia)) + '</p><b class="nome">' + esc(lt.nome) + '</b>' +
+            '<p><span class="ig-cor" style="--lc:' + lt.corHex + '"><i></i>Cor ' + esc(lt.cor) + '</span> · ' + esc(lt.tempo) + (lt.domingo ? " · Ano " + lt.ano : " · ano " + lt.par) + '</p>' +
+            '<div class="ig-nav"><a class="ig-b cheio" href="' + esc(lt.link) + '" target="_blank" rel="noopener">📖 Leituras do dia</a><a class="ig-b" href="' + esc(lt.linkCN) + '" target="_blank" rel="noopener">Liturgia diária</a></div>' +
+            '<p style="font-size:13px;color:var(--texto-claro)">As leituras abrem na Palavra do Dia do Vatican News. Festas que no Brasil passam para o domingo (São Pedro e São Paulo, Assunção, Todos os Santos) confira lá.</p>';
+        var d = hoje(), h = "";
+        for (var i = 0; i < 5; i++) { d = proxDom(i ? d : L.mais(hoje(), -1)); var x = L.dia(d); h += '<li style="--lc:' + x.corHex + '"><i></i><small>' + esc(d.slice(8) + "/" + d.slice(5, 7)) + '</small><span>' + esc(x.nome) + '</span></li>'; }
+        $("doms").innerHTML = h;
+        desenharMist();
+    }
+    document.querySelectorAll("[data-dia]").forEach(function (b) {
+        b.addEventListener("click", function () { var v = b.dataset.dia; dia = v === "0" ? hoje() : v === "dom" ? proxDom(dia) : L.mais(dia, +v); desenharLit(); });
+    });
+    /* 📿 Terço: mistérios do dia e contas (fica guardado no aparelho até o fim do dia) */
+    var NOMES = { gozosos: "Mistérios gozosos", dolorosos: "Mistérios dolorosos", gloriosos: "Mistérios gloriosos", luminosos: "Mistérios luminosos" };
+    var est = { dia: "", m: 0, c: 0 };
+    try { est = JSON.parse(localStorage.getItem("igreja:terco") || "{}"); } catch (e) {}
+    if (est.dia !== hoje()) est = { dia: hoje(), m: 0, c: 0 };
+    function guardar() { try { localStorage.setItem("igreja:terco", JSON.stringify(est)); } catch (e) {} }
+    function desenharMist() {
+        var m = L.misteriosDe(hoje());
+        $("mist-tit").innerHTML = "<b>" + esc(NOMES[m.tipo]) + "</b> (de " + esc(SEM[dUTC(hoje()).getUTCDay()]) + ")";
+        $("mist").innerHTML = m.lista.map(function (x, i) { return '<li class="' + (i === est.m ? "agora" : "") + '">' + esc(x) + (i < est.m ? " ✓" : "") + "</li>"; }).join("");
+        var h = ""; for (var k = 0; k < 10; k++) h += '<button type="button" data-conta="' + k + '" class="' + (k < est.c ? "ok" : "") + '" aria-label="Ave-Maria ' + (k + 1) + '">' + (k + 1) + "</button>";
+        $("contas").innerHTML = est.m >= 5 ? "<p>🙏 Terço completo. Agora a Salve-Rainha.</p>" : h;
+    }
+    $("contas").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-conta]"); if (!b) return;
+        var k = +b.dataset.conta; est.c = k < est.c ? k : k + 1;
+        if (est.c >= 10) { est.m++; est.c = 0; }
+        guardar(); desenharMist();
+    });
+    $("b-prox-mist").addEventListener("click", function () { if (est.m < 5) { est.m++; est.c = 0; guardar(); desenharMist(); } });
+    $("b-zerar").addEventListener("click", function () { est = { dia: hoje(), m: 0, c: 0 }; guardar(); desenharMist(); });
+    desenharLit();
+})();
+</script>
+</body>
+</html>

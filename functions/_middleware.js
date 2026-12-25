@@ -17,7 +17,7 @@
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
    🧾 Notas fiscais (/nota/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/) e a 🏠 Casa (/casa/) só abrem para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
    A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
 
@@ -78,6 +78,12 @@ async function rotear(context) {
         var acessoCasa = await conferirAcesso(context.request, context.env);
         if (acessoCasa.erro) return paginaSenha(acessoCasa.codigo === "sem-login", { titulo: "Casa", icone: "🏠", aberto: "" });
         if (acessoCasa.papel === "operador") return paginaSenha(false, { titulo: "Casa", icone: "🏠", aberto: "", soAdmin: true });
+    }
+    /* ⛪ Igreja (25/dez/2026): só o administrador por enquanto ("só para mim por enquanto") */
+    if (caminho === "/igreja" || caminho.indexOf("/igreja/") === 0) {
+        var acessoIg = await conferirAcesso(context.request, context.env);
+        if (acessoIg.erro) return paginaSenha(acessoIg.codigo === "sem-login", { titulo: "Igreja", icone: "⛪", aberto: "" });
+        if (acessoIg.papel === "operador") return paginaSenha(false, { titulo: "Igreja", icone: "⛪", aberto: "", soAdmin: true });
     }
     if (caminho === "/automacao" || caminho.indexOf("/automacao/") === 0) {
         var acessoX = await conferirAcesso(context.request, context.env);
