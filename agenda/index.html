@@ -1221,18 +1221,19 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
      ========================================================= */
   /* 🕒 Horário de cada dia da repetição (Farley, 26/dez/2026): t.repHoras { "w3": {ini, fim} (quarta), "d11": {...} (dia 11) }. Igual a lib/agenda.js horaDe */
   function rhChave(rep, dias, dia) { if (!dias || !dias.length || !/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return ""; if (rep === "semana") return "w" + dUTC(dia).getUTCDay(); if (rep === "mes") return "d" + (+dia.slice(8)); return ""; }
-  function rhHoraT(t, dia, ag) { var ex = t.repExc && t.repExc[dia]; if (ex && ex.ini) return { ini: ex.ini, fim: ex.fim || "" }; var k = rhChave(t.repete, t.repDias, dia), h = k && t.repHoras && t.repHoras[k]; return h && h.ini ? { ini: h.ini, fim: h.fim || "" } : { ini: ag ? ag.ini || "" : "", fim: ag ? ag.fim || "" : "" }; }
+  function rhHoraT(t, dia, ag, diaOrig) { var ex = t.repExc && t.repExc[dia]; if (ex && ex.ini) return { ini: ex.ini, fim: ex.fim || "" }; var k = rhChave(t.repete, t.repDias, diaOrig || dia), h = k && t.repHoras && t.repHoras[k]; return h && h.ini ? { ini: h.ini, fim: h.fim || "" } : { ini: ag ? ag.ini || "" : "", fim: ag ? ag.fim || "" : "" }; }
   function itensTarefas() {
     var r = [];
     D.tarefas.forEach(function (t) {
       var l = lista(t.lista);
-      var hA = t.ag ? (t.repete && (!t.agBase || t.utilAj) ? rhHoraT(t, t.ag.dia, t.ag) : { ini: t.ag.ini || "", fim: t.ag.fim || "" }) : null;
+      var hA = t.ag ? (t.repete && (!t.agBase || t.utilAj) ? rhHoraT(t, t.ag.dia, t.ag, t.utilAj && t.agBase && t.agBase.dia) : { ini: t.ag.ini || "", fim: t.ag.fim || "" }) : null;
       if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: (t.naoFez ? "✖ " : "") + t.t, naoFez: !!t.naoFez, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: hA.ini || "", fim: hA.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
       else if (t.prazo && (!t.feito || t.naoFez)) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: (t.naoFez ? "✖ ⏰ " : "⏰ ") + t.t, naoFez: !!t.naoFez, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       var sr = serie(t);
-      vezesRepete(t).forEach(function (d) {
-        var hR = sr.ag ? rhHoraT(t, d, sr.ag) : null;
-        if (sr.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: hR.ini || "", fim: hR.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
+      var vzR = vezesRepete(t);
+      vzR.forEach(function (d) {
+        var hR = sr.ag ? rhHoraT(t, d, sr.ag, vzR.orig[d]) : null;
+        if (sr.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, orig: vzR.orig[d] || d, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: hR.ini || "", fim: hR.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
         else r.push({ id: "trp-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, prazo: true, t: "⏰🔁 " + t.t, sub: "Prazo", dia: d, ini: "", fim: "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       });
       /* Passos com dia marcado (ex.: cobrar a 1ª parcela no dia 5) */
@@ -1281,6 +1282,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function diaUtilC(d, modo) { if (modo !== "antes" && modo !== "depois") return d; for (var i = 0; i < 15 && !ehUtilC(d); i++) d = mais(d, modo === "antes" ? -1 : 1); return d; }
   function vezesRepete(t) {
     var sr = serie(t), r = [], base = sr.ag ? sr.ag.dia : sr.prazo, h = hojeISO(), ate = D.ate && D.ate > mais(h, 70) ? D.ate : mais(h, 70);
+    r.orig = {};
     if (!t.repete || t.feito || t.naoFez || !/^\d{4}-\d{2}-\d{2}$/.test(base || "")) return r;
     var d = base;
     for (var i = 0; i < 400; i++) {
@@ -1288,7 +1290,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (!n || n <= d || n > ate || (t.repAte && n > t.repAte)) break;
       d = n;
       var dU = t.repUtil ? diaUtilC(d, t.repUtil) : d, jaA = t.ag ? t.ag.dia : t.prazo;   // 🗓️ dois dias no mesmo dia útil: uma vez só
-      if (d >= h && r.indexOf(dU) < 0 && dU !== jaA) r.push(dU);
+      if (d >= h && r.indexOf(dU) < 0 && dU !== jaA) { r.push(dU); r.orig[dU] = d; }
     }
     return r;
   }
@@ -2474,14 +2476,20 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   $("tf-ag-ini").addEventListener("change", function () { if (this.value && !$("tf-ag-fim").value) $("tf-ag-fim").value = hhmm(min(this.value) + 60); ocupTf(); });
   /* 🔁 Repete + horário na agenda (Farley, 26/dez/2026: "se eu já coloquei para repetir 11 e 15, era para colocar esses horários na agenda"):
      o horário reservado vale para TODAS as vezes; o Dia é só a primeira. Aqui mostra as próximas datas para ele ver. */
+  var rhOrig = {};   // dia mostrado → dia de verdade (antes do ajuste de dia útil)
   function proxVezesForm(n) {
     var r = $("tf-repete").value, d = $("tf-ag-dia").value, l = [];
+    rhOrig = {};
     if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return l;
     l.push(d);
+    if (atual && atual.utilAj && atual.agBase && atual.ag && atual.ag.dia === d && atual.agBase.dia) { rhOrig[d] = atual.agBase.dia; d = atual.agBase.dia; }
     for (var i = 0; i < 60 && l.length < n; i++) {
       var nx = r === "datas" ? (repDatas.filter(function (x) { return x > d; })[0] || "") : somarDia(d, r, repDias, repCada, repSem);
       if (!nx || nx <= d) break;
-      d = nx; if (!$("tf-rep-ate").value || d <= $("tf-rep-ate").value) l.push(repUtil ? diaUtilC(d, repUtil) : d); else break;
+      d = nx;
+      if ($("tf-rep-ate").value && d > $("tf-rep-ate").value) break;
+      var dU = repUtil ? diaUtilC(d, repUtil) : d;
+      if (l.indexOf(dU) < 0) { l.push(dU); rhOrig[dU] = d; }
     }
     return l;
   }
@@ -2506,7 +2514,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function rhChaves() { var r = $("tf-repete").value; return repDias.map(function (v) { return (r === "semana" ? "w" : "d") + v; }); }
   /* Horário de uma vez (no formulário): o do dia, se tem; senão o de cima */
   function rhHoraForm(dia) {
-    var k = rhAtivo() ? rhChave($("tf-repete").value, repDias, dia) : "", h = k && rhForm[k];
+    var k = rhAtivo() ? rhChave($("tf-repete").value, repDias, rhOrig[dia] || dia) : "", h = k && rhForm[k];
     return h && h.ini ? { ini: h.ini, fim: h.fim || hhmm(min(h.ini) + 60) } : { ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value || ($("tf-ag-ini").value ? hhmm(min($("tf-ag-ini").value) + 60) : "") };
   }
   /* O que já ocupa a pessoa naquele dia (sem esta tarefa) + horas reservadas para outros grupos */
@@ -2565,7 +2573,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
   /* Horas (8h às 22h) livres em TODAS as próximas vezes (as do dia k, ou todas) */
   function rhLivresHtml(k) {
-    var r = $("tf-repete").value, vezes = rhVezes().filter(function (d) { return !k || rhChave(r, repDias, d) === k; });
+    var r = $("tf-repete").value, vezes = rhVezes().filter(function (d) { return !k || rhChave(r, repDias, rhOrig[d] || d) === k; });
     if (!vezes.length) return '<p class="dica">Nenhuma vez nos próximos dias para conferir.</p>';
     var oc = {}; vezes.forEach(function (d) { oc[d] = rhOcupado(d).map(faixa).concat(rhReservas(d)); });
     var liv = [];
@@ -3205,7 +3213,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var t = x.tid ? acharTf(x.tid) : null, corpo;
     if (fim && min(fim) <= min(ini)) { toast("O fim tem que ser depois do começo"); return; }
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: x.dia, ini: ini } };
-    else if (x.repetida && x.tid) corpo = { acao: "agenda", id: x.tid, vez: x.dia, ag: { dia: x.dia, ini: ini, fim: fim || "" } };   // 🔁 uma vez futura: só esta (repExc) ou todas
+    else if (x.repetida && x.tid) corpo = { acao: "agenda", id: x.tid, vez: x.dia, vezOrig: x.orig || x.dia, ag: { dia: x.dia, ini: ini, fim: fim || "" } };   // 🔁 uma vez futura: só esta (repExc) ou todas
     else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: x.dia, ini: ini, fim: fim || "" } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: x.dia, ini: ini, fim: fim || "" };
     var fR = fim || hhmm(Math.min(min(ini) + (faixa(x)[1] - faixa(x)[0]), 1439));
@@ -3948,7 +3956,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (a.novoIni === a.ini) { desenharAgenda(); return; }
       var iniR = hhmm(a.novoIni), fimR = hhmm(Math.min(a.novoIni + a.dur, 1439));
       if (!okReserva(x, t, x.dia, iniR, fimR)) { desenharAgenda(); toast("Não mudou nada"); return; }
-      moverTf(t, x, { acao: "agenda", id: x.tid, vez: x.dia, ag: { dia: x.dia, ini: iniR, fim: fimR } }, "↔️ " + diaCurto(x.dia) + " às " + iniR);
+      moverTf(t, x, { acao: "agenda", id: x.tid, vez: x.dia, vezOrig: x.orig || x.dia, ag: { dia: x.dia, ini: iniR, fim: fimR } }, "↔️ " + diaCurto(x.dia) + " às " + iniR);
       return;
     }
     if (a.alvo === "td") {

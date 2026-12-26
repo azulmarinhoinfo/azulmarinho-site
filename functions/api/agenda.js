@@ -914,7 +914,7 @@ export async function onRequest(context) {
             if (corpo.so === true) {
                 t.repExc = Object.assign({}, t.repExc || {}); t.repExc[corpo.vez] = hv;
             } else {
-                var kv = chaveHora(t, corpo.vez);
+                var kv = chaveHora(t, /^\d{4}-\d{2}-\d{2}$/.test(corpo.vezOrig || "") ? corpo.vezOrig : corpo.vez);
                 if (kv && t.repHoras && t.repHoras[kv]) t.repHoras[kv] = hv;
                 else if (t.agBase && !t.agBase.sem) { t.agBase.ini = hv.ini; t.agBase.fim = hv.fim; }
                 else if (t.ag) { t.ag.ini = hv.ini; t.ag.fim = hv.fim; }
@@ -926,6 +926,8 @@ export async function onRequest(context) {
             /* 🔁 Tarefa que repete: "Só esta" (so: true) guarda o dia/horário de sempre para as próximas vezes;
                "Todas" muda a série inteira (como antes) */
             var soEsta = corpo.so === true && !!t.repete;
+            /* a vez de agora mudada pelo dia útil: o horário por dia é o do dia de verdade (agBase) */
+            var diaKey = function (d) { return t.utilAj && t.agBase && t.ag && d === t.ag.dia && t.agBase.dia ? t.agBase.dia : d; };
             if (soEsta) {
                 if (!t.agBase) t.agBase = t.ag ? JSON.parse(JSON.stringify(t.ag)) : { sem: true };
                 if (!t.prazoBase) t.prazoBase = { prazo: t.prazo || "", prazoHora: t.prazoHora || "" };
@@ -934,9 +936,9 @@ export async function onRequest(context) {
                 /* Arrastou o prazo para outro dia/hora */
                 var lp = limparTarefa(Object.assign({}, t, { prazo: corpo.prazo, prazoHora: corpo.prazoHora || "" }));
                 t.prazo = lp.prazo; t.prazoHora = lp.prazoHora;
-            } else if (!soEsta && t.repHoras && corpo.ag && corpo.deDia && corpo.ag.dia === corpo.deDia && chaveHora(t, corpo.deDia) && t.repHoras[chaveHora(t, corpo.deDia)]) {
+            } else if (!soEsta && t.repHoras && corpo.ag && corpo.deDia && corpo.ag.dia === corpo.deDia && chaveHora(t, diaKey(corpo.deDia)) && t.repHoras[chaveHora(t, diaKey(corpo.deDia))]) {
                 /* 🕒 "Todas as vezes" numa repetição com horário por dia: muda o horário daquele dia da semana/mês (Farley, 26/dez/2026) */
-                var kH = chaveHora(t, corpo.deDia), lh = limparTarefa(Object.assign({}, t, { ag: { dia: corpo.deDia, ini: corpo.ag.ini, fim: corpo.ag.fim } }));
+                var kH = chaveHora(t, diaKey(corpo.deDia)), lh = limparTarefa(Object.assign({}, t, { ag: { dia: corpo.deDia, ini: corpo.ag.ini, fim: corpo.ag.fim } }));
                 if (lh.ag && lh.ag.ini) {
                     t.repHoras[kH] = { ini: lh.ag.ini, fim: lh.ag.fim || "" };
                 }
