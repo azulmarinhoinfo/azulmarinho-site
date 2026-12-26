@@ -1183,7 +1183,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
   /* 🔁 Tarefa que repete ocupa a agenda em todas as próximas vezes (até onde a agenda carregou), não só na primeira.
      Mesma conta de lib/agenda.js (ocorrencias). Clicar abre a tarefa; não dá para arrastar uma vez só. */
-  function somarDia(d, rep, dias, cada) {
+  function diaSemMes(y, m0, n, w) {
+    if (n >= 5) { var u = new Date(Date.UTC(y, m0 + 1, 0)); u.setUTCDate(u.getUTCDate() - ((u.getUTCDay() - w + 7) % 7)); return iso(u); }
+    var p = new Date(Date.UTC(y, m0, 1)); p.setUTCDate(1 + ((w - p.getUTCDay() + 7) % 7) + (n - 1) * 7); return iso(p);
+  }
+  function somarDia(d, rep, dias, cada, sem) {
+    if (rep === "mes" && sem && sem.length === 2) { var yy = +d.slice(0, 4), mm = +d.slice(5, 7) - 1, c = diaSemMes(yy, mm, sem[0], sem[1]); return c > d ? c : diaSemMes(mm === 11 ? yy + 1 : yy, (mm + 1) % 12, sem[0], sem[1]); }
     dias = (dias || []).map(Number);
     if (cada > 1 && !dias.length) { var y = d; for (var k = 0; k < Math.min(cada, 12); k++) y = somarDia(y, rep); return y; }
     var x = dUTC(d);
@@ -1216,7 +1221,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!t.repete || t.feito || t.naoFez || !/^\d{4}-\d{2}-\d{2}$/.test(base || "")) return r;
     var d = base;
     for (var i = 0; i < 400; i++) {
-      var n = t.repete === "datas" ? ((t.repDatas || []).filter(function (x) { return x > d; })[0] || "") : somarDia(d, t.repete, t.repDias, t.repCada);
+      var n = t.repete === "datas" ? ((t.repDatas || []).filter(function (x) { return x > d; })[0] || "") : somarDia(d, t.repete, t.repDias, t.repCada, t.repSem);
       if (!n || n <= d || n > ate || (t.repAte && n > t.repAte)) break;
       d = n; if (d >= h) r.push(t.repUtil ? diaUtilC(d, t.repUtil) : d);
     }
@@ -1676,7 +1681,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var d = t.repDias || [];
     if (t.repete === "datas") return "em " + juntar((t.repDatas || []).filter(function (x) { return x >= (dataPrinc(t) || ""); }).slice(0, 4).map(function (x) { return x.slice(8) + "/" + x.slice(5, 7); })) + ((t.repDatas || []).filter(function (x) { return x >= (dataPrinc(t) || ""); }).length > 4 ? "…" : "");
     var r = "";
-    if (t.repete === "mes" && d.length) r = (d.length > 1 ? "dias " : "dia ") + juntar(d.map(String)) + " do mês";
+    if (t.repete === "mes" && t.repSem && t.repSem.length === 2) r = "todo " + textoSemMes(t.repSem);
+    else if (t.repete === "mes" && d.length) r = (d.length > 1 ? "dias " : "dia ") + juntar(d.map(String)) + " do mês";
     else r = t.repCada > 1 && !d.length ? "a cada " + t.repCada + " " + { dia: "dias", semana: "semanas", mes: "meses" }[t.repete] : { dia: "todo dia", semana: "toda semana", mes: "todo mês", ano: "todo ano" }[t.repete] || "";
     if (t.repete === "semana" && d.length) r = textoSem(d);
     return r + (t.repAte ? " até " + t.repAte.slice(8) + "/" + t.repAte.slice(5, 7) + "/" + t.repAte.slice(0, 4) : "");
@@ -1685,7 +1691,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   var repDatas = [];
   var repCada = 1;
   function desenharCada() {
-    var r = $("tf-repete").value, ok = /^(dia|semana|mes)$/.test(r) && !repDias.length;
+    var r = $("tf-repete").value, ok = /^(dia|semana|mes)$/.test(r) && !repDias.length && !repSem;
     $("tf-rep-cada-l").hidden = !ok;
     if (!ok) return;
     var un = { dia: ["dia", "dias"], semana: ["semana", "semanas"], mes: ["mês", "meses"] }[r];
@@ -1706,14 +1712,28 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     }
     if (r !== "semana" && r !== "mes") { box.hidden = true; box.innerHTML = ""; return; }
     box.hidden = false;
+    /* 📅 Todo mês num dia da semana (ex.: 1º domingo do mês) */
+    var semHtml = r === "mes" ? '<div class="duas" style="margin-top:8px"><label class="campo">Ou num dia da semana<select id="tf-rs-n"><option value="">— dias do mês —</option>' +
+      [[1, "1º"], [2, "2º"], [3, "3º"], [4, "4º"], [5, "Último"]].map(function (o) { return '<option value="' + o[0] + '"' + (repSem && repSem[0] === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="campo">&nbsp;<select id="tf-rs-w"' + (repSem ? "" : " disabled") + ">" + SEMANA_L.map(function (n, i) { return '<option value="' + i + '"' + (repSem && repSem[1] === i ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label></div>" : "";
+    if (r === "mes" && repSem) { box.innerHTML = "<small>Todo mês no " + esc(textoSemMes(repSem)) + ".</small>" + semHtml; return; }
     var ops = r === "semana" ? [1, 2, 3, 4, 5, 6, 0] : Array.from({ length: 31 }, function (_, i) { return i + 1; });
     box.innerHTML = "<small>" + (r === "semana" ? "Em quais dias da semana? Marque quantos quiser." : "Em quais dias do mês? Marque quantos quiser (31 num mês curto vira o último dia).") +
       " Sem nenhum marcado, repete no mesmo dia de sempre.</small>" +
       '<div class="chips' + (r === "mes" ? " mes" : "") + '">' + ops.map(function (x) {
         return '<button type="button" data-rd="' + x + '" aria-pressed="' + (repDias.indexOf(x) >= 0) + '">' + (r === "semana" ? SEM[x] : x) + "</button>";
-      }).join("") + (r === "semana" ? '<button type="button" data-rd="uteis">Seg a Sex</button>' : "") + "</div>";
+      }).join("") + (r === "semana" ? '<button type="button" data-rd="uteis">Seg a Sex</button>' : "") + "</div>" + semHtml;
   }
-  $("tf-repete").addEventListener("change", function () { repDias = []; repCada = 1; desenharRepDias(); repAgInfo(); });
+  var repSem = null;
+  function textoSemMes(x) { return (x[0] >= 5 ? "último " : x[0] + "º ") + SEMANA_L[x[1]] + " do mês"; }
+  $("tf-rep-dias").addEventListener("change", function (e) {
+    if (e.target.id !== "tf-rs-n" && e.target.id !== "tf-rs-w") return;
+    var n = +$("tf-rs-n").value;
+    if (!n) repSem = null; else { repSem = [n, $("tf-rs-w") ? +$("tf-rs-w").value : 0]; repDias = []; repCada = 1; }
+    desenharRepDias();
+    if (repSem) $("tf-ag-dia").value = somarDia(mais(hojeISO(), -1), "mes", [], 0, repSem);
+  });
+  $("tf-repete").addEventListener("change", function () { repDias = []; repCada = 1; repSem = null; desenharRepDias(); repAgInfo(); });
   $("tf-rep-cada").addEventListener("change", function () { repCada = +this.value || 1; repAgInfo(); });
   ["tf-rep-ate"].forEach(function (id) { $(id).addEventListener("change", repAgInfo); });
   function porData() {
@@ -1733,6 +1753,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (e.target.closest("#tf-rd-add")) { porData(); return; }
     var x = e.target.closest("[data-rdx]"); if (x) { repDatas = repDatas.filter(function (d) { return d !== x.dataset.rdx; }); desenharRepDias(); return; }
     var b = e.target.closest("[data-rd]"); if (!b) return;
+    repSem = null;
     if (b.dataset.rd === "uteis") repDias = [1, 2, 3, 4, 5];
     else { var x = +b.dataset.rd, i = repDias.indexOf(x); if (i >= 0) repDias.splice(i, 1); else repDias.push(x); }
     repDias.sort(function (a, b) { return a - b; });
@@ -1767,7 +1788,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-repete").value = x.repete || ""; $("tf-rep-passos").value = x.repPassos === "continuar" ? "continuar" : "";
     $("tf-passo-ok").hidden = true; passoAg = null;
     repDias = (x.repDias || []).slice(); repDatas = (x.repDatas || []).slice(); $("tf-rep-ate").value = x.repAte || "";
-    repUtil = x.repUtil || ""; utilInfo = ""; repCada = x.repCada > 1 ? x.repCada : 1;
+    repUtil = x.repUtil || ""; utilInfo = ""; repCada = x.repCada > 1 ? x.repCada : 1; repSem = x.repSem && x.repSem.length === 2 ? x.repSem.slice() : null;
     if (x.utilAj && x.agBase && x.agBase.dia && x.ag && x.ag.dia) utilInfo = "Esta vez foi para " + diaLongo(x.ag.dia) + ", porque " + diaLongo(x.agBase.dia) + (ferDe(x.agBase.dia) ? " é feriado (" + ferDe(x.agBase.dia).n + ")." : " é fim de semana.");
     else if (x.utilAj && x.prazoBase && x.prazoBase.prazo && x.prazo) utilInfo = "O prazo desta vez foi para " + diaLongo(x.prazo) + ", porque " + diaLongo(x.prazoBase.prazo) + (ferDe(x.prazoBase.prazo) ? " é feriado (" + ferDe(x.prazoBase.prazo).n + ")." : " é fim de semana.");
     desenharRepDias();
@@ -2273,7 +2294,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(d || "")) return l;
     l.push(d);
     for (var i = 0; i < 60 && l.length < n; i++) {
-      var nx = r === "datas" ? (repDatas.filter(function (x) { return x > d; })[0] || "") : somarDia(d, r, repDias, repCada);
+      var nx = r === "datas" ? (repDatas.filter(function (x) { return x > d; })[0] || "") : somarDia(d, r, repDias, repCada, repSem);
       if (!nx || nx <= d) break;
       d = nx; if (!$("tf-rep-ate").value || d <= $("tf-rep-ate").value) l.push(repUtil ? diaUtilC(d, repUtil) : d); else break;
     }
@@ -2447,7 +2468,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       t.repDatas = repDatas.slice();
     } else if (rp && $("tf-rep-ate").value) t.repAte = $("tf-rep-ate").value;
     if (rp && repUtil) t.repUtil = repUtil;
-    if (/^(dia|semana|mes)$/.test(rp) && !t.repDias.length && repCada > 1) t.repCada = repCada;
+    if (rp === "mes" && !t.repDias.length && repSem) t.repSem = repSem.slice();
+    else if (/^(dia|semana|mes)$/.test(rp) && !t.repDias.length && repCada > 1) t.repCada = repCada;
     if ($("tf-na-ag").checked) {
       if (!$("tf-ag-dia").value) { $("tf-msg").textContent = "Escolha o dia na agenda."; return null; }
       t.ag = { dia: $("tf-ag-dia").value, ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value };

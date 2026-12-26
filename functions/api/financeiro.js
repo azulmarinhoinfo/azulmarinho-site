@@ -27,7 +27,8 @@
    que também cuida das tarefas ligadas a eles. Responde sempre o mês inteiro de novo.
    ========================================================= */
 
-import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
+import { conferirAcesso, json, soAdmin, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
+import { sincronizarMetas, grupoMetas } from "../../lib/metas-tarefas.js";
 import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
@@ -57,6 +58,16 @@ export async function onRequest(context) {
         return mudou;
     }
 
+    /* 🎯 Metas → tarefas da agenda (lib/metas-tarefas.js). soId = só a meta que mudou; sem soId = todas. */
+    async function tarefasMetas(soId) {
+        try {
+            var dados = await lerDados(env), us = [];
+            try { us = await lerUsuarios(env); } catch (e) {}
+            var pes = [{ id: "admin", nome: nomeAdmin(env) }].concat(us.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
+            if (sincronizarMetas(dados, cfg, limparTarefa, novoId, acesso.nome || "Farley", hoje, pes, soId)) await gravar(env, CH_DADOS, dados);
+            return true;
+        } catch (e) { return false; }
+    }
     async function tudo(mes) {
         if (!MES_OK.test(mes || "")) mes = hoje.slice(0, 7);
         var dados = await lerDados(env), j = await juntarTudo(env, dados, mes.slice(0, 4));
@@ -65,7 +76,9 @@ export async function onRequest(context) {
         var anoAnt = maisMesF(mes, -3).slice(0, 4);
         if (anoAnt !== mes.slice(0, 4)) try { todosS = todosS.concat((await movsAssinaturas(env, anoAnt)).movs.filter(function (x) { return x.resumoMes; })); } catch (e) {}
         emListaFin(cfg);
-        return json(Object.assign(r, { cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
+        /* 📂 grupos da agenda (para escolher para onde vai cada meta) */
+        var listasAg = (dados.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, cor: l.cor, subs: (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) }; });
+        return json(Object.assign(r, { listasAg: listasAg, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
@@ -73,6 +86,8 @@ export async function onRequest(context) {
         var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && (!e.tarefa || !cfg.subEmp) && !temParcelas(e); });
         if (!cfg.subEmp) { cfg.subEmp = Date.now(); if (!semT.length) try { await gravarFin(env, cfg); } catch (e) {} }
         if (semT.length) try { await tarefasEmp(semT, await lerCaixa(env)); await gravarFin(env, cfg); } catch (e) {}
+        /* 🎯 uma vez (26/dez/2026): as metas que já existiam viram tarefas; depois, a cada mudança de meta */
+        if (!cfg.metasTf) { if (await tarefasMetas()) { cfg.metasTf = Date.now(); try { await gravarFin(env, cfg); } catch (e) {} } }
         /* 🏦 Bancos (lib/bancos.js): puxa os movimentos de novo por trás se o último puxão tem mais de 6 horas */
         if (context.waitUntil) context.waitUntil(puxarSeVelho(env));
         return tudo(url.searchParams.get("mes"));
@@ -86,8 +101,9 @@ export async function onRequest(context) {
     if (c.acao === "salvar" && LISTA[c.tipo]) {
         var l = cfg[LISTA[c.tipo]], f = { conta: limparConta, empresa: limparEmpresa, cat: limparCat, meta: limparMeta, compra: limparCompra }[c.tipo];
         var it = f(c.item, cfg), i = l.map(function (x) { return x.id; }).indexOf(it.id);
-        if (i < 0 && l.length >= (c.tipo === "compra" ? 300 : 60)) return json({ erro: "Chegou no máximo de itens." }, 400);
+        if (i < 0 && l.length >= (c.tipo === "compra" ? 300 : c.tipo === "meta" ? 200 : 60)) return json({ erro: "Chegou no máximo de itens." }, 400);
         if (i >= 0) l[i] = it; else l.push(it);
+        if (c.tipo === "meta") await tarefasMetas(it.id);
         await gravarFin(env, cfg);
         return tudo(mes);
     }
@@ -99,6 +115,7 @@ export async function onRequest(context) {
             cfg.empresas.forEach(function (e) { e.contas = (e.contas || []).filter(function (x) { return x !== c.id; }); e.cartoes = (e.cartoes || []).filter(function (x) { return x !== c.id; }); });
             cfg.metas.forEach(function (m) { if (m.conta === c.id) m.conta = ""; });
         }
+        if (c.tipo === "meta") { await tarefasMetas("-"); cfg.compras.forEach(function (x) { if (x.metaId === c.id) x.metaId = ""; }); }
         await gravarFin(env, cfg);
         return tudo(mes);
     }
@@ -139,6 +156,9 @@ export async function onRequest(context) {
             itc.comprado = { dia: dc, v: valorF(c.v) || itc.v || 0 };
             if (!itc.mes) itc.mes = dc.slice(0, 7);
         }
+        /* 🎯 item que veio de uma meta: comprou → a meta fica concluída (desfazer reabre) */
+        var mtc = itc.metaId && cfg.metas.filter(function (x) { return x.id === itc.metaId; })[0];
+        if (mtc) { mtc.feita = c.acao === "comprei" && itc.comprado ? (itc.comprado.dia || hoje) : ""; await tarefasMetas(mtc.id); }
         await gravarFin(env, cfg);
         return tudo(mes);
     }
@@ -146,6 +166,7 @@ export async function onRequest(context) {
         var mc = cfg.metas.filter(function (x) { return x.id === c.id; })[0];
         if (!mc) return json({ erro: "Essa meta não existe mais." }, 404);
         mc.feita = c.feita ? hoje : "";
+        await tarefasMetas(mc.id);
         await gravarFin(env, cfg);
         return tudo(mes);
     }
