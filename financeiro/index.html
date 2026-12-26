@@ -469,8 +469,9 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     }).join("") : '<div class="vazio">Cadastre seus bancos e cartões.</div>';
     var metasAt = cfg().metas.filter(function (mt) { return !mt.feita; });
     $("pn-metas").innerHTML = metasAt.length ? metasAt.map(function (mt) {
-      var p = pn("metas", mt.id);
-      return '<div class="hb"><div class="l"><span>' + esc(mt.ic + " " + mt.nome) + "</span><b>" + esc(reais(p.guardado)) + (mt.alvo ? " <small>de " + esc(reais(mt.alvo)) + "</small>" : "") + "</b></div>" +
+      var p = pn("metas", mt.id), mc = (cfg().metas || []).filter(function (x) { return x.id === mt.id; })[0] || mt;
+      var prT = { 1: "🔵 ", 2: "🟠 ", 3: "🔴 " }[mc.pr != null ? +mc.pr : mc.prio === 1 ? 3 : mc.prio === 3 ? 1 : 0] || "";
+      return '<div class="hb"><div class="l"><span>' + esc((mc.flag ? "⭐ " : "") + prT + mt.ic + " " + mt.nome) + "</span><b>" + esc(reais(p.guardado)) + (mt.alvo ? " <small>de " + esc(reais(mt.alvo)) + "</small>" : "") + "</b></div>" +
         (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%;--cor:#16a34a"></i></div>' : "") + (mt.mensal ? "<small>" + (p.faltaMes ? "falta guardar " + esc(reais(p.faltaMes)) + " este mês" : "✓ guardou o do mês") + "</small>" : "") + "</div>";
     }).join("") + (F.sobra && F.sobra.limite > 0 ? '<p class="dica">🎯 Limite do mês para metas e compras: ' + esc(reais(F.sobra.limite)) + " · planejado " + esc(reais(F.sobra.planejado)) + (F.sobra.planejado > F.sobra.limite + 0.004 ? " ⚠️ passou" : " ✓") + "</p>" : "") : '<div class="vazio">Crie uma meta ou um cofrinho.</div>';
     $("pn-dica").innerHTML = "💡 Junta o dinheiro do site todo: tarefas, o que você lança aqui, a loja Sports, a Informática, os Eventos e as Assinaturas. Cada coisa continua sendo mudada no lugar dela." +
@@ -771,7 +772,7 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     var hist = (mt.hist || []).slice(-5).reverse();
     var kit = (mt.itens || []).length ? '<ul class="kit">' + mt.itens.map(function (it, k) { return '<li><label><input type="checkbox" data-kit="' + esc(mt.id + "|" + k) + '"' + (it.ok ? " checked" : "") + "> " + esc(it.nome) + (it.v ? " · " + esc(reais(it.v)) : "") + "</label>" + (it.link ? ' <a href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">🔗</a>' : "") + "</li>"; }).join("") + "</ul>" : "";
     return '<div class="meta-c"><h3><span><button type="button" class="estrela" data-mstar="' + esc(mt.id) + '" aria-pressed="' + !!mt.flag + '" title="Importante" aria-label="Importante">' + (mt.flag ? "⭐" : "☆") + "</button> " + esc(mt.ic + " " + mt.nome) + "</span><span>" + esc(reais(p.guardado)) + "</span></h3>" +
-      (prM(mt) ? '<p class="pr-m">' + esc(PRIO_M[prM(mt)]) + "</p>" : "") + kit +
+      '<p class="pr-m">' + (prM(mt) ? "Prioridade: " + esc(PRIO_M[prM(mt)]) : "Sem prioridade") + (mt.flag ? " · ⭐ Importante" : "") + "</p>" + kit +
       (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%"></i></div><p><b>' + p.pct + "%</b></p>" : "") + linhas.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") +
       (mt.link ? '<p><a href="' + esc(mt.link) + '" target="_blank" rel="noopener noreferrer">🔗 ' + (g === "produto" ? "Ver o produto" : "Abrir o link") + "</a></p>" : "") +
       (dica && a.titulo ? '<p class="aval-l" style="color:' + ["var(--ok-ink)", "var(--warn-ink)", "var(--bad-ink)"][a.nv] + '">💡 ' + esc(dica) + "</p>" : "") +
