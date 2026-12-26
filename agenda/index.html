@@ -770,6 +770,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         <label class="campo">💳 Forma de pagamento<select id="tf-pag-forma"><option value="">— escolher —</option><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="debito">Cartão de débito</option><option value="credito">Cartão de crédito</option><option value="boleto">Boleto</option><option value="transf">Transferência</option><option value="outro">Outro</option></select></label>
         <label class="campo" id="tf-pag-parc-l" hidden>Parcelas<select id="tf-pag-parc"></select></label>
       </div>
+      <!-- 📅 26/dez/2026: data combinada com o cliente e a mensagem que o 🤖 H4 manda no dia, se não estiver pago -->
+      <div class="duas">
+        <label class="campo" id="tf-pag-venc-l"><span id="tf-pag-venc-n">📅 Data combinada <small>dia que o cliente vai pagar</small></span><input id="tf-pag-venc" type="date"></label>
+        <div class="campo" id="tf-pag-venc-dica" style="justify-content:flex-end;font-size:13px;color:var(--muted)"></div>
+      </div>
+      <label class="campo" id="tf-pag-msg-l">✉️ Mensagem de cobrança <small>opcional · o 🤖 H4 manda no dia combinado se ainda não estiver pago · pode usar {nome} {valor} {data} {pix}</small><textarea id="tf-pag-msg" rows="3" maxlength="600" placeholder="Em branco = a mensagem padrão do H4"></textarea></label>
       <div class="duas">
         <label class="campo">🧾 Nº da nota fiscal <small>opcional</small><input id="tf-pag-nf" maxlength="30" autocomplete="off" placeholder="Depois de emitir"></label>
         <div class="campo" style="justify-content:flex-end"><a class="btn peq" id="tf-pag-nota" href="/nota/" target="_blank" rel="noopener" style="text-decoration:none;justify-content:center">🧾 Emitir nota</a></div>
@@ -1784,6 +1790,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     pagItens = (pg.itens || []).map(function (i) { return { d: i.d || "", v: i.v ? String(i.v).replace(".", ",") : "" }; });
     if (!pagItens.length) pagItens = [{ d: "", v: pg.v ? String(pg.v).replace(".", ",") : "" }];
     $("tf-pag-forma").value = pg.forma || ""; $("tf-pag-nf").value = pg.nf || ""; parcVis(pg.parc || 1);
+    $("tf-pag-venc").value = pg.venc || ""; $("tf-pag-msg").value = pg.msg || ""; pagVis();
+    /* 💵 Aguardando pagamento: o 💰 já abre com data, forma e mensagem (26/dez/2026) */
+    if (x.st === "pagto" && ehAdmin() && !pg.pg && pg.tipo !== "pagar") { $("tf-fin").checked = true; $("tf-pag-box").hidden = false; }
     desenharItens(); pagCliSt();
     passos = (x.sub || []).map(function (s) { var p = { t: s.t, f: s.f }; ["dia", "ini", "min", "v", "tel", "cli", "area", "ref", "pg"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); p.det = !!(s.dia || s.min); return p; }); psOcup = -1; desenharPassos();
     $("tf-priv").checked = !!x.privada && respSel !== "ambos"; privVis();
@@ -2143,7 +2152,48 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var id = b.dataset.st;
     if (stTroca()) { if (id !== stAntes) trocarStatus(id); return; }
     stSel = stSel === id ? "" : id; desenharSt(); opcVis();
+    if (stSel === "pagto") abrirPagto();
   });
+  /* 💵 Aguardando pagamento (26/dez/2026): abre o 💰 a receber com cliente, valor (da encomenda, se for da Sports),
+     📅 data combinada, 💳 forma e ✉️ mensagem — o que for registrado aqui dá a baixa no cliente e na encomenda */
+  function abrirPagto() {
+    if (!ehAdmin()) return;
+    var pgA = atual && atual.pag;
+    if (pgA && (pgA.pg || pgA.tipo === "pagar")) return;
+    $("tf-fin").checked = true; $("tf-pag-box").hidden = false;
+    if (pagTipo !== "receber") { pagTipo = "receber"; pintarTipo(); }
+    pagDoCli(); desenharPassos(); pagSt(); pagVis();
+    if (atual && atual.origem && atual.origem.tipo === "sports") {
+      $("tf-pag-area").value = "camisas";
+      if (!$("tf-pag-v").value.trim()) valorDaEncomenda(atual.origem.id);
+    }
+    setTimeout(function () { try { $("tf-pag-venc").scrollIntoView({ block: "center" }); if (!$("tf-pag-venc").value) $("tf-pag-venc").focus(); } catch (er) {} }, 60);
+  }
+  /* 👕 Quanto falta da encomenda: as parcelas em aberto, ou a venda menos o que já pagou (o mesmo da /loja/) */
+  function valorDaEncomenda(id) {
+    fetch("/api/sports", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      var e = ((d && d.encomendas) || []).filter(function (x) { return x.id === id; })[0]; if (!e) return;
+      var soma = function (l) { return (l || []).reduce(function (a, x) { return a + (+x.valor || 0); }, 0); };
+      var falta = soma(e.parcelas) || Math.max(0, ((e.valores && e.valores.venda) || 0) - soma(e.pagamentos));
+      if (falta > 0 && !$("tf-pag-v").value.trim()) {
+        falta = Math.round(falta * 100) / 100;
+        $("tf-pag-v").value = String(falta.toFixed(2)).replace(".", ",");
+        if (pagItens.length <= 1 && !(pagItens[0] && pagItens[0].d)) { pagItens = [{ d: "", v: $("tf-pag-v").value }]; desenharItens(); }
+        var pp = (e.parcelas || []).slice().sort(function (a, b) { return a.vence < b.vence ? -1 : 1; })[0];
+        if (pp && pp.vence && !$("tf-pag-venc").value) $("tf-pag-venc").value = pp.vence;
+        toast("👕 Valor que falta da encomenda nº " + (e.numero || "") + ": " + reais(falta));
+      }
+    }).catch(function () {});
+  }
+  /* Data combinada e mensagem: a mensagem só no "a receber"; a dica diz o que o H4 faz */
+  function pagVis() {
+    var rec = pagTipo !== "pagar";
+    $("tf-pag-msg-l").hidden = !rec;
+    $("tf-pag-venc-n").innerHTML = rec ? "📅 Data combinada <small>dia que o cliente vai pagar</small>" : "📅 Vencimento <small>dia de pagar</small>";
+    var v = $("tf-pag-venc").value;
+    $("tf-pag-venc-dica").textContent = rec && v ? "🤖 H4: lembra 5 dias antes, cobra no dia " + dm(v) + " e de novo 5 dias depois, só se não estiver pago (quando ele estiver ligado)" : "";
+  }
+  $("tf-pag-venc").addEventListener("change", pagVis);
   function trocarStatus(id) {
     var t = lerTf(); if (!t) return;
     var tid = atual.id, sN = stInfo(id);
@@ -2151,7 +2201,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-st").querySelectorAll("button").forEach(function (x) { x.disabled = true; });
     api({ acao: "editar", tarefa: t }).then(function () {
       return mandar({ acao: "status", id: tid, st: id }, sN.fim ? "🏁 Finalizado: tarefa concluída" : sN.i + " " + sN.n + ": etapa anterior concluída e a próxima criada", oferecerDesf(tid));
-    }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; desenharSt(); });
+    }).then(function (d) {
+      /* 💵 Aguardando pagamento: a tarefa nova já abre com o 💰 para pôr a data combinada, a forma e a mensagem */
+      var nt = id === "pagto" && d && d.novoId ? acharTf(d.novoId) : null;
+      if (nt && ehAdmin()) { abrirTf(nt); abrirPagto(); return; }
+      $("dlg-tf").close();
+    }).catch(function (er) { $("tf-msg").textContent = er.message; desenharSt(); });
   }
   /* Quem faz e Prioridade: mostra só o escolhido; tocou, abre as opções */
   function pilulas() {
@@ -2396,12 +2451,15 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (itsL.length === 1 && !itsL[0].d.trim()) itsL = [];          /* um valor só, sem descrição: fica só o total */
       var forma = $("tf-pag-forma").value, nfN = $("tf-pag-nf").value.trim();
       if (itsL.some(function (i) { return String(i.v).trim() && !numBR(i.v); })) { $("tf-msg").textContent = "Um dos valores dos itens não ficou certo. Ex.: 150,00"; return null; }
-      if ($("tf-fin").checked && (pv || pc || itsL.length || forma || nfN)) {
+      var vencN = $("tf-pag-venc").value, msgN = pagTipo === "pagar" ? "" : $("tf-pag-msg").value.trim();
+      if ($("tf-fin").checked && (pv || pc || itsL.length || forma || nfN || vencN || msgN)) {
         t.pag = { v: pv, cli: pc, tel: $("tf-pag-tel").value.replace(/\D/g, ""), area: $("tf-pag-area").value };
         if (pagTipo === "pagar") t.pag.tipo = "pagar";
         if (itsL.length) t.pag.itens = itsL.map(function (i) { return { d: i.d.trim(), v: numBR(i.v) || 0 }; });
         if (forma) { t.pag.forma = forma; if (forma === "credito") t.pag.parc = +$("tf-pag-parc").value || 1; }
         if (nfN) t.pag.nf = nfN;
+        if (vencN) t.pag.venc = vencN;
+        if (msgN) t.pag.msg = msgN;
       }
       if (atual && atual.pag && atual.pag.ref && t.pag) t.pag.ref = atual.pag.ref;
     } else if (atual && atual.pag) t.pag = atual.pag;
@@ -2495,7 +2553,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   $("tf-pag-tipo").addEventListener("click", function (e) {
     var b = e.target.closest("[data-ptipo]"); if (!b || b.dataset.ptipo === pagTipo) return;
     if ((atual && atual.pag && atual.pag.pg) || passos.some(function (s) { return s.pg; })) { alert("Esta tarefa já tem valor no 💰 Caixa. Desfaça antes de trocar entre receber e pagar."); return; }
-    pagTipo = b.dataset.ptipo; pintarTipo(); pagSt(); desenharPassos(); pagCliSt();
+    pagTipo = b.dataset.ptipo; pintarTipo(); pagSt(); desenharPassos(); pagCliSt(); pagVis();
   });
   function pagSt() {
     var p = atual && atual.pag, pg = pagTipo === "pagar";

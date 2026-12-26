@@ -56,7 +56,7 @@ import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../.
 import { fluxo } from "../../lib/financeiro.js";
 import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
-import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, receberEncomenda, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
@@ -480,8 +480,12 @@ export async function onRequest(context) {
             else {
                 /* 👕 Camisa: dá a baixa nas encomendas do cliente na loja Sports (o caixa soma de lá, sem lançar aqui) */
                 var areaR = it.area || (fi && fi.area) || (tr.pag && tr.pag.area) || "outro", paga0 = ((fonte || tr).pag || {}).tipo === "pagar";
-                var rc = areaR === "camisas" && !paga0 ? await receberCamisa(env, v, it.tel || (fi && fi.tel) || ((fonte || tr).pag || {}).tel || "",
-                    it.cli || (fi && fi.cli) || ((fonte || tr).pag || {}).cli || "", dia) : { nada: true };
+                /* 👕 Tarefa de uma encomenda da Sports (26/dez/2026): a baixa vai direto naquela encomenda */
+                var donoT = fonte || tr, encT = donoT.origem && donoT.origem.tipo === "sports" ? String(donoT.origem.id || "") : "";
+                var rc = { nada: true };
+                if (encT && !paga0) { areaR = "camisas"; rc = await receberEncomenda(env, encT, v, dia, (donoT.pag || {}).forma); if (rc.erro) rc = { nada: true }; }
+                if (rc.nada && areaR === "camisas" && !paga0) rc = await receberCamisa(env, v, it.tel || (fi && fi.tel) || ((fonte || tr).pag || {}).tel || "",
+                    it.cli || (fi && fi.cli) || ((fonte || tr).pag || {}).cli || "", dia);
                 if (!rc.nada) {
                     var idSp = "sp-" + Date.now().toString(36);
                     it.desf = rc.desf; it.lanc = idSp;
