@@ -250,6 +250,18 @@ export async function onRequest(context) {
         dados.feitos = Object.assign({}, dados.feitos, { missa: Date.now() });
         await salvar();
     }
+    /* Uma vez só (Farley, 26/dez/2026, "Pagamentos dia 06 ao dia 10" às 13:00 em vez de 13:30): a 1ª versão do horário por dia
+       guardava todos os dias com o mesmo horário; quando todos são iguais, o horário por dia sai e vale o horário de cima da tarefa. */
+    if (ehAdmin && !(dados.feitos || {}).rhFix1) {
+        var nRh = 0;
+        dados.tarefas.forEach(function (t) {
+            if (!t.repHoras) return;
+            var vs = {}; Object.keys(t.repHoras).forEach(function (k) { var h = t.repHoras[k] || {}; vs[(h.ini || "") + "|" + (h.fim || "")] = 1; });
+            if (Object.keys(vs).length <= 1 && Object.keys(t.repHoras).length >= (t.repDias || []).length) { delete t.repHoras; nRh++; }
+        });
+        dados.feitos = Object.assign({}, dados.feitos, { rhFix1: Date.now(), rhFix1N: nRh });
+        await salvar();
+    }
     /* Uma vez só (Farley, 26/dez/2026): "🎯 Iniciar metas do mês" no domingo antes de cada promoção da Shopee (lib/metas-tarefas.js) */
     if (ehAdmin && !(dados.feitos || {}).iniMetas) {
         iniciarMetasDoMes(dados, limparTarefa, novoId, autor, hojeBrasilia());

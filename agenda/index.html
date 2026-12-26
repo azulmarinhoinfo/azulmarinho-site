@@ -1286,7 +1286,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     for (var i = 0; i < 400; i++) {
       var n = t.repete === "datas" ? ((t.repDatas || []).filter(function (x) { return x > d; })[0] || "") : somarDia(d, t.repete, t.repDias, t.repCada, t.repSem);
       if (!n || n <= d || n > ate || (t.repAte && n > t.repAte)) break;
-      d = n; if (d >= h) r.push(t.repUtil ? diaUtilC(d, t.repUtil) : d);
+      d = n;
+      var dU = t.repUtil ? diaUtilC(d, t.repUtil) : d, jaA = t.ag ? t.ag.dia : t.prazo;   // 🗓️ dois dias no mesmo dia útil: uma vez só
+      if (d >= h && r.indexOf(dU) < 0 && dU !== jaA) r.push(dU);
     }
     return r;
   }
