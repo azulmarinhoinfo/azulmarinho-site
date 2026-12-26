@@ -156,9 +156,13 @@ export async function onRequest(context) {
             itc.comprado = { dia: dc, v: valorF(c.v) || itc.v || 0 };
             if (!itc.mes) itc.mes = dc.slice(0, 7);
         }
-        /* 🎯 item que veio de uma meta: comprou → a meta fica concluída (desfazer reabre) */
+        /* 🎯 item que veio de uma meta: comprou → a meta fica concluída (desfazer reabre).
+           🧩 Se é só um item do kit (itemId), marca só esse item e a meta continua aberta (26/dez/2026). */
         var mtc = itc.metaId && cfg.metas.filter(function (x) { return x.id === itc.metaId; })[0];
-        if (mtc) { mtc.feita = c.acao === "comprei" && itc.comprado ? (itc.comprado.dia || hoje) : ""; await tarefasMetas(mtc.id); }
+        if (mtc && itc.itemId) {
+            (mtc.itens || []).forEach(function (i) { if (i.id === itc.itemId) i.ok = c.acao === "comprei" && !!itc.comprado; });
+            await tarefasMetas(mtc.id);
+        } else if (mtc) { mtc.feita = c.acao === "comprei" && itc.comprado ? (itc.comprado.dia || hoje) : ""; await tarefasMetas(mtc.id); }
         await gravarFin(env, cfg);
         return tudo(mes);
     }
