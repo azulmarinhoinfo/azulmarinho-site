@@ -797,6 +797,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <button class="btn" type="button" id="tf-naofiz" title="Sai da lista sem apagar, e conta como não feita">✖ Não fiz</button>
       <button class="btn" type="button" id="tf-prox" hidden title="Passa a tarefa para o primeiro horário vago do dia seguinte">⏭ Próximo dia</button>
       <button class="btn" type="button" id="tf-passo-ok" hidden>✔️ Concluir só o passo</button>
+      <button class="btn" type="button" id="tf-pular-mes" hidden title="Conclui esta vez e pula as outras deste mês; no mês que vem volta normal">✓ Concluir e não repetir mais este mês</button>
       <button class="btn" type="button" id="tf-concluir">✓ Concluir</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
       <button class="btn prim" type="submit" id="tf-salvar">Salvar</button>
@@ -1837,6 +1838,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-naofiz").hidden = $("tf-concluir").hidden = !t || ro || !!t.feito;
     $("tf-desfazer").hidden = !t || ro || !t.feito;
     $("tf-prox").hidden = !t || ro || !!t.feito || !!t.repete || !(t.ag && t.ag.dia);
+    /* ⏭ só aparece quando a próxima vez ainda cai neste mês (ex.: dias 1, 10 e 15) */
+    var curM = t ? dataPrinc(t) : "", nxM = t && t.repete ? (vezesRepete(t).filter(function (d) { return d > curM; })[0] || "") : "";
+    $("tf-pular-mes").hidden = !t || ro || !!t.feito || !nxM || !curM || nxM.slice(0, 7) !== curM.slice(0, 7);
     $("tf-desfazer").textContent = t && t.naoFez ? "↩ Desfazer \"Não fiz\"" : "↩ Desfazer \"Concluída\"";
     $("tf-quem").textContent = t ? "Criada por " + (t.autor || "Farley") + (t.criadoEm ? " em " + new Date(t.criadoEm).toLocaleDateString("pt-BR") : "") + (t.editadoPor ? " · mudada por " + t.editadoPor + " em " + new Date(t.editadoEm).toLocaleDateString("pt-BR") : "") + (ro ? " · 🔒 tarefa do Farley (só ele muda)" : "") : "";
     $("tf-msg").textContent = "";
@@ -2515,7 +2519,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       .then(function () { $("tf-salvar").disabled = false; });
   });
   /* ✓ Concluir / ✖ Não fiz de dentro da tarefa: salva o que mudou e marca */
-  function marcarDoForm(naoFez) {
+  function marcarDoForm(naoFez, pularMes) {
     if (!atual) return;
     var t = lerTf(); if (!t) return;
     var id = atual.id;
@@ -2523,11 +2527,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (ps === null) return;
     $("tf-salvar").disabled = true;
     api({ acao: "editar", tarefa: t }).then(function () {
-      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez, passos: ps }, naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!", oferecerDesf(id));
+      return mandar({ acao: "feito", id: id, feito: true, naoFez: naoFez, passos: ps, pularMes: !!pularMes }, pularMes ? "✓ Feita! Este mês não repete mais; volta no mês que vem 🔁" : naoFez ? "✖ Marcada como não feita" + (t.repete ? ". A próxima já está marcada 🔁" : "") : t.repete ? "✓ Feita! A próxima já está marcada 🔁" : "✓ Feita!", oferecerDesf(id));
     }).then(function () { $("dlg-tf").close(); }).catch(function (er) { $("tf-msg").textContent = er.message; }).then(function () { $("tf-salvar").disabled = false; });
     });
   }
   $("tf-concluir").addEventListener("click", function () { marcarDoForm(false); });
+  $("tf-pular-mes").addEventListener("click", function () { marcarDoForm(false, true); });
   /* Abriu pela agenda um passo com dia/hora: botão para concluir só ele (o passo sai da agenda; a tarefa continua) */
   var passoAg = null;
   function mostrarPassoAg(i) {

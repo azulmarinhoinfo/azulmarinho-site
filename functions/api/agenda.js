@@ -49,7 +49,7 @@ import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
-    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, tarefasDosEventos,
+    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, tarefasDosEventos,
     dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
@@ -808,7 +808,7 @@ export async function onRequest(context) {
                 t.feito = true; t.feitoEm = agora; t.feitoPor = autor;
                 if (t.tempo && t.tempo.rodando) t.tempo = tempoMudar(t.tempo, "pausar", agora);
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
-                if (t.repete) { var px = proximaVez(t, corpo.passos); if (px) { dados.tarefas.push(px); t.proxId = px.id; } }
+                if (t.repete) { var px = corpo.pularMes === true ? proximaForaDoMes(t, corpo.passos) : proximaVez(t, corpo.passos); if (px) { dados.tarefas.push(px); t.proxId = px.id; } }
             } else if (marcar && t.feito) {
                 if (naoFez) t.naoFez = true; else delete t.naoFez;
             } else if (!marcar) {
