@@ -775,7 +775,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         <label class="campo" id="tf-pag-venc-l"><span id="tf-pag-venc-n">📅 Data combinada <small>dia que o cliente vai pagar</small></span><input id="tf-pag-venc" type="date"></label>
         <div class="campo" id="tf-pag-venc-dica" style="justify-content:flex-end;font-size:13px;color:var(--muted)"></div>
       </div>
-      <label class="campo" id="tf-pag-msg-l">✉️ Mensagem de cobrança <small>opcional · o 🤖 H4 manda no dia combinado se ainda não estiver pago · pode usar {nome} {valor} {data} {pix}</small><textarea id="tf-pag-msg" rows="3" maxlength="600" placeholder="Em branco = a mensagem padrão do H4"></textarea></label>
+      <label class="campo" id="tf-pag-msg-l">✉️ Mensagem de cobrança <small>opcional · o 🤖 H4 manda no dia combinado se ainda não estiver pago · só com o H4 em Quem faz · pode usar {nome} {valor} {data} {pix}</small><textarea id="tf-pag-msg" rows="3" maxlength="600" placeholder="Em branco = a mensagem padrão do H4"></textarea></label>
       <div class="duas">
         <label class="campo">🧾 Nº da nota fiscal <small>opcional</small><input id="tf-pag-nf" maxlength="30" autocomplete="off" placeholder="Depois de emitir"></label>
         <div class="campo" style="justify-content:flex-end"><a class="btn peq" id="tf-pag-nota" href="/nota/" target="_blank" rel="noopener" style="text-decoration:none;justify-content:center">🧾 Emitir nota</a></div>
@@ -2191,7 +2191,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-pag-msg-l").hidden = !rec;
     $("tf-pag-venc-n").innerHTML = rec ? "📅 Data combinada <small>dia que o cliente vai pagar</small>" : "📅 Vencimento <small>dia de pagar</small>";
     var v = $("tf-pag-venc").value;
-    $("tf-pag-venc-dica").textContent = rec && v ? "🤖 H4: lembra 5 dias antes, cobra no dia " + dm(v) + " e de novo 5 dias depois, só se não estiver pago (quando ele estiver ligado)" : "";
+    /* 🤖 Só tarefas com o H4 como responsável são cobradas por ele (26/dez/2026) */
+    $("tf-pag-venc-dica").textContent = !rec ? "" : respSel !== "jarvis" ? "🤖 Para o H4 cobrar no WhatsApp, escolha o H4 em Quem faz." :
+      v ? "🤖 H4: lembra 5 dias antes, cobra no dia " + dm(v) + " e de novo 5 dias depois, só se não estiver pago (quando ele estiver ligado)" : "🤖 H4: cobra no dia 10 se não tiver data combinada (quando ele estiver ligado)";
   }
   $("tf-pag-venc").addEventListener("change", pagVis);
   function trocarStatus(id) {
@@ -2224,7 +2226,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   $("tf-lista").addEventListener("change", privVis);
   function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); pilulas(); }
   function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); pilulas(); }
-  $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; $("tf-resp-box").hidden = true; marcarResp(); privVis(); ocupTf(); } });
+  $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; $("tf-resp-box").hidden = true; marcarResp(); privVis(); ocupTf(); pagVis(); } });
   $("tf-prio").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { prioSel = +b.dataset.p; $("tf-prio-box").hidden = true; marcarPrio(); } });
   $("tf-tags-sug").addEventListener("click", function (e) {
     var b = e.target.closest("[data-addtag]"); if (!b) return;
