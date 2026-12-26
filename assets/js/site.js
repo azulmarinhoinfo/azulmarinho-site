@@ -138,6 +138,10 @@ window.ICONES = {
                     antes.parentNode.insertBefore(li, antes);
                 }
                 icone("/agenda/", "📋", "Rotina", "Rotina: todas as tarefas e a agenda", ["agenda"]);
+                /* 🔎 Busca geral (26/dez/2026): procura nesta página e no site todo (Ctrl+K ou "/") */
+                icone("#procurar", "🔎", "Procurar", "Procurar no site todo (atalho: Ctrl+K)", []);
+                var bgS = document.createElement("script"); bgS.src = "/assets/js/busca-geral.js?v=20261226"; document.body.appendChild(bgS);
+                document.addEventListener("click", function (e) { var a = e.target.closest('a[href="#procurar"]'); if (!a) return; e.preventDefault(); if (window.amBuscaGeral) window.amBuscaGeral(); });
                 if (d.papel !== "operador") {
                     document.documentElement.classList.add("admin");
                     /* Assinaturas é uma empresa: selo grande, antes da Sports (a página é particular, então só aparece para o administrador) */
