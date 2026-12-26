@@ -50,7 +50,7 @@ import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, sincronizarVencAssin, tarefasDosEventos,
-    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil
+    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
@@ -878,6 +878,13 @@ export async function onRequest(context) {
                 /* Arrastou o prazo para outro dia/hora */
                 var lp = limparTarefa(Object.assign({}, t, { prazo: corpo.prazo, prazoHora: corpo.prazoHora || "" }));
                 t.prazo = lp.prazo; t.prazoHora = lp.prazoHora;
+            } else if (!soEsta && t.repHoras && corpo.ag && corpo.deDia && corpo.ag.dia === corpo.deDia && chaveHora(t, corpo.deDia) && t.repHoras[chaveHora(t, corpo.deDia)]) {
+                /* 🕒 "Todas as vezes" numa repetição com horário por dia: muda o horário daquele dia da semana/mês (Farley, 26/dez/2026) */
+                var kH = chaveHora(t, corpo.deDia), lh = limparTarefa(Object.assign({}, t, { ag: { dia: corpo.deDia, ini: corpo.ag.ini, fim: corpo.ag.fim } }));
+                if (lh.ag && lh.ag.ini) {
+                    t.repHoras[kH] = { ini: lh.ag.ini, fim: lh.ag.fim || "" };
+                    if (t.ag && chaveHora(t, t.ag.dia) === kH) { t.ag.ini = lh.ag.ini; t.ag.fim = lh.ag.fim || ""; }
+                }
             } else {
                 var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
                 if (lt.ag) t.ag = lt.ag; else delete t.ag;

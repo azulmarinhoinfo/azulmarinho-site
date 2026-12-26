@@ -220,6 +220,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grupos button i{font-style:normal;font-size:12px;font-weight:700;background:var(--bg);color:var(--muted);border-radius:999px;padding:0 7px;min-width:22px;text-align:center}
 .grupos button[aria-pressed="true"]{border-color:var(--cor,var(--ciano));box-shadow:inset 0 -3px 0 var(--cor,var(--ciano));background:var(--brand-soft)}
 .grupos button.escuro{background:#1F2937;color:#fff;border-color:#1F2937;box-shadow:none}.grupos button.escuro i{background:#374151;color:#fff}
+.rh-lin{display:grid;grid-template-columns:minmax(70px,auto) 1fr 1fr auto;gap:6px;align-items:center;margin:4px 0}.rh-lin b{font-size:13.5px}.rh-lin input{min-width:0}
+#tf-ag-serie{margin:8px 0}#tf-ag-serie .rh-ok{color:var(--ok-ink,#15803d);font-size:13.5px;margin:4px 0}#tf-ag-serie .rh-tit{font-weight:700;font-size:13.5px;margin:6px 0 4px}
 .grupos .sep{border-left:1px solid var(--line);margin:0 4px}
 .lin-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
 .lin-filtros select{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
@@ -779,6 +781,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         <label class="campo">Termina<input type="time" id="tf-ag-fim"></label>
       </div>
       <p class="dica" id="tf-ag-rep" hidden></p>
+      <!-- 🕒 26/dez/2026 (Farley): horário de cada dia da repetição e choques em TODAS as próximas vezes -->
+      <div id="tf-ag-dias" hidden></div>
+      <div id="tf-ag-serie" hidden></div>
       <div id="tf-ag-ocup"></div>
     </div>
     <label class="toggle" id="tf-fin-l" data-opc="fin"><input type="checkbox" id="tf-fin"> 💰 Financeiro <small>conta a receber ou a pagar</small></label>
@@ -1202,6 +1207,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* =========================================================
      AGENDA: todos os itens (tarefas na agenda + resto do site) e os choques
      ========================================================= */
+  /* 🕒 Horário de cada dia da repetição (Farley, 26/dez/2026): t.repHoras { "w3": {ini, fim} (quarta), "d11": {...} (dia 11) }. Igual a lib/agenda.js horaDe */
+  function rhChave(rep, dias, dia) { if (!dias || !dias.length || !/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return ""; if (rep === "semana") return "w" + dUTC(dia).getUTCDay(); if (rep === "mes") return "d" + (+dia.slice(8)); return ""; }
+  function rhHoraT(t, dia, ag) { var k = rhChave(t.repete, t.repDias, dia), h = k && t.repHoras && t.repHoras[k]; return h && h.ini ? { ini: h.ini, fim: h.fim || "" } : { ini: ag ? ag.ini || "" : "", fim: ag ? ag.fim || "" : "" }; }
   function itensTarefas() {
     var r = [];
     D.tarefas.forEach(function (t) {
@@ -1210,7 +1218,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       else if (t.prazo && (!t.feito || t.naoFez)) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: (t.naoFez ? "✖ ⏰ " : "⏰ ") + t.t, naoFez: !!t.naoFez, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       var sr = serie(t);
       vezesRepete(t).forEach(function (d) {
-        if (sr.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: sr.ag.ini || "", fim: sr.ag.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
+        var hR = sr.ag ? rhHoraT(t, d, sr.ag) : null;
+        if (sr.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: hR.ini || "", fim: hR.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
         else r.push({ id: "trp-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, prazo: true, t: "⏰🔁 " + t.t, sub: "Prazo", dia: d, ini: "", fim: "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       });
       /* Passos com dia marcado (ex.: cobrar a 1ª parcela no dia 5) */
@@ -1921,6 +1930,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var todas = {}; D.tarefas.forEach(function (o) { (o.tags || []).forEach(function (g) { todas[g] = 1; }); });
     $("tf-tags-sug").innerHTML = Object.keys(todas).sort().map(function (g) { return '<button type="button" data-addtag="' + esc(g) + '">#' + esc(g) + "</button>"; }).join("");
     $("tf-prazo").value = x.prazo || ""; $("tf-prazo-h").value = x.prazoHora || "";
+    rhForm = JSON.parse(JSON.stringify(x.repHoras || {})); rhVerLiv = {}; rhVerCh = false;
     $("tf-na-ag").checked = !!x.ag; $("tf-ag").hidden = !x.ag;
     $("tf-ag-dia").value = x.ag ? x.ag.dia : (x.prazo || hojeISO()); $("tf-ag-ini").value = x.ag ? x.ag.ini || "" : ""; $("tf-ag-fim").value = x.ag ? x.ag.fim || "" : "";
     var pg = x.pag || {};
@@ -2464,7 +2474,110 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (l.length) $("tf-ag-rep").textContent = "🔁 Repete: este horário fica reservado na agenda em TODAS as vezes, não só no dia acima. Próximas: " + l.map(function (x) { return x.slice(8) + "/" + x.slice(5, 7); }).join(", ") + "…";
     $("tf-rep-ag").hidden = !r || na;
     $("tf-rep-ag").textContent = "💡 Para ocupar a agenda em todas as vezes, marque 📅 Reservar um horário na agenda (lá embaixo) e escolha o horário uma vez só.";
+    rhDesenhar();
   }
+  /* =========================================================
+     🕒 Repetição com horário (Farley, 26/dez/2026): "quando eu colocar recorrência, já é para entrar na agenda e me dar a opção de horários";
+     um horário para cada dia escolhido (ex.: quarta 18:30, sábado 09:00); choques em TODAS as próximas vezes (dá para mudar o outro ali mesmo)
+     e horários livres em todas as vezes.
+     ========================================================= */
+  var rhForm = {}, rhVerLiv = {}, rhVerCh = false;
+  function rhAtivo() { var r = $("tf-repete").value; return $("tf-na-ag").checked && (r === "semana" || r === "mes") && repDias.length >= 2 && !repSem; }
+  function rhRotulo(k) { return k.charAt(0) === "w" ? SEMANA_L[+k.slice(1)].replace(/^./, function (c) { return c.toUpperCase(); }) : "Dia " + k.slice(1); }
+  function rhChaves() { var r = $("tf-repete").value; return repDias.map(function (v) { return (r === "semana" ? "w" : "d") + v; }); }
+  /* Horário de uma vez (no formulário): o do dia, se tem; senão o de cima */
+  function rhHoraForm(dia) {
+    var k = rhAtivo() ? rhChave($("tf-repete").value, repDias, dia) : "", h = k && rhForm[k];
+    return h && h.ini ? { ini: h.ini, fim: h.fim || hhmm(min(h.ini) + 60) } : { ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value || ($("tf-ag-ini").value ? hhmm(min($("tf-ag-ini").value) + 60) : "") };
+  }
+  /* O que já ocupa a pessoa naquele dia (sem esta tarefa) + horas reservadas para outros grupos */
+  function rhOcupado(dia) {
+    var tid = atual && atual.id, quem = respSel;
+    var oc = todosItens().filter(function (x) { return x.dia === dia && !x.feito && !x.naoFez && x.tid !== tid && x.ini && !x.prazo && daPessoa(x.quem, quem); });
+    return oc;
+  }
+  function rhReservas(dia) {
+    var wD = dUTC(dia).getUTCDay(), gL = $("tf-lista").value, gS = $("tf-subcat").value, r = [];
+    (respSel === "admin" || respSel === "ambos" ? D.reservas || [] : []).forEach(function (rs) {
+      if ((rs.dias || []).indexOf(wD) < 0 || ehDaReserva(rs, gL, gS)) return;
+      (rs.faixas || []).forEach(function (fx) { r.push([min(fx[0]), fx[1] === "24:00" ? 1440 : min(fx[1])]); });
+    });
+    return r;
+  }
+  function rhVezes() {
+    var ate = D.ate || mais(hojeISO(), 60);
+    return proxVezesForm(60).filter(function (d) { return d >= hojeISO() && d <= ate; });
+  }
+  function rhDesenhar() {
+    var bxD = $("tf-ag-dias"), bxS = $("tf-ag-serie"), r = $("tf-repete").value;
+    var temRep = !!r && $("tf-na-ag").checked;
+    bxD.hidden = !rhAtivo(); bxS.hidden = !temRep;
+    if (rhAtivo()) {
+      bxD.innerHTML = '<p class="rh-tit">🕒 Horário de cada dia <small style="font-weight:500;color:var(--muted)">(vazio = o horário de cima)</small></p>' + rhChaves().map(function (k) {
+        var h = rhForm[k] || {};
+        return '<div class="rh-lin"><b>' + esc(rhRotulo(k)) + '</b><input type="time" data-rhi="' + k + '" value="' + esc(h.ini || "") + '" placeholder="' + esc($("tf-ag-ini").value) + '" aria-label="Começa ' + esc(rhRotulo(k)) + '">' +
+          '<input type="time" data-rhf="' + k + '" value="' + esc(h.fim || "") + '" aria-label="Termina ' + esc(rhRotulo(k)) + '">' +
+          '<button type="button" class="btn peq" data-rhliv="' + k + '" aria-pressed="' + !!rhVerLiv[k] + '" title="Horários livres em todas as ' + esc(rhRotulo(k).toLowerCase()) + 's">🕒</button></div>' + (rhVerLiv[k] ? rhLivresHtml(k) : "");
+      }).join("");
+    } else bxD.innerHTML = "";
+    if (!temRep) { bxS.innerHTML = ""; return; }
+    var vezes = rhVezes(), ch = [], semHora = 0;
+    vezes.forEach(function (d) {
+      var w = rhHoraForm(d); if (!w.ini) { semHora++; return; }
+      var a = min(w.ini), b = min(w.fim) > a ? min(w.fim) : a + 60;
+      rhOcupado(d).forEach(function (x) { var f = faixa(x); if (f[0] < b && a < f[1]) ch.push({ d: d, x: x }); });
+    });
+    var h = "";
+    if (semHora === vezes.length) h = '<p class="rh-ok">🕒 Escolha o horário acima para a repetição entrar na agenda com hora marcada (sem horário, fica no topo do dia).</p>';
+    else if (!ch.length) h = '<p class="rh-ok">✅ Nenhum choque nas próximas ' + vezes.length + " vezes" + (vezes.length ? " (até " + vezes[vezes.length - 1].slice(8) + "/" + vezes[vezes.length - 1].slice(5, 7) + ")" : "") + ".</p>";
+    else {
+      h = '<button type="button" class="ocup-ch" data-rhch aria-expanded="' + rhVerCh + '">⚠️ Bate com outra coisa em ' + ch.length + (ch.length > 1 ? " das próximas vezes" : " das próximas vezes") + (rhVerCh ? " · esconder" : " · ver") + "</button>";
+      if (rhVerCh) h += '<div class="dia-ocupado">' + ch.slice(0, 15).map(function (c) {
+        var x = c.x, f = faixa(x), pode = podeMexer(x), ed = pode && ocupEd.tf === x.id, hh = esc(diaCurto(c.d) + " " + hhmm(f[0]) + "–" + hhmm(f[1]));
+        return '<div class="od-it ch' + (ed ? " ed" : "") + '">' + (pode ? '<button type="button" class="od-h" data-oded="tf|' + esc(x.id) + '" title="Mudar o horário do outro">⚠️ ' + hh + " ✏️</button>" : "<b>⚠️ " + hh + "</b>") +
+          " " + esc((FONTES[x.fonte] || {}).ic || "") + " " + esc(x.t) +
+          (ed ? '<div class="od-ed"><span><input type="time" data-odi value="' + esc(hhmm(f[0])) + '" aria-label="Começa">' + (x.passo != null ? "" : '<input type="time" data-odf value="' + esc(hhmm(f[1])) + '" aria-label="Termina">') + "</span>" +
+            '<span><button type="button" data-odm="-30" title="30 min antes">▲ 30</button><button type="button" data-odm="30" title="30 min depois">▼ 30</button><button type="button" class="ok" data-odok>✓</button></span></div>' : "") + "</div>";
+      }).join("") + (ch.length > 15 ? "<p>… e mais " + (ch.length - 15) + ".</p>" : "") + "<p>Toque no horário ✏️ para mudar o outro, ou escolha um horário livre em todas as vezes.</p></div>";
+    }
+    if (!rhAtivo()) h += '<button type="button" class="btn peq" data-rhliv="" aria-pressed="' + !!rhVerLiv[""] + '">🕒 Horários livres em todas as vezes</button>' + (rhVerLiv[""] ? rhLivresHtml("") : "");
+    bxS.innerHTML = h;
+  }
+  /* Horas (8h às 22h) livres em TODAS as próximas vezes (as do dia k, ou todas) */
+  function rhLivresHtml(k) {
+    var r = $("tf-repete").value, vezes = rhVezes().filter(function (d) { return !k || rhChave(r, repDias, d) === k; });
+    if (!vezes.length) return '<p class="dica">Nenhuma vez nos próximos dias para conferir.</p>';
+    var oc = {}; vezes.forEach(function (d) { oc[d] = rhOcupado(d).map(faixa).concat(rhReservas(d)); });
+    var liv = [];
+    for (var hh = 8 * 60; hh <= 21 * 60; hh += 30) if (vezes.every(function (d) { return !oc[d].some(function (f) { return f[0] < hh + 60 && hh < f[1]; }); })) liv.push(hh);
+    return liv.length ? '<div class="livres">' + liv.slice(0, 28).map(function (m) { return '<button type="button" data-rhl="' + k + "|" + hhmm(m) + '">' + hhmm(m) + "–" + hhmm(m + 60) + "</button>"; }).join("") + "</div>"
+      : '<p class="dica">Nenhuma hora livre em todas as ' + vezes.length + " vezes. Veja os choques e mude o outro compromisso.</p>";
+  }
+  $("tf-ag").addEventListener("change", function (e) {
+    var el = e.target, k = el.dataset.rhi || el.dataset.rhf; if (k == null) return;
+    var h = rhForm[k] = rhForm[k] || {};
+    if (el.dataset.rhi != null) { h.ini = el.value; if (el.value && (!h.fim || h.fim <= el.value)) h.fim = hhmm(min(el.value) + 60); if (!el.value) h.fim = ""; }
+    else h.fim = el.value;
+    ocupTf();
+  });
+  $("tf-ag").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-rhliv]");
+    if (b) { var k = b.dataset.rhliv; rhVerLiv[k] = !rhVerLiv[k]; rhDesenhar(); return; }
+    if (e.target.closest("[data-rhch]")) { rhVerCh = !rhVerCh; rhDesenhar(); return; }
+    b = e.target.closest("[data-rhl]"); if (!b) return;
+    var q = b.dataset.rhl.split("|"), kk = q[0], ini = q[1];
+    if (kk) { rhForm[kk] = { ini: ini, fim: hhmm(min(ini) + 60) }; rhVerLiv[kk] = false; }
+    else { $("tf-ag-ini").value = ini; $("tf-ag-fim").value = hhmm(min(ini) + 60); rhVerLiv[""] = false; }
+    ocupTf();
+  });
+  /* Escolheu repetir: já liga 📅 Reservar um horário na agenda, para escolher a hora */
+  $("tf-repete").addEventListener("change", function () {
+    if (this.value && !$("tf-na-ag").checked) {
+      $("tf-na-ag").checked = true; $("tf-ag").hidden = false;
+      if (!$("tf-ag-dia").value) $("tf-ag-dia").value = $("tf-prazo").value || hojeISO();
+    }
+    ocupTf();
+  });
   function ocupTf() {
     repAgInfo();
     $("tf-ag-ocup").innerHTML = $("tf-na-ag").checked ? ocupacao($("tf-ag-dia").value, $("tf-ag-ini").value, $("tf-ag-fim").value, respSel, atual && atual.id, "tf") : "";
@@ -2630,6 +2743,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       if (!$("tf-ag-dia").value) { $("tf-msg").textContent = "Escolha o dia na agenda."; return null; }
       t.ag = { dia: $("tf-ag-dia").value, ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value };
       if (t.ag.fim && t.ag.ini && t.ag.fim <= t.ag.ini) { $("tf-msg").textContent = "O fim tem que ser depois do começo."; return null; }
+      /* 🕒 horário de cada dia da repetição: guarda todos os dias (vazio = o de cima); a vez de agora fica com o horário do dia dela */
+      if (rhAtivo()) {
+        var rh = {}, erroRh = "";
+        rhChaves().forEach(function (k) { var h = rhForm[k] && rhForm[k].ini ? rhForm[k] : { ini: t.ag.ini, fim: t.ag.fim }; if (h.fim && h.ini && h.fim <= h.ini) erroRh = rhRotulo(k); if (h.ini) rh[k] = { ini: h.ini, fim: h.fim || "" }; });
+        if (erroRh) { $("tf-msg").textContent = "Em " + erroRh + ", o fim tem que ser depois do começo."; return null; }
+        if (Object.keys(rh).length) { t.repHoras = rh; var kA = rhChave(rp, t.repDias, t.ag.dia); if (kA && rh[kA]) { t.ag.ini = rh[kA].ini; t.ag.fim = rh[kA].fim; } }
+      }
     }
     if (rp === "datas") {
       /* Começa na primeira data de hoje em diante (ou a primeira da lista) */
@@ -2673,6 +2793,19 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var livre = ocupado($("tf-salvar"), "Salvando…");
     var evSel = ehAdmin() && !$("tf-ev-l").hidden ? $("tf-ev").value : "", evN = evSel ? ((D.eventos || []).filter(function (e) { return e.id === evSel; })[0] || {}).titulo : "";
     if (evSel && t.ag && !t.ag.ini && !confirm("Ela vai para o evento sem horário (dia todo). Continuar?")) { livre(); return; }
+    /* 🔁 Mudou o horário de uma tarefa que repete: pergunta se é só esta vez ou todas (Farley, 26/dez/2026) */
+    if (!evSel && atual && atual.repete && atual.ag && t.ag && t.ag.dia === atual.ag.dia && !rhAtivo() && ((t.ag.ini || "") !== (atual.ag.ini || "") || (t.ag.fim || "") !== (atual.ag.fim || ""))) {
+      var agNovo = t.ag, idS = atual.id;
+      serieA = { fn: function (so) {
+        if (!so) { mandar({ acao: "editar", tarefa: t }, "✓ Tarefa salva · todas as vezes 🔁").then(function () { $("dlg-tf").close(); preOrigem = null; }).catch(function (er) { $("tf-msg").textContent = "⚠️ Não salvou: " + er.message; }).then(livre); return; }
+        t.ag = JSON.parse(JSON.stringify(atual.ag));
+        api({ acao: "editar", tarefa: t }).then(function () { return mandar({ acao: "agenda", id: idS, ag: agNovo, so: true }, "✓ Tarefa salva · horário só desta vez"); })
+          .then(function () { $("dlg-tf").close(); preOrigem = null; }).catch(function (er) { $("tf-msg").textContent = "⚠️ Não salvou: " + er.message; }).then(livre);
+      }, cancelar: livre };
+      $("serie-info").textContent = t.t + " · " + textoRepete(atual) + " · novo horário " + (agNovo.ini || "dia todo") + (agNovo.fim ? "–" + agNovo.fim : "");
+      $("dlg-serie").showModal();
+      return;
+    }
     mandar(evSel ? { acao: atual ? "editar" : "nova", tarefa: t, evento: evSel } : { acao: atual ? "editar" : "nova", tarefa: t }, evSel ? "🎉 Foi para o evento " + evN : atual ? "✓ Tarefa salva" : "✓ Tarefa criada")
       .then(function () { $("dlg-tf").close(); preOrigem = null; }).catch(function (er) { $("tf-msg").textContent = "⚠️ Não salvou: " + er.message; })
       .then(livre);
@@ -3751,6 +3884,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* 🔁 Arrastou a vez de hoje de uma tarefa que repete (Farley, 21/dez/2026): pergunta se muda só esta vez ou todas */
   var serieA = null;
   function moverTf(t, x, corpo, msg) {
+    if (corpo && corpo.acao === "agenda" && x && x.dia) corpo.deDia = x.dia;
     if (!t || !t.repete || x.passo != null || corpo.acao !== "agenda") { mandar(corpo, msg).then(refazerOcupAberto).catch(function () { desenhar(); }); return; }
     serieA = { corpo: corpo, msg: msg };
     $("serie-info").textContent = t.t + " · " + textoRepete(t);
@@ -3759,12 +3893,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function serieEscolha(so) {
     var a = serieA; serieA = null; $("dlg-serie").close();
     if (!a) return;
+    if (a.fn) { a.fn(so); return; }
     a.corpo.so = so;
     mandar(a.corpo, a.msg + (so ? " · só esta vez" : " · todas as vezes 🔁")).then(refazerOcupAberto).catch(function () { desenhar(); });
   }
   $("serie-so").addEventListener("click", function () { serieEscolha(true); });
   $("serie-todas").addEventListener("click", function () { serieEscolha(false); });
-  $("dlg-serie").addEventListener("close", function () { if (serieA) { serieA = null; desenharAgenda(); } });
+  $("dlg-serie").addEventListener("close", function () { if (serieA) { var c = serieA.cancelar; serieA = null; if (c) c(); else desenharAgenda(); } });
   /* 📱 No celular: segure o dedo uns instantes na tarefa e arraste (19/dez/2026).
      Arrastar sem segurar continua rolando a tela normalmente. */
   var segura = null;
