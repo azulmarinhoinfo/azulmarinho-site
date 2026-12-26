@@ -829,8 +829,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     if (!L.length && !LM.length) { toast("A lista está vazia: coloque primeiro o que quer comprar."); dlgCompra(null); return; }
     var livre = s.limite > 0 ? Math.round((s.limite - s.metasMes) * 100) / 100 : 0;
     var corpo = '<p class="dica" style="margin-top:0">Marque o que vai comprar em ' + mn + " (promoção da Shopee " + promoDoMes(mes).dd + "). O resto continua na lista.</p>" +
-      (L.length ? '<b style="font-size:14px">📋 Da lista</b><div class="chk" style="flex-direction:column;gap:8px">' + L.map(function (c) { return '<label><input type="checkbox" name="es" value="' + esc(c.id) + '" data-v="' + (c.v || 0) + '"' + (c.mes === mes ? " checked" : "") + ">" + esc(c.nome + " · " + reais(c.v)) + "</label>"; }).join("") + "</div>" : "") +
-      (LM.length ? '<b style="font-size:14px;display:block;margin-top:10px">🎯 Das metas <small style="font-weight:400;color:var(--muted)">(ao marcar ✓ Comprei, a meta fica concluída)</small></b><div class="chk" style="flex-direction:column;gap:8px">' + LM.map(function (m) { var g = guardadoDe(m); return '<label><input type="checkbox" name="esm" value="' + esc(m.id) + '" data-v="' + (m.alvo || 0) + '">' + esc((m.flag ? "⭐ " : "") + (prM(m) === 3 ? "🔴 " : "") + m.ic + " " + m.nome + (m.alvo ? " · " + reais(m.alvo) : "") + (g > 0 ? " · 🐷 guardado " + reais(g) : "")) + "</label>"; }).join("") + "</div>" : "") +
+      /* 🔘 26/dez/2026 (Farley): filtro por tipo e "marcar todos" do que o filtro mostra */
+      '<div class="filtros" id="es-f" style="margin:4px 0 8px">' + [["", "Todos"], ["lista", "📋 Lista"], ["produto", "🛍️ Produtos"], ["servico", "🎓 Serviços"], ["lazer", "✈️ Viagens"], ["grande", "🏠 Grandes"], ["reserva", "🛟 Reserva"]].map(function (x) { return '<button type="button" data-esf="' + x[0] + '" aria-pressed="' + (x[0] === "") + '">' + x[1] + "</button>"; }).join("") +
+        '<button type="button" data-esall="1">☑ Marcar os que aparecem</button><button type="button" data-esall="0">☐ Desmarcar os que aparecem</button></div>' +
+      (L.length ? '<b style="font-size:14px" data-estit="es">📋 Da lista</b><div class="chk" style="flex-direction:column;gap:8px">' + L.map(function (c) { var mc = c.metaId && cfg().metas.filter(function (m) { return m.id === c.metaId; })[0]; return '<label data-tp="' + (mc ? grupoDe(mc) : "lista") + '"><input type="checkbox" name="es" value="' + esc(c.id) + '" data-v="' + (c.v || 0) + '"' + (c.mes === mes ? " checked" : "") + ">" + esc(c.nome + " · " + reais(c.v)) + "</label>"; }).join("") + "</div>" : "") +
+      (LM.length ? '<b style="font-size:14px;display:block;margin-top:10px" data-estit="esm">🎯 Das metas <small style="font-weight:400;color:var(--muted)">(ao marcar ✓ Comprei, a meta fica concluída)</small></b><div class="chk" style="flex-direction:column;gap:8px">' + LM.map(function (m) { var g = guardadoDe(m); return '<label data-tp="' + grupoDe(m) + '"><input type="checkbox" name="esm" value="' + esc(m.id) + '" data-v="' + (m.alvo || 0) + '">' + esc((m.flag ? "⭐ " : "") + (prM(m) === 3 ? "🔴 " : "") + m.ic + " " + m.nome + (m.alvo ? " · " + reais(m.alvo) : "") + (g > 0 ? " · 🐷 guardado " + reais(g) : "")) + "</label>"; }).join("") + "</div>" : "") +
       '<div class="aval" id="es-tot"></div>';
     abrirDlg("📝 Compras de " + mn, corpo, function () {
       var ids = marcados("es"), tot = soma(), sp = Math.round((s.metasMes + tot) * 100) / 100;
@@ -847,6 +850,18 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
       $("es-tot").innerHTML = "<b>Total: " + esc(reais(t)) + "</b>" + (s.limite > 0 ? "<span>Cabe no limite depois das metas: " + esc(reais(Math.max(0, livre))) + (passa ? " · ⚠️ passa " + esc(reais(t - Math.max(0, livre))) : t ? " ✓" : "") + "</span>" : "");
     }
     $("dlg-corpo").addEventListener("change", mostra); mostra();
+    var esTp = "";
+    function filtra() {
+      [].forEach.call(document.querySelectorAll("#dlg-corpo label[data-tp]"), function (l) { l.hidden = !!esTp && l.dataset.tp !== esTp; });
+      [].forEach.call(document.querySelectorAll("#es-f [data-esf]"), function (b) { b.setAttribute("aria-pressed", b.dataset.esf === esTp); });
+    }
+    $("es-f").addEventListener("click", function (e) {
+      var b = e.target.closest("[data-esf]");
+      if (b) { esTp = b.dataset.esf; filtra(); return; }
+      var a = e.target.closest("[data-esall]"); if (!a) return;
+      [].forEach.call(document.querySelectorAll("#dlg-corpo label[data-tp]"), function (l) { if (!l.hidden) l.querySelector("input").checked = a.dataset.esall === "1"; });
+      mostra();
+    });
   }
   function dlgComprei(c) {
     abrirDlg("✓ Comprei: " + c.nome, '<div class="duas">' + campo("Quanto pagou (R$)", inp("cr-v", c.v ? String(c.v).replace(".", ",") : "", ' inputmode="decimal" required')) + campo("Dia", inp("cr-dia", hojeISO(), ' type="date"')) + "</div>" +
