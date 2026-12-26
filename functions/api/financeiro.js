@@ -69,7 +69,9 @@ export async function onRequest(context) {
     }
     if (request.method === "GET") {
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
-        var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && !e.tarefa && !temParcelas(e); });
+        /* 26/dez/2026: uma vez, as tarefas de empréstimo que já existiam ganham a subcategoria 💰 Financeiro › Empréstimos */
+        var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && (!e.tarefa || !cfg.subEmp) && !temParcelas(e); });
+        if (!cfg.subEmp) { cfg.subEmp = Date.now(); if (!semT.length) try { await gravarFin(env, cfg); } catch (e) {} }
         if (semT.length) try { await tarefasEmp(semT, await lerCaixa(env)); await gravarFin(env, cfg); } catch (e) {}
         /* 🏦 Bancos (lib/bancos.js): puxa os movimentos de novo por trás se o último puxão tem mais de 6 horas */
         if (context.waitUntil) context.waitUntil(puxarSeVelho(env));

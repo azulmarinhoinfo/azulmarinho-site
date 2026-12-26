@@ -691,7 +691,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <input id="tf-end" maxlength="200" autocomplete="street-address" placeholder="Ex.: Rua dos Tupis, 400, Centro, Belo Horizonte">
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="tf-rota" checked> 🗺️ Pôr na rota do dia</label>
     </div>
-    <div class="campo" data-opc="outras">Também aparece em
+    <div class="campo" data-opc="outras">➕ Também aparece em <small>(mais grupos ou mais subcategorias: ex. 💰 Financeiro › Metas e 💻 Informática › Rede)</small>
       <div class="chips" id="tf-outras" style="margin:0 0 4px"></div>
       <select id="tf-outra-add"></select>
     </div>
@@ -1385,6 +1385,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* A tarefa está nesse grupo? (no principal ou em "Também aparece em") */
   function emGrupo(t, gid) { return t.lista === gid || (t.outras || []).some(function (o) { return o.lista === gid; }); }
   /* Subcategoria da tarefa dentro de um grupo */
+  /* Todas as subcategorias da tarefa dentro do grupo (principal + "também aparece em"): ex. 💰 Financeiro › Metas e 💰 Financeiro › Contas */
+  function subsDe(t, gid) { var r = []; if (t.lista === gid) r.push(t.subcat || ""); (t.outras || []).forEach(function (x) { if (x.lista === gid) r.push(x.subcat || ""); }); return r; }
   function subDe(t, gid) { if (t.lista === gid) return t.subcat || ""; var o = (t.outras || []).filter(function (x) { return x.lista === gid; })[0]; return o ? o.subcat || "" : ""; }
   /* Tempo: soma dos passos com tempo, ou o tempo da tarefa */
   function tempoTf(t) {
@@ -1439,7 +1441,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var gAb = D.listas.filter(function (l) { return l.id === grupo; })[0];
     if (!gAb || !(gAb.subs || []).some(function (x) { return x.id === subSel; })) { if (subSel !== "-") subSel = ""; }
     if (gAb) {
-      var nSub = function (id) { return base.filter(function (t) { var sc = subDe(t, gAb.id); return emGrupo(t, gAb.id) && !t.feito && (id === "-" ? !sc || !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === id); }).length; };
+      var nSub = function (id) { return base.filter(function (t) { var scs = subsDe(t, gAb.id); return emGrupo(t, gAb.id) && !t.feito && (id === "-" ? scs.every(function (sc) { return !sc || !(gAb.subs || []).some(function (x) { return x.id === sc; }); }) : scs.indexOf(id) >= 0); }).length; };
       $("subs-f").innerHTML = [["", "Todas"]].concat(gAb.subs.map(function (x) { return [x.id, x.nome]; })).concat([["-", "Sem subcategoria"]]).map(function (o) {
         var n = o[0] ? nSub(o[0]) : 0;
         return '<button type="button" data-sub="' + esc(o[0]) + '" style="--cor:' + esc(gAb.cor) + '" aria-pressed="' + (subSel === o[0]) + '">' + esc(o[1]) + (n ? " (" + n + ")" : "") + "</button>";
@@ -1477,7 +1479,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       var tudo = [t.t, t.nota, (t.tags || []).join(" "), g ? g.nome : "", nomeSub(t) || "", t.local || "", t.end || "", t.evNome || ""].concat((t.sub || []).map(function (x) { return x.t; })).join(" ");
       return Busca.bate(tudo, $("busca-tf").value);      // 🔎 pesquisa inteligente do site (busca.js)
     }) : base.filter(function (t) {
-      if (subSel && gAb && emGrupo(t, gAb.id)) { var sc = subDe(t, gAb.id), ok = subSel === "-" ? !(gAb.subs || []).some(function (x) { return x.id === sc; }) : sc === subSel; if (!ok) return false; }
+      if (subSel && gAb && emGrupo(t, gAb.id)) { var scs = subsDe(t, gAb.id), ok = subSel === "-" ? scs.every(function (sc) { return !(gAb.subs || []).some(function (x) { return x.id === sc; }); }) : scs.indexOf(subSel) >= 0; if (!ok) return false; }
       if (comSel && gAb && semAc(t.local || "") !== comSel) return false;
       return naVisao(t, grupo) && (!tag || (t.tags || []).indexOf(tag) >= 0);
     });
@@ -1752,7 +1754,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
   function abrirTf(t, pre) {
     atual = t || null; pre = pre || {};
-    opcAb = {}; verPF = false; zerarOcup("tf"); $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
+    /* 📂 Grupo, subcategoria e "também aparece em" ficam sempre à vista (Farley, 26/dez/2026: "não tem como colocar mais de um grupo") */
+    opcAb = { grupo: true, subcat: true, outras: true }; verPF = false; zerarOcup("tf"); $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : SEG && SEG.gid ? SEG.gid : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
     $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || ""; $("tf-end").value = x.end || ""; $("tf-rota").checked = x.rota !== false;
@@ -2304,7 +2307,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         if (!ja) ops.push('<option value="' + esc(l.id + "|" + sc.id) + '">' + esc((sc.id ? "    › " + sc.nome : l.icone + " " + l.nome)) + "</option>");
       });
     });
-    $("tf-outra-add").innerHTML = '<option value="">＋ Escolher outro grupo…</option>' + ops.join("");
+    $("tf-outra-add").innerHTML = '<option value="">＋ Pôr em mais um grupo ou subcategoria…</option>' + ops.join("");
     opcVis();
   }
   $("tf-outra-add").addEventListener("change", function () {
