@@ -316,6 +316,12 @@ export async function onRequest(context) {
     }
     async function resposta(extra) {
         var hoje = hojeBrasilia();
+        /* ⚡ Resposta leve (Farley, 26/dez/2026: "salvar e concluir demoram"): depois de salvar/concluir/marcar uma tarefa, a página
+           já tem o que vem das outras páginas (eventos, piscina, assinaturas, loja, financeiro...). Com {leve: true} volta só
+           tarefas e grupos, sem ler tudo de novo; a página atualiza o resto por trás. */
+        if (request.method === "POST" && typeof corpo !== "undefined" && corpo && corpo.leve === true) {
+            return json(Object.assign({ ok: true, leve: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel), hoje: hoje }, movEv.length ? { movEv: movEv } : {}, extra || {}));
+        }
         var de = DIA_OK.test(url.searchParams.get("de") || "") ? url.searchParams.get("de") : somaDias(hoje, -7);
         var ate = DIA_OK.test(url.searchParams.get("ate") || "") ? url.searchParams.get("ate") : somaDias(hoje, 70);
         if (ate < de || ate > somaDias(de, 400)) ate = somaDias(de, 70);
