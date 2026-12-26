@@ -136,6 +136,31 @@ export async function onRequest(context) {
     /* 👕 Etapas das encomendas da Sports viram tarefas (lib/sports.js; no máximo 1 vez a cada 2 min, antes de ler as tarefas) */
     if (ehAdmin && request.method === "GET") { try { await sincronizarSports(env, false); } catch (e) {} }
     var dados = await lerDados(env);
+    /* 🕘 Histórico das tarefas (Farley, 26/dez/2026: "eu tinha pedido um local de histórico"): fotografia de como estava cada tarefa;
+       ao gravar, quem mudou ou sumiu vai para agenda:hist com a versão de antes (as últimas 500, até 90 dias). */
+    var fotoHist = {};
+    dados.tarefas.forEach(function (t) { if (t && t.id) fotoHist[t.id] = JSON.stringify(t); });
+    async function gravarHist() {
+        try {
+            var agoraH = Date.now(), atuais = {}, novos = [];
+            dados.tarefas.forEach(function (t) { if (t && t.id) atuais[t.id] = t; });
+            Object.keys(fotoHist).forEach(function (id) {
+                var cur = atuais[id], antesJ = fotoHist[id];
+                if (cur && JSON.stringify(cur) === antesJ) return;
+                var an = JSON.parse(antesJ);
+                novos.push({ em: agoraH, por: typeof autor !== "undefined" ? autor : "", quem: typeof eu !== "undefined" ? eu : "", acao: typeof acao !== "undefined" && acao ? acao : "automático", tipo: cur ? "mudou" : "apagou", id: id, t: an.t || "", antes: an });
+            });
+            if (!novos.length) return;
+            var hs = (await ler(env, "agenda:hist", [])) || [];
+            /* a mesma tarefa mudada de novo em menos de 3 minutos (ex.: arrastando): fica só a primeira versão */
+            novos = novos.filter(function (n) { return n.acao !== "tempo" && (n.tipo === "apagou" || !hs.some(function (h) { return h.id === n.id && h.tipo === "mudou" && agoraH - h.em < 3 * 60 * 1000; })); });
+            if (!novos.length) return;
+            hs = novos.concat(hs).filter(function (h) { return agoraH - h.em < 90 * 864e5; }).slice(0, 500);
+            await gravar(env, "agenda:hist", hs);
+        } catch (eH) {}
+        fotoHist = {};
+        dados.tarefas.forEach(function (t) { if (t && t.id) fotoHist[t.id] = JSON.stringify(t); });
+    }
     var config = await ler(env, CH_CONFIG, {});
     if (!config.ics || typeof config.ics !== "object") config.ics = {};
     /* 🎉 Feriados (lib/feriados.js): nacionais + Ipatinga (lista em config.feriados; sem ela, o padrão de Ipatinga) */
@@ -393,6 +418,7 @@ export async function onRequest(context) {
     function pessoaExiste(id) { return id === "ambos" || pessoas.some(function (p) { return p.id === id; }); }
     async function salvar() {
         await gravar(env, CH_DADOS, dados);
+        await gravarHist();
         if (antesCli) { await registrarCli(env, antesCli, dados.tarefas, Date.now(), autor, acao); antesCli = fotoCli(dados.tarefas); }
     }
     function conferirSub(t) {
@@ -929,6 +955,27 @@ export async function onRequest(context) {
         return resposta();
     }
 
+    /* 🕘 Histórico: ver as versões de antes e voltar uma tarefa como estava */
+    if (acao === "historico" || acao === "voltarVersao") {
+        var hl = (await ler(env, "agenda:hist", [])) || [];
+        var vis = function (h) { return h && h.antes && (ehAdmin || (!ehParticular(h.antes, dados.listas) && (h.antes.criadoPor === eu || h.antes.resp === eu || h.antes.resp === "ambos"))); };
+        if (acao === "historico") {
+            var so = corpo.id ? String(corpo.id) : "";
+            return json({ ok: true, historico: hl.filter(function (h) { return vis(h) && (!so || h.id === so); }).slice(0, 200).map(function (h) {
+                var a = h.antes, cur = dados.tarefas.filter(function (x) { return x.id === h.id; })[0];
+                return { em: h.em, id: h.id, t: h.t, por: h.por || "", acao: h.acao, tipo: h.tipo, existe: !!cur, agora: cur ? cur.t : "", lista: a.lista, nSub: (a.sub || []).length, nota: String(a.nota || "").slice(0, 300),
+                    quando: a.ag ? a.ag.dia + (a.ag.ini ? " " + a.ag.ini : "") : a.prazo || "", feito: !!a.feito };
+            }) });
+        }
+        var hv2 = hl.filter(function (h) { return vis(h) && h.id === corpo.id && h.em === Number(corpo.em); })[0];
+        if (!hv2) return json({ erro: "Essa versão não está mais no histórico." }, 404);
+        var vv = JSON.parse(JSON.stringify(hv2.antes)), iv = achar(vv.id);
+        if (!dados.listas.some(function (l) { return l.id === vv.lista; })) vv.lista = "geral";
+        vv.editadoPor = autor; vv.editadoEm = agora;
+        if (iv >= 0) dados.tarefas[iv] = vv; else dados.tarefas.push(vv);
+        await salvar();
+        return resposta({ restaurada: vv.id });
+    }
     /* 🗑️ Lixeira: ver as tarefas apagadas e restaurar */
     if (acao === "lixeira" || acao === "restaurar") {
         var lx = (await ler(env, "agenda:lixeira", [])) || [];
