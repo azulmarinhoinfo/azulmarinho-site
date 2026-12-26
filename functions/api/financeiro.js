@@ -97,15 +97,20 @@ export async function onRequest(context) {
     var c = {};
     try { c = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var mes = c.mes;
+    /* ⚡ Resposta leve (Farley, 26/dez/2026: "clico em salvar e demora muito"): o tudo() lê o site inteiro (caixa, loja, Informática,
+       eventos, assinaturas, bancos...). Com {leve: true} volta só o cadastro (cfg) e a página atualiza os números por trás. */
+    var leveR = c.leve === true;
+    function porTras(pr) { if (context.waitUntil) context.waitUntil(pr); else return pr; }
+    function fimPost() { return leveR ? json({ ok: true, leve: true, cfg: cfg, mes: MES_OK.test(mes || "") ? mes : hoje.slice(0, 7) }) : tudo(mes); }
 
     if (c.acao === "salvar" && LISTA[c.tipo]) {
         var l = cfg[LISTA[c.tipo]], f = { conta: limparConta, empresa: limparEmpresa, cat: limparCat, meta: limparMeta, compra: limparCompra }[c.tipo];
         var it = f(c.item, cfg), i = l.map(function (x) { return x.id; }).indexOf(it.id);
         if (i < 0 && l.length >= (c.tipo === "compra" ? 300 : c.tipo === "meta" ? 200 : 60)) return json({ erro: "Chegou no máximo de itens." }, 400);
         if (i >= 0) l[i] = it; else l.push(it);
-        if (c.tipo === "meta") await tarefasMetas(it.id);
+        if (c.tipo === "meta") await porTras(tarefasMetas(it.id));
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "apagar" && LISTA[c.tipo]) {
         var la = cfg[LISTA[c.tipo]], antes = la.length;
@@ -115,9 +120,9 @@ export async function onRequest(context) {
             cfg.empresas.forEach(function (e) { e.contas = (e.contas || []).filter(function (x) { return x !== c.id; }); e.cartoes = (e.cartoes || []).filter(function (x) { return x !== c.id; }); });
             cfg.metas.forEach(function (m) { if (m.conta === c.id) m.conta = ""; });
         }
-        if (c.tipo === "meta") { await tarefasMetas("-"); cfg.compras.forEach(function (x) { if (x.metaId === c.id) x.metaId = ""; }); }
+        if (c.tipo === "meta") { await porTras(tarefasMetas("-")); cfg.compras.forEach(function (x) { if (x.metaId === c.id) x.metaId = ""; }); }
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "guardar" || c.acao === "desguardar") {
         var mt = cfg.metas.filter(function (x) { return x.id === c.id; })[0];
@@ -132,7 +137,7 @@ export async function onRequest(context) {
             mt.hist = mt.hist.slice(-600);
         }
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "escolherCompras") {
         if (!MES_OK.test(c.mes || "")) return json({ erro: "Mês inválido." }, 400);
@@ -145,7 +150,7 @@ export async function onRequest(context) {
         cfg.escolhas[c.mes] = hoje;
         Object.keys(cfg.escolhas).forEach(function (k) { if (k < maisMesF(hoje.slice(0, 7), -24)) delete cfg.escolhas[k]; });
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "comprei" || c.acao === "descomprar") {
         var itc = cfg.compras.filter(function (x) { return x.id === c.id; })[0];
@@ -162,36 +167,36 @@ export async function onRequest(context) {
         if (mtc && itc.itemId) {
             (mtc.itens || []).forEach(function (i) { if (i.id === itc.itemId) i.ok = c.acao === "comprei" && !!itc.comprado; });
             await tarefasMetas(mtc.id);
-        } else if (mtc) { mtc.feita = c.acao === "comprei" && itc.comprado ? (itc.comprado.dia || hoje) : ""; await tarefasMetas(mtc.id); }
+        } else if (mtc) { mtc.feita = c.acao === "comprei" && itc.comprado ? (itc.comprado.dia || hoje) : ""; await porTras(tarefasMetas(mtc.id)); }
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "concluirMeta") {
         var mc = cfg.metas.filter(function (x) { return x.id === c.id; })[0];
         if (!mc) return json({ erro: "Essa meta não existe mais." }, 404);
         mc.feita = c.feita ? hoje : "";
-        await tarefasMetas(mc.id);
+        await porTras(tarefasMetas(mc.id));
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "regra") {
         cfg.regra = limparRegra(c.item, cfg);
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "transferir") {
         var t = limparTransf(c.item, cfg);
         if (t.erro) return json({ erro: t.erro }, 400);
         cfg.transf.push(t); cfg.transf = cfg.transf.slice(-3000);
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "apagarTransf") {
         var nt = cfg.transf.length;
         cfg.transf = cfg.transf.filter(function (x) { return x.id !== c.id; });
         if (cfg.transf.length === nt) return json({ erro: "Essa transferência não existe mais." }, 404);
         await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "lancarParcelas") {
         var n = Math.min(48, Math.max(2, parseInt(c.n, 10) || 2)), base = c.lanc || {}, tot = valor(base.v);
@@ -205,7 +210,7 @@ export async function onRequest(context) {
             cxp.lanc.push(novoLanc(Object.assign({}, base, { v: vi, dia: di, desc: String(base.desc || "").slice(0, 110) + " (" + (i + 1) + "/" + n + ")" }), acesso.nome || "Farley"));
         }
         await gravarCaixa(env, cxp);
-        return tudo(mes);
+        return fimPost();
     }
     /* 🏦 Empréstimos */
     if (c.acao === "salvarEmp") {
@@ -217,7 +222,7 @@ export async function onRequest(context) {
         garantirCatEmp(cfg);
         var cxe = await lerCaixa(env); sincronizarEmp(cxe, em, cfg, acesso.nome || "Farley");
         await gravarCaixa(env, cxe); await tarefasEmp([em], cxe); await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "apagarEmp" || c.acao === "quitarEmp" || c.acao === "pagarEmp") {
         var lq = emListaFin(cfg), eq = lq.filter(function (x) { return x.id === c.id; })[0];
@@ -231,7 +236,7 @@ export async function onRequest(context) {
             garantirCatEmp(cfg); cxq.lanc.push(la);
         }
         await gravarCaixa(env, cxq); await tarefasEmp([eq], cxq, c.acao === "apagarEmp"); await gravarFin(env, cfg);
-        return tudo(mes);
+        return fimPost();
     }
     if (c.acao === "editarLanc") {
         var x = c.lanc || {}, cx = await lerCaixa(env), lc = cx.lanc.filter(function (l) { return l.id === x.id; })[0];
@@ -247,7 +252,7 @@ export async function onRequest(context) {
             if (/^[a-z0-9-]{1,40}$/.test(s)) lc[k] = s; else delete lc[k];
         });
         await gravarCaixa(env, cx);
-        return tudo(mes);
+        return fimPost();
     }
     return json({ erro: "Ação desconhecida." }, 400);
 }

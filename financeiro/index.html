@@ -99,6 +99,9 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .lst li.atr .d small{color:var(--bad-ink)}
 .meta-c .estrela{border:0;background:none;font-size:18px;cursor:pointer;padding:0 2px;vertical-align:-2px}.meta-c .pr-m{font-weight:600;margin:2px 0}
 .meta-c .kit{margin:6px 0;padding-left:4px;list-style:none;font-size:14px}.meta-c .kit li{margin:2px 0}.meta-c .kit input{width:auto;margin-right:4px}
+button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),.btn:active{transform:scale(.95)}
+.btn[aria-busy="true"]{opacity:.75;cursor:progress}.btn[aria-busy="true"]::before{content:"";display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gira .7s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 .filtros{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;align-items:center}
 .filtros button{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:4px 11px;border-radius:999px;cursor:pointer}
 .filtros button[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
@@ -352,17 +355,26 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
     return fetch("/api/financeiro?mes=" + mes, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber)
       .catch(function (e) { $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir o financeiro: " + e.message; });
   }
+  /* ⚡ Salvar é leve (26/dez/2026): o servidor devolve só o cadastro; a tela muda na hora e os números (saldos, painel, sobra)
+     se atualizam sozinhos por trás, logo depois. */
+  var tmRec = null;
+  function recarregarPorTras() { clearTimeout(tmRec); tmRec = setTimeout(function () { fetch("/api/financeiro?mes=" + mes, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) { if (!d.erro) receber(d); }).catch(function () {}); }, 400); }
   function post(corpo) {
-    corpo.mes = mes;
+    corpo.mes = mes; if (corpo.leve === undefined) corpo.leve = true;
     return fetch("/api/financeiro", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
-      .then(function (r) { return r.json(); }).then(receber);
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d.erro) throw new Error(d.erro);
+        if (d.leve) { F.cfg = d.cfg; desenhar(); recarregarPorTras(); return d; }
+        return receber(d);
+      });
   }
   /* Lançar, pagar e apagar passam pela agenda (ela cuida das tarefas ligadas) */
   function postCaixa(corpo) {
-    corpo.mes = mes;
+    corpo.mes = mes; if (corpo.leve === undefined) corpo.leve = true;   /* a agenda não precisa devolver a agenda inteira: o financeiro recarrega */
     return fetch("/api/agenda", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
       .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); return carregar(mes); });
   }
+
 
   /* ---------- Ajudas do cadastro ---------- */
   function cfg() { return F.cfg; }
@@ -560,10 +572,11 @@ header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
   function campo(rot, html) { return '<label class="campo">' + rot + html + "</label>"; }
   function inp(id, v, extra) { return '<input id="' + id + '" value="' + esc(v == null ? "" : v) + '"' + (extra || "") + ">"; }
   $("dlg-f").addEventListener("submit", function (e) {
-    e.preventDefault(); if (!dlgSalvar) return;
-    $("dlg-ok").disabled = true;
-    Promise.resolve().then(dlgSalvar).then(function (msg) { if (msg === false) return; $("dlg").close(); if (msg) toast(msg); })
-      .catch(function (er) { $("msg-f").textContent = er.message; }).then(function () { $("dlg-ok").disabled = false; });
+    e.preventDefault(); if (!dlgSalvar || $("dlg-ok").getAttribute("aria-busy")) return;
+    /* ⏳ mostra que está salvando e não deixa clicar duas vezes */
+    var txtOk = $("dlg-ok").textContent; $("dlg-ok").disabled = true; $("dlg-ok").setAttribute("aria-busy", "true"); $("dlg-ok").textContent = "Salvando…"; $("msg-f").textContent = "";
+    Promise.resolve().then(dlgSalvar).then(function (msg) { if (msg === false) return; $("dlg").close(); toast(msg || "✓ Salvo"); })
+      .catch(function (er) { $("msg-f").textContent = "⚠️ Não salvou: " + er.message; }).then(function () { $("dlg-ok").disabled = false; $("dlg-ok").removeAttribute("aria-busy"); $("dlg-ok").textContent = txtOk; });
   });
   $("dlg-x").addEventListener("click", function () { $("dlg").close(); });
   $("dlg-apagar").addEventListener("click", function () {
