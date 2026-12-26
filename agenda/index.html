@@ -219,6 +219,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grupos button{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:12px;cursor:pointer;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
 .grupos button i{font-style:normal;font-size:12px;font-weight:700;background:var(--bg);color:var(--muted);border-radius:999px;padding:0 7px;min-width:22px;text-align:center}
 .grupos button[aria-pressed="true"]{border-color:var(--cor,var(--ciano));box-shadow:inset 0 -3px 0 var(--cor,var(--ciano));background:var(--brand-soft)}
+.grupos button.escuro{background:#1F2937;color:#fff;border-color:#1F2937;box-shadow:none}.grupos button.escuro i{background:#374151;color:#fff}
 .grupos .sep{border-left:1px solid var(--line);margin:0 4px}
 .lin-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
 .lin-filtros select{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
@@ -1033,7 +1034,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 
   /* ---------------- Estado ---------------- */
   var D = { listas: [], ocultas: [], tarefas: [], externos: [], pessoas: [], papel: "admin", eu: "admin", ics: {}, hoje: "", de: "", ate: "" };
-  var VIS_K = ["hoje", "agendadas", "importantes", "alta", "atrasadas", "todas", "particulares", "concluidas"], visSel = ["hoje"], grpSel = [];
+  var VIS_K = ["hoje", "agendadas", "importantes", "alta", "atrasadas", "todas", "particulares", "semparticulares", "concluidas"], visSel = ["hoje"], grpSel = [];
   /* grupo = um resumo de visSel/grpSel para o código antigo: o grupo, se só um está marcado; senão a visão, se só uma; senão "todas" */
   function acertaG() { grupo = grpSel.length === 1 ? grpSel[0] : visSel.length === 1 ? visSel[0] : "todas"; }
   function irPara(k) { if (!k || k === "todas") { visSel = []; grpSel = []; } else if (VIS_K.indexOf(k) >= 0) { visSel = [k]; grpSel = []; } else { visSel = []; grpSel = [k]; } subSel = ""; acertaG(); }
@@ -1445,6 +1446,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       else if (v === "alta") ok = t.prio === 3;
       else if (v === "atrasadas") ok = !!d && d < h && !t.feito;
       else if (v === "particulares") ok = ehPartic(t);
+      else if (v === "semparticulares") ok = !ehPartic(t);   // 🚫 Não exibir particulares (Farley, 26/dez/2026)
       if (!ok) return false;
     }
     return !gs.length || gs.some(function (g) { return emGrupo(t, g); });
@@ -1501,8 +1503,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var contaF = function (vs, gs) { var cc = vs.indexOf("concluidas") >= 0; return base.filter(function (t) { return (cc || !t.feito) && passaFiltros(t, vs, gs); }).length; };
     var comV = function (v) { return v === "todas" ? [] : visSel.indexOf(v) >= 0 ? visSel : visSel.concat([v]); };
     $("visoes").innerHTML = VISOES.filter(function (v) { return v[0] !== "particulares" || ehAdmin(); }).map(function (v) {
+      /* 🔒 Particulares tem 3 estados (Farley, 26/dez/2026): mostra tudo → só particulares → 🚫 não exibir particulares */
+      if (v[0] === "particulares" && visSel.indexOf("semparticulares") >= 0) {
+        var ns = contaF(visSel, grpSel);
+        return '<button type="button" data-v="particulares" class="escuro" aria-pressed="true" title="Toque de novo para mostrar tudo">🚫 Não exibir particulares' + (ns ? " <i>" + ns + "</i>" : "") + "</button>";
+      }
       var n = contaF(comV(v[0]), grpSel), on = v[0] === "todas" ? !visSel.length : visSel.indexOf(v[0]) >= 0;
-      return '<button type="button" data-v="' + v[0] + '" aria-pressed="' + on + '">' + v[1] + " " + v[2] + (n ? " <i>" + n + "</i>" : "") + "</button>";
+      return '<button type="button" data-v="' + v[0] + '" aria-pressed="' + on + '"' + (v[0] === "particulares" ? ' title="Toque: só particulares · de novo: não exibir particulares · de novo: tudo"' : "") + ">" + v[1] + " " + v[2] + (v[0] === "particulares" && on ? " (só elas)" : "") + (n ? " <i>" + n + "</i>" : "") + "</button>";
     }).join("");
     $("grupos").innerHTML = (SEG ? "" : '<button type="button" data-g="" aria-pressed="' + !grpSel.length + '">📂 Todos os grupos</button><button type="button" id="b-grs">⚙️ Grupos' + ((D.ocultas || []).length ? " <i>🙈 " + D.ocultas.length + "</i>" : "") + "</button>") + D.listas.filter(function (l) { return SEG ? l.id === SEG.gid : !escondido(l.id) || grpSel.indexOf(l.id) >= 0; }).map(function (l) {
       var n = contaF(visSel, [l.id]);
@@ -1643,7 +1650,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   $("visoes").addEventListener("click", function (e) {
     var b = e.target.closest("[data-v]"); if (!b) return;
     var v = b.dataset.v;
-    if (v === "todas") visSel = []; else if (visSel.indexOf(v) >= 0) visSel = visSel.filter(function (x) { return x !== v; }); else visSel = visSel.concat([v]);
+    if (v === "particulares") {
+      var tinha = visSel.indexOf("particulares") >= 0, sem = visSel.indexOf("semparticulares") >= 0;
+      visSel = visSel.filter(function (x) { return x !== "particulares" && x !== "semparticulares"; });
+      if (!tinha && !sem) visSel.push("particulares"); else if (tinha) visSel.push("semparticulares");
+    } else if (v === "todas") visSel = []; else if (visSel.indexOf(v) >= 0) visSel = visSel.filter(function (x) { return x !== v; }); else visSel = visSel.concat([v]);
     acertaG(); tag = ""; guardarPref(); desenharTarefas();
   });
   $("tf-pessoa").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { pessoaTf = b.dataset.p; desenharTarefas(); } });
