@@ -697,6 +697,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     </div>
     <!-- 🚦 Status (22/dez): aparece com cliente ou em subcategoria de atendimento/cliente (ou pelo botão 🚦 Status).
          Trocar conclui esta tarefa e cria outra igual com o status novo; Finalizado só conclui. -->
+    <!-- 👕 26/dez/2026: tarefa de encomenda da Sports mostra as etapas da própria encomenda (Em transporte etc.) -->
+    <div class="campo" id="tf-enc-l" hidden>👕 Etapa da encomenda <small>muda na loja também; a tarefa da etapa nova nasce sozinha</small>
+      <div class="chips" id="tf-enc"></div>
+    </div>
     <div class="campo" data-opc="st" id="tf-st-l">🚦 Status <small id="tf-st-dica"></small>
       <div class="chips" id="tf-st"></div>
     </div>
@@ -1817,7 +1821,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
     $("tf-min").value = x.min || "";
     cliSel = ehAdmin() && x.cliId ? x.cliId : ""; $("tf-cli-in").hidden = true; desenharCli();
-    stSel = stAntes = x.st || ""; desenharSt();
+    stSel = stAntes = x.st || ""; desenharSt(); desenharEnc();
     pedSel = x.pedPor || ""; desenharPed();
     respSel = x.resp || "admin";
     agFazSel = x.agFaz || "lembrar"; $("tf-ag-instr").value = x.agInstr || "";
@@ -2269,6 +2273,29 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       : "🔔 No dia da tarefa você recebe um aviso no celular. O cliente não recebe nada.";
   }
   $("tf-agf").addEventListener("click", function (e) { var b = e.target.closest("[data-agf]"); if (!b) return; agFazSel = b.dataset.agf; agenteVis(); pagVis(); });
+  /* 👕 Etapas da encomenda (as mesmas da loja e da /loja/, lib/sports.js ETAPAS): trocar aqui muda a encomenda */
+  var ETAPAS_ENC = [["novo", "🆕 Nova"], ["pedido", "📝 Pedido feito"], ["transporte", "🚚 Em transporte"], ["chegou", "📬 Chegou"], ["aguardando", "🤝 Aguardando entrega"], ["entregue", "🏁 Entregue"], ["cancelado", "✖️ Cancelada"]];
+  function desenharEnc() {
+    var enc = atual && atual.origem && atual.origem.tipo === "sports" && !atual.feito && ehAdmin();
+    $("tf-enc-l").hidden = !enc; if (!enc) return;
+    var cur = atual.chSt === "pago" ? "novo" : atual.chSt;
+    $("tf-enc").innerHTML = ETAPAS_ENC.map(function (e) { return '<button type="button" data-enc="' + e[0] + '" aria-pressed="' + (e[0] === cur) + '">' + esc(e[1]) + "</button>"; }).join("");
+  }
+  $("tf-enc").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-enc]"); if (!b || !atual || !atual.origem) return;
+    var et = b.dataset.enc, nome = b.textContent, cur = atual.chSt === "pago" ? "novo" : atual.chSt;
+    if (et === cur) return;
+    if (et === "cancelado" && !confirm("Cancelar esta encomenda na loja Sports?")) return;
+    var t = lerTf(); if (!t) return;
+    $("tf-enc").querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+    /* salva o que mudou na tarefa e depois muda a etapa da encomenda (a loja conclui esta tarefa e cria a da etapa nova) */
+    api({ acao: "editar", tarefa: t }).then(function () {
+      return fetch("/api/sports", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "enc", id: atual.origem.id, status: et }) })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status); return d; }); });
+    }).then(function () { return api(); }).then(function () {
+      desenhar(); $("dlg-tf").close(); toast("👕 Encomenda: " + nome);
+    }).catch(function (er) { $("tf-msg").textContent = er.message; desenharEnc(); });
+  });
   function trocarStatus(id) {
     var t = lerTf(); if (!t) return;
     var tid = atual.id, sN = stInfo(id);
