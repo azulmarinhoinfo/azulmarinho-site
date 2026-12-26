@@ -788,6 +788,8 @@ export async function onRequest(context) {
         if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
         /* 🗺️ Endereço: página antiga (sem o campo) não tira o endereço da tarefa */
         if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "end")) { if (antes.end) e.end = antes.end; if (antes.rota === false) e.rota = false; }
+        /* 🔁 horários "só esta vez" das vezes futuras: o formulário não manda, então ficam */
+        if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "repExc") && antes.repExc && e.repete) e.repExc = antes.repExc;
         manterPagos(antes, e);
         ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt", "vencKey"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         if (e.st && e.st !== antes.st) e.stDesde = agora;
@@ -865,6 +867,22 @@ export async function onRequest(context) {
             var np = limparPasso(Object.assign({}, ps, { dia: corpo.ag && corpo.ag.dia, ini: corpo.ag && corpo.ag.ini }));
             ps.dia = np.dia; if (np.ini) ps.ini = np.ini; else delete ps.ini;
             if (!ps.dia) delete ps.dia;
+            t.editadoPor = autor; t.editadoEm = agora;
+        } else if (corpo.vez && /^\d{4}-\d{2}-\d{2}$/.test(corpo.vez) && t.repete && corpo.ag && corpo.ag.ini) {
+            /* 🔁 Mudou o horário de uma vez FUTURA de quem repete (✏️ no aviso de choque; Farley, 26/dez/2026: "a CEMIG também é recorrente") */
+            var lv = limparTarefa(Object.assign({}, t, { ag: { dia: corpo.vez, ini: corpo.ag.ini, fim: corpo.ag.fim || "" } }));
+            if (!lv.ag || !lv.ag.ini) return json({ erro: "Horário inválido." }, 400);
+            var hv = { ini: lv.ag.ini, fim: lv.ag.fim || "" };
+            if (corpo.so === true) {
+                t.repExc = Object.assign({}, t.repExc || {}); t.repExc[corpo.vez] = hv;
+            } else {
+                var kv = chaveHora(t, corpo.vez);
+                if (kv && t.repHoras && t.repHoras[kv]) { t.repHoras[kv] = hv; if (t.ag && chaveHora(t, t.ag.dia) === kv) { t.ag.ini = hv.ini; t.ag.fim = hv.fim; } }
+                else if (t.agBase && !t.agBase.sem) { t.agBase.ini = hv.ini; t.agBase.fim = hv.fim; }
+                else if (t.ag) { t.ag.ini = hv.ini; t.ag.fim = hv.fim; }
+                else if (t.prazoHora !== undefined || t.prazo) t.ag = { dia: t.prazo, ini: hv.ini, fim: hv.fim };
+                if (t.repExc) { delete t.repExc[corpo.vez]; if (!Object.keys(t.repExc).length) delete t.repExc; }
+            }
             t.editadoPor = autor; t.editadoEm = agora;
         } else {
             /* 🔁 Tarefa que repete: "Só esta" (so: true) guarda o dia/horário de sempre para as próximas vezes;

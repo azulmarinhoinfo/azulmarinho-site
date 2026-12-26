@@ -1209,7 +1209,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
      ========================================================= */
   /* 🕒 Horário de cada dia da repetição (Farley, 26/dez/2026): t.repHoras { "w3": {ini, fim} (quarta), "d11": {...} (dia 11) }. Igual a lib/agenda.js horaDe */
   function rhChave(rep, dias, dia) { if (!dias || !dias.length || !/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return ""; if (rep === "semana") return "w" + dUTC(dia).getUTCDay(); if (rep === "mes") return "d" + (+dia.slice(8)); return ""; }
-  function rhHoraT(t, dia, ag) { var k = rhChave(t.repete, t.repDias, dia), h = k && t.repHoras && t.repHoras[k]; return h && h.ini ? { ini: h.ini, fim: h.fim || "" } : { ini: ag ? ag.ini || "" : "", fim: ag ? ag.fim || "" : "" }; }
+  function rhHoraT(t, dia, ag) { var ex = t.repExc && t.repExc[dia]; if (ex && ex.ini) return { ini: ex.ini, fim: ex.fim || "" }; var k = rhChave(t.repete, t.repDias, dia), h = k && t.repHoras && t.repHoras[k]; return h && h.ini ? { ini: h.ini, fim: h.fim || "" } : { ini: ag ? ag.ini || "" : "", fim: ag ? ag.fim || "" : "" }; }
   function itensTarefas() {
     var r = [];
     D.tarefas.forEach(function (t) {
@@ -2533,7 +2533,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     else {
       h = '<button type="button" class="ocup-ch" data-rhch aria-expanded="' + rhVerCh + '">⚠️ Bate com outra coisa em ' + ch.length + (ch.length > 1 ? " das próximas vezes" : " das próximas vezes") + (rhVerCh ? " · esconder" : " · ver") + "</button>";
       if (rhVerCh) h += '<div class="dia-ocupado">' + ch.slice(0, 15).map(function (c) {
-        var x = c.x, f = faixa(x), pode = podeMexer(x), ed = pode && ocupEd.tf === x.id, hh = esc(diaCurto(c.d) + " " + hhmm(f[0]) + "–" + hhmm(f[1]));
+        var x = c.x, f = faixa(x), pode = podeMexerHora(x), ed = pode && ocupEd.tf === x.id, hh = esc(diaCurto(c.d) + " " + hhmm(f[0]) + "–" + hhmm(f[1]));
         return '<div class="od-it ch' + (ed ? " ed" : "") + '">' + (pode ? '<button type="button" class="od-h" data-oded="tf|' + esc(x.id) + '" title="Mudar o horário do outro">⚠️ ' + hh + " ✏️</button>" : "<b>⚠️ " + hh + "</b>") +
           " " + esc((FONTES[x.fonte] || {}).ic || "") + " " + esc(x.t) +
           (ed ? '<div class="od-ed"><span><input type="time" data-odi value="' + esc(hhmm(f[0])) + '" aria-label="Começa">' + (x.passo != null ? "" : '<input type="time" data-odf value="' + esc(hhmm(f[1])) + '" aria-label="Termina">') + "</span>" +
@@ -3077,7 +3077,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     /* No "O que tem no dia" dá para mudar o horário ali mesmo: toque no horário (▲▼ 30 min ou digite) */
     var edId = ocupEd[pref];
     var itemDia = function (x) {
-      var f = faixa(x), cruza = fe && f[0] < fe[1] && fe[0] < f[1], pode = podeMexer(x), ed = pode && edId === x.id;
+      var f = faixa(x), cruza = fe && f[0] < fe[1] && fe[0] < f[1], pode = podeMexerHora(x), ed = pode && edId === x.id;
       var h = esc(hhmm(f[0]) + "–" + hhmm(f[1]));
       return '<div class="od-it' + (cruza ? " ch" : "") + (ed ? " ed" : "") + '">' +
         (pode ? '<button type="button" class="od-h" data-oded="' + pref + "|" + esc(x.id) + '" title="Mudar o horário">' + (cruza ? "⚠️ " : "") + h + " ✏️</button>" : "<b>" + (cruza ? "⚠️ " : "") + h + "</b>") +
@@ -3089,7 +3089,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     /* 22/dez: no aviso de choque dá para mudar o horário do outro compromisso ali mesmo (✏️, ▲▼ ou digitar) */
     if (v.choque) {
       var chX = com.filter(function (x) { var f = faixa(x); return fe && f[0] < fe[1] && fe[0] < f[1]; });
-      cCh = '<div class="dia-ocupado">' + chX.map(itemDia).join("") + "<p>" + (chX.some(podeMexer) ? "Toque no horário ✏️ para mudar o outro, " : "") + "salve assim mesmo ou escolha um horário livre.</p></div>";
+      cCh = '<div class="dia-ocupado">' + chX.map(itemDia).join("") + "<p>" + (chX.some(podeMexerHora) ? "Toque no horário ✏️ para mudar o outro, " : "") + "salve assim mesmo ou escolha um horário livre.</p></div>";
     }
     if (v.dia) cDia = "<p><b>" + esc(diaCurto(dia)) + "</b> · " + (quem === "ambos" ? "os dois" : esc(nomePessoa(quem))) + "</p>" +
       (com.length ? com.map(itemDia).join("") : "<p>Nada com horário ✅</p>") +
@@ -3126,10 +3126,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   });
   /* ✏️ Mudar o horário de algo do dia sem sair da tarefa (tarefa que repete pergunta Só esta vez / Todas as vezes) */
   function moverDoDia(id, ini, fim) {
-    var x = todosItens().filter(function (i) { return i.id === id; })[0]; if (!x || !podeMexer(x) || !ini) return;
+    var x = todosItens().filter(function (i) { return i.id === id; })[0]; if (!x || !podeMexerHora(x) || !ini) return;
     var t = x.tid ? acharTf(x.tid) : null, corpo;
     if (fim && min(fim) <= min(ini)) { toast("O fim tem que ser depois do começo"); return; }
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: x.dia, ini: ini } };
+    else if (x.repetida && x.tid) corpo = { acao: "agenda", id: x.tid, vez: x.dia, ag: { dia: x.dia, ini: ini, fim: fim || "" } };   // 🔁 uma vez futura: só esta (repExc) ou todas
     else if (x.tid) corpo = { acao: "agenda", id: x.tid, ag: { dia: x.dia, ini: ini, fim: fim || "" } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: x.dia, ini: ini, fim: fim || "" };
     var fR = fim || hhmm(Math.min(min(ini) + (faixa(x)[1] - faixa(x)[0]), 1439));
@@ -3799,6 +3800,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (x.prazo || !x.ini || x.festa || x.repetida) return false;
     if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
     return !!x.editavel;
+  }
+  /* ✏️ Mudar só o horário (no aviso de choque / O que tem no dia): vale também para uma vez futura de quem repete (Farley, 26/dez/2026) */
+  function podeMexerHora(x) {
+    if (x.repetida && !x.prazo && x.ini && x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
+    return podeMexer(x);
   }
   function podeMexerTodo(x) {
     if (x.festa || x.repetida || x.feito) return false;
