@@ -1224,7 +1224,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var r = [];
     D.tarefas.forEach(function (t) {
       var l = lista(t.lista);
-      if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: (t.naoFez ? "✖ " : "") + t.t, naoFez: !!t.naoFez, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: t.ag.ini || "", fim: t.ag.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
+      var hA = t.ag ? (t.repete && (!t.agBase || t.utilAj) ? rhHoraT(t, t.ag.dia, t.ag) : { ini: t.ag.ini || "", fim: t.ag.fim || "" }) : null;
+      if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: (t.naoFez ? "✖ " : "") + t.t, naoFez: !!t.naoFez, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: hA.ini || "", fim: hA.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
       else if (t.prazo && (!t.feito || t.naoFez)) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: (t.naoFez ? "✖ ⏰ " : "⏰ ") + t.t, naoFez: !!t.naoFez, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       var sr = serie(t);
       vezesRepete(t).forEach(function (d) {
@@ -1940,7 +1941,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var todas = {}; D.tarefas.forEach(function (o) { (o.tags || []).forEach(function (g) { todas[g] = 1; }); });
     $("tf-tags-sug").innerHTML = Object.keys(todas).sort().map(function (g) { return '<button type="button" data-addtag="' + esc(g) + '">#' + esc(g) + "</button>"; }).join("");
     $("tf-prazo").value = x.prazo || ""; $("tf-prazo-h").value = x.prazoHora || "";
-    rhForm = JSON.parse(JSON.stringify(x.repHoras || {})); rhVerLiv = {}; rhVerCh = false;
+    /* 🕒 só os dias com horário diferente do de cima aparecem preenchidos (vazio = segue o de cima) */
+    rhForm = {}; rhVerLiv = {}; rhVerCh = false;
+    var agB = serie(x).ag || x.ag || {};
+    Object.keys(x.repHoras || {}).forEach(function (k) { var h = x.repHoras[k]; if (h && h.ini && (h.ini !== (agB.ini || "") || (h.fim || "") !== (agB.fim || ""))) rhForm[k] = { ini: h.ini, fim: h.fim || "" }; });
+    rhMainAntes = { ini: agB.ini || "", fim: agB.fim || "" };
     $("tf-na-ag").checked = !!x.ag; $("tf-ag").hidden = !x.ag;
     $("tf-ag-dia").value = x.ag ? x.ag.dia : (x.prazo || hojeISO()); $("tf-ag-ini").value = x.ag ? x.ag.ini || "" : ""; $("tf-ag-fim").value = x.ag ? x.ag.fim || "" : "";
     var pg = x.pag || {};
@@ -2491,7 +2496,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
      um horário para cada dia escolhido (ex.: quarta 18:30, sábado 09:00); choques em TODAS as próximas vezes (dá para mudar o outro ali mesmo)
      e horários livres em todas as vezes.
      ========================================================= */
-  var rhForm = {}, rhVerLiv = {}, rhVerCh = false;
+  var rhForm = {}, rhVerLiv = {}, rhVerCh = false, rhMainAntes = { ini: "", fim: "" };
   function rhAtivo() { var r = $("tf-repete").value; return $("tf-na-ag").checked && (r === "semana" || r === "mes") && repDias.length >= 2 && !repSem; }
   function rhRotulo(k) { return k.charAt(0) === "w" ? SEMANA_L[+k.slice(1)].replace(/^./, function (c) { return c.toUpperCase(); }) : "Dia " + k.slice(1); }
   function rhChaves() { var r = $("tf-repete").value; return repDias.map(function (v) { return (r === "semana" ? "w" : "d") + v; }); }
@@ -2523,7 +2528,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var temRep = !!r && $("tf-na-ag").checked;
     bxD.hidden = !rhAtivo(); bxS.hidden = !temRep;
     if (rhAtivo()) {
-      bxD.innerHTML = '<p class="rh-tit">🕒 Horário de cada dia <small style="font-weight:500;color:var(--muted)">(vazio = o horário de cima)</small></p>' + rhChaves().map(function (k) {
+      var temDif = rhChaves().some(function (k) { return rhForm[k] && rhForm[k].ini; });
+      bxD.innerHTML = '<p class="rh-tit">🕒 Horário de cada dia <small style="font-weight:500;color:var(--muted)">(vazio = o horário de cima)</small>' + (temDif ? ' <button type="button" class="btn peq" data-rhlimpa>↺ Todos no horário de cima</button>' : "") + "</p>" + rhChaves().map(function (k) {
         var h = rhForm[k] || {};
         return '<div class="rh-lin"><b>' + esc(rhRotulo(k)) + '</b><input type="time" data-rhi="' + k + '" value="' + esc(h.ini || "") + '" placeholder="' + esc($("tf-ag-ini").value) + '" aria-label="Começa ' + esc(rhRotulo(k)) + '">' +
           '<input type="time" data-rhf="' + k + '" value="' + esc(h.fim || "") + '" aria-label="Termina ' + esc(rhRotulo(k)) + '">' +
@@ -2563,6 +2569,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     return liv.length ? '<div class="livres">' + liv.slice(0, 28).map(function (m) { return '<button type="button" data-rhl="' + k + "|" + hhmm(m) + '">' + hhmm(m) + "–" + hhmm(m + 60) + "</button>"; }).join("") + "</div>"
       : '<p class="dica">Nenhuma hora livre em todas as ' + vezes.length + " vezes. Veja os choques e mude o outro compromisso.</p>";
   }
+  /* Mudou o horário de cima: os dias que estavam iguais ao antigo seguem o novo (roda antes dos outros avisos de mudança) */
+  $("tf-ag").addEventListener("change", function (e) {
+    if (e.target.id !== "tf-ag-ini" && e.target.id !== "tf-ag-fim") return;
+    Object.keys(rhForm).forEach(function (k) { var h = rhForm[k]; if (h && h.ini === rhMainAntes.ini && (h.fim || "") === (rhMainAntes.fim || "")) delete rhForm[k]; });
+    setTimeout(function () { rhMainAntes = { ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value }; }, 0);
+  }, true);
   $("tf-ag").addEventListener("change", function (e) {
     var el = e.target, k = el.dataset.rhi || el.dataset.rhf; if (k == null) return;
     var h = rhForm[k] = rhForm[k] || {};
@@ -2574,6 +2586,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var b = e.target.closest("[data-rhliv]");
     if (b) { var k = b.dataset.rhliv; rhVerLiv[k] = !rhVerLiv[k]; rhDesenhar(); return; }
     if (e.target.closest("[data-rhch]")) { rhVerCh = !rhVerCh; rhDesenhar(); return; }
+    if (e.target.closest("[data-rhlimpa]")) { rhForm = {}; ocupTf(); return; }
     b = e.target.closest("[data-rhl]"); if (!b) return;
     var q = b.dataset.rhl.split("|"), kk = q[0], ini = q[1];
     if (kk) { rhForm[kk] = { ini: ini, fim: hhmm(min(ini) + 60) }; rhVerLiv[kk] = false; }
@@ -2756,9 +2769,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       /* 🕒 horário de cada dia da repetição: guarda todos os dias (vazio = o de cima); a vez de agora fica com o horário do dia dela */
       if (rhAtivo()) {
         var rh = {}, erroRh = "";
-        rhChaves().forEach(function (k) { var h = rhForm[k] && rhForm[k].ini ? rhForm[k] : { ini: t.ag.ini, fim: t.ag.fim }; if (h.fim && h.ini && h.fim <= h.ini) erroRh = rhRotulo(k); if (h.ini) rh[k] = { ini: h.ini, fim: h.fim || "" }; });
+        rhChaves().forEach(function (k) {
+          var h = rhForm[k]; if (!h || !h.ini) return;
+          if (h.fim && h.fim <= h.ini) erroRh = rhRotulo(k);
+          if (h.ini !== (t.ag.ini || "") || (h.fim || "") !== (t.ag.fim || "")) rh[k] = { ini: h.ini, fim: h.fim || "" };
+        });
         if (erroRh) { $("tf-msg").textContent = "Em " + erroRh + ", o fim tem que ser depois do começo."; return null; }
-        if (Object.keys(rh).length) { t.repHoras = rh; var kA = rhChave(rp, t.repDias, t.ag.dia); if (kA && rh[kA]) { t.ag.ini = rh[kA].ini; t.ag.fim = rh[kA].fim; } }
+        if (Object.keys(rh).length) t.repHoras = rh;
       }
     }
     if (rp === "datas") {

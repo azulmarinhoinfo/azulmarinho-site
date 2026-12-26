@@ -877,7 +877,7 @@ export async function onRequest(context) {
                 t.repExc = Object.assign({}, t.repExc || {}); t.repExc[corpo.vez] = hv;
             } else {
                 var kv = chaveHora(t, corpo.vez);
-                if (kv && t.repHoras && t.repHoras[kv]) { t.repHoras[kv] = hv; if (t.ag && chaveHora(t, t.ag.dia) === kv) { t.ag.ini = hv.ini; t.ag.fim = hv.fim; } }
+                if (kv && t.repHoras && t.repHoras[kv]) t.repHoras[kv] = hv;
                 else if (t.agBase && !t.agBase.sem) { t.agBase.ini = hv.ini; t.agBase.fim = hv.fim; }
                 else if (t.ag) { t.ag.ini = hv.ini; t.ag.fim = hv.fim; }
                 else if (t.prazoHora !== undefined || t.prazo) t.ag = { dia: t.prazo, ini: hv.ini, fim: hv.fim };
@@ -901,7 +901,6 @@ export async function onRequest(context) {
                 var kH = chaveHora(t, corpo.deDia), lh = limparTarefa(Object.assign({}, t, { ag: { dia: corpo.deDia, ini: corpo.ag.ini, fim: corpo.ag.fim } }));
                 if (lh.ag && lh.ag.ini) {
                     t.repHoras[kH] = { ini: lh.ag.ini, fim: lh.ag.fim || "" };
-                    if (t.ag && chaveHora(t, t.ag.dia) === kH) { t.ag.ini = lh.ag.ini; t.ag.fim = lh.ag.fim || ""; }
                 }
             } else {
                 var lt = limparTarefa(Object.assign({}, t, { ag: corpo.ag || null }));
