@@ -3523,7 +3523,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       grupos.forEach(function (gr) { var n = Math.max.apply(null, gr.map(function (x) { return x._p; })) + 1; gr.forEach(function (x) { x._n = n; }); });
       var bl = l.map(function (x) {
         var top = Math.max(0, (x._f[0] - H0 * 60) / 60 * PX), alt = Math.max(18, (x._f[1] - Math.max(x._f[0], H0 * 60)) / 60 * PX - 2);
-        return '<div class="bl' + (x.feito ? " feito" : "") + (x.fora ? " fora" : "") + (podeMexer(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
+        return '<div class="bl' + (x.feito ? " feito" : "") + (x.fora ? " fora" : "") + (podeMexerHora(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
       }).join("");
       var linhaAgora = d === h && agoraMin() > H0 * 60 ? '<div class="agora" style="top:' + (agoraMin() - H0 * 60) / 60 * PX + 'px"></div>' : "";
       var rz = reservasDoDia(d).map(function (r) {
@@ -3942,6 +3942,15 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!a.ok) return;
     fimArrasto = Date.now();
     var x = a.x, t = x.tid ? acharTf(x.tid) : null;
+    /* 🔁 Uma vez futura de quem repete (Farley, 26/dez/2026): arrastar muda o horário daquela vez (pergunta só esta ou todas); o dia muda abrindo a tarefa */
+    if (x.repetida) {
+      if (a.alvo === "td" || a.dia !== x.dia) { desenharAgenda(); toast("Para mudar o dia de uma vez que repete, abra a tarefa"); return; }
+      if (a.novoIni === a.ini) { desenharAgenda(); return; }
+      var iniR = hhmm(a.novoIni), fimR = hhmm(Math.min(a.novoIni + a.dur, 1439));
+      if (!okReserva(x, t, x.dia, iniR, fimR)) { desenharAgenda(); toast("Não mudou nada"); return; }
+      moverTf(t, x, { acao: "agenda", id: x.tid, vez: x.dia, ag: { dia: x.dia, ini: iniR, fim: fimR } }, "↔️ " + diaCurto(x.dia) + " às " + iniR);
+      return;
+    }
     if (a.alvo === "td") {
       if (!a.todo && !t) { desenharAgenda(); return; }
       if (a.todo && a.dia === x.dia) { desenharAgenda(); return; }
