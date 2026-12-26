@@ -33,11 +33,12 @@
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
 
     /* O que está visível na página e bate (cartões, linhas de lista, tabelas) */
-    var SEL = "main li, main tr, main article, main details, main .tf, main .ag, main .meta-c, main .card, main .cli, main .item, main [data-abrir], main .linha-tarefa";
+    var SEL = "li, tr, article, details, .tf, .ag, .meta-c, .card, .cli, .item, [data-abrir], .linha-tarefa";
     function visivel(el) { return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length) && !el.closest("#bg-dlg"); }
     function naPagina(txt) {
-        var vis = [].slice.call(document.querySelectorAll(SEL)).filter(function (el) {
-            if (!visivel(el)) return false;
+        var raiz = document.querySelector("main") || document.body;
+        var vis = [].slice.call(raiz.querySelectorAll(SEL)).filter(function (el) {
+            if (!visivel(el) || el.closest("header, nav, footer, .menu")) return false;
             var t = el.innerText || el.textContent || ""; return t.length <= 600 && bate(t, txt);
         });
         /* fica o mais de dentro (ex.: o cartão, não a lista inteira) */
