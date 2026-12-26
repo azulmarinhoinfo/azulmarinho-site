@@ -54,6 +54,8 @@ export async function onRequest(context) {
     }
     if (t && /^([01]\d|2[0-3]):[0-5]\d$/.test(oh.ini || "")) t.hora = oh.ini;
     if (t) t.tarefas = passosDoDia(t, oh);          // passos editados só para aquele dia (pelo evento ou pela agenda)
+    /* 26/dez/2026: a rotina virou tarefas da agenda (grupo 🌊 Piscina); o aviso delas sai pelo aviso das tarefas */
+    if (c.tarefas) t = null;
 
     if (url.searchParams.get("teste")) {
         if (request.method !== "POST") return json({ erro: "Use POST." }, 405);

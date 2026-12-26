@@ -48,8 +48,79 @@ function toast(t) {
     x.textContent = t; x.hidden = false; clearTimeout(toast.tm); toast.tm = setTimeout(function () { x.hidden = true; }, 2600);
 }
 
+/* =========================================================
+   🌊→📋 26/dez/2026: a rotina virou tarefas da agenda (grupo 🌊 Piscina). Com cfg.tarefas, tudo aqui
+   (Hoje, Painel e Rotina) lê essas tarefas (cfg.rotina, de /api/piscina/config): dia, horário, repetição e
+   passos são os da tarefa, mudados em ✏️ Editar (a mesma tela de todas as tarefas). ✓ de um passo e ✓ Terminei
+   gravam na própria tarefa (/api/agenda "sub" e "feito"; repete → a próxima vez aparece sozinha).
+   ========================================================= */
+var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
+function modoTarefas() { return !!(cfg.tarefas && Array.isArray(cfg.rotina)); }
+function ultDiaMes(dt) { return new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth() + 1, 0)).getUTCDate(); }
+function somarT(dia, rep, dias, cada) {
+    dias = (dias || []).map(Number);
+    if (cada > 1 && !dias.length) { var y = dia; for (var k = 0; k < Math.min(cada, 12); k++) y = somarT(y, rep); return y; }
+    var x = D(dia);
+    if (dias.length && (rep === "semana" || rep === "mes")) {
+        for (var i = 0; i < 400; i++) {
+            x = new Date(x.getTime() + 864e5);
+            if (rep === "semana" ? dias.indexOf(x.getUTCDay()) >= 0 : dias.some(function (n) { return Math.min(n, ultDiaMes(x)) === x.getUTCDate(); })) return x.toISOString().slice(0, 10);
+        }
+        return dia;
+    }
+    if (rep === "dia") return mais(dia, 1);
+    if (rep === "semana") return mais(dia, 7);
+    if (rep === "mes") { x.setUTCMonth(x.getUTCMonth() + 1); return x.toISOString().slice(0, 10); }
+    if (rep === "ano") { x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString().slice(0, 10); }
+    return dia;
+}
+function utilT(d, modo) { if (modo !== "antes" && modo !== "depois") return d; for (var i = 0; i < 6 && (dow(d) === 0 || dow(d) === 6); i++) d = mais(d, modo === "antes" ? -1 : 1); return d; }
+function serieAg(t) { return t.agBase ? (t.agBase.sem ? null : t.agBase) : (t.ag || null); }
+/* As vezes da tarefa até "ate": a vez atual (a que se marca) e as próximas da repetição */
+function vezesT(t, ate) {
+    var r = [], cur = t.ag ? t.ag.dia : t.prazo;
+    if (t.feito) return DIA_OK.test(cur || "") ? [{ dia: cur, feita: true, ini: t.ag && t.ag.ini, fim: t.ag && t.ag.fim }] : [];
+    if (DIA_OK.test(cur || "")) r.push({ dia: cur, atual: true, ini: t.ag && t.ag.ini, fim: t.ag && t.ag.fim });
+    if (!t.repete) return r;
+    var sa = serieAg(t), base = sa ? sa.dia : (t.prazoBase ? t.prazoBase.prazo : t.prazo), d = base;
+    if (!DIA_OK.test(base || "")) return r;
+    for (var i = 0; i < 400; i++) {
+        var n = t.repete === "datas" ? ((t.repDatas || []).filter(function (x) { return x > d; })[0] || "") : somarT(d, t.repete, t.repDias, t.repCada);
+        if (!n || n <= d || n > ate || (t.repAte && n > t.repAte)) break;
+        d = n;
+        var du = utilT(d, t.repUtil);
+        if (du > cur) r.push({ dia: du, ini: sa && sa.ini, fim: sa && sa.fim });
+    }
+    return r;
+}
+function minDe(h) { var p = String(h || "").split(":"); return +p[0] * 60 + +p[1]; }
+function semPrefixo(x) { return String(x || "").replace(/^🌊\s*Piscina:\s*/i, ""); }
+function doDiaT(d) {
+    var partes = [];
+    (cfg.rotina || []).forEach(function (t) {
+        vezesT(t, d).forEach(function (v) { if (v.dia === d) partes.push({ t: t, v: v }); });
+    });
+    if (!partes.length) return null;
+    partes.sort(function (a, b) { return String(a.v.ini || "99").localeCompare(String(b.v.ini || "99")); });
+    var passos = [], mapa = [], f = [], ini = "", fim = "";
+    partes.forEach(function (p, k) {
+        if (p.v.ini && (!ini || p.v.ini < ini)) ini = p.v.ini;
+        if (p.v.fim && (!fim || p.v.fim > fim)) fim = p.v.fim;
+        (p.t.sub || []).forEach(function (s, si) {
+            if ((p.v.atual || p.v.feita) && s.f) f.push(passos.length);
+            mapa.push([k, si]); passos.push(s.t);
+        });
+    });
+    var minutos = ini && fim ? Math.max(minDe(fim) - minDe(ini), 0) : partes.reduce(function (a, p) { return a + (p.t.min || 0); }, 0);
+    var tt = { dia: dow(d), nome: partes.map(function (p) { return semPrefixo(p.t.t); }).join(" + "), curto: partes.map(function (p) { return semPrefixo(p.t.t); }).join(" + "),
+        hora: ini || "", minutos: minutos, semana: semanaDe(d, inicio()), tarefas: passos };
+    var feito = partes.every(function (p) { return p.v.feita; });
+    return { t: tt, base: d, o: { f: f, feito: feito, naoFez: feito && partes.some(function (p) { return p.t.naoFez; }), ini: ini }, partes: partes, mapa: mapa };
+}
+
 /* O que acontece no dia d: a tarefa do plano, uma que a agenda passou para d, ou a de d que foi para outro dia */
 function doDia(d) {
+    if (modoTarefas()) return doDiaT(d);
     var m = mud(), o = m[d] || {}, t = tarefasDoDia(d, inicio());
     if (t && !(o.para && o.para !== d)) return { t: t, base: d, o: o };
     var r = null;
@@ -78,6 +149,17 @@ async function apiAgenda(corpo) {
 function guardarLocal(x, lista) { try { localStorage.setItem("piscina:feitos:" + x.base, JSON.stringify(lista)); } catch (e) {} }
 
 async function marcarPasso(x, i, f) {
+    if (modoTarefas() && x.partes && cfg.logado && !cfg.semPermissao) {
+        var mp = x.mapa[i], pt = mp && x.partes[mp[0]];
+        if (!pt) return;
+        if (!pt.v.atual && !pt.v.feita) { toast("Essa vez ainda não chegou. Marque os passos no dia dela."); desenharHoje(); return; }
+        try {
+            await apiAgenda({ acao: "sub", id: pt.t.id, i: mp[1], f: !!f });
+            if (pt.t.sub[mp[1]]) pt.t.sub[mp[1]].f = !!f;
+            x.o.f = (x.o.f || []).filter(function (k) { return k !== i; }); if (f) x.o.f.push(i);
+        } catch (e) { toast("⚠️ Não salvou: " + e.message); }
+        return;
+    }
     var lista = feitosDe(x).filter(function (k) { return k !== i; });
     if (f) lista.push(i);
     lista.sort(function (a, b) { return a - b; });
@@ -91,6 +173,16 @@ async function marcarPasso(x, i, f) {
     }
 }
 async function marcarTudo(x, feito) {
+    if (modoTarefas() && x.partes && cfg.logado && !cfg.semPermissao) {
+        var alvo = x.partes.filter(function (p) { return feito ? p.v.atual : p.v.feita; });
+        if (!alvo.length) { toast(feito ? "Essa vez ainda não chegou. Marque no dia dela." : "Nada para desmarcar."); return; }
+        try {
+            for (var k = 0; k < alvo.length; k++) await apiAgenda({ acao: "feito", id: alvo[k].t.id, feito: !!feito, passos: "recomecar" });
+            toast(feito ? "✓ Piscina feita! A próxima vez já está na agenda." : "↩ Desmarcado");
+        } catch (e) { toast("⚠️ " + e.message); }
+        await carregar();
+        return;
+    }
     if (!cfg.logado || cfg.semPermissao) { guardarLocal(x, feito ? x.t.tarefas.map(function (_, i) { return i; }) : []); desenharHoje(); return; }
     try {
         await apiAgenda({ acao: "ext", item: "pis-" + x.base, op: "feito", feito: !!feito });
@@ -184,7 +276,11 @@ function desenharHoje() {
     var bF = el("button", "btn", feitoDia ? "↩ Desmarcar o dia" : "✓ Terminei"); bF.type = "button";
     bF.onclick = function () { marcarTudo(x, !feitoDia); };
     ac.appendChild(bF);
-    var aAg = el("a", "btn-sm", "📅 Mudar dia ou horário"); aAg.href = "/agenda/?seg=piscina#agenda"; ac.appendChild(aAg);
+    if (modoTarefas() && x.partes) x.partes.forEach(function (p) {
+        var aE = el("a", "btn-sm", "✏️ Editar" + (x.partes.length > 1 ? ": " + semPrefixo(p.t.t) : " (dia, horário, repetição, passos)"));
+        aE.href = "/agenda/?seg=piscina&tf=" + encodeURIComponent(p.t.id) + "#tarefas"; ac.appendChild(aE);
+    });
+    else { var aAg = el("a", "btn-sm", "📅 Mudar dia ou horário"); aAg.href = "/agenda/?seg=piscina#agenda"; ac.appendChild(aAg); }
     var aD = el("a", "btn-sm", "📓 Anotar a medição"); aD.href = "#diario"; ac.appendChild(aD);
     box.appendChild(ac);
     if (!cfg.logado || cfg.semPermissao) box.appendChild(el("p", "mut", "As marcações ficam só neste aparelho."));
@@ -352,9 +448,38 @@ async function salvarEstoque(id, valor) {
 }
 
 /* ---------- 📋 Rotina ---------- */
+var SEM_C = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function textoRepT(t) {
+    var d = t.repDias || [], c = t.repCada > 1 ? t.repCada : 0;
+    if (t.repete === "semana") return d.length ? "toda " + d.map(function (x) { return SEM_C[x]; }).join(", ") : c ? "a cada " + c + " semanas" : "toda semana";
+    if (t.repete === "mes") return d.length ? "dias " + d.join(", ") + " do mês" : c ? "a cada " + c + " meses" : "todo mês";
+    if (t.repete === "dia") return c ? "a cada " + c + " dias" : "todo dia";
+    if (t.repete === "ano") return "todo ano";
+    if (t.repete === "datas") return "em datas escolhidas";
+    return "não repete";
+}
+function desenharRotinaT(box) {
+    box.appendChild(el("p", "mut", "Estas são as tarefas da piscina na agenda. Toque em ✏️ Editar para mudar o dia, o horário, a repetição ou os passos: muda aqui, na agenda e no aviso do celular."));
+    var l = (cfg.rotina || []).filter(function (t) { return !t.feito; }).map(function (t) { return { t: t, prox: (vezesT(t, mais(hoje, 120))[0] || {}).dia || "9999" }; })
+        .sort(function (a, b) { return a.prox < b.prox ? -1 : a.prox > b.prox ? 1 : 0; });
+    if (!l.length) box.appendChild(el("p", "mut", "Nenhuma tarefa da piscina aberta."));
+    l.forEach(function (o) {
+        var t = o.t, sa = serieAg(t) || t.ag || {}, art = el("article", "day rt-dia " + (COR[dow(o.prox !== "9999" ? o.prox : hoje)] || ""));
+        var h = el("div", "day-h"); h.appendChild(el("h3", null, semPrefixo(t.t)));
+        h.appendChild(el("small", null, "🔁 " + textoRepT(t) + (sa.ini ? " · " + sa.ini + (sa.fim ? "–" + sa.fim : "") : "") + (o.prox !== "9999" ? " · próxima " + nomeDia(o.prox).toLowerCase() : "")));
+        art.appendChild(h);
+        var ol = el("ol", "hj-passos rt-passos");
+        (t.sub || []).forEach(function (s, i) { ol.appendChild(linhaPasso(s.t, i)); });
+        art.appendChild(ol);
+        var a = el("a", "btn-sm", "✏️ Editar"); a.href = "/agenda/?seg=piscina&tf=" + encodeURIComponent(t.id) + "#tarefas"; art.appendChild(a);
+        box.appendChild(art);
+    });
+    var an = el("a", "btn-sm", "➕ Nova tarefa da piscina"); an.href = "/agenda/?seg=piscina#tarefas"; box.appendChild(an);
+}
 function desenharRotina() {
     var box = document.getElementById("rotina"); if (!box) return;
     box.textContent = "";
+    if (modoTarefas()) { desenharRotinaT(box); return; }
     var qua = hoje; while (dow(qua) !== 3) qua = mais(qua, 1);
     var sem = semanaDe(qua, inicio());
     box.appendChild(el("p", "mut", "A próxima quarta (" + br(qua) + ") é da Semana " + sem + (sem === 1 ? ": tem algicida." : ": sem algicida.")));
@@ -376,7 +501,9 @@ async function carregar() {
         if (r.ok) cfg = Object.assign(cfg, await r.json());
     } catch (e) {}
     carregou = true;
+    window.__pisDoDia = function (d) { var x = doDia(d); return x && !x.saiu ? x : null; };
     desenharHoje(); desenharPainel(); desenharRotina();
+    window.dispatchEvent(new Event("piscina-rotina"));
 }
 window.addEventListener("diario-atualizado", function () { if (carregou) { desenharPainel(); desenharHoje(); } });
 window.addEventListener("diario-sem-login", function () { if (carregou) desenharPainel(); });

@@ -41,7 +41,8 @@ export async function onRequestGet(context) {
     var pm = {};
     try { pm = env.DADOS ? JSON.parse((await env.DADOS.get("agenda:piscina")) || "{}") || {} : {}; } catch (e) { pm = {}; }
     /* 4 semanas para trás e 26 para a frente */
-    for (var i = -28; i <= 182; i++) {
+    /* 26/dez/2026: a rotina virou tarefas da agenda (grupo 🌊 Piscina): estão no calendário da agenda (📋 Rotina › link do calendário) */
+    for (var i = -28; i <= (c.tarefas ? -29 : 182); i++) {
         var dia = new Date(base + i * 86400000).toISOString().slice(0, 10);
         var t = tarefasDoDia(dia, inicio), o = pm[dia] || {};
         if (!t || (t.opcional && !c.quarta)) continue;

@@ -5702,7 +5702,8 @@ a.ini-t{ text-decoration:none; }
         }).catch(function () {});
     }
     function rotinaPiscina(ev) {
-        if (!PISCINA || !ev.data) return [];
+        /* 26/dez/2026: a rotina da piscina virou tarefas da agenda (grupo 🌊 Piscina) e não entra mais no cronograma do evento */
+        if (!PISCINA || !ev.data || PISCINA.cfg.tarefas) return [];
         var l = [], ini = PISCINA.cfg.inicioSemana1 || PISCINA.mod.INICIO_PADRAO;
         for (var n = -PISCINA_DIAS_ANTES; n <= 0; n++) {
             var d = somarDias(ev.data, n), x = PISCINA.mod.tarefasDoDia(d, ini);

@@ -903,6 +903,8 @@ function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cl
 function mud(){return cfg.mudancas||{};}
 function br(d){return d.slice(8)+'/'+d.slice(5,7);}
 function doDia(d){
+  /* 26/dez/2026: a rotina virou tarefas da agenda; o calendário usa a mesma conta da aba Hoje (piscina/hoje.js) */
+  if(cfg.tarefas) return window.__pisDoDia?window.__pisDoDia(d):null;
   var m=mud(), o=m[d]||{}, t=tarefasDoDia(d,inicio());
   if(t&&!(o.para&&o.para!==d)) return {t:t,base:d,o:o};
   var r=null;
@@ -926,7 +928,7 @@ function desenhar(){
     b.appendChild(n);
     if(t){
       b.appendChild(el('span','t '+CLS[t.dia],(x.o.naoFez?'✖ ':x.o.feito?'✓ ':'')+t.curto.replace(' + algicida','')));
-      if(t.dia===3&&t.semana===1) b.appendChild(el('span','t t-alg','Algicida'));
+      if(!cfg.tarefas&&t.dia===3&&t.semana===1) b.appendChild(el('span','t t-alg','Algicida'));
     }
     if(x&&x.saiu) b.appendChild(el('span','t','→ '+br(x.saiu)));
     if(fotos[d]) b.appendChild(el('span','t t-foto','📷 Diário'));
@@ -960,6 +962,7 @@ function mostrar(d){
 document.getElementById('cal-ant').onclick=function(){mes--;if(mes<0){mes=11;ano--;}desenhar();};
 document.getElementById('cal-prox').onclick=function(){mes++;if(mes>11){mes=0;ano++;}desenhar();};
 document.getElementById('cal-hoje').onclick=function(){ano=+hoje.slice(0,4);mes=+hoje.slice(5,7)-1;sel=hoje;desenhar();};
+window.addEventListener('piscina-rotina',function(){desenhar();});
 window.addEventListener('diario-atualizado',function(e){fotos={};(e.detail||[]).forEach(function(d){fotos[d]=true;});desenhar();});
 /* configuração */
 var inIni=document.getElementById('cal-inicio'), inAv=document.getElementById('cal-avisos');
@@ -967,7 +970,7 @@ var st=document.getElementById('cal-status'), top=document.getElementById('cal-t
 function aplicarCfg(){
   inIni.value=cfg.inicioSemana1||INICIO_PADRAO; inAv.checked=cfg.avisos!==false;
   [inIni,inAv,bSalvar,bTeste].forEach(function(x){x.disabled=!cfg.logado;});
-  top.textContent=cfg.logado?(cfg.topico?'No app ntfy, inscreva-se no tópico: '+cfg.topico+' · O aviso chega na hora da tarefa: quarta e sexta 18:30, sábado 09:00 e domingo 20:00.':'⚠️ Falta criar a variável NTFY_TOPICO_PISCINA no Cloudflare. Sem ela o aviso não sai.'):'Para mudar, entre com a senha do painel no Diário, logo abaixo.';
+  top.textContent=cfg.logado&&cfg.tarefas?'As tarefas da piscina agora estão na agenda (📋 Rotina): o aviso no celular sai na hora de cada uma, pelo aviso das tarefas. A Semana 1 abaixo só serve para saber a semana do algicida.':cfg.logado?(cfg.topico?'No app ntfy, inscreva-se no tópico: '+cfg.topico+' · O aviso chega na hora da tarefa: quarta e sexta 18:30, sábado 09:00 e domingo 20:00.':'⚠️ Falta criar a variável NTFY_TOPICO_PISCINA no Cloudflare. Sem ela o aviso não sai.'):'Para mudar, entre com a senha do painel no Diário, logo abaixo.';
 }
 async function carregarCfg(){
   try{var r=await fetch('/api/piscina/config',{credentials:'same-origin',cache:'no-store'});if(r.ok){cfg=await r.json();}}catch(e){}

@@ -49,7 +49,7 @@ import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
-    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, tarefasDosEventos,
+    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, tarefasDosEventos,
     dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
@@ -223,6 +223,13 @@ export async function onRequest(context) {
         semearMissa(dados, autor);
         dados.feitos = Object.assign({}, dados.feitos, { missa: Date.now() });
         await salvar();
+    }
+    /* Uma vez só (Farley, 26/dez/2026): a rotina da Piscina vira tarefas normais (editar dia, horário, passos e repetição) */
+    if (ehAdmin && !(dados.feitos || {}).pisTarefas) {
+        var pcS = await ler(env, "piscina:config", {}) || {}, nPisT = semearPiscina(dados, autor, pcS.inicioSemana1, await ler(env, CH_PISCINA, {}));
+        dados.feitos = Object.assign({}, dados.feitos, { pisTarefas: Date.now(), pisTarefasN: nPisT });
+        await salvar();
+        pcS.tarefas = true; await gravar(env, "piscina:config", pcS);
     }
     /* Uma vez só (Farley, 16/dez/2026): lembretes do ano das assinaturas viram tarefas anuais no grupo 📺 Assinaturas */
     if (ehAdmin && !(dados.feitos || {}).assinAnuais) {
