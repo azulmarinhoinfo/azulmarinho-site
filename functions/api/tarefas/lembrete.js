@@ -232,6 +232,11 @@ export async function onRequest(context) {
         try { await sportsNovas(env, mandar); } catch (e) { falhas.push({ sports: "erro", status: String(e && e.message || e) }); }
     }
 
+    /* 🤖 Tarefas do H4 e do Bob com "Só conferir" ou "Só me lembrar" (26/dez/2026): avisa o Farley às 8h do dia */
+    if (lig.agentes) {
+        try { await agentesDoDia(env, mandar); } catch (e) { falhas.push({ agentes: "erro", status: String(e && e.message || e) }); }
+    }
+
     /* ☀️ Resumo do dia: sai uma vez por dia, para chegar às 8h */
     if (lig.resumo) {
         try { await resumoDoDia(env, mandar); } catch (e) { falhas.push({ resumo: "erro", status: String(e && e.message || e) }); }
@@ -291,6 +296,43 @@ async function sportsNovas(env, mandar) {
     if (novas.length > 5) await mandar("sports", { title: "👕 " + novas.length + " encomendas novas na loja Sports", message: "Toque para abrir a loja.", tags: ["shirt"], priority: 3, click: "https://sports.azulmarinhoinfo.com.br/admin/" }, 0, [], "", { sports: "mais" });
     /* guarda a lista nova (mesmo se o aviso falhar, para não repetir a cada 30 min) */
     await env.DADOS.put("avisos:sports:vistos", JSON.stringify(nomes));
+}
+
+/* ---------- 🤖 Tarefas do H4 e do Bob (Farley, 26/dez/2026) ----------
+   "Esse pagamento eu não quero cobrar minha avó, mas eu quero que verifique se foi pago na data... Se não, ele me manda
+    para mim fazer a cobrança." Na tarefa com o H4 ou o Bob em Quem faz:
+     🔎 Só conferir (agFaz "conferir"): no dia (📅 data combinada do 💰, senão o prazo, a agenda ou a vez da repetição),
+        se o 💰 ainda não tem recebido, avisa o Farley. Pago antes ou no dia = não avisa. Nunca manda nada ao cliente.
+        (Conferir pelo banco ainda não existe: vale o que está marcado como recebido no site.)
+     🔔 Só me lembrar (agFaz "lembrar", o padrão): no dia, avisa o Farley.
+     💬 Cobrar: é o H4 no WhatsApp (lib/zap-jarvis.js), não entra aqui.
+   Sai uma vez por dia (KV avisos:agentes = dia), na mesma janela do resumo, agendado para as 8h. */
+async function agentesDoDia(env, mandar) {
+    var hoje = hojeBrasilia(), hora = new Date(Date.now() - 3 * 3600000).getUTCHours();
+    if (hora < 7 || hora > 11) return;
+    if ((await env.DADOS.get("avisos:agentes")) === hoje) return;
+    var d = await lerDados(env), dias = {};
+    itensDasTarefas(d.tarefas, hoje, hoje, d.listas).forEach(function (x) { if (x.tid && x.dia === hoje && !x.feito) dias[x.tid] = 1; });
+    var NOME = { jarvis: "H4", sexta: "Bob" }, linhas = [];
+    (d.tarefas || []).forEach(function (t) {
+        if (!t || t.feito || t.naoFez || !NOME[t.resp]) return;
+        var faz = t.agFaz === "conferir" || t.agFaz === "cobrar" ? t.agFaz : "lembrar";
+        if (faz === "cobrar") return;
+        var pag = t.pag || {}, venc = /^\d{4}-\d{2}-\d{2}$/.test(pag.venc || "") ? pag.venc : "";
+        /* tarefa que repete (ex.: pagamento mensal da vovó): vale o dia de cada vez; as outras, a data combinada */
+        if (!(t.repete ? dias[t.id] : venc === hoje || (!venc && dias[t.id]))) return;
+        var ins = t.agInstr ? "\n   📝 " + String(t.agInstr).replace(/\s+/g, " ").slice(0, 300) : "";
+        if (faz === "conferir") {
+            if (pag.pg) return;
+            var v = pag.v > 0 ? " de R$ " + Number(pag.v).toFixed(2).replace(".", ",") : "";
+            linhas.push("🔎 " + String(t.t || "").slice(0, 90) + ": o pagamento" + v + (pag.cli ? " (" + String(pag.cli).slice(0, 40) + ")" : "") + " era para hoje e ainda não está marcado como recebido. Cobrar você mesmo?" + ins);
+        } else linhas.push("🔔 " + String(t.t || "").slice(0, 90) + " (" + NOME[t.resp] + ")" + ins);
+    });
+    if (!linhas.length) { await env.DADOS.put("avisos:agentes", hoje, { expirationTtl: 3 * 86400 }); return; }
+    var p = hoje.split("-"), oito = Date.UTC(+p[0], +p[1] - 1, +p[2], 11, 0);
+    await mandar("agentes", { title: "🤖 H4 e Bob: " + linhas.length + (linhas.length > 1 ? " coisas para você hoje" : " coisa para você hoje"),
+        message: linhas.slice(0, 12).join("\n") + (linhas.length > 12 ? "\n… e mais " + (linhas.length - 12) : ""), tags: ["robot"], priority: 4,
+        click: "https://azulmarinhoinfo.com.br/agenda/" }, oito, ["avisos:agentes"], hoje, { agentes: hoje });
 }
 
 /* ---------- ☀️ Resumo do dia ----------

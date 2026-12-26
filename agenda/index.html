@@ -637,6 +637,18 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <button type="button" class="pilula" id="tf-prio-b" aria-expanded="false"></button>
     </div>
     <div class="esc-box" id="tf-resp-box" hidden><div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small></div>
+    <!-- 🤖 26/dez/2026: tarefa do H4 ou do Bob — o que o agente faz e as instruções para ele -->
+    <div id="tf-agente" class="caixa-in" hidden>
+      <div class="campo" style="margin-bottom:6px"><span>🤖 O que o <b id="tf-agente-nome">H4</b> faz</span>
+        <div class="escolha" id="tf-agf" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+          <button type="button" data-agf="lembrar">🔔 Só me lembrar</button>
+          <button type="button" data-agf="conferir">🔎 Só conferir se foi pago e me avisar</button>
+          <button type="button" data-agf="cobrar">💬 Cobrar o cliente</button>
+        </div>
+      </div>
+      <label class="campo">📝 Instruções para ele <small>opcional · ex.: "não cobrar a vovó, só me avisar se não pagou"</small><textarea id="tf-ag-instr" rows="2" maxlength="1000"></textarea></label>
+      <p class="dica" id="tf-agf-dica" style="margin:0"></p>
+    </div>
     <div class="esc-box" id="tf-prio-box" hidden><div class="escolha quatro" id="tf-prio">
       <button type="button" data-p="0">Nenhuma</button><button type="button" data-p="1">🔵 Baixa</button><button type="button" data-p="2">🟠 Média</button><button type="button" data-p="3">🔴 Alta</button>
     </div></div>
@@ -1673,6 +1685,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* =========================================================
      Diálogo da tarefa
      ========================================================= */
+  var agFazSel = "lembrar";
   var atual = null, respSel = "admin", prioSel = 0, passos = [], repDias = [];
 
   /* 🔁 Repetir em dias escolhidos: toda semana → dias da semana; todo mês → dias do mês */
@@ -1799,6 +1812,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     stSel = stAntes = x.st || ""; desenharSt();
     pedSel = x.pedPor || ""; desenharPed();
     respSel = x.resp || "admin";
+    agFazSel = x.agFaz || "lembrar"; $("tf-ag-instr").value = x.agInstr || "";
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
     if (D.pessoas.length > 1) ops.push("ambos");
@@ -1826,7 +1840,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     pagItens = (pg.itens || []).map(function (i) { return { d: i.d || "", v: i.v ? String(i.v).replace(".", ",") : "" }; });
     if (!pagItens.length) pagItens = [{ d: "", v: pg.v ? String(pg.v).replace(".", ",") : "" }];
     $("tf-pag-forma").value = pg.forma || ""; $("tf-pag-nf").value = pg.nf || ""; parcVis(pg.parc || 1);
-    $("tf-pag-venc").value = pg.venc || ""; $("tf-pag-msg").value = pg.msg || ""; pagVis();
+    $("tf-pag-venc").value = pg.venc || ""; $("tf-pag-msg").value = pg.msg || ""; agenteVis(); pagVis();
     /* 💵 Aguardando pagamento: o 💰 já abre com data, forma e mensagem (26/dez/2026) */
     if (x.st === "pagto" && ehAdmin() && !pg.pg && pg.tipo !== "pagar") { $("tf-fin").checked = true; $("tf-pag-box").hidden = false; }
     desenharItens(); pagCliSt();
@@ -2231,10 +2245,22 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-pag-venc-n").innerHTML = rec ? "📅 Data combinada <small>dia que o cliente vai pagar</small>" : "📅 Vencimento <small>dia de pagar</small>";
     var v = $("tf-pag-venc").value;
     /* 🤖 Só tarefas com o H4 como responsável são cobradas por ele (26/dez/2026) */
-    $("tf-pag-venc-dica").textContent = !rec ? "" : respSel !== "jarvis" ? "🤖 Para o H4 cobrar no WhatsApp, escolha o H4 em Quem faz." :
+    $("tf-pag-venc-dica").textContent = !rec ? "" : respSel !== "jarvis" || agFazSel !== "cobrar" ? "🤖 Para o H4 cobrar no WhatsApp, escolha o H4 em Quem faz e 💬 Cobrar o cliente." :
       v ? "🤖 H4: lembra 5 dias antes, cobra no dia " + dm(v) + " e de novo 5 dias depois, só se não estiver pago (quando ele estiver ligado)" : "🤖 H4: cobra no dia 10 se não tiver data combinada (quando ele estiver ligado)";
   }
   $("tf-pag-venc").addEventListener("change", pagVis);
+  /* 🤖 Tarefa do H4 ou do Bob: o que ele faz e as instruções (26/dez/2026). Cobrar só no H4. */
+  function agenteVis() {
+    var ag = respSel === "jarvis" || respSel === "sexta";
+    $("tf-agente").hidden = !ag; if (!ag) return;
+    if (respSel !== "jarvis" && agFazSel === "cobrar") agFazSel = "lembrar";
+    $("tf-agente-nome").textContent = nomePessoa(respSel).replace(/\s*🤖/, "");
+    $("tf-agf").querySelectorAll("button").forEach(function (b) { b.hidden = b.dataset.agf === "cobrar" && respSel !== "jarvis"; b.setAttribute("aria-pressed", b.dataset.agf === agFazSel); });
+    $("tf-agf-dica").textContent = agFazSel === "cobrar" ? "💬 O H4 manda a cobrança ao cliente no WhatsApp pela 📅 data combinada do 💰 Financeiro (5 dias antes, no dia e 5 dias depois, só se não estiver pago). Só quando ele estiver ligado."
+      : agFazSel === "conferir" ? "🔎 No dia (📅 data combinada do 💰, ou o prazo/agenda da tarefa), se ainda não estiver marcado como recebido, você recebe um aviso no celular. O cliente não recebe nada."
+      : "🔔 No dia da tarefa você recebe um aviso no celular. O cliente não recebe nada.";
+  }
+  $("tf-agf").addEventListener("click", function (e) { var b = e.target.closest("[data-agf]"); if (!b) return; agFazSel = b.dataset.agf; agenteVis(); pagVis(); });
   function trocarStatus(id) {
     var t = lerTf(); if (!t) return;
     var tid = atual.id, sN = stInfo(id);
@@ -2265,7 +2291,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   $("tf-lista").addEventListener("change", privVis);
   function marcarResp() { $("tf-resp").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.r === respSel); }); pilulas(); }
   function marcarPrio() { $("tf-prio").querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", +b.dataset.p === prioSel); }); pilulas(); }
-  $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; $("tf-resp-box").hidden = true; marcarResp(); privVis(); ocupTf(); pagVis(); } });
+  $("tf-resp").addEventListener("click", function (e) { var b = e.target.closest("[data-r]"); if (b && !b.disabled) { respSel = b.dataset.r; $("tf-resp-box").hidden = true; marcarResp(); privVis(); ocupTf(); agenteVis(); pagVis(); } });
   $("tf-prio").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (b) { prioSel = +b.dataset.p; $("tf-prio-box").hidden = true; marcarPrio(); } });
   $("tf-tags-sug").addEventListener("click", function (e) {
     var b = e.target.closest("[data-addtag]"); if (!b) return;
@@ -2458,7 +2484,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
   function lerTf() {
     var rp = $("tf-repete").value;
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, agFaz: agFazSel, agInstr: $("tf-ag-instr").value.trim(), prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos",
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),

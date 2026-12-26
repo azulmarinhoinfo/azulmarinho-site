@@ -207,7 +207,9 @@ async function jarvis(context, kv) {
             /* A mesma pessoa não recebe duas cobranças no mesmo dia (ex.: assinatura e parcela da loja): a outra vai amanhã */
             if (vistos["n" + x.num]) continue;
             vistos["n" + x.num] = 1;
-            saida.push({ id: idReal, numero: x.num, texto: x.texto, nome: x.nome, tipo: x.tipo });
+            var itR = { id: idReal, numero: x.num, texto: x.texto, nome: x.nome, tipo: x.tipo };
+            if (x.instrucoes) itR.instrucoes = x.instrucoes;     // 🤖 instruções da tarefa (26/dez/2026), para o n8n/IA do H4
+            saida.push(itR);
         }
     }
     return resp(saida, "nada para agora");
