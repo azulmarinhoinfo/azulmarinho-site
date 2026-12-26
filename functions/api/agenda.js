@@ -49,7 +49,7 @@ import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
-    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, tarefasDosEventos,
+    tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, sincronizarVencAssin, tarefasDosEventos,
     dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
@@ -288,6 +288,14 @@ export async function onRequest(context) {
         if (copiasPP.length) await env.DADOS.put("agenda:backup:ppDias", JSON.stringify({ em: Date.now(), tarefas: copiasPP }));
         dados.feitos = Object.assign({}, dados.feitos, { ppDias: Date.now(), ppDiasN: copiasPP.length });
         await salvar();
+    }
+    /* 📺 Vencimento das assinaturas = tarefas normais (26/dez/2026, lib/agenda.js sincronizarVencAssin): acerta ao abrir a agenda */
+    if (ehAdmin && request.method === "GET") {
+        try {
+            var asV = await lerAssin(env);
+            if (asV && sincronizarVencAssin(dados, asV, autor, hojeBrasilia())) await salvar();
+            if (!config.vencTarefas) { config.vencTarefas = Date.now(); await gravar(env, CH_CONFIG, config); }
+        } catch (e) {}
     }
     /* 🔄 Pagou pela página das assinaturas (💰 Pagou)? A pessoa sai da tarefa e da agenda (passo marcado "pago lá").
        Se voltar a dever lá (desmarcou), o passo volta. Não lança no caixa: o caixa das assinaturas soma de lá. */
@@ -773,7 +781,7 @@ export async function onRequest(context) {
         /* 🗺️ Endereço: página antiga (sem o campo) não tira o endereço da tarefa */
         if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "end")) { if (antes.end) e.end = antes.end; if (antes.rota === false) e.rota = false; }
         manterPagos(antes, e);
-        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
+        ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt", "vencKey"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         if (e.st && e.st !== antes.st) e.stDesde = agora;
         if (!e.st) delete e.stDesde;
         /* Mudou só esta vez pela agenda e salvou sem mexer no dia/horário: as próximas continuam no de sempre */
