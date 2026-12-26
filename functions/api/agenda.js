@@ -770,6 +770,7 @@ export async function onRequest(context) {
             /* operador(a): só passa entre ele e "os dois" nas que ele mesmo criou; nas do Farley, quem faz não muda */
             if (antes.criadoPor !== eu || (e.resp !== eu && e.resp !== "ambos")) e.resp = antes.resp;
             e.privada = false;
+            if (antes.publica) e.publica = true; else delete e.publica;
             /* 👥 tarefa dos dois num grupo 🔒 particular: ela não vê o grupo, então o grupo fica o mesmo */
             var la = dados.listas.filter(function (l) { return l.id === antes.lista; })[0];
             if (la && la.particular) e.lista = antes.lista;
