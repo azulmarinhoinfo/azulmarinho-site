@@ -54,6 +54,7 @@ import {
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
+import { iniciarMetasDoMes } from "../../lib/metas-tarefas.js";
 import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, receberEncomenda, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
@@ -222,6 +223,12 @@ export async function onRequest(context) {
     if (ehAdmin && !(dados.feitos || {}).missa) {
         semearMissa(dados, autor);
         dados.feitos = Object.assign({}, dados.feitos, { missa: Date.now() });
+        await salvar();
+    }
+    /* Uma vez só (Farley, 26/dez/2026): "🎯 Iniciar metas do mês" no domingo antes de cada promoção da Shopee (lib/metas-tarefas.js) */
+    if (ehAdmin && !(dados.feitos || {}).iniMetas) {
+        iniciarMetasDoMes(dados, limparTarefa, novoId, autor, hojeBrasilia());
+        dados.feitos = Object.assign({}, dados.feitos, { iniMetas: Date.now() });
         await salvar();
     }
     /* Uma vez só (Farley, 26/dez/2026): a rotina da Piscina vira tarefas normais (editar dia, horário, passos e repetição) */
