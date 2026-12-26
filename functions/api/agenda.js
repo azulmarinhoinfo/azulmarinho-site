@@ -919,9 +919,33 @@ export async function onRequest(context) {
         var j = achar(corpo.id);
         if (j < 0) return json(SUMIU, 404);
         if (!podeApagar(dados.tarefas[j])) return json({ erro: "🔒 Você só apaga as tarefas que você mesmo criou.", codigo: "operador" }, 403);
+        /* 🗑️ Lixeira (Farley, 26/dez/2026: apagou a tarefa Saúde sem querer): a tarefa apagada fica guardada (as últimas 200) e dá para restaurar */
+        try {
+            var lix = (await ler(env, "agenda:lixeira", [])) || [];
+            lix.unshift({ em: agora, por: autor, quem: eu, t: dados.tarefas[j] });
+            await gravar(env, "agenda:lixeira", lix.slice(0, 200));
+        } catch (eL) {}
         dados.tarefas.splice(j, 1);
         await salvar();
         return resposta();
+    }
+
+    /* 🗑️ Lixeira: ver as tarefas apagadas e restaurar */
+    if (acao === "lixeira" || acao === "restaurar") {
+        var lx = (await ler(env, "agenda:lixeira", [])) || [];
+        var minhas = lx.filter(function (x) { return x && x.t && (ehAdmin || x.quem === eu); });
+        if (acao === "lixeira") return json({ ok: true, lixeira: minhas.slice(0, 100).map(function (x) { return { id: x.t.id, t: x.t.t, em: x.em, por: x.por || "", lista: x.t.lista, nSub: (x.t.sub || []).length, temNota: !!x.t.nota }; }) });
+        var iL = lx.findIndex(function (x) { return x && x.t && x.t.id === corpo.id && (ehAdmin || x.quem === eu); });
+        if (iL < 0) return json({ erro: "Essa tarefa não está mais na lixeira." }, 404);
+        var tr = lx[iL].t;
+        if (achar(tr.id) >= 0) tr.id = novoId();
+        if (!dados.listas.some(function (l) { return l.id === tr.lista; })) tr.lista = "geral";
+        tr.editadoPor = autor; tr.editadoEm = agora;
+        dados.tarefas.push(tr);
+        lx.splice(iL, 1);
+        await gravar(env, "agenda:lixeira", lx);
+        await salvar();
+        return resposta({ restaurada: tr.id });
     }
 
     /* ---------------- Listas (grupos) ---------------- */

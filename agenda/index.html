@@ -555,6 +555,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <label><input type="checkbox" id="ver-feitas"> Mostrar concluídas</label>
       <label title="Mostra ou esconde as metas do Financeiro que ainda não têm data (as que já têm data aparecem no dia delas)"><input type="checkbox" id="ver-metas"> <span id="ver-metas-t">🎯 Exibir metas</span></label>
       <div class="filtros" role="group" aria-label="Tarefas Não fiz" style="margin:0"><button type="button" id="b-naofiz" aria-pressed="true" title="Mostra ou esconde as tarefas marcadas como ✖ Não fiz">✖ Não fiz</button></div>
+      <button type="button" class="btn peq" id="b-lixeira" title="Tarefas apagadas: dá para restaurar">🗑️ Lixeira</button>
     </div>
     <div class="subs-f" id="subs-f" role="group" aria-label="Subcategorias" hidden></div>
     <div class="subs-f com-f" id="com-f" role="group" aria-label="Cômodos" hidden></div>
@@ -842,6 +843,15 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 </dialog>
 
 <!-- ===== 📅 Adicionar à agenda ===== -->
+<!-- 🗑️ Lixeira (26/dez/2026): tarefas apagadas, para restaurar -->
+<dialog id="dlg-lix">
+  <form method="dialog">
+    <h3>🗑️ Tarefas apagadas</h3>
+    <p class="dica">Toque em ↩ Restaurar e a tarefa volta igual estava (passos, anotações, grupo e datas). Ficam guardadas as últimas 200 apagadas.</p>
+    <div id="lix-lista"><div class="vazio">Carregando…</div></div>
+    <div class="acoes"><button class="btn" type="button" data-fechar>Fechar</button></div>
+  </form>
+</dialog>
 <dialog id="dlg-serie">
   <form method="dialog">
     <h3>🔁 Mudar só esta vez?</h3>
@@ -2868,8 +2878,25 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   });
   $("tf-apagar").addEventListener("click", function () {
     if (!atual || !confirm("⚠️ Tem certeza?\n\nApagar a tarefa \"" + atual.t + "\"? Ela sai da agenda com os passos dela. Se só não fez hoje, use ✖ Não fiz.\n\nOK = apagar · Cancelar = não mudar nada.")) return;
-    mandar({ acao: "apagar", id: atual.id }, "Tarefa apagada").then(function () { $("dlg-tf").close(); });
+    var idA = atual.id;
+    mandar({ acao: "apagar", id: idA }, "🗑️ Tarefa apagada (fica na Lixeira)", function () { restaurarTf(idA); }).then(function () { $("dlg-tf").close(); });
   });
+  /* 🗑️ Lixeira: restaurar tarefa apagada */
+  function restaurarTf(id) { return mandar({ acao: "restaurar", id: id }, "↩ Tarefa restaurada").then(function () { if ($("dlg-lix").open) abrirLixeira(); }); }
+  function abrirLixeira() {
+    if (!$("dlg-lix").open) $("dlg-lix").showModal();
+    $("lix-lista").innerHTML = '<div class="vazio">Carregando…</div>';
+    api({ acao: "lixeira" }).then(function (d) {
+      var l = (d && d.lixeira) || [];
+      $("lix-lista").innerHTML = l.length ? l.map(function (x) {
+        var g = lista(x.lista);
+        return '<div class="od-it" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0"><span><b>' + esc(x.t) + "</b><br><small>" + esc(g.icone + " " + g.nome) + (x.nSub ? " · " + x.nSub + " passos" : "") + (x.temNota ? " · 📝 anotação" : "") + " · apagada " + esc(new Date(x.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })) + (x.por ? " por " + esc(x.por) : "") + "</small></span>" +
+          '<button type="button" class="btn peq prim" data-lixrest="' + esc(x.id) + '">↩ Restaurar</button></div>';
+      }).join("") : '<div class="vazio">Nada na lixeira. As tarefas apagadas daqui para frente ficam aqui.</div>';
+    }).catch(function (e) { $("lix-lista").innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + "</div>"; });
+  }
+  $("b-lixeira").addEventListener("click", abrirLixeira);
+  $("lix-lista").addEventListener("click", function (e) { var b = e.target.closest("[data-lixrest]"); if (b) { b.disabled = true; restaurarTf(b.dataset.lixrest); } });
 
   /* ---------------- 💰 Pagamento do cliente ---------------- */
   function areaDoGrupo(lid) {
