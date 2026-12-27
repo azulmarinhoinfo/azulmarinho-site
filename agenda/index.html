@@ -240,6 +240,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .seg-cfg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.seg-cfg input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;width:150px}
 .seg-conv{font-size:13px;margin-top:6px}.seg-conv p{margin:3px 0;padding:5px 8px;border-radius:8px;background:var(--bg)}.seg-conv p.robo{background:rgba(0,173,239,.12)}.seg-conv p.contato{background:rgba(34,197,94,.14)}
 .seg-conv small{color:var(--muted)}
+.seg-previa{font-size:13px;margin:6px 0}.seg-previa .pv-txt{margin:4px 0;padding:8px 10px;border-radius:8px;background:rgba(0,173,239,.12);white-space:pre-wrap}.seg-previa .pv-txt.aprov{background:rgba(34,197,94,.14)}.seg-previa small{color:var(--muted)}
 .lin-ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
 @media (min-width:900px){.lin-filtros{flex-wrap:nowrap;gap:6px}.lin-filtros>*{flex:0 0 auto}}
 #grupos-ac{margin-bottom:2px}
@@ -2032,7 +2033,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     stSel = stAntes = x.st || ""; desenharSt(); desenharEnc();
     pedSel = x.pedPor || ""; desenharPed();
     respSel = x.resp || "admin";
-    agsSel = agsDaTarefa(x); segTid = t && t.id || ""; segCfgs = null; segEsts = {}; segCfgAb = "";
+    agsSel = agsDaTarefa(x); segTid = t && t.id || ""; segCfgs = null; segEsts = {}; segCfgAb = ""; segPrev = {};
     respsSel = (x.resps || []).map(function (r) { return { q: r.q, parte: r.parte || "" }; }); respParte = x.respParte || "";
     desenharResps();
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
@@ -2546,6 +2547,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* 🤖 Cada robô da tarefa com a sua ação e a sua configuração (Farley, 27/dez/2026: "o Bob pode fazer uma confirmação e o H4 cobrar um retorno").
      agsSel = { sexta: {faz, instr, seg}, jarvis: {...} }. Tarefa antiga sem "ags": a configuração que tinha fica com o robô dela. */
   var agsSel = {}, segTid = "", segCfgs = null, segEsts = {}, segCfgAb = "";
+  /* ✅ Prévia da 1ª mensagem (Farley, 27/dez/2026): segPrev[robô] = { texto, aprov } (a que acabou de vir) ou { carregando } */
+  var segPrev = {};
   var NOME_MODO_R = { desligado: "⏸️ Desligado: nada é enviado", teste: "🧪 Teste: vai só para o número de teste", ligado: "✅ Ligado: manda de verdade" };
   function agsDaTarefa(x) {
     if (x.ags) return JSON.parse(JSON.stringify(x.ags));
@@ -2581,6 +2584,22 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var av = "⚠️ " + esc(nomeRobo(rb)) + " está " + (c.modo === "teste" ? "em teste: só vai para o número de teste" : "desligado: nada é enviado");
     return ehAdmin() ? '<button type="button" class="seg-aviso" data-cfab="1">' + av + " · toque para mudar</button>" : '<div class="seg-aviso">' + av + "</div>";
   }
+  function previaHtml(rb, g) {
+    var sg = g.seg || {}, p = segPrev[rb] || {}, ap = g.aprov;
+    var h = "<b>✉️ 1ª mensagem do " + esc(nomeRobo(rb)) + "</b>";
+    if (!ehAdmin()) return h + "<small> " + (ap ? "✅ aprovada pelo Farley." : "⏳ falta o Farley aprovar. Até lá, nada é enviado.") + "</small>";
+    if (p.carregando) return h + '<p class="pv-txt"><small>Gerando a mensagem… (uns 8 segundos)</small></p>';
+    if (p.texto) return h + '<p class="pv-txt">' + esc(p.texto) + "</p>" +
+      '<p style="background:none;padding:0"><button type="button" class="btn peq prim" data-pvok="1">✅ Aprovar</button> <button type="button" class="btn peq" data-pvgera="1">🔄 Gerar outra</button></p>';
+    if (ap) return h + '<p class="pv-txt aprov">' + esc(ap.texto) + "</p>" +
+      '<p style="background:none;padding:0"><small>✅ Aprovada: o robô manda este texto. Mudou a pessoa ou as instruções, pede de novo.</small> <button type="button" class="btn peq" data-pvgera="1">🔄 Gerar outra</button></p>';
+    return h + '<p style="background:none;padding:0"><small>' + (sg.nome && String(sg.whats || "").replace(/\D/g, "").length >= 10 ? "Veja e aprove antes: sem aprovação, nada é enviado." : "Ponha o nome e o WhatsApp da pessoa (e as instruções) para ver.") +
+      '</small> <button type="button" class="btn peq prim" data-pvgera="1">👀 Ver a 1ª mensagem</button></p>';
+  }
+  function previaVis(rb) {
+    var bl = $("tf-agente").querySelector('[data-ag="' + rb + '"] .seg-previa');
+    if (bl) bl.innerHTML = previaHtml(rb, agDe(rb));
+  }
   function blocoAg(rb) {
     var g = agDe(rb), principal = rb === respSel;
     if (g.faz === "cobrar" && !(rb === "jarvis" && principal)) g.faz = "lembrar";
@@ -2602,6 +2621,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         '<div class="seg-conv">' + convHtml(rb, g) + "</div>";
     }
     h += '<label class="campo">📝 Instruções para o ' + esc(nomeRobo(rb)) + ' <small>opcional</small><textarea data-ai="1" rows="2" maxlength="1000">' + esc(g.instr || "") + "</textarea></label>" +
+      (g.faz === "retorno" ? '<div class="seg-previa">' + previaHtml(rb, g) + "</div>" : "") +
       '<p class="dica" style="margin:0">' + esc(dicaAg(rb, g.faz)) + "</p></div>";
     return h;
   }
@@ -2631,15 +2651,37 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       api({ acao: "retornoCfg", robo: rb, cfg: cf, confirma: conf }).then(function (d) { segCfgs = d.cfgs; segCfgAb = ""; agenteVis(); toast("✓ " + nomeRobo(rb) + ": " + NOME_MODO_R[d.cfgs[rb].modo]); }).catch(function (er) { toast("⚠️ " + er.message); });
       return;
     }
-    if (e.target.closest("[data-agzerar]")) { api({ acao: "retornoZerar", id: segTid, robo: rb }).then(function (d) { segCfgs = d.cfgs; segEsts = d.estados || {}; agenteVis(); toast("↺ Vai cobrar de novo"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
+    if (e.target.closest("[data-pvgera]")) {
+      var sgV = g.seg || {};
+      if (!String(sgV.nome || "").trim() || String(sgV.whats || "").replace(/\D/g, "").length < 10) { toast("📞 Ponha o nome e o WhatsApp (com DDD) da pessoa primeiro."); return; }
+      if ((segPrev[rb] || {}).carregando) return;
+      segPrev[rb] = { carregando: true }; previaVis(rb);
+      api({ acao: "retornoPrevia", robo: rb, instr: String(g.instr || "").trim(), seg: { nome: String(sgV.nome || "").trim(), whats: String(sgV.whats || "").replace(/\D/g, "") },
+        t: $("tf-t").value, pend: passos.filter(function (s) { return s.t.trim() && !s.f; }).map(function (s) { return s.t.trim(); }) })
+        .then(function (d) { segPrev[rb] = { texto: d.texto, aprov: d.aprov }; previaVis(rb); })
+        .catch(function (er) { segPrev[rb] = {}; previaVis(rb); if (er.message !== "login") toast("⚠️ " + er.message); });
+      return;
+    }
+    if (e.target.closest("[data-pvok]")) {
+      var pv = segPrev[rb]; if (!pv || !pv.aprov) return;
+      g.aprov = pv.aprov; segPrev[rb] = {}; previaVis(rb);
+      if (!segTid) { toast("✅ Aprovada. Salve a tarefa."); return; }
+      api({ acao: "retornoAprovar", id: segTid, robo: rb, aprov: g.aprov }).then(function (d) { toast(d.salvo ? "✅ Aprovada" : "✅ Aprovada. Salve a tarefa."); }).catch(function (er) { toast("⚠️ " + er.message + " Salve a tarefa."); });
+      return;
+    }
+    if (e.target.closest("[data-agzerar]")) { api({ acao: "retornoZerar", id: segTid, robo: rb }).then(function (d) { delete g.aprov; segPrev[rb] = {}; segCfgs = d.cfgs; segEsts = d.estados || {}; agenteVis(); toast("↺ Aprove a 1ª mensagem de novo para voltar a cobrar"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
   });
   function agCampo(e) {
     var bl = e.target.closest("[data-ag]"); if (!bl) return;
     var g = agDe(bl.dataset.ag), f = e.target.getAttribute("data-sf");
-    if (e.target.hasAttribute("data-ai")) { g.instr = e.target.value; return; }
+    /* ✅ mudou a pessoa ou as instruções: a aprovação da 1ª mensagem cai */
+    var caiAprov = function () { if (g.aprov || (segPrev[bl.dataset.ag] || {}).texto) { delete g.aprov; segPrev[bl.dataset.ag] = {}; previaVis(bl.dataset.ag); } };
+    if (e.target.hasAttribute("data-ai")) { if (g.instr !== e.target.value) { g.instr = e.target.value; caiAprov(); } return; }
+    if ((f === "nome" || f === "whats") && g.seg && g.seg[f] !== e.target.value) caiAprov();
     if (!f) return;
     g.seg = g.seg || {};
     g.seg[f] = f === "pararResp" ? e.target.checked : e.target.value;
+    if ((f === "nome" || f === "whats") && !g.aprov && !(segPrev[bl.dataset.ag] || {}).carregando) previaVis(bl.dataset.ag);
     if (f === "freq" && e.type === "change") agenteVis();
   }
   $("tf-agente").addEventListener("input", agCampo);
@@ -3030,6 +3072,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         var sgA = gA.seg || {};
         ag.seg = { nome: String(sgA.nome || "").trim(), whats: String(sgA.whats || "").replace(/\D/g, ""), freq: sgA.freq || "1", hora: sgA.hora || "10:00", de: sgA.de || "", ate: sgA.ate || "", pararResp: sgA.pararResp !== false, dias: (sgA.dias || [1, 2, 3, 4, 5]).slice() };
         if (ag.seg.whats.length < 10) { $("tf-msg").textContent = "📞 Ponha o WhatsApp (com DDD) da pessoa que o " + nomeRobo(rbs[ir]) + " vai cobrar."; return null; }
+        if (gA.aprov) ag.aprov = gA.aprov;            // ✅ 1ª mensagem aprovada (o servidor confere)
       }
       t.ags[rbs[ir]] = ag;
     }

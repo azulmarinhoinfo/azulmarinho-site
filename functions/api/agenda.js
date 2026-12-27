@@ -50,7 +50,7 @@ import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, sincronizarVencAssin, tarefasDosEventos,
-    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora, usarStatus, statusAtuais, listaStatus, setFundo, CH_EXT_AJ, CH_SPORTS, lerDatasSports
+    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora, usarStatus, statusAtuais, listaStatus, setFundo, CH_EXT_AJ, CH_SPORTS, lerDatasSports, limparAg
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
@@ -64,7 +64,8 @@ import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assi
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
-import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR } from "../../lib/zap-retorno.js";
+import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR, URL_PREVIA, assinAprov, tokenAprov, contexto as contextoR } from "../../lib/zap-retorno.js";
+import { CHAVE_CONFIG as ZAP_CFG, lerJSON as lerJSONZ, configPadrao as zapPadrao } from "../../lib/zap.js";
 
 function fotoMetas(tarefas) { var f = {}; (tarefas || []).forEach(function (t) { var k = chaveMetaTarefa(t); if (k) f[t.id] = k; }); return f; }
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -630,6 +631,40 @@ export async function onRequest(context) {
     /* ---------------- Itens de outras páginas (eventos, Piscina, atendimentos) ---------------- */
     /* 📞 Cobrar retorno pelo robô (26/dez/2026, lib/zap-retorno.js): ver a conversa, recomeçar e ligar/desligar (só o Farley liga) */
     /* 📞 Cobrar retorno pelo robô (lib/zap-retorno.js): ver a conversa de cada robô, recomeçar e ligar/desligar cada robô (só o Farley liga) */
+    /* ✅ Prévia da 1ª mensagem (27/dez/2026, lib/zap-retorno.js): o n8n escreve, o Farley aprova ou pede outra.
+       "retornoPrevia" {robo, instr, seg:{nome, whats}, t, pend:[..]} → {texto, aprov:{texto, sig, tk, em}} (o aprov assinado volta
+       na tarefa ao Aprovar). "retornoAprovar" {id, robo, aprov}: grava já na tarefa salva (se a pessoa e as instruções salvas batem). */
+    if (acao === "retornoPrevia" || acao === "retornoAprovar") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var rbP = String(corpo.robo || "");
+        if (ROBOS_R.indexOf(rbP) < 0) return json({ erro: "Escolha o robô (Bob ou H4)." }, 400);
+        var zcP = zapPadrao(await lerJSONZ(env.DADOS, ZAP_CFG, null));
+        if (!zcP.chave) return json({ erro: "O robô ainda não tem chave (página WhatsApp, Robôs)." }, 400);
+        if (acao === "retornoAprovar") {
+            var kA = achar(corpo.id);
+            if (kA < 0) return json({ ok: true, salvo: false });
+            var tA = dados.tarefas[kA], agA = tA.ags && tA.ags[rbP], apA = corpo.aprov || {};
+            if (!agA || agA.faz !== "retorno" || apA.sig !== assinAprov(rbP, agA) || typeof apA.texto !== "string" || apA.tk !== await tokenAprov(zcP.chave, apA.sig, apA.texto))
+                return json({ ok: true, salvo: false });
+            agA.aprov = { texto: apA.texto, sig: apA.sig, tk: apA.tk, em: agora };
+            tA.editadoPor = autor; tA.editadoEm = agora;
+            await salvar();
+            return json({ ok: true, salvo: true });
+        }
+        var agP = limparAg({ faz: "retorno", instr: corpo.instr, seg: corpo.seg }, rbP, false);
+        if (!agP.seg.nome || !agP.seg.whats) return json({ erro: "Ponha o nome e o WhatsApp (com DDD) da pessoa primeiro." }, 400);
+        var tP = { t: String(corpo.t || "").replace(/\s+/g, " ").trim().slice(0, 200), sub: (Array.isArray(corpo.pend) ? corpo.pend : []).slice(0, 30).map(function (x) { return { t: String(x || "").slice(0, 300) }; }) };
+        var rP;
+        try {
+            rP = await fetch(env.N8N_PREVIA_URL || URL_PREVIA, { method: "POST", headers: { "Content-Type": "application/json", "x-zap-chave": zcP.chave },
+                body: JSON.stringify({ agente: rbP, nome: agP.seg.nome, contexto: contextoR(tP, agP, rbP).slice(0, 8000) }), signal: AbortSignal.timeout(25000) });
+        } catch (eP) { return json({ erro: "O robô não respondeu agora. Toque em Gerar outra para tentar de novo." }, 502); }
+        var dP = {}; try { dP = await rP.json(); } catch (eJ) { dP = {}; }
+        var txP = String((dP && dP.texto) || "").replace(/\r/g, "").trim().slice(0, 2000);
+        if (!rP.ok || !txP) return json({ erro: rP.status === 403 ? "O n8n recusou a chave do robô." : "Não consegui gerar a prévia agora. Toque em Gerar outra para tentar de novo." }, 502);
+        var sgP = assinAprov(rbP, agP);
+        return json({ ok: true, texto: txP, aprov: { texto: txP, sig: sgP, tk: await tokenAprov(zcP.chave, sgP, txP), em: agora } });
+    }
     if (acao === "retornoVer" || acao === "retornoZerar" || acao === "retornoCfg") {
         var cfgsR = (await lerJR(env.DADOS, CH_RCFG, null)) || {};
         var cfgsV = function () { var o = {}; ROBOS_R.forEach(function (rb) { o[rb] = configRetorno(cfgsR, rb); }); return o; };
@@ -658,7 +693,10 @@ export async function onRequest(context) {
             var kZ = corpo.id + "~" + String(corpo.robo || ""), eZ = estR[kZ] || { log: [] };
             delete eZ.parado; delete eZ.comoParou; delete eZ.respondeu; delete eZ.reservado; delete eZ.ultimo;
             eZ.log = (eZ.log || []).concat([{ em: agora, de: "farley", txt: "↺ Recomeçou a cobrar" }]).slice(-60);
+            eZ.nova = true;                           // ✅ a próxima é de novo a "1ª mensagem": só sai com uma prévia nova aprovada
             estR[kZ] = eZ; await gravarEstadoR(env.DADOS, estR);
+            var agZ = dados.tarefas[kR].ags && dados.tarefas[kR].ags[String(corpo.robo || "")];
+            if (agZ && agZ.aprov) { delete agZ.aprov; await salvar(); }
         }
         var estsR = {}; ROBOS_R.forEach(function (rb) { if (estR[corpo.id + "~" + rb]) estsR[rb] = estR[corpo.id + "~" + rb]; });
         return json({ ok: true, cfgs: cfgsV(), estados: estsR });
@@ -962,6 +1000,11 @@ export async function onRequest(context) {
         /* 🔁 horários "só esta vez" das vezes futuras: o formulário não manda, então ficam */
         if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "repExc") && antes.repExc && e.repete) e.repExc = antes.repExc;
         manterPagos(antes, e);
+        /* ✅ Prévia aprovada: página que não mandou o "aprov" não derruba a aprovação (se a pessoa e as instruções não mudaram) */
+        if (e.ags && antes.ags) Object.keys(e.ags).forEach(function (rb) {
+            var nA = e.ags[rb], vA = antes.ags[rb];
+            if (nA && !nA.aprov && nA.faz === "retorno" && vA && vA.aprov && vA.aprov.sig === assinAprov(rb, nA)) nA.aprov = vA.aprov;
+        });
         ["id", "criadoPor", "autor", "criadoEm", "feito", "feitoEm", "feitoPor", "naoFez", "tempo", "stDesde", "stPara", "stDe", "stProxId", "agCh", "chSt", "vencKey"].forEach(function (k) { if (antes[k] !== undefined) e[k] = antes[k]; });
         if (e.st && e.st !== antes.st) e.stDesde = agora;
         if (!e.st) delete e.stDesde;

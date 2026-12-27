@@ -7,6 +7,8 @@
 
    1) De 15 em 15 minutos: POST { "op": "proximo" }
         ← { modo, itens: [ { id, agente, para, nome, tarefa, contexto, conversa:[{de,txt,em}], vez, pausa } ] }
+        ✅ Só aparecem cobranças com a 1ª mensagem aprovada pelo Farley na tarefa. Se o item tem "texto_aprovado" (é a 1ª
+        mensagem, ou a 1ª depois de "Recomeçar a cobrar"), mande esse texto do jeito que está, sem a IA reescrever.
         Para cada item: o agente de IA escreve a mensagem com o "contexto" e a "conversa" (sem repetir o que já foi),
         manda do número do robô para "para" (no teste, "para" já é o número de teste), espera "pausa" segundos e confirma:
       POST { "op": "enviado", "id": "<id>", "texto": "<o que foi mandado>" }   (se falhou: { "op": "falhou", "id", "erro" })
@@ -29,13 +31,16 @@ import { json } from "../../../lib/acesso.js";
 import { CHAVE_CONFIG, lerJSON, configPadrao, chaveConfere } from "../../../lib/zap.js";
 import { lerDados } from "../../../lib/agenda.js";
 import { avisar } from "../../../lib/avisos.js";
-import { CH_RCFG, ROBOS, configRetorno, lerJ, lerEstado, gravarEstado, anotar, devidas, contexto, agoraBRT, com55, mesmoNumero, NOME_ROBO, retornosDe, partesId } from "../../../lib/zap-retorno.js";
+import { CH_RCFG, ROBOS, configRetorno, lerJ, lerEstado, gravarEstado, anotar, devidas, contexto, agoraBRT, com55, mesmoNumero, NOME_ROBO, retornosDe, partesId, aprovValida, primeiraVez } from "../../../lib/zap-retorno.js";
 
-function itemDe(x, e, cfg) {
+function itemDe(x, e, cfg, proximo) {
     var seg = x.ag.seg;
-    return { id: x.id, agente: x.robo, para: cfg.modo === "teste" ? com55(cfg.numeroTeste) : com55(seg.whats), nome: seg.nome || "", tarefa: String(x.t.t || "").slice(0, 200),
+    var it = { id: x.id, agente: x.robo, para: cfg.modo === "teste" ? com55(cfg.numeroTeste) : com55(seg.whats), nome: seg.nome || "", tarefa: String(x.t.t || "").slice(0, 200),
         contexto: contexto(x.t, x.ag, x.robo), conversa: ((e && e.log) || []).slice(-20).map(function (m) { return { de: m.de, txt: m.txt, em: new Date(m.em).toISOString() }; }),
         vez: ((e && e.n) || 0) + 1, teste: cfg.modo === "teste", pausa: 20 + Math.floor(Math.random() * 40) };
+    /* ✅ 1ª mensagem: manda exatamente o texto que o Farley aprovou na prévia */
+    if (proximo && primeiraVez(e) && x.ag.aprov && x.ag.aprov.texto) it.texto_aprovado = x.ag.aprov.texto;
+    return it;
 }
 
 export async function onRequestPost(context) {
@@ -57,10 +62,12 @@ export async function onRequestPost(context) {
     tarefas.forEach(function (t) { if (t && !t.feito) retornosDe(t).forEach(function (x) { if (ativos.indexOf(x.robo) >= 0) todos.push(x); }); });
 
     if (op === "proximo") {
-        var l = devidas(tarefas, est, cfgs, agente).slice(0, 5);
+        /* ✅ Só sai cobrança com a 1ª mensagem aprovada pelo Farley (e ainda valendo: mesma pessoa e mesmas instruções) */
+        var cands = devidas(tarefas, est, cfgs, agente), l = [];
+        for (var ic = 0; ic < cands.length && l.length < 5; ic++) if (await aprovValida(cands[ic].robo, cands[ic].ag, zc.chave)) l.push(cands[ic]);
         l.forEach(function (x) { est[x.id] = est[x.id] || { log: [] }; est[x.id].reservado = Date.now(); });
         if (l.length) await gravarEstado(kv, est);
-        return json({ ok: true, itens: l.map(function (x) { return itemDe(x, est[x.id], configRetorno(cfgs, x.robo)); }) });
+        return json({ ok: true, itens: l.map(function (x) { return itemDe(x, est[x.id], configRetorno(cfgs, x.robo), true); }) });
     }
 
     if (op === "recebido") {
@@ -91,7 +98,7 @@ export async function onRequestPost(context) {
     if (op === "enviado") {
         ee = anotar(est, xx.id, "robo", corpo.texto, configRetorno(cfgs, xx.robo).modo === "teste" ? { teste: true } : null);
         delete ee.reservado;
-        if (corpo.resposta !== true) { ee.n = (ee.n || 0) + 1; ee.ultimo = agoraBRT().dia; ee.ultimoEm = Date.now(); }
+        if (corpo.resposta !== true) { ee.n = (ee.n || 0) + 1; ee.ultimo = agoraBRT().dia; ee.ultimoEm = Date.now(); delete ee.nova; }
         else if (!ee.n) ee.n = 1;
     } else if (op === "falhou") {
         ee = anotar(est, xx.id, "erro", corpo.erro || "falhou");
