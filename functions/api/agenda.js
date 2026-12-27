@@ -63,6 +63,7 @@ import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assi
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
+import { CH_RCFG, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR } from "../../lib/zap-retorno.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
@@ -193,7 +194,7 @@ export async function onRequest(context) {
 
     function partic(t) { return ehParticular(t, dados.listas); }
     function visivel(t) { return ehAdmin || !partic(t) ? t : esconderPrivada(t); }
-    function podeEditar(t) { return ehAdmin || (!partic(t) && (t.criadoPor === eu || t.resp === eu || t.resp === "ambos")); }
+    function podeEditar(t) { return ehAdmin || (!partic(t) && (t.criadoPor === eu || t.resp === eu || t.resp === "ambos" || (t.resps || []).some(function (r) { return r && r.q === eu; }))); }
     function podeApagar(t) { return ehAdmin || (!partic(t) && t.criadoPor === eu); }
     function listasDe() { return ehAdmin ? dados.listas : dados.listas.filter(function (l) { return !l.particular; }); }
 
@@ -600,6 +601,33 @@ export async function onRequest(context) {
     }
 
     /* ---------------- Itens de outras páginas (eventos, Piscina, atendimentos) ---------------- */
+    /* 📞 Cobrar retorno pelo robô (26/dez/2026, lib/zap-retorno.js): ver a conversa, recomeçar e ligar/desligar (só o Farley liga) */
+    if (acao === "retornoVer" && !corpo.id && ehAdmin) return json({ ok: true, cfg: configRetorno(await lerJR(env.DADOS, CH_RCFG, null)), estado: null });
+    if (acao === "retornoVer" || acao === "retornoZerar") {
+        var kR = achar(corpo.id);
+        if (kR < 0) return json(SUMIU, 404);
+        if (!podeEditar(dados.tarefas[kR])) return json(NAO_SUA, 403);
+        var estR = await lerEstadoR(env.DADOS);
+        if (acao === "retornoZerar") {
+            if (!ehAdmin) return json(SO_ADMIN, 403);
+            var eZ = estR[corpo.id] || { log: [] };
+            delete eZ.parado; delete eZ.comoParou; delete eZ.respondeu; delete eZ.reservado; delete eZ.ultimo;
+            eZ.log = (eZ.log || []).concat([{ em: agora, de: "farley", txt: "↺ Recomeçou a cobrar" }]).slice(-60);
+            estR[corpo.id] = eZ; await gravarEstadoR(env.DADOS, estR);
+        }
+        return json({ ok: true, cfg: configRetorno(await lerJR(env.DADOS, CH_RCFG, null)), estado: estR[corpo.id] || null });
+    }
+    if (acao === "retornoCfg") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        var cAnt = configRetorno(await lerJR(env.DADOS, CH_RCFG, null)), cN = configRetorno(Object.assign({}, cAnt, corpo.cfg || {}));
+        if (cN.modo === "ligado" && cAnt.modo !== "ligado") {
+            if (String(corpo.confirma || "").trim().toUpperCase() !== "LIGAR") return json({ erro: "Para ligar de verdade, escreva LIGAR." }, 400);
+            cN.ligadoEm = agora;
+        }
+        if (cN.modo === "teste" && !cN.numeroTeste) return json({ erro: "Ponha o número de teste (o seu WhatsApp)." }, 400);
+        await env.DADOS.put(CH_RCFG, JSON.stringify(cN));
+        return json({ ok: true, cfg: cN });
+    }
     if (acao === "ext") {
         var item = String(corpo.item || ""), op = String(corpo.op || "");
         var HR = /^([01]\d|2[0-3]):[0-5]\d$/;
