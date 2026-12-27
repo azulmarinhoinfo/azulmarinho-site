@@ -275,6 +275,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 .bl .md .aviso-md{font-size:13px;opacity:.8}
 .evl{align-self:center;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
 .ch-env{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.ch-bts{display:flex;flex-direction:column;gap:6px;align-items:stretch}.ch-bts .btn{white-space:nowrap}
 .ch-env textarea{flex:1;font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical;min-height:44px;max-height:180px}
 .mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .mon .bloco{margin:0}
@@ -609,7 +610,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     o += '<div class="top"><b>' + esc(s.ic + " " + s.curto) + '</b><span class="sel ' + p.status + '">' + ST[p.status] + "</span><span>" + (p.origem === "manual" ? "✍️ à mão" : "🤖 IA") + " · " + esc(quando(p.em)) + "</span></div>";
     o += "<h3>" + esc(p.nome || "Sem nome") + "</h3>";
     o += "<p>🛠 " + esc(p.servico) + "</p>";
-    o += '<p class="m">' + (p.tipo === "empresa" ? "🏢 Empresa" + (p.empresa ? ": " + esc(p.empresa) : "") : "🏠 Casa") + (p.tel ? ' · 📲 <a href="https://wa.me/' + telWa(p.tel) + '" target="_blank" rel="noopener">' + esc(p.tel) + "</a>" : "") + "</p>";
+    o += '<p class="m">' + (p.tipo === "empresa" ? "🏢 Empresa" + (p.empresa ? ": " + esc(p.empresa) : "") : "🏠 Casa") + (p.tel ? ' · 📲 <a href="/whatsapp/?' + esc(new URLSearchParams({ tel: telWa(p.tel), de: p.seg || "", nome: p.nome || "" }).toString()) + '#atendimento" title="Abrir a conversa no Atendimento">' + esc(p.tel) + "</a>" : "") + "</p>";
     if (lugar) o += '<p class="m">📍 ' + esc(lugar) + "</p>";
     if (p.dias || p.turno) o += '<p class="m">📅 Prefere: ' + esc([p.dias, p.turno].filter(Boolean).join(", ")) + "</p>";
     if (p.obs) o += '<p class="m">📝 ' + esc(p.obs) + "</p>";
@@ -710,7 +711,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
       if (p.status === "novo") mudarStatus(p, "respondido", { ag: { dia: es.dia, ini: es.ini }, msg: t }).catch(function () {});
     } else if (a === "whats") {
       var t2 = txt();
-      window.open("https://wa.me/" + telWa(p.tel) + "?text=" + encodeURIComponent(t2), "_blank", "noopener");
+      /* Abre a conversa no 💬 Atendimento, na fila do segmento, com a mensagem na caixa (nada é enviado sozinho) */
+      if (window.__abrirNaCentral) window.__abrirNaCentral(telWa(p.tel), t2, p.seg, p.nome);
+      else window.open("https://web.whatsapp.com/send?phone=" + telWa(p.tel) + "&text=" + encodeURIComponent(t2), "_blank", "noopener");
       if (p.status === "novo") mudarStatus(p, "respondido", { ag: { dia: es.dia, ini: es.ini }, msg: t2 }).catch(function () {});
     } else if (a === "agenda") {
       var s = segN(p.seg), seg = { informatica: "informatica", seguranca: "seguranca", automacao: "automacao", sports: "sports", assinaturas: "assinaturas", eventos: "eventos" }[p.seg];
@@ -1023,13 +1026,40 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
   var L = null, painel = "", fAt = "abertas", fFila = "", aberta = "", CONV = null, CFG = null, tmL, tmC, tmM, iniG = false;
   var ST = { ia: "🤖 IA", aguardando: "⏳ Aguardando", humano: "🙋 Em atendimento", finalizada: "✓ Finalizada" };
-  var EV = { assumiu: "assumiu", puxou: "puxou para si", finalizou: "finalizou", devolveu: "devolveu para a IA", fila: "passou para a fila", iniciou: "começou a conversa", pediu_humano: "pediu uma pessoa" };
+  var EV = { assumiu: "assumiu", puxou: "puxou para si", finalizou: "finalizou", devolveu: "devolveu para a IA", fila: "passou para a fila", iniciou: "começou a conversa", pediu_humano: "pediu uma pessoa", abriu: "abriu a conversa pelo site na fila" };
   function hora(ms) { var d = new Date(ms - 3 * 3600000).toISOString(); return d.slice(11, 16); }
   function quando(ms) { var d = new Date(ms - 3 * 3600000).toISOString(), h = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); return d.slice(0, 10) === h ? d.slice(11, 16) : d.slice(8, 10) + "/" + d.slice(5, 7) + " " + d.slice(11, 16); }
   function dur(s) { if (s == null) return "—"; if (s < 60) return s + " s"; var m = Math.round(s / 60); return m < 60 ? m + " min" : Math.floor(m / 60) + "h" + ("0" + (m % 60)).slice(-2); }
   function fila(id) { return ((L && L.todasFilas) || []).filter(function (f) { return f.id === (id || "geral"); })[0] || { ic: "💬", nome: id || "Sem fila" }; }
   function pessoa(id) { return ((L && L.usuarios) || []).filter(function (u) { return u.id === id; })[0] || { nome: id }; }
   function fone(n) { n = String(n || ""); return n.length >= 12 ? "(" + n.slice(2, 4) + ") " + n.slice(4, -4) + "-" + n.slice(-4) : n; }
+
+  /* ---------- 📲 Botões de WhatsApp do site abrem aqui (Farley, 26/dez/2026) ----------
+     "quando eu clicar nesse contato, ele já deve ir para o painel de atendimento, já com a fila responsável de acordo com o local"
+     As outras páginas mandam para /whatsapp/?tel=<número>&de=<segmento>&nome=<nome>&texto=<mensagem pronta>#atendimento.
+     Aqui: abre a conversa daquele número (ou cria uma, com você atendendo, na fila do segmento), põe a mensagem na caixa e
+     NÃO envia nada. "Caso o meu painel de atendimento esteja com problema": o botão 📲 Abrir no WhatsApp, ao lado do Enviar,
+     abre o mesmo número no WhatsApp (com o texto da caixa); e, se a conversa nem abrir, aparece um aviso com esse botão. */
+  var PRE = null; /* { id da conversa, t: mensagem pronta para a caixa } */
+  function ehCel() { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); }
+  function numZap(t) { var n = String(t || "").replace(/\D/g, ""); if (n.length === 10 || n.length === 11) n = "55" + n; return n; }
+  /* Igual ao resto do site: no computador o WhatsApp Web (o wa.me estragava emojis), no celular o app */
+  function linkZapFora(tel, txt) { var n = numZap(tel); return (ehCel() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?") + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(txt || ""); }
+  function botoesEnv() { return '<div class="ch-bts"><button class="btn prim" type="button" data-x="enviar">Enviar</button><button class="btn peq" type="button" data-x="zapfora" title="Se a Central estiver com problema: abre este número no WhatsApp, com o texto da caixa">📲 Abrir no WhatsApp</button></div>'; }
+  function avisoFora(tel, txt, motivo) {
+    $("c-aviso").innerHTML = '<div class="aviso erro">Não deu para abrir a conversa de ' + esc(fone(numZap(tel))) + " aqui: " + esc(motivo) + ' <a class="btn peq" style="margin-left:6px" target="_blank" rel="noopener" href="' + esc(linkZapFora(tel, txt)) + '">📲 Abrir no WhatsApp</a></div>';
+  }
+  function abrirNaCentral(tel, texto, seg, nome) {
+    return api("", { acao: "abrir", numero: tel, nome: nome || "", seg: seg || "" }).then(function (d) {
+      PRE = { id: d.id, t: texto || "" };
+      history.replaceState(null, "", location.pathname + "#atendimento");
+      trocarPainel("atendimento");
+      return carregarLista().then(function () { abrir(d.id); toast(d.nova ? "💬 Conversa aberta em " + fila(d.fila).nome + ". Nada foi enviado." : "💬 Esta conversa já estava aberta"); });
+    }).catch(function (er) { avisoFora(tel, texto, er.message); });
+  }
+  window.__abrirNaCentral = abrirNaCentral;
+  var VEIO = (function () { var q = new URLSearchParams(location.search), t = q.get("tel"); return t ? { tel: t, texto: q.get("texto") || "", seg: q.get("de") || "", nome: q.get("nome") || "" } : null; })();
+  if (VEIO) history.replaceState(null, "", location.pathname + "#atendimento");
 
   /* ---------- Painéis ---------- */
   function trocarPainel(p) {
@@ -1179,15 +1209,16 @@ details.bloco>summary::-webkit-details-marker{display:none}
       (c.status !== "finalizada" ? '<button class="btn peq" type="button" data-x="finalizar">✓ Finalizar</button>' : "") + "</div></div>";
     o += '<div class="ch-msgs" id="ch-msgs">' + (CONV.antes && CONV.antes.length ? '<div class="evl">' + CONV.antes.length + " conversa(s) anterior(es) com este número</div>" : "") +
       itens.map(function (x) {
-        if (x.e) return '<div class="evl">' + esc(hora(x.em)) + " · " + esc(x.e.autor || "") + " " + esc(EV[x.e.tipo] || x.e.tipo) + (x.e.tipo === "fila" ? " " + esc(fila(x.e.info).nome) : "") + "</div>";
+        if (x.e) return '<div class="evl">' + esc(hora(x.em)) + " · " + esc(x.e.autor || "") + " " + esc(EV[x.e.tipo] || x.e.tipo) + (x.e.tipo === "fila" || x.e.tipo === "abriu" ? " " + esc(fila(x.e.info).nome) : "") + "</div>";
         var m = x.m, cls = m.de === "agente" ? "eu" : m.de === "ia" ? "ia" : "";
         return '<div class="bl ' + cls + '">' + midiaHtml(m) + esc(m.texto) + "<small>" + esc(m.de === "cliente" ? (m.autor || "Cliente") : m.de === "ia" ? "🤖 IA / celular" : (m.autor || "Equipe")) + " · " + esc(quando(m.em)) + "</small></div>";
       }).join("") + "</div>";
-    o += c.status === "finalizada" ? '<div class="ch-env"><span class="vazio" style="flex:1">Conversa finalizada' + (c.finalizou ? " por " + esc(c.finalizou) : "") + '. Escrever abre uma nova.</span></div><div class="ch-env"><textarea id="ch-txt" placeholder="Mensagem"></textarea><button class="btn prim" type="button" data-x="enviar">Enviar</button></div>'
-      : '<div class="ch-env"><textarea id="ch-txt" placeholder="' + (meu ? "Escreva a mensagem (Enter envia, Shift+Enter pula linha)" : "Ao enviar, você assume a conversa e a IA para de responder") + '"></textarea><button class="btn prim" type="button" data-x="enviar">Enviar</button></div>';
+    o += c.status === "finalizada" ? '<div class="ch-env"><span class="vazio" style="flex:1">Conversa finalizada' + (c.finalizou ? " por " + esc(c.finalizou) : "") + '. Escrever abre uma nova.</span></div><div class="ch-env"><textarea id="ch-txt" placeholder="Mensagem"></textarea>' + botoesEnv() + '</div>'
+      : '<div class="ch-env"><textarea id="ch-txt" placeholder="' + (meu ? "Escreva a mensagem (Enter envia, Shift+Enter pula linha)" : "Ao enviar, você assume a conversa e a IA para de responder") + '"></textarea>' + botoesEnv() + '</div>';
     var box = $("ch-msgs"), noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     $("at-c").innerHTML = o;
     if (rascunho) $("ch-txt").value = rascunho;
+    if (PRE && PRE.id === c.id) { if (PRE.t) $("ch-txt").value = PRE.t; PRE = null; setTimeout(function () { var x = $("ch-txt"); if (x) x.focus(); }, 50); }
     box = $("ch-msgs"); if (rolar || noFim) box.scrollTop = box.scrollHeight;
   }
   function acao(corpo, ok) {
@@ -1203,6 +1234,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var x = b.dataset.x;
     if (x === "voltar") { aberta = ""; clearInterval(tmC); $("at").classList.remove("com-conv"); pintarLista(); return; }
     if (x === "enviar") return enviar();
+    if (x === "zapfora") { var tx = $("ch-txt") ? $("ch-txt").value : ""; window.open(linkZapFora(CONV.conv.numero, tx), "_blank", "noopener"); return; }
     if (x === "assumir") return acao({ acao: "assumir" }, "🙋 Conversa com você. A IA não responde mais aqui.");
     if (x === "devolver") return acao({ acao: "devolver" }, "🤖 A IA volta a responder");
     if (x === "finalizar") { if (confirm("Finalizar esta conversa?")) acao({ acao: "finalizar" }, "✓ Finalizada"); }
@@ -1289,8 +1321,14 @@ details.bloco>summary::-webkit-details-marker{display:none}
   });
 
   /* ---------- Começo ---------- */
-  carregarLista().then(function () { porHash(); }).catch(function (er) {
+  carregarLista().then(function () {
+    porHash();
+    if (!VEIO) return;
+    if (!L.ligado) return avisoFora(VEIO.tel, VEIO.texto, "o banco das conversas ainda não está ligado.");
+    abrirNaCentral(VEIO.tel, VEIO.texto, VEIO.seg, VEIO.nome);
+  }).catch(function (er) {
     $("c-aviso").innerHTML = '<div class="aviso erro">' + esc(er.message) + "</div>";
+    if (VEIO) avisoFora(VEIO.tel, VEIO.texto, er.message);
     /* Sem fila e sem banco: o admin ainda abre a Gestão */
     $("bt-gestao").hidden = false; trocarPainel("gestao");
   });

@@ -1687,7 +1687,16 @@ a.ini-t{ text-decoration:none; }
     /* Link do WhatsApp com a mensagem pronta.
        O wa.me estragava os emojis no computador (chegavam como "�", Farley 05/dez/2026): no computador vai direto
        para o WhatsApp Web; no celular, pelo api.whatsapp.com (abre o app). Sem número: escolhe a conversa ou o grupo. */
+    /* 📲 Com número: abre a conversa na 💬 Central do WhatsApp com a mensagem pronta na caixa, sem enviar (Farley, 26/dez/2026:
+       "todos os lugares que tem esse botão de enviar uma mensagem para o WhatsApp... ele vai para o painel do atendimento").
+       Eventos não têm fila própria: cai na fila 💬 Geral. Lá tem o botão "📲 Abrir no WhatsApp" de reserva.
+       Convite com foto continua indo direto para o WhatsApp (enviarComFoto), porque a foto é colada lá. */
     function linkZap(n, texto) {
+        n = String(n || "").replace(/\D/g, "");
+        if (n) return "/whatsapp/?" + new URLSearchParams({ tel: n, de: "eventos", texto: texto || "" }).toString() + "#atendimento";
+        return linkZapFora(n, texto);
+    }
+    function linkZapFora(n, texto) {
         var base = ehCelular() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?";
         return base + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(texto || "");
     }
@@ -1769,6 +1778,8 @@ a.ini-t{ text-decoration:none; }
         var url = fotoConvite(ev);
         if (!url) return false;
         if (ehCelular() && !anexar) return false;
+        /* Link da Central → com foto vai direto ao WhatsApp (é lá que a foto é colada) */
+        if (/^\/whatsapp\//.test(href)) { try { var uc = new URL(href, location.origin); href = linkZapFora(uc.searchParams.get("tel"), uc.searchParams.get("texto")); } catch (e) {} }
         var fc = FOTO_CONV && FOTO_CONV.src === EV.img(url) ? FOTO_CONV : null;
         if (!fc || !fc.arquivo) {
             prepararFotoConvite(ev);
@@ -1807,7 +1818,7 @@ a.ini-t{ text-decoration:none; }
         return !z || z === "enviado";
     }
     document.addEventListener("click", function (e) {
-        var a = e.target.closest && e.target.closest('a[href*="whatsapp.com/send"]');
+        var a = e.target.closest && e.target.closest('a[href*="whatsapp.com/send"], a[href^="/whatsapp/?"]');
         if (!a || !ehBotaoConvite(a)) return;
         if (ehOperador() && !a.closest("#seq") && !permitido(a)) return;
         var ev = seq ? seq.ev : (atual && evento(atual));
@@ -4431,7 +4442,7 @@ a.ini-t{ text-decoration:none; }
         var z = numero(f.whats || (a && a.whats)), end = enderecoDe(ev, nome);
         if (!z && !end && !(a && a.obs)) return "";
         return '<p class="forn-contato">' + (end ? '📍 ' + esc(end) + ' ' + botaoMapa(end) : '') +
-            (z ? ' <a class="convite" href="https://wa.me/' + z + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(nome) + '</p>';
+            (z ? ' <a class="convite" href="' + esc(linkZap(z, "")) + '" target="_blank">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(nome) + '</p>';
     }
     function botaoMapa(end) {
         return end ? '<a class="b pequeno mapa-forn" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(end) + '" target="_blank" rel="noopener">🗺️ Mapa</a>' : '';
@@ -4458,7 +4469,7 @@ a.ini-t{ text-decoration:none; }
                     (op ? '' : '<button class="b pequeno sem-borda rc-tirar" data-acao="mk-fora" data-k="' + esc(it.k) + '" title="Não vou comprar este item neste evento: sai da lista de mercado e do caixa">🚫 Não vou comprar</button>') +
                     (it.pac || extraP ? '<span class="rc-precisa"><small>' + [it.pac ? esc(it.pac) : '', extraP].filter(Boolean).join(' · ') + '</small></span>' : '') +
                     (s.v ? '<span class="rc-tot">💰 <b>' + reais(s.v) + '</b></span>' : '') + '</div>' + comparaHTML(ev, it) +
-                (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="https://wa.me/' + numero(a.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
+                (onde && !rc.length ? '<p class="conta rc-onde">Onde comprar: <b>' + esc(onde) + '</b>' + (end ? ' · 📍 ' + esc(end) + ' ' + botaoMapa(end) : '') + (a && numero(a.whats) ? ' <a class="convite" href="' + esc(linkZap(numero(a.whats), "")) + '" target="_blank">' + I.whats + 'Chamar</a>' : '') + obsAgendaHTML(onde) + '</p>' : '') +
                 rcComprasHTML(ev, it, rc, ultT) +
             '</div>';
         }).join("");
@@ -7748,7 +7759,7 @@ a.ini-t{ text-decoration:none; }
                         (custo ? '' : f.valor ? '<small class="obs">' + esc(f.valor) + (f.pago ? " • pago ✓" : " • falta pagar") + '</small>' : '') + '</span>' +
                         (custo ? custoFornHTML(ev, f, todosF.indexOf(f)) : '') +
                         '<span class="forn-acoes">' + (ehTopo ? '<label class="marca"><input type="checkbox" data-fo="topo" data-i="' + todosF.indexOf(f) + '"' + (f.topo ? " checked" : "") + '>🎂 Faz o topo</label>' : '') + (custo ? '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + todosF.indexOf(f) + '"' + (f.pago ? " checked" : "") + '>Pago</label>' : '') +
-                        (numero(f.whats) ? '<a class="convite" href="https://wa.me/' + numero(f.whats) + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) + '</span></li>';
+                        (numero(f.whats) ? '<a class="convite" href="' + esc(linkZap(numero(f.whats), "")) + '" target="_blank">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) + '</span></li>';
                 }).join("") + '</ul>' + (outrosTopo.length ? '<p class="nota-info">Também em Personalizados e lembrancinhas, mas não fazem o topo: ' + outrosTopo.map(function (f) {
                     return '<label class="marca"><input type="checkbox" data-fo="topo" data-i="' + todosF.indexOf(f) + '">' + esc(f.nome) + '</label>'; }).join(" ") + '</p>' : '')
                     : rcForns ? '<p class="nota-info rc-escolha">' + (rcSemForn ? '👉 Escolha o fornecedor desta compra: toque em <b>➕ Registrar compra</b> e escolha em <b>🏪 De quem comprou?</b>' : 'Nenhum fornecedor escolhido nas compras desta tarefa.') + '</p>'
@@ -7947,7 +7958,7 @@ a.ini-t{ text-decoration:none; }
         var resumo = '<span class="lf-nome">' + emojiTipo(f.tipo) + ' <b>' + esc(f.nome) + '</b>' + (a && Array.isArray(a.pad) && a.pad.indexOf(f.tipo) >= 0 ? ' <small title="Vem em todo evento">⭐</small>' : '') + '</span>' +
             '<span class="lf-valor">' + (doa ? '🎁 doação' : v ? reais(v) + (its.length > 1 ? ' <small>(' + its.length + ' itens)</small>' : '') : '<small class="cinza">sem valor</small>') +
             (v && !doa ? (pg ? ' <small class="ok">pago ✓</small>' : ' <small class="falta">falta pagar</small>') : '') + '</span>' +
-            (nz ? '<a class="convite" href="https://wa.me/' + nz + '" target="_blank" rel="noopener">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) +
+            (nz ? '<a class="convite" href="' + esc(linkZap(nz, "")) + '" target="_blank">' + I.whats + 'Chamar</a>' : '') + botaoMapa(f.end || enderecoDe(ev, f.nome)) +
             (a && String(a.obs || "").trim() ? '<span class="lf-obs">' + obsAgendaHTML(f.nome) + '</span>' : '') + (String(f.obs || "").trim() ? '<span class="lf-obs"><small class="obs">📝 ' + esc(f.obs) + '</small></span>' : '');
         var corpo = '<div class="lf-cadastro">' + (cadastroResumo(a, f) || '<span class="cinza">Sem contato cadastrado.</span>') +
                 ' <button class="b pequeno" data-acao="ag-editar" data-k="' + esc(chaveNome(f.nome)) + '">✏️ Editar cadastro</button></div>' +

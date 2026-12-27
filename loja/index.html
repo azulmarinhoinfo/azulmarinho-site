@@ -228,7 +228,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
         '<select data-etapa="' + e.id + '" aria-label="Mudar etapa"><option value="">Mudar etapa…</option>' + outras + "</select>" +
         '<button type="button" class="btn peq" data-rast="' + e.id + '">🚚 Rastreio</button>' +
         '<button type="button" class="btn peq" data-nota="' + e.id + '">📝 Anotar</button>' +
-        (whats && !e.paraEstoque ? '<a class="btn zap peq" href="https://wa.me/' + whats + '" target="_blank" rel="noopener">📲 WhatsApp</a>' : "") +
+        (whats && !e.paraEstoque ? '<a class="btn zap peq" href="/whatsapp/?' + esc(new URLSearchParams({ tel: whats, de: "sports", nome: e.nome || "" }).toString()) + '#atendimento" target="_blank" title="Abrir na Central do WhatsApp (fila Sports)">📲 WhatsApp</a>' : "") +
       "</div>" +
       ((e.hist || []).length ? '<details style="margin-top:8px"><summary>🕘 Histórico</summary><div class="mut">' + e.hist.map(function (h) { return new Date(h.em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) + " · " + esc(h.desc || "mudança"); }).join("<br>") + "</div></details>" : "") +
       "</div>";
@@ -271,7 +271,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
         (e.parcelas || []).slice().sort(function (a, b) { return a.vence < b.vence ? -1 : 1; }).map(function (p) {
           return '<div>' + brl(p.valor) + " · vence " + diaBR(p.vence) + (p.vence < hoje ? ' <span class="selo bad">vencida</span>' : p.vence === hoje ? ' <span class="selo warn">hoje</span>' : "") + "</div>";
         }).join("") +
-        (whats ? '<div class="acoes"><a class="btn zap peq" href="https://wa.me/' + whats + '" target="_blank" rel="noopener">📲 WhatsApp</a></div>' : "") + "</div>";
+        (whats ? '<div class="acoes"><a class="btn zap peq" href="/whatsapp/?' + esc(new URLSearchParams({ tel: whats, de: "sports", nome: e.nome || "" }).toString()) + '#atendimento" target="_blank" title="Abrir na Central do WhatsApp (fila Sports)">📲 WhatsApp</a></div>' : "") + "</div>";
     }).join("") : '<p class="mut">Ninguém devendo parcela. 🎉</p>';
   }
 

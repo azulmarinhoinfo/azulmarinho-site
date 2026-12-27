@@ -852,7 +852,9 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
   /* WhatsApp: no computador abre o WhatsApp Web (o wa.me estragava emojis), no celular o app */
   function ehCelular() { return !!(window.matchMedia && matchMedia("(pointer: coarse)").matches) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); }
   function telZap(t) { t = String(t || "").replace(/\D/g, ""); if (!t) return ""; if (t.length <= 11) t = "55" + t; return t; }
-  function linkZap(tel, texto) { var n = telZap(tel); return (ehCelular() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?") + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(texto || ""); }
+  /* 📲 Com número: abre a conversa na 💬 Central do WhatsApp, fila Informática, com a mensagem pronta na caixa (Farley, 26/dez/2026).
+     Lá tem o botão "📲 Abrir no WhatsApp" de reserva. Sem número (escolher a conversa) continua indo para o WhatsApp. */
+  function linkZap(tel, texto) { var n = telZap(tel); if (n) return "/whatsapp/?" + new URLSearchParams({ tel: n, de: "informatica", texto: texto || "" }).toString() + "#atendimento"; return (ehCelular() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?") + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(texto || ""); }
 
   /* ---------------- Servidor ---------------- */
   function aplicar(d) {

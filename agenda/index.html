@@ -3151,6 +3151,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var txC = textoCob(cli, v, String(oque || "").replace(/^[^\wÀ-ÿ]+/, ""));
     var lis = (itens || []).filter(function (i) { return i.d.trim(); }).map(function (i) { return "• " + i.d.trim() + (numBR(i.v) ? ": " + reais(numBR(i.v)) : ""); });
     if (lis.length) txC = txC.replace("\n\n", "\n\n" + lis.join("\n") + "\n\n");
+    /* 📲 Com número: abre a conversa na 💬 Central do WhatsApp, na fila da área do caixa (Informática, Sports, Vigia, Volt...),
+       com a cobrança pronta na caixa, sem enviar (Farley, 26/dez/2026). Lá tem o botão "📲 Abrir no WhatsApp" de reserva. */
+    var nz = String(tel || "").replace(/\D/g, "");
+    if (nz) { window.open("/whatsapp/?" + new URLSearchParams({ tel: nz, de: $("tf-pag-area").value || "", nome: cli || "", texto: txC }).toString() + "#atendimento", "_blank"); return; }
     window.open(linkWhats(tel, txC), "_blank", "noopener");
   }
   /* Salva o formulário (para o servidor ter os valores) e depois registra o recebimento */

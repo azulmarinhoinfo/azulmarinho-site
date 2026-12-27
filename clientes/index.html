@@ -576,15 +576,17 @@ details.bloco>summary::-webkit-details-marker{display:none}
     return "/agenda/?seg=" + encodeURIComponent(gs.seg) + "&cli=" + encodeURIComponent(C.cliente.id) + (gs.lista ? "&lista=" + encodeURIComponent(gs.lista) : "") + (gs.sub ? "&sub=" + encodeURIComponent(gs.sub) : "") + (ag ? "&ag=1" : "") + "#tarefas";
   }
   var NOMES = { criada: "➕ Tarefa criada", ligada: "👤 Tarefa ligada ao cliente", feita: "✅ Tarefa concluída", naoFez: "✖ Tarefa não feita", apagada: "🗑 Tarefa apagada (o histórico fica)" };
+  /* 📲 O telefone abre a conversa na 💬 Central do WhatsApp, na fila do segmento onde você está (Farley, 26/dez/2026) */
+  function central(tel, nome, sg) { return "/whatsapp/?" + new URLSearchParams({ tel: tel, de: sg || "", nome: nome || "" }).toString() + "#atendimento"; }
   function desenharCli() {
     var c = C.cliente, r = C.resumo, s = seg(c.seg);
     $("c-nome").textContent = c.nome;
     var tel = String(c.tel || "").replace(/\D/g, ""), w = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
-    $("c-info").innerHTML = [esc(segsDe(c).map(function (k) { var x = seg(k); return x.icone + " " + x.nome; }).join(", ")), tel ? (c.wa === false ? '<a href="tel:' + esc(tel) + '">📞 ' + esc(c.tel) + "</a>" : '<a href="https://wa.me/' + esc(w) + '" target="_blank" rel="noopener">📲 ' + esc(c.tel) + "</a>") : "", c.email ? esc(c.email) : "", c.doc ? esc(c.doc) : "", c.end ? "📍 " + esc(c.end) : ""].filter(Boolean).join(" · ") +
+    $("c-info").innerHTML = [esc(segsDe(c).map(function (k) { var x = seg(k); return x.icone + " " + x.nome; }).join(", ")), tel ? (c.wa === false ? '<a href="tel:' + esc(tel) + '">📞 ' + esc(c.tel) + "</a>" : '<a href="' + esc(central(w, c.nome, SEG_FIX || c.seg)) + '" target="_blank" title="Abrir na Central do WhatsApp">📲 ' + esc(c.tel) + "</a>") : "", c.email ? esc(c.email) : "", c.doc ? esc(c.doc) : "", c.end ? "📍 " + esc(c.end) : ""].filter(Boolean).join(" · ") +
       (c.nota ? '<br><span style="white-space:pre-line">' + esc(c.nota) + "</span>" : "") +
       (c.tipo === "pj" && (c.resp || []).length ? '<br><b>🏢 Responsáveis:</b>' + c.resp.map(function (r) {
         var t2 = String(r.tel || "").replace(/\D/g, ""), w2 = t2.length <= 11 ? "55" + t2 : t2;
-        return "<br>• " + esc(r.nome || "?") + (r.cargo ? " (" + esc(r.cargo) + ")" : "") + (t2 ? " " + (r.wa === false ? '<a href="tel:' + esc(t2) + '">📞 ' + esc(r.tel) + "</a>" : '<a href="https://wa.me/' + esc(w2) + '" target="_blank" rel="noopener">📲 ' + esc(r.tel) + "</a>") : "") +
+        return "<br>• " + esc(r.nome || "?") + (r.cargo ? " (" + esc(r.cargo) + ")" : "") + (t2 ? " " + (r.wa === false ? '<a href="tel:' + esc(t2) + '">📞 ' + esc(r.tel) + "</a>" : '<a href="' + esc(central(w2, (r.nome || "") + (c.nome ? " (" + c.nome + ")" : ""), SEG_FIX || c.seg)) + '" target="_blank" title="Abrir na Central do WhatsApp">📲 ' + esc(r.tel) + "</a>") : "") +
           (r.pode === "alguns" ? " · pode pedir só: " + esc(r.so) : " · pode pedir tudo");
       }).join("") : "");
     $("b-ntf").href = linkNova(false); $("b-nag").href = linkNova(true);

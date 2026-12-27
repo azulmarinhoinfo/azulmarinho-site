@@ -14,11 +14,14 @@
        "devolver"  {id}           volta para a IA
        "fila"      {id, fila}     passa para outra fila (fica aguardando quem atende lá)
        "nova"      {numero, nome?, fila, texto}  começa uma conversa
+       "abrir"     {numero, nome?, seg?}  abre a conversa daquele número SEM enviar nada (Farley, 26/dez/2026: os botões de
+                   WhatsApp do site vêm para cá). Já tem conversa aberta: devolve ela. Não tem: cria uma, com você atendendo,
+                   na fila do segmento de onde veio (seg = id do segmento ou área: informatica, sports, seguranca, automacao...)
        "config"    (só admin) {filas?, evo?:{url, chave?, insts}}   "entrada" (só admin) cria/troca a chave do webhook
    ========================================================= */
 
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
-import { lerCfg, gravarCfg, limparFilas, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
+import { lerCfg, gravarCfg, limparFilas, filaDe, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
 import { novaChave } from "../../lib/pedidos.js";
 import { midiaPublica } from "../../lib/zap-midia.js";
 
@@ -150,6 +153,25 @@ async function tratar(context) {
         await guardarMsg(db, cn, { ext: env0.ext ? env0.inst + ":" + env0.ext : "", de: "agente", autor: nome, texto: txt0, em: t2 });
         await db.prepare("UPDATE conversas SET primeira_resp = COALESCE(primeira_resp, ?2) WHERE id = ?1").bind(cn.id, t2).run();
         return json({ ok: true, id: cn.id });
+    }
+    if (acao === "abrir") {
+        var numA = soNumero(corpo.numero);
+        if (!numA || numA.length < 12) return json({ erro: "Esse telefone está sem DDD ou incompleto." }, 400);
+        /* Fila do lugar de onde veio: segmento da fila (f.seg), código da fila ou nome parecido; senão Geral; senão uma fila sua */
+        var APEL = { eletrica: "automacao", volt: "automacao", vigia: "seguranca", camisas: "sports", piscinas: "piscina" };
+        var sgA = String(corpo.seg || "").toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 30); sgA = APEL[sgA] || sgA;
+        var fA = (sgA && cfg.filas.filter(function (f) { return f.seg === sgA || f.id === sgA; })[0]) || (sgA && cfg.filas.filter(function (f) { return f.id === filaDe(cfg, sgA); })[0]) || null;
+        if (!fA || !podeAtender(cfg, fA.id, eu)) fA = cfg.filas.filter(function (f) { return f.id === "geral" && podeAtender(cfg, f.id, eu); })[0] || cfg.filas.filter(function (f) { return podeAtender(cfg, f.id, eu); })[0];
+        if (!fA) return json({ erro: "Você não está em nenhuma fila." }, 403);
+        var ca = await convAberta(db, numA);
+        if (ca) {
+            if (!vejo(ca)) return json({ erro: "Esse número já está em atendimento numa fila que não é sua." }, 409);
+            return json({ ok: true, id: ca.id, ja: true });
+        }
+        var ultA = await db.prepare("SELECT nome FROM conversas WHERE numero = ?1 AND nome != '' ORDER BY criada DESC LIMIT 1").bind(numA).first();
+        var cA = await novaConv(db, { inst: fA.inst || (cfg.evo.insts || [])[0] || "", numero: numA, nome: String(corpo.nome || (ultA && ultA.nome) || "").replace(/\s+/g, " ").trim().slice(0, 80), fila: fA.id, status: "humano", agente: eu });
+        await evento(db, cA.id, "abriu", nome, fA.id);
+        return json({ ok: true, id: cA.id, nova: true, fila: fA.id });
     }
     var c2 = await db.prepare("SELECT * FROM conversas WHERE id = ?1").bind(String(corpo.id || "")).first();
     if (!c2 || !vejo(c2)) return json({ erro: "Essa conversa não existe ou não é de uma fila sua." }, 404);
