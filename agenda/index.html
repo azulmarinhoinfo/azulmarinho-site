@@ -235,6 +235,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .mr-lin button{border:0;background:none;cursor:pointer;font-size:15px;color:var(--muted)}
 .mr-add{display:flex;flex-wrap:wrap;gap:6px}.mr-add button{font:inherit;font-size:13px;padding:4px 10px;border:1px dashed var(--line);border-radius:999px;background:none;color:var(--ink);cursor:pointer}
 .seg-modo{font-size:13px;padding:6px 10px;border-radius:8px;background:var(--bg);margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg-aviso{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:7px 10px;margin:6px 0;border:1px solid #f0c36d;border-radius:8px;background:#fff7e0;color:#7a5200;cursor:pointer}
 .seg-modo button{font:inherit;font-size:12px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
 .seg-cfg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.seg-cfg input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;width:150px}
 .seg-conv{font-size:13px;margin-top:6px}.seg-conv p{margin:3px 0;padding:5px 8px;border-radius:8px;background:var(--bg)}.seg-conv p.robo{background:rgba(0,173,239,.12)}.seg-conv p.contato{background:rgba(34,197,94,.14)}
@@ -2575,7 +2576,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (segCfgAb === rb) return '<div class="seg-modo"><div class="seg-cfg"><select data-cf="modo"><option value="desligado"' + (c.modo === "desligado" ? " selected" : "") + '>⏸️ Desligado</option><option value="teste"' + (c.modo === "teste" ? " selected" : "") + '>🧪 Teste</option><option value="ligado"' + (c.modo === "ligado" ? " selected" : "") + ">✅ Ligado</option></select>" +
       '<input data-cf="num" inputmode="tel" placeholder="nº de teste (seu)" value="' + esc(c.numeroTeste || "") + '"> das <input type="time" data-cf="de" value="' + esc(c.de) + '" style="width:90px"> às <input type="time" data-cf="ate" value="' + esc(c.ate) + '" style="width:90px">' +
       '<button type="button" data-cfok="1">Salvar</button><button type="button" data-cfx="1">Cancelar</button></div><small>Vale para todas as cobranças de retorno do ' + esc(nomeRobo(rb)) + ".</small></div>";
-    return '<div class="seg-modo"><span>' + esc(nomeRobo(rb)) + ": " + esc(NOME_MODO_R[c.modo] || c.modo) + "</span>" + (ehAdmin() ? '<button type="button" data-cfab="1">⚙ Mudar</button>' : "") + "</div>";
+    /* Farley, 27/dez/2026: ligado não mostra nada; desligado ou em teste mostra um aviso que abre a chave */
+    if (!segCfgs || !segCfgs[rb] || c.modo === "ligado") return "";
+    var av = "⚠️ " + esc(nomeRobo(rb)) + " está " + (c.modo === "teste" ? "em teste: só vai para o número de teste" : "desligado: nada é enviado");
+    return ehAdmin() ? '<button type="button" class="seg-aviso" data-cfab="1">' + av + " · toque para mudar</button>" : '<div class="seg-aviso">' + av + "</div>";
   }
   function blocoAg(rb) {
     var g = agDe(rb), principal = rb === respSel;
