@@ -1221,7 +1221,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
         if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status);
-        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "fotos", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
+        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "fotos", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; }); rhCache = null;
         if (d.movEv && d.movEv.length) setTimeout(function () { toast("🎉 " + d.movEv.map(function (m) { return "\"" + m.t + "\" foi para o evento " + m.ev; }).join(" · ")); }, 400);
         return d;
       }); });
@@ -1377,6 +1377,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   document.querySelector(".abas").addEventListener("click", function (e) { var b = e.target.closest("button[data-aba]"); if (b) trocarAba(b.dataset.aba); });
 
   function desenhar() {
+    rhCache = null;
     $("aba-n-tarefas").textContent = (D.tarefas.filter(function (t) { return !t.feito && !t.oculta && daPessoa(t.resp, D.eu) && naSeg(t); }).length +
       (SEG && (SEG.fontes || []).indexOf("evento") >= 0 ? (D.tarefasEv || []).filter(function (x) { return !x.feito && daPessoa(x.quem, D.eu); }).length : 0)) + " abertas";
     var h = hojeISO();
@@ -2546,10 +2547,16 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     return h && h.ini ? { ini: h.ini, fim: h.fim || hhmm(min(h.ini) + 60) } : { ini: $("tf-ag-ini").value, fim: $("tf-ag-fim").value || ($("tf-ag-ini").value ? hhmm(min($("tf-ag-ini").value) + 60) : "") };
   }
   /* O que já ocupa a pessoa naquele dia (sem esta tarefa) + horas reservadas para outros grupos */
+  /* ⚡ 27/dez/2026 (lentidão): os itens da agenda são montados UMA vez e separados por dia (antes montava tudo de novo para cada uma das ~60 vezes) */
+  var rhCache = null;
   function rhOcupado(dia) {
-    var tid = atual && atual.id, quem = respSel;
-    var oc = todosItens().filter(function (x) { return x.dia === dia && !x.feito && !x.naoFez && x.tid !== tid && x.ini && !x.prazo && daPessoa(x.quem, quem); });
-    return oc;
+    var tid = atual && atual.id, quem = respSel, agora = Date.now();
+    if (!rhCache || agora - rhCache.em > 800 || rhCache.tid !== tid || rhCache.quem !== quem) {
+      var porDia = {};
+      todosItens().forEach(function (x) { if (!x.feito && !x.naoFez && x.tid !== tid && x.ini && !x.prazo && daPessoa(x.quem, quem)) (porDia[x.dia] = porDia[x.dia] || []).push(x); });
+      rhCache = { em: agora, tid: tid, quem: quem, porDia: porDia };
+    }
+    return rhCache.porDia[dia] || [];
   }
   function rhReservas(dia) {
     var wD = dUTC(dia).getUTCDay(), gL = $("tf-lista").value, gS = $("tf-subcat").value, r = [];

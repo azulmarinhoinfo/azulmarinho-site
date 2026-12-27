@@ -134,7 +134,9 @@ export async function onRequest(context) {
     var eu = ehAdmin ? "admin" : String(acesso.uid || "");
     var autor = String(acesso.nome || (ehAdmin ? nomeAdmin(env) : "")).slice(0, 40);
     /* 👕 Etapas das encomendas da Sports viram tarefas (lib/sports.js; no máximo 1 vez a cada 2 min, antes de ler as tarefas) */
-    if (ehAdmin && request.method === "GET") { try { await sincronizarSports(env, false); } catch (e) {} }
+    /* ⚡ 27/dez/2026 (lentidão: a cada 2 minutos a agenda levava 6 a 7 segundos para abrir esperando a loja): agora roda por trás,
+       sem a página esperar; as etapas novas aparecem na próxima vez que a agenda carregar. */
+    if (ehAdmin && request.method === "GET" && context.waitUntil) context.waitUntil(sincronizarSports(env, false).catch(function () {}));
     var dados = await lerDados(env);
     /* 🕘 Histórico das tarefas (Farley, 26/dez/2026: "eu tinha pedido um local de histórico"): fotografia de como estava cada tarefa;
        ao gravar, quem mudou ou sumiu vai para agenda:hist com a versão de antes (as últimas 500, até 90 dias). */
