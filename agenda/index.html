@@ -483,6 +483,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .cron-box.leve .btn{font-size:13.5px;padding:4px 10px;border-radius:999px;background:var(--bg);border-color:var(--line);color:var(--ink)}
 .passos-bts{display:flex;flex-wrap:wrap;gap:6px}
 .ocup-ch{display:block;width:100%;text-align:left;font:inherit;font-size:14px;font-weight:600;border:0;background:var(--bad);color:var(--bad-ink);border-radius:10px;padding:7px 10px;margin:0 0 8px;cursor:pointer}
+.mais-ac{display:contents}
 .ocup-2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
 .ocup-2 .dia-ocupado{margin:0;padding:6px 7px;font-size:13px;min-width:0}
 .od-it{margin:2px 0 5px;line-height:1.3}
@@ -692,7 +693,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     <div class="esc-box" id="tf-resp-box" hidden><div class="escolha" id="tf-resp"></div><small id="tf-resp-dica"></small>
       <!-- 👥 26/dez/2026 (Farley): vários responsáveis, pessoas e robôs, cada um com a sua parte -->
       <div class="mais-resp" id="tf-mais-resp">
-        <span class="mr-t">👥 Mais responsáveis <small>cada um com a sua parte · aparece no filtro de cada um</small></span>
+        <span class="mr-t">👥 Mais responsáveis</span>
         <div id="tf-resps"></div>
         <div class="mr-add" id="tf-resps-add"></div>
       </div>
@@ -745,7 +746,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     <!-- 🚦 Status (22/dez): aparece com cliente ou em subcategoria de atendimento/cliente (ou pelo botão 🚦 Status).
          Trocar conclui esta tarefa e cria outra igual com o status novo; Finalizado só conclui. -->
     <!-- 👕 26/dez/2026: tarefa de encomenda da Sports mostra as etapas da própria encomenda (Em transporte etc.) -->
-    <div class="campo" id="tf-enc-l" hidden>👕 Etapa da encomenda <small>muda na loja também; a tarefa da etapa nova nasce sozinha</small>
+    <div class="campo" id="tf-enc-l" hidden>👕 Etapa da encomenda <small>muda na loja também</small>
       <div class="chips" id="tf-enc"></div>
     </div>
     <div class="campo" data-opc="st" id="tf-st-l">🚦 Status <small id="tf-st-dica"></small> <button class="btn peq" type="button" id="tf-st-cad" hidden>⚙️ Cadastrar status</button>
@@ -754,11 +755,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     <label class="campo" data-opc="local" id="tf-local-l">📍 Cômodo ou local<input id="tf-local" maxlength="40" list="dl-local" autocomplete="off" placeholder="Ex.: Sala, Banheiro, Área externa"></label>
     <datalist id="dl-local"></datalist>
     <!-- 🗺️ Endereço (24/dez/2026): com endereço, a tarefa entra nas Rotas do dia (/rotas/) junto com os atendimentos -->
-    <div class="campo" data-opc="end" id="tf-end-l">🗺️ Endereço <small>Onde fazer esta tarefa (rua, número, bairro, cidade). No dia dela, entra nas 🗺️ Rotas do dia; sem dia marcado, entra na rota de hoje até ser feita.</small>
+    <div class="campo" data-opc="end" id="tf-end-l">🗺️ Endereço <small>entra nas 🗺️ Rotas do dia</small>
       <input id="tf-end" maxlength="200" autocomplete="street-address" placeholder="Ex.: Rua dos Tupis, 400, Centro, Belo Horizonte">
       <label class="toggle" style="margin-top:6px"><input type="checkbox" id="tf-rota" checked> 🗺️ Pôr na rota do dia</label>
     </div>
-    <div class="campo" data-opc="outras">➕ Também aparece em <small>(mais grupos ou mais subcategorias: ex. 💰 Financeiro › Metas e 💻 Informática › Rede)</small>
+    <div class="campo" data-opc="outras">➕ Também aparece em
       <div class="chips" id="tf-outras" style="margin:0 0 4px"></div>
       <select id="tf-outra-add"></select>
     </div>
@@ -767,16 +768,16 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         <label class="campo">Repetir<select id="tf-repete"><option value="">Não repete</option><option value="dia">🔁 Todo dia</option><option value="semana">🔁 Toda semana</option><option value="mes">🔁 Todo mês</option><option value="ano">🔁 Todo ano</option><option value="datas">📆 Só em datas escolhidas</option></select></label>
         <label class="campo" id="tf-rep-ate-l" hidden>Repetir até <small>opcional</small><input type="date" id="tf-rep-ate"></label>
       </div>
-      <label class="campo" id="tf-rep-cada-l" hidden>🔁 De quanto em quanto<select id="tf-rep-cada"></select><small>Ex.: algicida da piscina a cada 2 semanas.</small></label>
+      <label class="campo" id="tf-rep-cada-l" hidden>🔁 De quanto em quanto<select id="tf-rep-cada"></select></label>
       <div class="rep-dias" id="tf-rep-dias" hidden></div>
       <div class="campo" id="tf-rep-util-l" hidden>🗓️ Se cair no sábado, domingo ou feriado
         <div class="chips" id="tf-rep-util"><button type="button" data-ru="">Fica no dia</button><button type="button" data-ru="antes">↩ Dia útil antes</button><button type="button" data-ru="depois">↪ Dia útil depois</button></div>
-        <small id="tf-rep-util-i">Ex.: timesheet no último dia do mês: se cair no domingo, vai para a sexta. As próximas vezes continuam contando do dia certo. Ponto facultativo (Carnaval) conta como dia útil.</small>
+        <small id="tf-rep-util-i" hidden></small>
       </div>
       <p class="dica" id="tf-rep-ag" hidden></p>
       <label class="campo" id="tf-rep-passos-l" hidden>Quando repetir, os passos<select id="tf-rep-passos"><option value="">↺ Recomeçam desmarcados (ex.: pagamentos do mês)</option><option value="continuar">➡️ Continuam de onde parou (ex.: cobrar alguém)</option></select><small>Os textos dos passos ficam sempre. Em "continuam", o que já foi marcado fica marcado e o resto volta na próxima data.</small></label>
     </div>
-    <label class="toggle" data-opc="flag"><input type="checkbox" id="tf-flag"> ⭐ Importante (aparece em "Importantes")</label>
+    <label class="toggle" data-opc="flag"><input type="checkbox" id="tf-flag"> ⭐ Importante</label>
     <div data-opc="tags">
       <label class="campo">Etiquetas <small>separe por vírgula</small><input id="tf-tags" maxlength="200"></label>
       <div class="chips" id="tf-tags-sug" style="margin:-6px 0 12px"></div>
@@ -836,18 +837,25 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <!-- 🧾 22/dez: descrever os valores em itens (ex.: 2 serviços); o Valor vira a soma -->
       <div id="tf-pag-itens"></div>
       <button type="button" class="btn peq" id="tf-pag-item-add" style="margin-bottom:10px">➕ Item</button>
+      <!-- 27/dez (enxuto): forma, data combinada, mensagem e nota só aparecem com valor ou ao tocar no botão -->
+      <div class="opc-bts" id="tf-pag-mais">
+        <button type="button" class="opc-b" data-pabre="forma">💳 Forma de pagamento</button>
+        <button type="button" class="opc-b" data-pabre="venc">📅 Data combinada</button>
+        <button type="button" class="opc-b" data-pabre="msg">✉️ Mensagem de cobrança</button>
+        <button type="button" class="opc-b" data-pabre="nf">🧾 Nota fiscal</button>
+      </div>
       <!-- 💳 22/dez: forma de pagamento, parcelas e nota fiscal -->
-      <div class="duas">
+      <div class="duas" data-pop="forma">
         <label class="campo">💳 Forma de pagamento<select id="tf-pag-forma"><option value="">— escolher —</option><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="debito">Cartão de débito</option><option value="credito">Cartão de crédito</option><option value="boleto">Boleto</option><option value="transf">Transferência</option><option value="outro">Outro</option></select></label>
         <label class="campo" id="tf-pag-parc-l" hidden>Parcelas<select id="tf-pag-parc"></select></label>
       </div>
       <!-- 📅 26/dez/2026: data combinada com o cliente e a mensagem que o 🤖 H4 manda no dia, se não estiver pago -->
-      <div class="duas">
+      <div class="duas" data-pop="venc">
         <label class="campo" id="tf-pag-venc-l"><span id="tf-pag-venc-n">📅 Data combinada <small>dia que o cliente vai pagar</small></span><input id="tf-pag-venc" type="date"></label>
         <div class="campo" id="tf-pag-venc-dica" style="justify-content:flex-end;font-size:13px;color:var(--muted)"></div>
       </div>
-      <label class="campo" id="tf-pag-msg-l">✉️ Mensagem de cobrança <small>opcional · o 🤖 H4 manda no dia combinado se ainda não estiver pago · só com o H4 em Quem faz · pode usar {nome} {valor} {data} {pix}</small><textarea id="tf-pag-msg" rows="3" maxlength="600" placeholder="Em branco = a mensagem padrão do H4"></textarea></label>
-      <div class="duas">
+      <div data-pop="msg"><label class="campo" id="tf-pag-msg-l">✉️ Mensagem de cobrança <small>o 🤖 H4 manda no dia, se não pago · {nome} {valor} {data} {pix}</small><textarea id="tf-pag-msg" rows="3" maxlength="600" placeholder="Em branco = a mensagem padrão do H4"></textarea></label></div>
+      <div class="duas" data-pop="nf">
         <label class="campo">🧾 Nº da nota fiscal <small>opcional</small><input id="tf-pag-nf" maxlength="30" autocomplete="off" placeholder="Depois de emitir"></label>
         <div class="campo" style="justify-content:flex-end"><a class="btn peq" id="tf-pag-nota" href="/nota/" target="_blank" rel="noopener" style="text-decoration:none;justify-content:center">🧾 Emitir nota</a></div>
       </div>
@@ -858,17 +866,21 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     <div class="passos" id="tf-passos"></div>
     <div class="passos-bts"><button class="btn peq" type="button" id="tf-passo-add">➕ Passo</button>
       <button class="btn peq" type="button" id="tf-pf-ver" hidden aria-expanded="false"></button></div>
-    <label class="toggle" id="tf-priv-l" data-opc="priv" style="margin-top:12px"><input type="checkbox" id="tf-priv"> <span id="tf-priv-t">🔒 Particular (a Nayane vê só "Ocupado" no horário)</span></label>
+    <label class="toggle" id="tf-priv-l" data-opc="priv" style="margin-top:12px"><input type="checkbox" id="tf-priv"> <span id="tf-priv-t">🔒 Particular (os outros veem só "Ocupado")</span></label>
     <p class="quem" id="tf-quem"></p>
     <p class="msg" id="tf-msg" role="status"></p>
     <div class="acoes">
-      <button class="btn perigo esq" type="button" id="tf-apagar">🗑️ Apagar</button>
+      <!-- 27/dez (enxuto): Apagar, Histórico, Próximo dia e Concluir sem repetir no mês ficam no ⋯ Mais -->
+      <button class="btn esq" type="button" id="tf-mais-ac" aria-expanded="false">⋯ Mais</button>
+      <span class="mais-ac" id="tf-mais-ac-box" hidden>
+      <button class="btn perigo" type="button" id="tf-apagar">🗑️ Apagar</button>
       <button class="btn" type="button" id="tf-hist" title="Versões de antes desta tarefa">🕘 Histórico</button>
+      <button class="btn" type="button" id="tf-prox" hidden title="Passa a tarefa para o primeiro horário vago do dia seguinte">⏭ Próximo dia</button>
+      <button class="btn" type="button" id="tf-pular-mes" hidden title="Conclui esta vez e pula as outras deste mês; no mês que vem volta normal">✓ Concluir e não repetir mais este mês</button>
+      </span>
       <button class="btn" type="button" id="tf-desfazer" hidden>↩ Desfazer</button>
       <button class="btn" type="button" id="tf-naofiz" title="Sai da lista sem apagar, e conta como não feita">✖ Não fiz</button>
-      <button class="btn" type="button" id="tf-prox" hidden title="Passa a tarefa para o primeiro horário vago do dia seguinte">⏭ Próximo dia</button>
       <button class="btn" type="button" id="tf-passo-ok" hidden>✔️ Concluir só o passo</button>
-      <button class="btn" type="button" id="tf-pular-mes" hidden title="Conclui esta vez e pula as outras deste mês; no mês que vem volta normal">✓ Concluir e não repetir mais este mês</button>
       <button class="btn" type="button" id="tf-concluir">✓ Concluir</button>
       <button class="btn" type="button" data-fechar>Cancelar</button>
       <button class="btn prim" type="submit" id="tf-salvar">Salvar</button>
@@ -1967,7 +1979,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function marcarRepUtil() {
     $("tf-rep-util-l").hidden = !$("tf-repete").value;
     $("tf-rep-util").querySelectorAll("[data-ru]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.ru === repUtil); });
-    $("tf-rep-util-i").textContent = utilInfo || "Ex.: timesheet no último dia do mês: se cair no domingo, vai para a sexta. As próximas vezes continuam contando do dia certo. Ponto facultativo (Carnaval) conta como dia útil.";
+    $("tf-rep-util-i").textContent = utilInfo || ""; $("tf-rep-util-i").hidden = !utilInfo;   /* 27/dez (enxuto): só o aviso do dia; o exemplo longo saiu */
   }
   $("tf-rep-util").addEventListener("click", function (e) { var b = e.target.closest("[data-ru]"); if (!b) return; repUtil = b.dataset.ru; utilInfo = ""; marcarRepUtil(); repAgInfo(); });
   $("tf-rep-dias").addEventListener("click", function (e) {
@@ -1997,7 +2009,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function abrirTf(t, pre) {
     atual = t || null; pre = pre || {};
     /* 📂 Grupo, subcategoria e "também aparece em" ficam sempre à vista (Farley, 26/dez/2026: "não tem como colocar mais de um grupo") */
-    opcAb = { grupo: true, subcat: true, outras: true }; verPF = false; zerarOcup("tf"); $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
+    opcAb = { grupo: true, subcat: true, outras: true }; pagAb = {}; verPF = false; zerarOcup("tf"); $("tf-mais-ac-box").hidden = true; $("tf-resp-box").hidden = $("tf-prio-box").hidden = true;
     var x = t || Object.assign({ t: "", nota: "", lista: D.listas.some(function (l) { return l.id === grupo; }) ? grupo : SEG && SEG.gid ? SEG.gid : "geral", resp: D.eu, prio: 0, tags: [], sub: [], repete: "" }, pre);
     $("tf-tit").textContent = t ? "✏️ Tarefa" : "➕ Nova tarefa";
     $("tf-t").value = x.t || ""; $("tf-nota").value = x.nota || ""; $("tf-local").value = x.local || ""; $("tf-end").value = x.end || ""; $("tf-rota").checked = x.rota !== false;
@@ -2079,7 +2091,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-ev").value = ""; evInfo();
     cronDaTarefa(t);
     ocupTf();
-    opcVis(); pilulas();
+    opcVis(); pilulas(); maisAcVis();
     if (!$("dlg-tf").open) $("dlg-tf").showModal();
     if (!t) setTimeout(function () { $("tf-t").focus(); }, 30);
   }
@@ -2197,7 +2209,30 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     document.querySelectorAll("#f-tf [data-opc]").forEach(function (el) { var k = el.dataset.opc; el.hidden = !(opcPode(k) && (opcAb[k] || opcTem(k))); });
     document.querySelectorAll("#f-tf [data-abre]").forEach(function (b) { var k = b.dataset.abre; b.hidden = !opcPode(k) || !!opcAb[k] || opcTem(k); });
     $("tf-gs").hidden = $("tf-gs").querySelector("[data-opc=grupo]").hidden && $("tf-gs").querySelector("[data-opc=subcat]").hidden;
+    pagOpc();
   }
+  /* 27/dez (enxuto): no 💰 Financeiro, forma, data combinada, mensagem e nota só aparecem com valor ou ao tocar no botão.
+     Com o H4 cobrando, data e mensagem aparecem sozinhas. */
+  var pagAb = {};
+  function pagOpc() {
+    var h4 = typeof agFazSel !== "undefined" && respSel === "jarvis" && agFazSel === "cobrar";
+    var tem = { forma: !!$("tf-pag-forma").value, venc: !!$("tf-pag-venc").value || h4, msg: !!$("tf-pag-msg").value.trim() || h4, nf: !!$("tf-pag-nf").value.trim() };
+    document.querySelectorAll("#tf-pag-box [data-pop]").forEach(function (el) { var k = el.dataset.pop; el.hidden = !(pagAb[k] || tem[k]); });
+    document.querySelectorAll("#tf-pag-box [data-pabre]").forEach(function (b) { var k = b.dataset.pabre; b.hidden = !!(pagAb[k] || tem[k]) || (k === "msg" && pagTipo === "pagar"); });
+  }
+  $("tf-pag-box").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-pabre]"); if (!b) return;
+    pagAb[b.dataset.pabre] = true; pagOpc();
+    var f = { forma: "tf-pag-forma", venc: "tf-pag-venc", msg: "tf-pag-msg", nf: "tf-pag-nf" }[b.dataset.pabre];
+    try { $(f).focus(); } catch (er) {}
+  });
+  /* ⋯ Mais: ações pouco usadas (Apagar, Histórico, Próximo dia, Concluir sem repetir no mês) */
+  function maisAcVis() {
+    var algum = [].some.call($("tf-mais-ac-box").children, function (b) { return !b.hidden; });
+    $("tf-mais-ac").hidden = !algum;
+    $("tf-mais-ac").setAttribute("aria-expanded", !$("tf-mais-ac-box").hidden);
+  }
+  $("tf-mais-ac").addEventListener("click", function () { $("tf-mais-ac-box").hidden = !$("tf-mais-ac-box").hidden; maisAcVis(); });
   $("f-tf").addEventListener("click", function (e) {
     var b = e.target.closest("[data-abre]"); if (!b) return;
     var k = b.dataset.abre; opcAb[k] = true;
@@ -2478,8 +2513,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     /* 🤖 Só tarefas com o H4 como responsável são cobradas por ele (26/dez/2026) */
     $("tf-pag-venc-dica").textContent = !rec ? "" : respSel !== "jarvis" || agFazSel !== "cobrar" ? "🤖 Para o H4 cobrar no WhatsApp, escolha o H4 em Quem faz e 💬 Cobrar o cliente." :
       v ? "🤖 H4: lembra 5 dias antes, cobra no dia " + dm(v) + " e de novo 5 dias depois, só se não estiver pago (quando ele estiver ligado)" : "🤖 H4: cobra no dia 10 se não tiver data combinada (quando ele estiver ligado)";
+    pagOpc();
   }
   $("tf-pag-venc").addEventListener("change", pagVis);
+  ["tf-pag-forma", "tf-pag-nf"].forEach(function (id) { $(id).addEventListener("change", pagOpc); });
   /* 👥 Vários responsáveis (Farley, 26/dez/2026): pessoas e robôs além do principal, cada um com a sua parte */
   var respsSel = [], respParte = "";
   function robosTf() { return [respSel].concat(respsSel.map(function (r) { return r.q; })).filter(function (q) { return q === "jarvis" || q === "sexta"; }); }
