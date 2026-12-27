@@ -276,6 +276,11 @@ details.bloco>summary::-webkit-details-marker{display:none}
 .evl{align-self:center;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
 .ch-env{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .ch-bts{display:flex;flex-direction:column;gap:6px;align-items:stretch}.ch-bts .btn{white-space:nowrap}
+.ch-bts .lin{display:flex;gap:6px}.ch-bts .lin .btn{flex:1}
+.ch-anexo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line);background:var(--card);font-size:14px}
+.ch-anexo img,.ch-anexo video{max-height:90px;max-width:140px;border-radius:8px}
+.ch-anexo audio{height:36px;max-width:240px}
+.btn.gravando{background:#dc2626;color:#fff;border-color:#dc2626}
 .ch-env textarea{flex:1;font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical;min-height:44px;max-height:180px}
 .mon{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
 .mon .bloco{margin:0}
@@ -1045,7 +1050,66 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function numZap(t) { var n = String(t || "").replace(/\D/g, ""); if (n.length === 10 || n.length === 11) n = "55" + n; return n; }
   /* Igual ao resto do site: no computador o WhatsApp Web (o wa.me estragava emojis), no celular o app */
   function linkZapFora(tel, txt) { var n = numZap(tel); return (ehCel() ? "https://api.whatsapp.com/send?" : "https://web.whatsapp.com/send?") + (n ? "phone=" + n + "&" : "") + "text=" + encodeURIComponent(txt || ""); }
-  function botoesEnv() { return '<div class="ch-bts"><button class="btn prim" type="button" data-x="enviar">Enviar</button><button class="btn peq" type="button" data-x="zapfora" title="Se a Central estiver com problema: abre este número no WhatsApp, com o texto da caixa">📲 Abrir no WhatsApp</button></div>'; }
+  /* 📤 Anexo e áudio gravado (26/dez/2026): fica esperando aqui até a pessoa apertar Enviar; nada sai sozinho */
+  var ANEXO = null, REC = null, ENVIANDO = false;
+  var inArq = document.createElement("input"); inArq.type = "file"; inArq.hidden = true;
+  inArq.accept = "image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip";
+  document.body.appendChild(inArq);
+  inArq.addEventListener("change", function () {
+    var f = inArq.files && inArq.files[0]; inArq.value = "";
+    if (!f) return;
+    if (f.size > 25 * 1048576) { toast("⚠️ Arquivo grande demais: até 25 MB."); return; }
+    soltarAnexo(); ANEXO = { f: f, voz: false, url: URL.createObjectURL(f) }; pintarConv(false);
+    var t = $("ch-txt"); if (t) { t.placeholder = "Legenda (opcional) e aperte Enviar"; t.focus(); }
+  });
+  function soltarAnexo() { if (ANEXO && ANEXO.url) URL.revokeObjectURL(ANEXO.url); ANEXO = null; }
+  function seg(ms) { var s0 = Math.floor(ms / 1000); return Math.floor(s0 / 60) + ":" + ("0" + (s0 % 60)).slice(-2); }
+  function anexoHtml() {
+    if (REC) return '<div class="ch-anexo">🔴 Gravando <b id="rec-t">' + seg(Date.now() - REC.ini) + '</b> · aperte ⏹ Parar para ouvir antes de enviar</div>';
+    if (!ANEXO) return "";
+    var f = ANEXO.f, ty = String(f.type || ""), pv = "";
+    if (/^image\//.test(ty)) pv = '<img src="' + ANEXO.url + '" alt="">';
+    else if (/^video\//.test(ty)) pv = '<video src="' + ANEXO.url + '" muted playsinline></video>';
+    else if (/^audio\//.test(ty)) pv = '<audio controls src="' + ANEXO.url + '"></audio>';
+    else pv = "📄";
+    return '<div class="ch-anexo">' + pv + "<span>" + (ANEXO.voz ? "🎤 Áudio de voz" : esc(f.name || "arquivo")) + " · " + esc(tamTx(f.size) || "1 KB") + '</span><span style="flex:1"></span><span class="vazio">Aperte Enviar para mandar</span><button class="btn peq" type="button" data-x="tiraranexo">✕ Tirar</button></div>';
+  }
+  function gravar() {
+    if (REC) { try { REC.mr.stop(); } catch (e) {} return; }
+    if (!navigator.mediaDevices || !window.MediaRecorder) { toast("⚠️ Este navegador não grava áudio."); return; }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      var tipo = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].filter(function (x) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x); })[0];
+      var mr = new MediaRecorder(st, tipo ? { mimeType: tipo } : undefined), partes = [];
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) partes.push(e.data); };
+      mr.onstop = function () {
+        st.getTracks().forEach(function (t) { t.stop(); }); clearInterval(REC && REC.tm);
+        var mt = (mr.mimeType || tipo || "audio/webm").split(";")[0], ext = /mp4/.test(mt) ? "m4a" : /ogg/.test(mt) ? "ogg" : "webm";
+        var b = new Blob(partes, { type: mt }); REC = null;
+        if (b.size < 800) { toast("Áudio muito curto."); pintarConv(false); return; }
+        var f = new File([b], "audio." + ext, { type: mt });
+        soltarAnexo(); ANEXO = { f: f, voz: true, url: URL.createObjectURL(f) }; pintarConv(false);
+      };
+      REC = { mr: mr, ini: Date.now(), tm: setInterval(function () { var el = $("rec-t"); if (el && REC) el.textContent = seg(Date.now() - REC.ini); if (REC && Date.now() - REC.ini > 10 * 60000) REC.mr.stop(); }, 500) };
+      mr.start(); pintarConv(false);
+    }).catch(function () { toast("⚠️ Sem permissão para o microfone. Libere o microfone para este site no navegador."); });
+  }
+  function enviarAnexo() {
+    if (ENVIANDO || !ANEXO) return;
+    var t = $("ch-txt"), fd = new FormData();
+    fd.append("id", aberta); fd.append("arquivo", ANEXO.f, ANEXO.f.name || "arquivo"); fd.append("legenda", t ? t.value.trim() : ""); if (ANEXO.voz) fd.append("voz", "1");
+    ENVIANDO = true; toast("⏳ Enviando…");
+    fetch("/api/zap/enviar", { method: "POST", credentials: "same-origin", body: fd })
+      .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")" }; }); })
+      .then(function (d) {
+        if (!d || d.erro) throw new Error(d && d.erro || "Não deu certo");
+        soltarAnexo(); var x = $("ch-txt"); if (x) x.value = "";
+        if (d.id && d.id !== aberta) aberta = d.id;
+        toast("✓ Enviado"); return Promise.all([carregarLista(), carregarConv(true)]);
+      })
+      .catch(function (er) { toast("⚠️ " + er.message); })
+      .then(function () { ENVIANDO = false; });
+  }
+  function botoesEnv() { return '<div class="ch-bts"><button class="btn prim" type="button" data-x="enviar">Enviar</button><div class="lin"><button class="btn peq" type="button" data-x="anexar" title="Foto, vídeo ou documento (até 25 MB)">📎</button><button class="btn peq' + (REC ? " gravando" : "") + '" type="button" data-x="gravar" title="Gravar áudio de voz">' + (REC ? "⏹ Parar" : "🎤") + '</button></div><button class="btn peq" type="button" data-x="zapfora" title="Se a Central estiver com problema: abre este número no WhatsApp, com o texto da caixa">📲 Abrir no WhatsApp</button></div>'; }
   function avisoFora(tel, txt, motivo) {
     $("c-aviso").innerHTML = '<div class="aviso erro">Não deu para abrir a conversa de ' + esc(fone(numZap(tel))) + " aqui: " + esc(motivo) + ' <a class="btn peq" style="margin-left:6px" target="_blank" rel="noopener" href="' + esc(linkZapFora(tel, txt)) + '">📲 Abrir no WhatsApp</a></div>';
   }
@@ -1144,6 +1208,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 
   /* ---------- 💬 Conversa ---------- */
   function abrir(id) {
+    if (id !== aberta) { soltarAnexo(); if (REC) { try { REC.mr.stop(); } catch (e) {} } }
     aberta = id; $("at").classList.add("com-conv"); pintarLista();
     clearInterval(tmC);
     carregarConv(true); tmC = setInterval(function () { if (!document.hidden && painel === "atendimento") carregarConv(false); }, 4000);
@@ -1162,7 +1227,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
   /* 📎 Foto, áudio, vídeo, documento e figurinha dos clientes (26/dez/2026): o arquivo fica no R2 e abre por /api/zap/midia */
   var MD_TIPOS = { foto: 1, video: 1, audio: 1, doc: 1, figurinha: 1 }, MD_PEDIDO = {}, MD_REPINTAR = false;
-  function tocando() { var box = $("ch-msgs"); return !!box && [].some.call(box.querySelectorAll("audio,video"), function (x) { return !x.paused && !x.ended; }); }
+  function tocando() { var box = $("at-c"); return !!box && [].some.call(box.querySelectorAll("audio,video"), function (x) { return !x.paused && !x.ended; }); }
   ["pause", "ended"].forEach(function (n) { document.addEventListener(n, function () { if (MD_REPINTAR && CONV && !tocando()) { MD_REPINTAR = false; pintarConv(false); } }, true); });
   function sinalMd(l) { return (l || []).map(function (m) { return m.midia ? m.midia.st : ""; }).join(","); }
   function tamTx(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : b > 1024 ? Math.round(b / 1024) + " KB" : ""; }
@@ -1213,8 +1278,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
         var m = x.m, cls = m.de === "agente" ? "eu" : m.de === "ia" ? "ia" : "";
         return '<div class="bl ' + cls + '">' + midiaHtml(m) + esc(m.texto) + "<small>" + esc(m.de === "cliente" ? (m.autor || "Cliente") : m.de === "ia" ? "🤖 IA / celular" : (m.autor || "Equipe")) + " · " + esc(quando(m.em)) + "</small></div>";
       }).join("") + "</div>";
-    o += c.status === "finalizada" ? '<div class="ch-env"><span class="vazio" style="flex:1">Conversa finalizada' + (c.finalizou ? " por " + esc(c.finalizou) : "") + '. Escrever abre uma nova.</span></div><div class="ch-env"><textarea id="ch-txt" placeholder="Mensagem"></textarea>' + botoesEnv() + '</div>'
-      : '<div class="ch-env"><textarea id="ch-txt" placeholder="' + (meu ? "Escreva a mensagem (Enter envia, Shift+Enter pula linha)" : "Ao enviar, você assume a conversa e a IA para de responder") + '"></textarea>' + botoesEnv() + '</div>';
+    o += c.status === "finalizada" ? '<div class="ch-env"><span class="vazio" style="flex:1">Conversa finalizada' + (c.finalizou ? " por " + esc(c.finalizou) : "") + '. Escrever abre uma nova.</span></div>' + anexoHtml() + '<div class="ch-env"><textarea id="ch-txt" placeholder="Mensagem"></textarea>' + botoesEnv() + '</div>'
+      : anexoHtml() + '<div class="ch-env"><textarea id="ch-txt" placeholder="' + (meu ? "Escreva a mensagem (Enter envia, Shift+Enter pula linha)" : "Ao enviar, você assume a conversa e a IA para de responder") + '"></textarea>' + botoesEnv() + '</div>';
     var box = $("ch-msgs"), noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
     $("at-c").innerHTML = o;
     if (rascunho) $("ch-txt").value = rascunho;
@@ -1225,6 +1290,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     return api("", Object.assign({ id: aberta }, corpo)).then(function (d) { if (d.id && d.id !== aberta) aberta = d.id; if (ok) toast(ok); return Promise.all([carregarLista(), carregarConv(true)]); }).catch(function (er) { toast("⚠️ " + er.message); });
   }
   function enviar() {
+    if (REC) { toast("Pare a gravação (⏹) e ouça antes de enviar."); return; }
+    if (ANEXO) return enviarAnexo();
     var t = $("ch-txt"), txt = t.value.trim(); if (!txt) return;
     t.disabled = true;
     acao({ acao: "responder", texto: txt }).then(function () { var x = $("ch-txt"); if (x) { x.value = ""; x.disabled = false; x.focus(); } });
@@ -1234,6 +1301,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var x = b.dataset.x;
     if (x === "voltar") { aberta = ""; clearInterval(tmC); $("at").classList.remove("com-conv"); pintarLista(); return; }
     if (x === "enviar") return enviar();
+    if (x === "anexar") { if (!REC) inArq.click(); return; }
+    if (x === "gravar") return gravar();
+    if (x === "tiraranexo") { soltarAnexo(); pintarConv(false); return; }
     if (x === "zapfora") { var tx = $("ch-txt") ? $("ch-txt").value : ""; window.open(linkZapFora(CONV.conv.numero, tx), "_blank", "noopener"); return; }
     if (x === "assumir") return acao({ acao: "assumir" }, "🙋 Conversa com você. A IA não responde mais aqui.");
     if (x === "devolver") return acao({ acao: "devolver" }, "🤖 A IA volta a responder");
