@@ -100,7 +100,7 @@ async function tratar(context) {
             });
             return json({ filas: filas, agentes: agentes, hoje: h0, agora: t });
         }
-        var conv = (await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em FROM conversas WHERE status != 'finalizada' OR finalizada_em >= ?1 ORDER BY atualizada DESC LIMIT 300")
+        var conv = (await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE status != 'finalizada' OR finalizada_em >= ?1 ORDER BY atualizada DESC LIMIT 300")
             .bind(t - 24 * 3600000).all()).results.filter(vejo);
         var usu = [{ id: "admin", nome: nomeAdmin(env) }].concat((await lerUsuarios(env)).map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
         return json({ ligado: true, evoOk: !!(cfg.evo.url && cfg.evo.chave), eu: eu, nome: nome, papel: ehAdmin ? "admin" : "operador", filas: cfg.filas.filter(function (f) { return minhas.indexOf(f.id) >= 0; }),
