@@ -1199,6 +1199,10 @@ a.ini-t{ text-decoration:none; }
 .pd-itens .pd-abre small{ color:var(--texto-claro); font-size:12px; }
 .pd-mover{ display:flex; gap:4px; }
 .pd-editor{ max-width:460px; }
+.pd-livres{ margin:6px 0 0; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+.pd-livres small{ color:#475569; }
+.pd-livre{ font:inherit; font-size:12px; padding:3px 8px; border:1px solid #86efac; border-radius:999px; background:#f0fdf4; color:#166534; cursor:pointer; }
+.pd-cruza{ width:100%; margin:4px 0 0; font-size:12.5px; padding:5px 8px; border-radius:8px; background:#fff1d6; color:#7a4a00; }
 .av-r{ width:18px; height:18px; border-radius:50%; object-fit:cover; vertical-align:-4px; }
 .ag-bloco{ margin:10px 0 0; padding:10px 12px; border:1px solid #f3c9a8; border-radius:10px; background:#fff7f0; }
 .ag-bloco > b{ font:700 13px "Montserrat",sans-serif; color:var(--marinho); }
@@ -2484,6 +2488,39 @@ a.ini-t{ text-decoration:none; }
         });
         return out;
     }
+    /* 🟢 Horários livres no editor do padrão (Farley, 27/dez/2026): sugestão, sem impedir nenhum horário. Ocupado = horário reservado
+       da Rotina naquele dia da semana (💼 Futurotec, missa...), 😴 dormir (00:00 às 07:00) e qualquer outra tarefa do padrão no mesmo dia
+       (de qualquer pessoa ou robô, contando os 🔁 outros dias). Escolheu um horário que cruza: aviso com o que cruza. */
+    function padOcupados(d) {
+        var oc = [{ i: 0, f: 7 * 60, nome: "😴 Dormir" }];
+        padResDoDia(d).forEach(function (x) { oc.push({ i: x.i, f: x.f, nome: x.nome }); });
+        var eu = padEdit ? padEdit.i : null;
+        padItens().forEach(function (x) {
+            if (eu != null && x.i === eu) return;
+            var quem = x.r ? " (" + nomeResp(x.r) + ")" : "";
+            if (x.d === d && x.ini) { var fx = faixa(x); oc.push({ i: fx.i, f: fx.f, nome: x.t + quem }); }
+            (x.mais || []).forEach(function (m) { if (+m.d === d && m.ini) { var fm = faixa(m); oc.push({ i: fm.i, f: fm.f, nome: x.t + quem }); } });
+        });
+        return oc;
+    }
+    function padLivresHTML(d, ini, fim, k) {
+        if (ehOperador()) return "";
+        var oc = padOcupados(d).slice().sort(function (a, b) { return a.i - b.i; }), livres = [], cur = 7 * 60;
+        oc.forEach(function (x) { if (x.i > cur) livres.push([cur, x.i]); cur = Math.max(cur, x.f); });
+        if (cur < 24 * 60) livres.push([cur, 24 * 60]);
+        livres = livres.filter(function (l) { return l[1] - l[0] >= 15; });
+        var h = '<div class="pd-livres"><small>🟢 Livre ' + esc(padDiaNome(d)) + (padRes ? '' : ' (carregando a Rotina…)') + ':</small> ' +
+            (livres.length ? livres.map(function (l) {
+                return '<button type="button" class="pd-livre" data-acao="pd-livre" data-k="' + k + '" data-ini="' + hhmm(l[0]) + '" title="Começar às ' + hhmm(l[0]) + '">' + hhmm(l[0]) + '–' + (l[1] >= 1440 ? "24:00" : hhmm(l[1])) + '</button>';
+            }).join("") : '<small>nenhum horário livre neste dia</small>');
+        var i = minutos(ini);
+        if (i != null) {
+            var f = minutos(fim); if (f == null || f <= i) f = i + 30;
+            var bate = oc.filter(function (x) { return x.i < f && i < x.f; }).map(function (x) { return x.nome; });
+            if (bate.length) h += '<p class="pd-cruza">⚠️ ' + hhmm(i) + ' às ' + hhmm(Math.min(f, 1439)) + ' cruza com: ' + esc(bate.filter(function (n, j) { return bate.indexOf(n) === j; }).join(" · ")) + '</p>';
+        }
+        return h + '</div>';
+    }
     /* Farley 22/dez: tarefa (dele ou dos dois) caindo num horário reservado pergunta e espera o OK. true = pode seguir */
     function padConfirmaRes(t, d, ini, fim, r, antes) {
         if (r !== "" && r !== "ambos") return true;
@@ -2660,7 +2697,7 @@ a.ini-t{ text-decoration:none; }
                 return '<div class="pd-2 pd-md-l"><label class="pd-campo">Dia<select data-pdm="d" data-k="' + k + '">' + opDias(m.d) + '</select></label>' +
                     '<label class="pd-campo">Começa<input type="time" data-pdm="ini" data-k="' + k + '" value="' + esc(m.ini) + '"></label>' +
                     '<label class="pd-campo">Termina<input type="time" data-pdm="fim" data-k="' + k + '" value="' + esc(m.fim) + '"></label>' +
-                    '<button type="button" class="b pequeno" data-acao="pd-mais-tirar" data-k="' + k + '" aria-label="Tirar este dia">✖</button></div>';
+                    '<button type="button" class="b pequeno" data-acao="pd-mais-tirar" data-k="' + k + '" aria-label="Tirar este dia">✖</button></div>' + padLivresHTML(m.d, m.ini, m.fim, k);
             }).join("") + '<button type="button" class="b pequeno" data-acao="pd-mais-dia">＋ Outro dia</button></div>';
         return '<div class="pop-tarefa-fundo" data-acao="pd-fechar"></div>' +
             '<div class="pop-tarefa pd-editor" role="dialog" aria-modal="true" aria-label="Tarefa padrão">' +
@@ -2670,6 +2707,7 @@ a.ini-t{ text-decoration:none; }
                 '<label class="pd-campo">Dia<select id="pd-e-d">' + opD.replace(' selected', '').replace('value="' + V.d + '"', 'value="' + V.d + '" selected') + '</select></label>' +
                 '<div class="pd-2"><label class="pd-campo">Começa<input id="pd-e-ini" type="time" value="' + esc(V.ini) + '"></label>' +
                     '<label class="pd-campo">Termina<input id="pd-e-fim" type="time" value="' + esc(V.fim) + '"></label></div>' +
+                padLivresHTML(V.d, V.ini, V.fim, -1) +
                 (x.rel ? '<p class="pd-nota">⏰ Esta tarefa conta do horário da festa (aqui com a festa às 15h). Se continuar no dia da festa, continua contando assim.</p>' : '') +
                 '<div class="pd-2"><label class="pd-campo">Grupo<select id="pd-e-g">' + opcoesGrupoHTML(V.g) + '</select></label>' +
                     '<label class="pd-campo">Quem faz<select id="pd-e-r">' + opcoesResp().map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === V.r ? ' selected' : '') + '>' + icoResp(pp[0]) + esc(pp[1]) + '</option>'; }).join("") + '</select></label></div>' +
@@ -2799,6 +2837,15 @@ a.ini-t{ text-decoration:none; }
                 padMover(i, nd); padRedesenhar(); return true;
             }
             case "pd-dia1": padMover(i, 1 - PAD_DIAS); padRedesenhar(); return true;
+            case "pd-livre": {
+                padLerEditor();
+                var kL = +el.getAttribute("data-k"), alvo = kL < 0 ? padEdit.vals : padEdit.mais[kL];
+                if (!alvo) return true;
+                var iL = minutos(el.getAttribute("data-ini")), durL = minutos(alvo.fim) - minutos(alvo.ini);
+                if (!(durL > 0)) durL = 30;
+                alvo.ini = hhmm(iL); alvo.fim = hhmm(Math.min(iL + durL, 24 * 60 - 1));
+                padRedesenhar(); return true;
+            }
             case "pd-agfaz": padLerEditor(); padEdit.vals.ag = Object.assign(agDe(padEdit.vals.r, padEdit.vals.ag), { faz: el.getAttribute("data-v") }); padRedesenhar(); return true;
         }
         return false;
@@ -11955,7 +12002,13 @@ a.ini-t{ text-decoration:none; }
 
     /* 🤖 O que o robô faz: no editor do padrão (Quem faz muda o bloco) e na tarefa do evento */
     painel.addEventListener("change", function (e) {
-        if (e.target && e.target.id === "pd-e-r" && padEdit) { padLerEditor(); padRedesenhar(); }
+        if (padEdit && e.target && e.target.tagName === "SELECT" && (/^(pd-e-r|pd-e-d)$/.test(e.target.id) || e.target.getAttribute("data-pdm"))) { padLerEditor(); padRedesenhar(); }
+    });
+    /* horário digitado: refaz os livres e o aviso ao sair do campo (no meio da digitação não redesenha) */
+    painel.addEventListener("focusout", function (e) {
+        var t = e.target;
+        if (!padEdit || !t || t.type !== "time" || !(/^(pd-e-ini|pd-e-fim)$/.test(t.id) || t.getAttribute("data-pdm"))) return;
+        setTimeout(function () { if (padEdit && !(document.activeElement && document.activeElement.type === "time" && painel.contains(document.activeElement))) { padLerEditor(); padRedesenhar(); } }, 150);
     });
     function agCampoTarefa(e, redesenha) {
         var el = e.target, k = el && el.getAttribute && el.getAttribute("data-agc"), id = k && el.getAttribute("data-id");
