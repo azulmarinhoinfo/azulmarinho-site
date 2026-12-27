@@ -864,7 +864,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 <dialog id="dlg-lix">
   <form method="dialog">
     <h3 id="lix-tit">🗑️ Lixeira e 🕘 Histórico</h3>
-    <div class="filtros" role="group" aria-label="Lixeira ou histórico" style="margin:0 0 8px"><button type="button" data-lixaba="lix" aria-pressed="true">🗑️ Apagadas</button><button type="button" data-lixaba="hist" aria-pressed="false">🕘 Histórico de mudanças</button></div>
+    <div class="filtros" role="group" aria-label="Lixeira ou histórico" style="margin:0 0 8px"><button type="button" data-lixaba="lix" aria-pressed="true">🗑️ Apagadas</button><button type="button" data-lixaba="hist" aria-pressed="false">🕘 Histórico de mudanças</button><button type="button" data-lixaba="bk" aria-pressed="false" id="lix-bk-b">💾 Backups</button></div>
     <p class="dica" id="lix-dica"></p>
     <div id="lix-lista"><div class="vazio">Carregando…</div></div>
     <div class="acoes"><button class="btn" type="button" data-fechar>Fechar</button></div>
@@ -2963,10 +2963,42 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       }).join("") : '<div class="vazio">Nada no histórico ainda. Daqui para frente, cada mudança fica guardada aqui.</div>';
     }).catch(function (e) { $("lix-lista").innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + "</div>"; });
   }
+  /* 💾 Backups (R2): um por dia (30 dias) e antes de mudança grande; abre um e restaura uma tarefa dele */
+  var bkChave = "", bkTarefas = [];
+  function desenharBackups() {
+    $("lix-dica").textContent = "Uma cópia de tudo por dia (os últimos 30 dias) e antes de mudança grande. Abra um dia e restaure a tarefa que quiser.";
+    $("lix-lista").innerHTML = '<div class="vazio">Carregando…</div>';
+    api({ acao: "backups" }).then(function (d) {
+      var l = (d && d.backups) || [];
+      $("lix-lista").innerHTML = l.length ? l.map(function (b) {
+        var q = new Date(b.em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        return '<div class="od-it" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0"><span><b>' + (b.tipo === "diario" ? "💾 Backup do dia" : "🛟 Antes de mudança grande") + "</b><br><small>" + esc(q) + " · " + Math.max(1, Math.round(b.tam / 1024)) + " KB</small></span>" +
+          '<button type="button" class="btn peq" data-bkabre="' + esc(b.chave) + '">Abrir</button></div>';
+      }).join("") : '<div class="vazio">Nenhum backup ainda. O primeiro é feito hoje.</div>';
+    }).catch(function (e) { $("lix-lista").innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + "</div>"; });
+  }
+  function desenharBkTarefas(filtro) {
+    var q = semAc(filtro || ""), l = bkTarefas.filter(function (t) { return !q || semAc(t.t + " " + t.grupo).indexOf(q) >= 0; });
+    $("bk-lista").innerHTML = l.slice(0, 150).map(function (t) {
+      return '<div class="od-it" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0"><span><b>' + esc(t.t) + "</b><br><small>" + esc(t.grupo) + (t.nSub ? " · " + t.nSub + " passos" : "") + (t.temNota ? " · 📝 anotação" : "") + (t.feito ? " · ✓ feita" : "") + (t.existe ? " · ainda existe hoje" : " · ❌ não existe hoje") + "</small></span><span>" +
+        (t.existe ? '<button type="button" class="btn peq" data-bkrest="' + esc(t.id) + '|1" title="A de hoje fica igual à do backup">↩ Voltar assim</button> <button type="button" class="btn peq" data-bkrest="' + esc(t.id) + '|0" title="Cria uma cópia">＋ Cópia</button>' : '<button type="button" class="btn peq prim" data-bkrest="' + esc(t.id) + '|0">↩ Restaurar</button>') + "</span></div>";
+    }).join("") || '<div class="vazio">Nenhuma tarefa com esse nome nesse backup.</div>';
+  }
+  function abrirBackup(chave) {
+    bkChave = chave; $("lix-lista").innerHTML = '<div class="vazio">Abrindo o backup…</div>';
+    api({ acao: "backupVer", chave: chave }).then(function (d) {
+      bkTarefas = (d && d.tarefas) || [];
+      $("lix-lista").innerHTML = '<button type="button" class="btn peq" data-lixaba="bk">← Backups</button> <small>' + esc(new Date(d.em).toLocaleString("pt-BR")) + " · " + bkTarefas.length + ' tarefas</small><input type="search" id="bk-busca" placeholder="🔎 Procurar a tarefa (ex.: Saúde)" style="width:100%;margin:8px 0" autocomplete="off"><div id="bk-lista"></div>';
+      desenharBkTarefas("");
+      $("bk-busca").addEventListener("input", function () { desenharBkTarefas(this.value); });
+    }).catch(function (e) { $("lix-lista").innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + "</div>"; });
+  }
   function abrirLixeira() {
     if (!$("dlg-lix").open) $("dlg-lix").showModal();
+    $("lix-bk-b").hidden = !ehAdmin();
     $("dlg-lix").querySelectorAll("[data-lixaba]").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.lixaba === lixAba); });
     if (lixAba === "hist") { desenharHist(); return; }
+    if (lixAba === "bk") { desenharBackups(); return; }
     $("lix-dica").textContent = "Toque em ↩ Restaurar e a tarefa volta igual estava (passos, anotações, grupo e datas). Ficam guardadas as últimas 200 apagadas.";
     $("lix-lista").innerHTML = '<div class="vazio">Carregando…</div>';
     api({ acao: "lixeira" }).then(function (d) {
@@ -3026,6 +3058,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   $("dlg-lix").addEventListener("click", function (e) { var b = e.target.closest("[data-lixaba]"); if (b) { lixAba = b.dataset.lixaba; if (lixAba === "lix") histId = ""; abrirLixeira(); } });
   $("lix-lista").addEventListener("click", function (e) {
     var b = e.target.closest("[data-lixrest]"); if (b) { b.disabled = true; restaurarTf(b.dataset.lixrest); return; }
+    b = e.target.closest("[data-bkabre]"); if (b) { abrirBackup(b.dataset.bkabre); return; }
+    b = e.target.closest("[data-bkrest]");
+    if (b) {
+      var qb = b.dataset.bkrest.split("|"); b.disabled = true;
+      mandar({ acao: "backupRestaurar", chave: bkChave, id: qb[0], substituir: qb[1] === "1" }, "↩ Tarefa restaurada do backup").then(function () { bkTarefas.forEach(function (t) { if (t.id === qb[0]) t.existe = true; }); desenharBkTarefas($("bk-busca") ? $("bk-busca").value : ""); }).catch(function () { b.disabled = false; });
+      return;
+    }
     b = e.target.closest("[data-histvolta]"); if (!b) return;
     if (!confirm("Voltar a tarefa para como estava nessa versão? (A versão de agora também fica guardada no histórico.)")) return;
     var q = b.dataset.histvolta.split("|"); b.disabled = true;

@@ -55,6 +55,7 @@ import {
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
 import { iniciarMetasDoMes } from "../../lib/metas-tarefas.js";
+import { backupDiario, backupAntes, listarBackups, tarefasDoBackup } from "../../lib/backup.js";
 import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, receberEncomenda, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
@@ -138,6 +139,8 @@ export async function onRequest(context) {
        sem a página esperar; as etapas novas aparecem na próxima vez que a agenda carregar. */
     if (ehAdmin && request.method === "GET" && context.waitUntil) context.waitUntil(sincronizarSports(env, false).catch(function () {}));
     var dados = await lerDados(env);
+    /* 💾 Backup diário no R2 (lib/backup.js): no primeiro acesso do Farley no dia, por trás */
+    if (ehAdmin && request.method === "GET" && context.waitUntil) context.waitUntil(backupDiario(env, hojeBrasilia()));
     /* 🕘 Histórico das tarefas (Farley, 26/dez/2026: "eu tinha pedido um local de histórico"): fotografia de como estava cada tarefa;
        ao gravar, quem mudou ou sumiu vai para agenda:hist com a versão de antes (as últimas 500, até 90 dias). */
     var fotoHist = {};
@@ -427,6 +430,8 @@ export async function onRequest(context) {
     var corpo = {};
     try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var acao = String(corpo.acao || ""), agora = Date.now();
+    /* 💾 antes de mudança grande, uma cópia das tarefas no R2 */
+    if (ehAdmin && /^(importar|juntarListas|apagarLista)$/.test(acao)) await backupAntes(env, acao, dados);
     /* 👥 Clientes: fotografia antes da mudança; salvar() escreve no histórico do cliente o que mudou */
     var antesCli = fotoCli(dados.tarefas);
     function achar(id) { id = String(id || ""); return ID_OK.test(id) ? dados.tarefas.findIndex(function (t) { return t.id === id; }) : -1; }
@@ -993,6 +998,28 @@ export async function onRequest(context) {
         if (iv >= 0) dados.tarefas[iv] = vv; else dados.tarefas.push(vv);
         await salvar();
         return resposta({ restaurada: vv.id });
+    }
+    /* 💾 Backups (só o Farley): ver os backups, as tarefas de um backup e restaurar uma tarefa dele */
+    if (acao === "backups" || acao === "backupVer" || acao === "backupRestaurar") {
+        if (!ehAdmin) return json({ erro: "🔒 Só o Farley." }, 403);
+        if (!env.FOTOS) return json({ erro: "O R2 FOTOS não está ligado ao site." }, 503);
+        if (acao === "backups") {
+            var lbk = await listarBackups(env);
+            if (!lbk || !lbk.length) { try { await env.DADOS.delete("backup:ultimo"); await backupDiario(env, hojeBrasilia()); lbk = await listarBackups(env); } catch (eB) {} }
+            return json({ ok: true, backups: lbk || [] });
+        }
+        var bk = await tarefasDoBackup(env, String(corpo.chave || ""));
+        if (!bk) return json({ erro: "Esse backup não existe mais." }, 404);
+        if (acao === "backupVer") return json({ ok: true, em: bk.em, tarefas: bk.tarefas.map(function (t) { var g = bk.listas.filter(function (l) { return l.id === t.lista; })[0]; return { id: t.id, t: t.t, grupo: g ? (g.icone || "") + " " + g.nome : "", feito: !!t.feito, nSub: (t.sub || []).length, temNota: !!t.nota, existe: achar(t.id) >= 0 }; }) });
+        var tb = bk.tarefas.filter(function (t) { return t.id === corpo.id; })[0];
+        if (!tb) return json({ erro: "Essa tarefa não está nesse backup." }, 404);
+        tb = JSON.parse(JSON.stringify(tb));
+        if (!dados.listas.some(function (l) { return l.id === tb.lista; })) tb.lista = "geral";
+        tb.editadoPor = autor; tb.editadoEm = agora;
+        var ib = achar(tb.id);
+        if (ib >= 0 && corpo.substituir === true) dados.tarefas[ib] = tb; else { if (ib >= 0) tb.id = novoId(); dados.tarefas.push(tb); }
+        await salvar();
+        return resposta({ restaurada: tb.id });
     }
     /* 🗑️ Lixeira: ver as tarefas apagadas e restaurar */
     if (acao === "lixeira" || acao === "restaurar") {
