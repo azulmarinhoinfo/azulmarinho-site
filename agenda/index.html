@@ -228,6 +228,8 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .ft-lin{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:12px}.ft-lin .grande{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 52px;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--bg)}.ft-lin span.nm{flex:1;font-weight:700}
 .grupos .sep{border-left:1px solid var(--line);margin:0 4px}
 .lin-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
+@media (min-width:900px){.lin-filtros{flex-wrap:nowrap}.lin-filtros>*{flex:0 0 auto}}
+#grupos-ac{margin-bottom:2px}
 .lin-filtros select{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
 .lin-filtros label{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
 .tf{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--cor,var(--line));border-radius:14px;padding:10px 12px;margin-bottom:8px}
@@ -494,6 +496,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .novo-in button.ok{background:var(--brand);border-color:var(--brand);color:#fff}
 .gr-linha{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-left:5px solid var(--cor);border-radius:12px;margin-bottom:6px;background:var(--bg)}
 .gr-linha.esc{opacity:.55}
+.gr-linha .pega-g{cursor:grab;font-size:18px;color:var(--muted);padding:0 2px;user-select:none}
+.gr-linha.arrastando,.sub-ch.arrastando{opacity:.4}.gr-linha.sobre{box-shadow:0 -3px 0 var(--brand) inset}
+.subs-arr{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.sub-ch{font-size:12px;border:1px dashed var(--line);border-radius:999px;padding:1px 8px;background:var(--card);cursor:grab;user-select:none}.sub-ch.sobre{border-color:var(--brand);border-style:solid}
+.sub-az{font-size:12px;border:0;background:none;cursor:pointer;padding:0 4px}
 @media (max-width:560px){.gr-linha{flex-wrap:wrap}.gr-linha .nm{flex-basis:100%}.gr-linha button{flex:1}}
 .gr-linha .nm{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
 .gr-linha .nm small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
@@ -552,15 +558,17 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
          linha 2 = grupos (marca um ou mais). Ex.: Hoje + Particulares + 🙋 Pessoal. -->
     <div class="grupos" id="visoes" role="group" aria-label="Filtros (marque mais de um)"></div>
     <div class="subs-f" id="prio-f" role="group" aria-label="Prioridades (marque uma ou mais)" hidden></div>
+    <!-- 📂 27/dez/2026 (Farley): uma linha com Todos os grupos / Mais grupos / Editar grupos; embaixo, só os grupos -->
+    <div class="grupos" id="grupos-ac" role="group" aria-label="Grupos: ações"></div>
     <div class="grupos" id="grupos" role="group" aria-label="Grupos (marque um ou mais)"></div>
     <div class="lin-filtros">
       <div class="filtros" id="tf-pessoa" role="group" aria-label="De quem" style="margin:0"></div>
-      <label>Ordem <select id="ordem"><option value="data">📅 Data</option><option value="prio">🚦 Prioridade</option><option value="nova">🆕 Mais novas</option><option value="nome">🔤 Nome</option></select></label>
-      <label><input type="checkbox" id="ver-feitas"> Mostrar concluídas</label>
-      <label title="Mostra ou esconde as metas do Financeiro que ainda não têm data (as que já têm data aparecem no dia delas)"><input type="checkbox" id="ver-metas"> <span id="ver-metas-t">🎯 Exibir metas</span></label>
+      <label>Ordem <select id="ordem"><option value="data">📅 Data</option><option value="prio">🚦 Prioridade</option><option value="nova">🆕 Novas</option><option value="nome">🔤 Nome</option></select></label>
+      <label title="Mostrar as tarefas concluídas"><input type="checkbox" id="ver-feitas"> ✓ Concluídas</label>
+      <label title="Mostra ou esconde as metas do Financeiro que ainda não têm data (as que já têm data aparecem no dia delas)"><input type="checkbox" id="ver-metas"> <span id="ver-metas-t">🎯 Metas</span></label>
       <div class="filtros" role="group" aria-label="Tarefas Não fiz" style="margin:0"><button type="button" id="b-naofiz" aria-pressed="true" title="Mostra ou esconde as tarefas marcadas como ✖ Não fiz">✖ Não fiz</button></div>
-      <button type="button" class="btn peq" id="b-fotos" hidden title="Foto de perfil do Farley, da Nayane, do H4 e do Bob">🖼️ Fotos</button>
-      <button type="button" class="btn peq" id="b-lixeira" title="Tarefas apagadas e versões de antes: dá para restaurar">🗑️ Lixeira e 🕘 Histórico</button>
+      <button type="button" class="btn peq" id="b-fotos" hidden title="Fotos de perfil (Farley, Nayane, H4 e Bob)" aria-label="Fotos de perfil">🖼️</button>
+      <button type="button" class="btn peq" id="b-lixeira" title="Lixeira, histórico e backups: restaurar tarefas" aria-label="Lixeira, histórico e backups">🗑️ 🕘</button>
     </div>
     <div class="subs-f" id="subs-f" role="group" aria-label="Subcategorias" hidden></div>
     <div class="subs-f com-f" id="com-f" role="group" aria-label="Cômodos" hidden></div>
@@ -996,9 +1004,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 <dialog id="dlg-grs">
   <div class="in">
     <h3>⚙️ Grupos</h3>
-    <p class="dica">✏️ editar (nome, ícone, cor e subcategorias) · 🙈 ocultar / 👁️ mostrar de novo (só some da SUA tela; os outros continuam vendo) · 🔒 = grupo particular do Farley (ninguém mais vê; liga em ✏️) · 🗑️ excluir (as tarefas vão para 📥 Geral)<span id="grs-ordem-dica"> · ⬆️⬇️ mudar a ordem</span>.</p>
+    <p class="dica">✏️ editar (nome, ícone, cor e subcategorias) · 🙈 ocultar / 👁️ mostrar de novo (só some da SUA tela; os outros continuam vendo) · 🔒 = grupo particular do Farley (ninguém mais vê; liga em ✏️) · 🗑️ excluir (as tarefas vão para 📥 Geral)<span id="grs-ordem-dica"> · arraste ⠿ (ou ⬆️⬇️) para mudar a ordem dos grupos; arraste as subcategorias para mudar a ordem delas</span>.</p>
     <p class="dica">🎨 Toque no quadradinho colorido para escolher a cor do grupo: as tarefas dele saem nessa cor na agenda e na lista.</p>
     <div id="grs-dup"></div>
+    <!-- ↕️ 27/dez/2026: arrastar ⠿ para mudar a ordem dos grupos e das subcategorias; ou uma ordem automática -->
+    <div class="filtros" id="grs-auto" role="group" aria-label="Ordem automática" style="margin:0 0 8px"><small style="align-self:center;color:var(--muted)">Ordem:</small><button type="button" data-gauto="az">🔤 A a Z</button><button type="button" data-gauto="uso">🕘 Últimos usados</button><button type="button" data-gauto="qt">🔢 Mais tarefas</button></div>
     <div id="grs-lista"></div>
     <div class="acoes">
       <button class="btn esq" type="button" id="grs-novo">➕ Novo grupo</button>
@@ -1577,10 +1587,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       var on = prioF.indexOf(k) >= 0, sv = prioF; prioF = on ? sv : sv.concat([k]); var nk = contaF(visSel, grpSel); prioF = sv;
       return '<button type="button" data-pr="' + k + '" style="--cor:' + PRIO[k].c + '" aria-pressed="' + on + '">' + PRIO[k].e + " " + PRIO[k].n + (nk ? " (" + nk + ")" : "") + "</button>";
     }).join("") + (prioF.length ? '<button type="button" data-pr="0">✕ Todas as prioridades</button>' : "");
-    $("grupos").innerHTML = (SEG ? "" : '<button type="button" data-g="" aria-pressed="' + !grpSel.length + '">📂 Todos os grupos</button><button type="button" id="b-grs">⚙️ Grupos' + ((D.ocultas || []).length ? " <i>🙈 " + D.ocultas.length + "</i>" : "") + "</button>") + D.listas.filter(function (l) { return SEG ? l.id === SEG.gid : !escondido(l.id) || grpSel.indexOf(l.id) >= 0; }).map(function (l) {
+    $("grupos-ac").hidden = !!SEG;
+    $("grupos-ac").innerHTML = SEG ? "" : '<button type="button" data-g="" aria-pressed="' + !grpSel.length + '">📂 Todos os grupos</button><button type="button" id="b-novo-gr">＋ Mais grupos</button><button type="button" id="b-grs">✏️ Editar grupos' + ((D.ocultas || []).length ? " <i>🙈 " + D.ocultas.length + "</i>" : "") + "</button>" +
+      (D.listas.some(function (l) { return l.id === grupo; }) ? '<button type="button" id="b-ed-gr">✏️ ' + esc(lista(grupo).icone + " " + lista(grupo).nome) + "</button>" : "");
+    $("grupos").innerHTML = D.listas.filter(function (l) { return SEG ? l.id === SEG.gid : !escondido(l.id) || grpSel.indexOf(l.id) >= 0; }).map(function (l) {
       var n = contaF(visSel, [l.id]);
       return '<button type="button" data-g="' + esc(l.id) + '" style="--cor:' + esc(l.cor) + '" aria-pressed="' + (grpSel.indexOf(l.id) >= 0) + '">' + esc(l.icone) + " " + esc(l.nome) + (l.particular ? " 🔒" : "") + (n ? " <i>" + n + "</i>" : "") + "</button>";
-    }).join("") + (SEG ? "" : '<button type="button" id="b-novo-gr">＋ Grupo</button>') + (D.listas.some(function (l) { return l.id === grupo; }) ? '<button type="button" id="b-ed-gr">✏️ Editar grupo</button>' : "") ;
+    }).join("");
     /* Subcategorias do grupo aberto */
     var gAb = D.listas.filter(function (l) { return l.id === grupo; })[0];
     if (!gAb || !(gAb.subs || []).some(function (x) { return x.id === subSel; })) { if (subSel !== "-") subSel = ""; }
@@ -1608,10 +1621,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     } else $("tf-pessoa").innerHTML = "";
     $("ordem").value = ordem; $("ver-feitas").checked = verFeitas; $("ver-metas").checked = verMetas;
     var nMt = base.filter(function (t) { return !t.feito && ehMetaSemData(t); }).length;
-    $("ver-metas-t").textContent = "🎯 Exibir metas" + (nMt ? " (" + nMt + ")" : "");
+    $("ver-metas-t").textContent = "🎯 Metas" + (nMt ? " (" + nMt + ")" : "");
     var nNf = base.filter(function (t) { return t.naoFez; }).length;
     $("b-naofiz").setAttribute("aria-pressed", verNaoFiz);
-    $("b-naofiz").innerHTML = (verNaoFiz ? "✖ Não fiz: mostrando" : "🙈 Não fiz: escondidas") + (nNf ? " (" + nNf + ")" : "");
+    $("b-naofiz").innerHTML = (verNaoFiz ? "✖ Não fiz" : "🙈 Não fiz") + (nNf ? " (" + nNf + ")" : ""); $("b-naofiz").title = verNaoFiz ? "Mostrando as marcadas como Não fiz (toque para esconder)" : "Escondendo as marcadas como Não fiz (toque para mostrar)";
     /* Etiquetas */
     var tags = {}; base.forEach(function (t) { if (!t.feito) (t.tags || []).forEach(function (x) { tags[x] = (tags[x] || 0) + 1; }); });
     var tl = Object.keys(tags).sort();
@@ -1704,7 +1717,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       (pode && !t.feito ? '<button type="button" class="btn-ag' + (t.ag ? " na" : "") + '" data-ag="' + esc(t.id) + '" title="' + (t.ag ? "Mudar o horário na agenda" : "Adicionar à agenda") + '">' + esc(agTxt) + "</button>" +
         '<button type="button" class="nf" data-naofez="' + esc(t.id) + '" title="Não fiz: sai da lista sem apagar">✖ Não fiz</button>' : "") + "</div></div>";
   }
-  $("grupos").addEventListener("click", function (e) {
+  $("grupos-ac").addEventListener("click", function (e) { gruposClique(e); });
+  $("grupos").addEventListener("click", function (e) { gruposClique(e); });
+  function gruposClique(e) {
     if (e.target.closest("#b-novo-gr")) return abrirGrupo(null);
     if (e.target.closest("#b-ed-gr")) return abrirGrupo(lista(grupo));
     if (e.target.closest("#b-grs")) return abrirGrupos();
@@ -1712,7 +1727,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var gid = b.dataset.g;
     if (!gid) grpSel = []; else if (grpSel.indexOf(gid) >= 0) grpSel = grpSel.filter(function (x) { return x !== gid; }); else grpSel = grpSel.concat([gid]);
     subSel = ""; comSel = ""; acertaG(); tag = ""; guardarPref(); desenharTarefas();
-  });
+  }
   $("prio-f").addEventListener("click", function (e) {
     var b = e.target.closest("[data-pr]"); if (!b) return;
     var k = +b.dataset.pr;
@@ -3449,15 +3464,16 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* ⚙️ Gerenciar grupos: lista de todos, com editar, ocultar, excluir e ordem */
   function abrirGrupos() { desenharGrupos(); $("dlg-grs").showModal(); }
   function desenharGrupos() {
-    $("grs-ordem-dica").hidden = !ehAdmin(); $("grs-importar").hidden = !ehAdmin();
+    $("grs-ordem-dica").hidden = !ehAdmin(); $("grs-importar").hidden = !ehAdmin(); $("grs-auto").hidden = !ehAdmin();
     var n = D.listas.length, dups = coresRepetidas();
     $("grs-dup").innerHTML = dups.length ? '<p class="aviso" style="margin:0 0 8px">⚠️ ' + dups.length + (dups.length > 1 ? " grupos estão" : " grupo está") + ' com a mesma cor de outro. <button class="btn peq" type="button" id="grs-dup-ok">🎨 Dar uma cor diferente para cada um</button></p>' : "";
     $("grs-lista").innerHTML = D.listas.map(function (l, i) {
       var esc2 = escondido(l.id), meu = ehAdmin() || l.criadoPor === D.eu;
       var igual = D.listas.filter(function (x) { return x !== l && String(x.cor).toLowerCase() === String(l.cor).toLowerCase(); }).map(function (x) { return x.icone + " " + x.nome; });
       var qt = D.tarefas.filter(function (t) { return t.lista === l.id && !t.feito && !t.oculta; }).length;
-      return '<div class="gr-linha' + (esc2 ? " esc" : "") + '" style="--cor:' + esc(l.cor) + '"><span class="nm">' + esc(l.icone + " " + l.nome) + (l.particular ? " 🔒" : "") + (esc2 ? " 🙈" : "") +
-        "<small>" + qt + (qt === 1 ? " tarefa aberta" : " tarefas abertas") + ((l.subs || []).length ? " · 📂 " + l.subs.map(function (x) { return esc(x.nome); }).join(", ") : "") + "</small>" +
+      return '<div class="gr-linha' + (esc2 ? " esc" : "") + '" style="--cor:' + esc(l.cor) + '"' + (ehAdmin() ? ' draggable="true" data-garr="' + esc(l.id) + '"' : "") + ">" + (ehAdmin() ? '<span class="pega-g" title="Arraste para mudar a ordem">⠿</span>' : "") + '<span class="nm">' + esc(l.icone + " " + l.nome) + (l.particular ? " 🔒" : "") + (esc2 ? " 🙈" : "") +
+        "<small>" + qt + (qt === 1 ? " tarefa aberta" : " tarefas abertas") + "</small>" +
+        ((l.subs || []).length ? '<span class="subs-arr" data-gsubs="' + esc(l.id) + '">' + l.subs.map(function (x) { return '<span class="sub-ch"' + (meu ? ' draggable="true" data-sarr="' + esc(x.id) + '"' : "") + ">" + (meu ? "⠿ " : "📂 ") + esc(x.nome) + "</span>"; }).join("") + (meu && l.subs.length > 1 ? '<button type="button" class="sub-az" data-saz="' + esc(l.id) + '" title="Subcategorias em ordem alfabética">🔤</button>' : "") + "</span>" : "") +
         (igual.length ? '<span class="dup">⚠️ Mesma cor de ' + esc(igual.join(", ")) + "</span>" : "") + "</span>" +
         (meu ? '<input type="color" data-gcor="' + esc(l.id) + '" value="' + esc(String(l.cor).toLowerCase()) + '" title="Cor do grupo" aria-label="Cor do grupo ' + esc(l.nome) + '">' : "") +
         (ehAdmin() ? '<button type="button" data-gup="' + i + '"' + (i ? "" : " disabled") + ' aria-label="Subir">⬆️</button><button type="button" data-gdn="' + i + '"' + (i < n - 1 ? "" : " disabled") + ' aria-label="Descer">⬇️</button>' : "") +
@@ -3467,6 +3483,53 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     }).join("");
   }
   $("grs-novo").addEventListener("click", function () { abrirGrupo(null); });
+  $("grs-auto").hidden = false;
+  /* ↕️ Ordem dos grupos: automática (A a Z, últimos usados, mais tarefas) ou arrastando ⠿; a ordem vale na linha de grupos das tarefas */
+  function usoGrupo(id) { var m = 0; D.tarefas.forEach(function (t) { if (t.lista === id || (t.outras || []).some(function (o) { return o.lista === id; })) m = Math.max(m, t.editadoEm || 0, t.criadoEm || 0, t.feitoEm || 0); }); return m; }
+  function qtGrupo(id) { return D.tarefas.filter(function (t) { return !t.feito && !t.oculta && t.lista === id; }).length; }
+  $("grs-auto").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-gauto]"); if (!b || !ehAdmin()) return;
+    var k = b.dataset.gauto, l = D.listas.slice();
+    if (k === "az") l.sort(function (a, z) { return a.nome.localeCompare(z.nome, "pt-BR"); });
+    else if (k === "uso") l.sort(function (a, z) { return usoGrupo(z.id) - usoGrupo(a.id); });
+    else l.sort(function (a, z) { return qtGrupo(z.id) - qtGrupo(a.id) || a.nome.localeCompare(z.nome, "pt-BR"); });
+    mandar({ acao: "ordemListas", ids: l.map(function (x) { return x.id; }) }, "↕️ Grupos em ordem: " + b.textContent.replace(/^\S+\s*/, "")).then(desenharGrupos);
+  });
+  var gArr = null, sArr = null;
+  $("grs-lista").addEventListener("dragstart", function (e) {
+    var s2 = e.target.closest && e.target.closest("[data-sarr]");
+    if (s2) { sArr = { id: s2.dataset.sarr, g: s2.closest("[data-gsubs]").dataset.gsubs }; s2.classList.add("arrastando"); e.stopPropagation(); try { e.dataTransfer.setData("text/plain", sArr.id); } catch (x) {} return; }
+    var g = e.target.closest && e.target.closest("[data-garr]"); if (!g) return;
+    gArr = g.dataset.garr; g.classList.add("arrastando"); try { e.dataTransfer.setData("text/plain", gArr); e.dataTransfer.effectAllowed = "move"; } catch (x) {}
+  });
+  $("grs-lista").addEventListener("dragover", function (e) {
+    if (sArr) { var s2 = e.target.closest("[data-sarr]"); if (s2 && s2.closest("[data-gsubs]").dataset.gsubs === sArr.g) { e.preventDefault(); $("grs-lista").querySelectorAll(".sub-ch.sobre").forEach(function (x) { x.classList.remove("sobre"); }); s2.classList.add("sobre"); } return; }
+    if (!gArr) return;
+    var g = e.target.closest("[data-garr]"); if (!g) return;
+    e.preventDefault(); $("grs-lista").querySelectorAll(".gr-linha.sobre").forEach(function (x) { x.classList.remove("sobre"); }); g.classList.add("sobre");
+  });
+  $("grs-lista").addEventListener("drop", function (e) {
+    e.preventDefault();
+    if (sArr) {
+      var s2 = e.target.closest("[data-sarr]"), a = sArr; sArr = null;
+      if (!s2 || s2.dataset.sarr === a.id) { desenharGrupos(); return; }
+      var gl = lista(a.g), ids = (gl.subs || []).map(function (x) { return x.id; }).filter(function (x) { return x !== a.id; });
+      ids.splice(ids.indexOf(s2.dataset.sarr), 0, a.id);
+      mandar({ acao: "ordemSubs", lista: a.g, ids: ids }, "↕️ Ordem das subcategorias mudada").then(desenharGrupos);
+      return;
+    }
+    var g = e.target.closest("[data-garr]"), de = gArr; gArr = null;
+    if (!g || !de || g.dataset.garr === de) { desenharGrupos(); return; }
+    var idsG = D.listas.map(function (x) { return x.id; }).filter(function (x) { return x !== de; });
+    idsG.splice(idsG.indexOf(g.dataset.garr), 0, de);
+    mandar({ acao: "ordemListas", ids: idsG }, "↕️ Ordem dos grupos mudada").then(desenharGrupos);
+  });
+  $("grs-lista").addEventListener("dragend", function () { gArr = null; sArr = null; desenharGrupos(); });
+  $("grs-lista").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-saz]"); if (!b) return;
+    var gl = lista(b.dataset.saz), ids = (gl.subs || []).slice().sort(function (a, z) { return a.nome.localeCompare(z.nome, "pt-BR"); }).map(function (x) { return x.id; });
+    mandar({ acao: "ordemSubs", lista: gl.id, ids: ids }, "🔤 Subcategorias em ordem alfabética").then(desenharGrupos);
+  });
   /* 🎨 Cores dos grupos (Farley, 24/dez/2026): cada tarefa leva a cor do seu grupo; ele escolhe a cor de cada um */
   function coresRepetidas() {
     var vis = {}, r = [];

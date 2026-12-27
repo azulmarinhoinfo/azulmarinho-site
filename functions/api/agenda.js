@@ -1130,6 +1130,16 @@ export async function onRequest(context) {
         return resposta();
     }
 
+    /* ↕️ Ordem das subcategorias de um grupo (Farley, 27/dez/2026: arrastar em Editar grupos) */
+    if (acao === "ordemSubs") {
+        var gO = dados.listas.filter(function (l) { return l.id === corpo.lista; })[0];
+        if (!gO) return json({ erro: "Esse grupo não existe mais." }, 404);
+        if (!ehAdmin && (gO.particular || gO.criadoPor !== eu)) return json({ erro: "🔒 Esse grupo foi criado pelo Farley.", codigo: "operador" }, 403);
+        var idsS = Array.isArray(corpo.ids) ? corpo.ids.map(String) : [];
+        (gO.subs || []).sort(function (a, b) { var ia = idsS.indexOf(a.id), ib = idsS.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib); });
+        await salvar();
+        return resposta();
+    }
     if (acao === "importar") {
         if (!ehAdmin) return json(SO_ADMIN, 403);
         var grupos = Array.isArray(corpo.grupos) ? corpo.grupos.slice(0, 40) : [];
