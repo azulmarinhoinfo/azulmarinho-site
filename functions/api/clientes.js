@@ -14,7 +14,8 @@
        "link"    {id}                 cria (ou troca) o código do link; o antigo para de abrir
    ========================================================= */
 
-import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
+import { conferirAcesso, json, soAdmin, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
+import { AGENTES } from "../../lib/zap-jarvis.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
 import { lerDados as lerAgenda, ler as lerAg, CH_CONFIG as CH_AG_CFG, usarStatus } from "../../lib/agenda.js";
 import { EMPRESAS, EMP_IDS, chaves } from "../../lib/atendimentos.js";
@@ -103,7 +104,11 @@ export async function onRequest(context) {
         }
         var esp = await lerEspaco(env, id);
         var hist = (h[id] || []).concat(c.atId ? (await pagosDoCaixa(env))[c.atId] || [] : []);
-        return json({ status: stCad, cliente: c, espaco: esp, hist: hist, tarefas: tar, resumo: resumo(hist, tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
+        /* 👤 Quem faz cada pendência (aba ⏳ Pendente igual às Tarefas, 27/dez/2026): os mesmos nomes da agenda */
+        var us = []; try { us = await lerUsuarios(env); } catch (e) {}
+        var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat((us || []).map(function (u) { return { id: u.id, nome: u.nome || u.id }; }))
+            .concat(AGENTES.filter(function (a) { return !(us || []).some(function (u) { return u.id === a.id; }); }).map(function (a) { return { id: a.id, nome: a.nome, agente: true }; }));
+        return json({ status: stCad, cliente: c, espaco: esp, hist: hist, tarefas: tar, resumo: resumo(hist, tar), chamados: chamados, pessoas: pessoas, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
     }
 
     if (request.method === "GET") {
@@ -125,8 +130,14 @@ export async function onRequest(context) {
             }
         }
         if (!n.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
+        /* Já trazido dos Atendimentos: abre o mesmo (o clique no cliente lá abre a tela completa aqui, 27/dez/2026) */
+        var jaAt = n.atId ? d.lista.filter(function (c) { return c.atId === n.atId; })[0] : null;
+        if (jaAt) return json({ ok: true, id: jaAt.id, ja: true, cliente: jaAt });
         var igual = d.lista.filter(function (c) { return chave(c.nome) === chave(n.nome); })[0];
-        if (igual) return json({ ok: true, id: igual.id, ja: true, cliente: igual });
+        if (igual) {
+            if (n.atId && !igual.atId) { igual.atId = n.atId; await gravarClientes(env, d); }   // liga ao cadastro dos Atendimentos (chamados e caixa aparecem aqui)
+            return json({ ok: true, id: igual.id, ja: true, cliente: igual });
+        }
         if (!podeCriar(d)) return json({ erro: "Chegou no máximo de clientes." }, 400);
         n.id = novoId(); n.criadoEm = agora;
         n.acesso = { ligado: false, cod: "", ver: Object.assign({}, VER_PADRAO) };

@@ -208,6 +208,17 @@ details.bloco>summary small{font-weight:500;color:var(--muted)}
 .pend b{font-size:15.5px}
 .pend ul{margin:4px 0 0;padding-left:20px;font-size:14px}
 .pend small{color:var(--muted)}
+/* ⏳ Pendente igual às Tarefas (27/dez/2026): faixa na cor da prioridade, selos de prioridade, dia e hora, quem faz */
+.pend.tfc{border:1px solid var(--line);border-left:5px solid var(--pcor,#94a3b8);border-radius:12px;padding:9px 12px;margin-bottom:8px;background:color-mix(in srgb,var(--pcor,transparent) 6%,var(--card,#fff))}
+.pend.tfc:first-of-type{border-top:1px solid var(--line)}
+.pend .tt{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.pend .tt a{color:inherit;text-decoration:none}
+.pend .meta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:13px;color:var(--muted)}
+.pend .meta .pr{font-weight:700;color:var(--pcor)}
+.pend .meta .atras{color:#b91c1c;font-weight:700}
+.pend .meta .hoje{color:#0b7fb0;font-weight:700}
+.pend .meta .pes{font-weight:600;color:var(--pc,#0b7fb0)}
+.pend .ord{font-size:12.5px;color:var(--muted);margin:0 0 6px}
 .liga{display:flex;align-items:center;gap:8px;font-weight:600;margin:6px 0}
 .lnk{font:13.5px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--brand-soft);padding:6px 9px;border-radius:9px;word-break:break-all;display:block;margin:6px 0}
 details.bloco>summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none}
@@ -255,7 +266,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <p style="margin:16px 0 8px"><a class="btn peq" href="#" id="b-voltar">← Voltar para a lista</a></p>
     <div class="bloco">
       <div class="topo-cli"><div><h2 id="c-nome"></h2><p id="c-info"></p></div>
-        <button class="btn peq" type="button" id="b-editar">✏️ Editar</button></div>
+        <span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn peq" type="button" id="b-editar">✏️ Editar</button><a class="btn peq" id="b-ed-at" hidden title="Telefone 2, contato, bairro e cidade usados nos chamados">✏️ Editar nos chamados</a></span></div>
       <div class="acs">
         <a class="btn prim" id="b-ntf">➕ Nova tarefa</a>
         <a class="btn" id="b-nag">📅 Nova agenda</a>
@@ -580,18 +591,51 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var cards = [["⏳", r.abertas, "pendentes", "#f59e0b"], ["✅", r.feitas, "tarefas concluídas", "#16a34a"], ["✔️", r.passos, "passos feitos", "#0891b2"],
       ["⏱", tempo(r.seg / 60 + r.minPassos), "de trabalho", "#7c3aed"], ["💵", reais(r.recebido), "recebido", "#15803d"], ["⌛", reais(r.aReceber), "a receber", "#dc2626"]];
     $("c-painel").innerHTML = cards.map(function (x) { return '<div style="--cor:' + x[3] + '"><b>' + x[0] + " " + esc(x[1]) + "</b><span>" + x[2] + "</span></div>"; }).join("");
-    /* Pendente: tarefas abertas do cliente e os passos que faltam */
-    var ab = C.tarefas.filter(function (t) { return !t.feito; });
+    /* ✏️ Cadastro dos chamados (cliente que veio dos 🎫 Atendimentos): abre o Editar de lá */
+    $("b-ed-at").hidden = !c.atId;
+    if (c.atId) $("b-ed-at").href = (ATEND[SEG_FIX] || ATEND[c.seg] || "/atendimentos/") + "#editcl-" + encodeURIComponent(c.atId);
+    /* ⏳ Pendente (27/dez/2026, Farley: "deveria exibir mais ou menos igual exibe quando eu estou lá dentro de tarefas"):
+       prioridade (cor e selo), ⭐, dia e horário, prazo, quem faz, status e passos; ordem: prioridade e depois a data */
+    var PRIO = [{ n: "", c: "" }, { n: "Baixa", c: "#2563EB", e: "🔵" }, { n: "Média", c: "#EA580C", e: "🟠" }, { n: "Alta", c: "#DC2626", e: "🔴" }];
+    var PES = {}; (C.pessoas || []).forEach(function (p) { PES[p.id] = p; });
+    function nomeP(id) { return id === "ambos" ? "Os dois" : PES[id] ? PES[id].nome + (PES[id].agente ? " 🤖" : "") : id === "admin" ? "Farley" : id; }
+    function corP(id) { return id === "ambos" ? "#7C3AED" : id === "jarvis" ? "#0F766E" : id === "sexta" ? "#C2410C" : id === "admin" ? "#0b7fb0" : "#DB2777"; }
+    function proxP(t) { return (t.sub || []).filter(function (x) { return x.dia && !x.f; }).sort(function (a, b) { var x = a.dia + (a.ini || "99"), y = b.dia + (b.ini || "99"); return x < y ? -1 : x > y ? 1 : 0; })[0] || null; }
+    function princ(t) { return (t.ag && t.ag.dia) || t.prazo || ""; }
+    function antes(t) { var d = princ(t), p = proxP(t); return p && (!d || p.dia < d) ? p : null; }
+    function dataT(t) { var p = antes(t); return p ? p.dia : princ(t); }
+    function horaT(t) { var p = antes(t); return p ? p.ini || "99" : (t.ag && t.ag.ini) || t.prazoHora || "99"; }
+    var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], hj = hojeISO();
+    function quandoD(d) { if (!d) return ""; var a = d.split("-"), w = SEM[new Date(Date.UTC(+a[0], +a[1] - 1, +a[2])).getUTCDay()]; var am = new Date(Date.parse(hj + "T12:00:00Z") + 864e5).toISOString().slice(0, 10); return d === hj ? "hoje" : d === am ? "amanhã" : w + " " + diaC(d); }
+    function cls(d) { return d < hj ? "atras" : d === hj ? "hoje" : ""; }
+    var ab = C.tarefas.filter(function (t) { return !t.feito; }).sort(function (a, b) {
+      if ((b.prio || 0) !== (a.prio || 0)) return (b.prio || 0) - (a.prio || 0);
+      if (!!b.flag !== !!a.flag) return b.flag ? 1 : -1;
+      var da = dataT(a), db = dataT(b);
+      if (da !== db) return !da ? 1 : !db ? -1 : da < db ? -1 : 1;
+      var ha = horaT(a), hb = horaT(b); if (ha !== hb) return ha < hb ? -1 : 1;
+      return (a.criadoEm || 0) - (b.criadoEm || 0);
+    });
     $("c-pend-n").textContent = ab.length ? "(" + ab.length + ")" : "";
-    $("c-pend").innerHTML = ab.length ? ab.map(function (t) {
+    $("c-pend").innerHTML = ab.length ? '<p class="ord">Ordem: 🔴 prioridade mais alta primeiro, depois a data mais perto.</p>' + ab.map(function (t) {
       var falta = (t.sub || []).filter(function (x) { return !x.f; }), fe = (t.sub || []).length - falta.length;
-      var sI = stInfo(t.st);
-      var q = [sI ? sI.i + " " + sI.n + (t.stDesde ? " desde " + dataC(t.stDesde).slice(0, 5) : "") : "", t.ag && t.ag.dia ? "📅 " + diaC(t.ag.dia) + (t.ag.ini ? " " + t.ag.ini : "") : "", t.prazo ? "⏰ até " + diaC(t.prazo) : "", (t.sub || []).length ? fe + " de " + t.sub.length + " passos" : "", t.tempo && t.tempo.rodando ? "▶ rodando" : ""].filter(Boolean).join(" · ");
-      var semData = !(t.ag && t.ag.dia) && !t.prazo;
-      return '<div class="pend"><a href="/agenda/?seg=' + esc(grupoSub().seg) + "&tf=" + esc(t.id) + '#tarefas" style="color:inherit"><b>' + esc(t.t) + "</b></a>" +
-        (semData ? ' <a class="btn peq" href="/agenda/?seg=' + esc(grupoSub().seg) + "&tf=" + esc(t.id) + '&agendar=1#tarefas">📅 Agendar</a>' : "") +
-        (q || semData ? "<br><small>" + esc(q || "sem data: o cliente marca o dia") + "</small>" : "") +
-        (falta.length ? "<ul>" + falta.slice(0, 8).map(function (x) { return "<li>" + esc(x.t) + "</li>"; }).join("") + (falta.length > 8 ? "<li>…e mais " + (falta.length - 8) + "</li>" : "") + "</ul>" : "") + "</div>";
+      var sI = stInfo(t.st), pr = PRIO[t.prio || 0] || PRIO[0], m = [], pa = antes(t);
+      if (t.prio) m.push('<span class="pr">' + pr.e + " " + pr.n + "</span>");
+      if (t.ag && t.ag.dia) m.push('<span class="' + cls(t.ag.dia) + '">📅 ' + esc(quandoD(t.ag.dia)) + (t.ag.ini ? " " + esc(t.ag.ini) + (t.ag.fim ? "–" + esc(t.ag.fim) : "") : "") + "</span>");
+      if (t.prazo) m.push('<span class="' + cls(t.prazo) + '">⏰ até ' + esc(quandoD(t.prazo)) + (t.prazoHora ? " " + esc(t.prazoHora) : "") + "</span>");
+      if (pa) m.push('<span class="' + cls(pa.dia) + '" style="font-weight:700">➡️ Próximo: ' + esc(pa.t.length > 28 ? pa.t.slice(0, 27) + "…" : pa.t) + " " + esc(quandoD(pa.dia)) + (pa.ini ? " " + esc(pa.ini) : "") + "</span>");
+      m.push('<span class="pes" style="--pc:' + corP(t.resp || "admin") + '">' + (t.resp === "ambos" ? "👥" : PES[t.resp] && PES[t.resp].agente ? "" : "👤") + " " + esc(nomeP(t.resp || "admin")) + "</span>");
+      if (sI) m.push("<span>" + esc(sI.i + " " + sI.n) + (t.stDesde ? " desde " + esc(dataC(t.stDesde).slice(0, 5)) : "") + "</span>");
+      if ((t.sub || []).length) m.push("<span>✔️ " + fe + "/" + t.sub.length + " passos</span>");
+      if (t.repete) m.push("<span>🔁 repete</span>");
+      if (t.tempo && t.tempo.rodando) m.push('<span style="color:#15803d;font-weight:700">▶ rodando</span>');
+      var semData = !dataT(t);
+      if (semData) m.push("<span>sem data: o cliente marca o dia</span>");
+      var lk = "/agenda/?seg=" + esc(grupoSub().seg) + "&tf=" + esc(t.id);
+      return '<div class="pend tfc" style="--pcor:' + (pr.c || "#94a3b8") + '"><div class="tt"><a href="' + lk + '#tarefas"><b>' + (t.flag ? "⭐ " : "") + esc(t.t) + "</b></a>" +
+        (semData ? '<a class="btn peq" href="' + lk + '&agendar=1#tarefas">📅 Agendar</a>' : "") + "</div>" +
+        '<div class="meta">' + m.join("") + "</div>" +
+        (falta.length ? "<ul>" + falta.slice(0, 8).map(function (x) { return "<li>" + esc(x.t) + (x.dia ? ' <small>📅 ' + esc(quandoD(x.dia)) + (x.ini ? " " + esc(x.ini) : "") + "</small>" : "") + "</li>"; }).join("") + (falta.length > 8 ? "<li>…e mais " + (falta.length - 8) + "</li>" : "") + "</ul>" : "") + "</div>";
     }).join("") : '<p class="vazio">Nada pendente. Toque em ➕ Nova tarefa para começar uma.</p>';
     /* Histórico por dia */
     var h = (C.hist || []).slice().sort(function (a, b) { return b.em - a.em; }), dia = "", html = "";
@@ -926,10 +970,43 @@ details.bloco>summary::-webkit-details-marker{display:none}
     api("/api/clientes", { acao: "apagar", id: edId }).then(function () { $("dlg").close(); toast("🗑 Apagado"); location.hash = ""; }).catch(function (er) { $("msg-f").textContent = er.message; });
   });
 
+  /* ---------- 🔗 Abrir pela outra página (27/dez/2026, Farley: "sempre eu quero ver aquela tela do cliente") ----------
+     #at=<id>                cliente dos 🎫 Atendimentos (Informática, Volt, Vigia): abre o mesmo daqui (trazido na hora se ainda não estava)
+     #abrir=<nome>&tel=<tel> cliente achado pelo telefone ou nome (Sports, Assinaturas); se não existe, cadastra neste segmento
+     Depois troca o endereço para #c=<id> (o voltar do navegador volta para a página de onde veio). */
+  function abrirDeFora(h) {
+    var at = (/^#at=([a-z0-9]{3,40})$/.exec(h) || [])[1], pr = {};
+    if (!at) h.slice(1).split("&").forEach(function (x) { var i = x.indexOf("="); if (i > 0) { try { pr[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1).replace(/\+/g, " ")); } catch (e) {} } });
+    var nome = String(pr.abrir || "").trim(), tel = String(pr.tel || "").trim(), sg = SEG_FIX || "informatica";
+    if (!at && !nome) return false;
+    $("carregando").hidden = false; $("v-cli").hidden = true; $("v-lista").hidden = true;
+    var ir = function (id) { location.replace(location.pathname + location.search + "#c=" + id); };
+    api("/api/clientes" + (ATEND[SEG_FIX] ? "?seg=" + SEG_FIX : "")).then(function (d) {
+      var l = d.clientes || [], c = null;
+      if (at) c = l.filter(function (x) { return x.atId === at; })[0];
+      else {
+        var kt = chaveTel(tel), kn = normal(nome);
+        c = (kt && l.filter(function (x) { return chaveTel(x.tel) === kt; })[0]) || l.filter(function (x) { return normal(x.nome) === kn; })[0];
+      }
+      if (c) {
+        if (SEG_FIX && segsDe(c).indexOf(SEG_FIX) < 0) return api("/api/clientes", { acao: "addSeg", id: c.id, seg: SEG_FIX }).then(function () { ir(c.id); }, function () { ir(c.id); });
+        return ir(c.id);
+      }
+      var corpo = at ? { acao: "novo", atId: at, cliente: { seg: sg, segs: [sg] } } : { acao: "novo", cliente: { nome: nome, tel: tel, seg: sg, segs: [sg] } };
+      return api("/api/clientes", corpo).then(function (n) {
+        if (n.ja && SEG_FIX && segsDe(n.cliente).indexOf(SEG_FIX) < 0) return api("/api/clientes", { acao: "addSeg", id: n.id, seg: SEG_FIX }).then(function () { ir(n.id); }, function () { ir(n.id); });
+        if (!n.ja) toast("✓ " + n.cliente.nome + " entrou nos clientes");
+        ir(n.id);
+      });
+    }).catch(function (e) { falhar(e); });
+    return true;
+  }
+
   /* ---------- Navegação: #c=<id> abre um cliente ---------- */
   function rota() {
     var m = /^#c=([a-z0-9]{3,40})$/.exec(location.hash);
     if (m) { abrirCli(m[1]); return; }
+    if (/^#(at|abrir)=/.test(location.hash) && abrirDeFora(location.hash)) return;
     C = null; $("v-cli").hidden = true; $("v-lista").hidden = false; carregarLista();
   }
   $("b-voltar").addEventListener("click", function (e) { e.preventDefault(); location.hash = ""; });

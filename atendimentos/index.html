@@ -811,6 +811,12 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
   }).join("") + '<a href="' + EM.volta + '">↩ Página ' + (EMP === "informatica" ? "da Informática" : "do " + EM.nome) + "</a>";
   /* /atendimentos/#ch-<id> abre esse chamado (link da tarefa na /agenda/) */
   var abrirCh = (/^#ch-([a-z0-9]{3,40})$/.exec(location.hash || "") || [])[1] || "";
+  /* /atendimentos/#editcl-<id> abre o ✏️ Editar desse cliente (botão da tela do cliente em /clientes/) */
+  var editarClH = (/^#editcl-([a-z0-9]{3,40})$/.exec(location.hash || "") || [])[1] || "";
+  /* 👥 Clicar num cliente abre a tela completa dele em /clientes/ (Farley, 27/dez/2026: "sempre eu quero ver aquela tela do cliente");
+     o quadro pequeno fica só para a Nayane (operador, que não entra em /clientes/). */
+  var voltaCli = "";
+  function linkCli(id) { return "/clientes/?seg=" + encodeURIComponent(EM.seg) + "#at=" + encodeURIComponent(id); }
 
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2800); }
@@ -923,6 +929,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     desenharChamados(); desenharClientes(); desenharAgenda(); desenharEstoque(); desenharCaixa();
     desenharInicio();
     if (abrirCh) { var qual = abrirCh; abrirCh = ""; if (chamado(qual)) verChamado(qual); }
+    if (editarClH) { var qcl = editarClH; editarClH = ""; if (cliente(qcl)) { voltaCli = qcl; abrirFormCl(cliente(qcl)); } }
   }
 
   /* ---------------- Chamados: lista ---------------- */
@@ -1006,7 +1013,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     var cl = cliente(c.clienteId) || {}, e = c.equip || {}, tot = total(c), fechado = FECHADO[c.status];
     var podeEtapa = admin() || !fechado;
     var h = '<h3><span class="num" style="font-family:Montserrat,sans-serif">Nº ' + n4(c.num) + '</span><span class="tag e-' + c.status + '">' + NOME[c.status] + "</span></h3>";
-    h += '<div class="info"><p><b>' + esc(cl.nome || "(cliente apagado)") + "</b>" + (cl.tipo === "pj" && cl.contato ? " · falar com " + esc(cl.contato) : "") + "</p>" +
+    h += '<div class="info"><p><b>' + (cl.id && admin() ? '<a href="' + esc(linkCli(cl.id)) + '" style="color:inherit" title="Abrir a tela do cliente">👤 ' + esc(cl.nome) + " ›</a>" : esc(cl.nome || "(cliente apagado)")) + "</b>" + (cl.tipo === "pj" && cl.contato ? " · falar com " + esc(cl.contato) : "") + "</p>" +
       (cl.tel ? "<p>📞 " + esc(cl.tel) + "</p>" : "") + (enderecoCl(cl) ? '<p>📍 <a href="' + esc(mapa(enderecoCl(cl))) + '" target="_blank" rel="noopener">' + esc(enderecoCl(cl)) + "</a></p>" : "") + "</div>";
     h += '<div class="info"><p><span class="rot">Equipamento</span><br>' + esc(equipTxt(c)) + "</p>" +
       (EM.area && c.area ? '<p><span class="rot">Serviço de</span><br>' + AREA[c.area] + "</p>" : "") +
@@ -1417,7 +1424,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     }).join("");
   }
   $("busca-cl").oninput = desenharClientes;
-  $("lista-cl").onclick = function (e) { var b = e.target.closest("[data-vercl]"); if (b) verCliente(b.getAttribute("data-vercl")); };
+  $("lista-cl").onclick = function (e) { var b = e.target.closest("[data-vercl]"); if (!b) return; if (admin()) location.href = linkCli(b.getAttribute("data-vercl")); else verCliente(b.getAttribute("data-vercl")); };
 
   function verCliente(id) {
     var c = cliente(id); if (!c) return;
@@ -1513,7 +1520,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     if (editCl) c.id = editCl;
     $("fcl-salvar").disabled = true;
     api({ acao: editCl ? "editarCliente" : "novoCliente", cliente: c }).then(function (d) {
-      $("dlg-cl").close(); toast("Cliente salvo ✅"); desenhar(); verCliente(editCl || d.novoId);
+      $("dlg-cl").close(); toast("Cliente salvo ✅"); desenhar(); if (voltaCli && voltaCli === editCl) { location.href = linkCli(voltaCli); return; } if (!admin()) verCliente(editCl || d.novoId);
     }).catch(function (e) { $("fcl-msg").textContent = e.message; }).then(function () { $("fcl-salvar").disabled = false; });
   };
 

@@ -147,6 +147,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
   var D = null, aba = "inicio", fEtapa = "abertas";
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  /* 👥 Nome do cliente abre a tela completa dele em /clientes/ (27/dez/2026): achado pelo WhatsApp ou nome, cadastrado na Sports se ainda não estiver */
+  function linkCli(e) { return e && e.nome ? '<a href="/clientes/?seg=sports#abrir=' + encodeURIComponent(e.nome) + (e.whats ? "&tel=" + encodeURIComponent(e.whats) : "") + '" style="color:inherit" title="Abrir a tela do cliente">' + esc(e.nome) + " ›</a>" : esc((e && e.nome) || ""); }
   function brl(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function diaBR(iso) { var d = String(iso || "").slice(0, 10); return d.length === 10 ? d.slice(8) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : ""; }
   function n4(n) { return String(n || 0).padStart(4, "0"); }
@@ -215,7 +217,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
     }).join("");
     var outras = D.etapas.filter(function (x) { return x.id !== e.status && x.id !== "pago"; }).map(function (x) { return '<option value="' + x.id + '">' + x.i + " " + esc(x.n) + "</option>"; }).join("");
     return '<div class="card" id="e-' + e.id + '">' +
-      '<h3>Nº ' + n4(e.numero) + " — " + esc(e.paraEstoque ? "🏷️ Compra para o estoque" : e.nome) + ' <span class="selo' + (e.status === "entregue" ? " ok" : e.status === "cancelado" ? " bad" : "") + '">' + et.i + " " + esc(et.n) + "</span></h3>" +
+      '<h3>Nº ' + n4(e.numero) + " — " + (e.paraEstoque ? esc("🏷️ Compra para o estoque") : linkCli(e)) + ' <span class="selo' + (e.status === "entregue" ? " ok" : e.status === "cancelado" ? " bad" : "") + '">' + et.i + " " + esc(et.n) + "</span></h3>" +
       '<div class="mut">Feita em ' + diaBR(e.em) + " · " + pecas(e) + " peça(s)" + (e.rastreio ? " · 🚚 " + esc(e.rastreio) : "") +
         (venda ? " · venda " + brl(venda) : "") + (pago ? " · pago " + brl(pago) : "") + (parc ? ' · <b style="color:var(--bad-ink)">falta ' + brl(parc) + "</b>" : "") + "</div>" +
       '<ul class="itens">' + itens + "</ul>" +
@@ -265,7 +267,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:14px}
     var hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
     $("l-deve").innerHTML = l.length ? l.map(function (e) {
       var whats = String(e.whats || "").replace(/\D/g, "");
-      return '<div class="card"><h3>' + esc(e.nome) + ' <span class="mut">· nº ' + n4(e.numero) + "</span></h3>" +
+      return '<div class="card"><h3>' + linkCli(e) + ' <span class="mut">· nº ' + n4(e.numero) + "</span></h3>" +
         (e.parcelas || []).slice().sort(function (a, b) { return a.vence < b.vence ? -1 : 1; }).map(function (p) {
           return '<div>' + brl(p.valor) + " · vence " + diaBR(p.vence) + (p.vence < hoje ? ' <span class="selo bad">vencida</span>' : p.vence === hoje ? ' <span class="selo warn">hoje</span>' : "") + "</div>";
         }).join("") +
