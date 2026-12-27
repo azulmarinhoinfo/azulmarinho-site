@@ -178,7 +178,8 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
     }
 
     /* ---------- 💼 Jarvis (empresas) ---------- */
-    var NOMES_J = { lembrete: "🔔 Lembrete (5 dias antes, dia 5)", vencimento: "📅 Vencimento (no dia, dia 10)", atraso: "⚠️ Em atraso (5 dias depois, dia 15)", visita: "🗓️ Confirmar a visita (véspera)" };
+    var NOMES_J = { lembrete: "🔔 Lembrete (5 dias antes, dia 5)", vencimento: "📅 Vencimento (no dia, dia 10)", atraso: "⚠️ Em atraso (5 dias depois, dia 15)", visita: "🗓️ Confirmar a visita (véspera)", chegou: "📬 Chegou a encomenda da Sports (avisa o cliente uma vez)" };
+    var COB_J = ["lembrete", "vencimento", "atraso"];
     var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
     function cartaoAvulsa() {
         var a = D.avulsa, c = D.config;
@@ -213,7 +214,9 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
         if (J.erro) { app.innerHTML = h + '<div class="cartao erro">' + esc(J.erro) + '</div>'; return; }
         var c = J.config, tem = D.temChave;
         h += '<div class="cartao"><p class="ajuda" style="margin:0">💼 O <b>H4</b> cuida dos clientes da Informática, Vigia, Volt, Sports e Assinaturas. Sai pelo número da empresa (31 98883-6857). ' +
-            'Ele só manda o que já tem data: cobranças (dia 5 lembrete, dia 10 vencimento, dia 15 atraso) e a confirmação da visita na véspera. Os botões de mandar à mão continuam todos onde estão.</p></div>';
+            'Ele manda sozinho: 📬 o aviso de que a encomenda da Sports chegou (uma vez por encomenda, assim que você marca Chegou) e a 🗓️ confirmação da visita na véspera. ' +
+            (J.cobrancas ? 'E as cobranças (dia 5 lembrete, dia 10 vencimento, dia 15 atraso). ' : '💰 As cobranças de pagamento estão <b>desligadas</b>: não entram na fila do H4. ') +
+            'Os botões de mandar à mão continuam todos onde estão.</p></div>';
         h += '<div class="cartao"><h2>Como está</h2><div class="modos">' +
             ['desligado', 'teste', 'ligado'].map(function (m) {
                 return '<button type="button" data-acao="j-modo" data-m="' + m + '" class="' + (c.modo === m ? "on" : "") + '">' +
@@ -229,7 +232,7 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             '<p class="linha" style="margin-top:10px"><button class="bt" type="button" data-acao="j-exemplo"' + (c.modo === "desligado" || !c.numeroTeste ? " disabled" : "") + '>📤 Mandar um exemplo agora</button>' +
             '<button class="bt leve" type="button" data-acao="j-testar">Testar de novo</button></p>' +
             (J.exemplos ? '<p class="ajuda">⏳ ' + J.exemplos + ' exemplo(s) esperando o n8n (ele passa a cada 10 minutos).</p>' : '') +
-            '<p class="ajuda">O exemplo manda as 4 mensagens (lembrete, vencimento, atraso e visita) para o seu número, com o nome "Farley" e valores de mentira. Dá para mandar quantas vezes quiser.</p></div>';
+            '<p class="ajuda">O exemplo manda uma mensagem de cada tipo ligado (' + (J.cobrancas ? 'lembrete, vencimento, atraso, ' : '') + 'visita e chegou a encomenda) para o seu número, com o nome "Farley" e dados de mentira. Dá para mandar quantas vezes quiser.</p></div>';
         h += '<div class="cartao"><h2>Quando e o quê</h2>' +
             '<div class="linha"><div style="flex:1"><label for="jde">Começa às</label><input id="jde" type="time" value="' + esc(c.de) + '"></div>' +
             '<div style="flex:1"><label for="jate">Para às</label><input id="jate" type="time" value="' + esc(c.ate) + '"></div></div>' +
@@ -239,7 +242,8 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--linha);text-align:left;verti
             '<div class="linha"><div style="flex:1"><label for="jvez">Por vez (a cada 10 min)</label><input id="jvez" type="number" min="1" max="5" value="' + c.porVez + '"></div>' +
             '<div style="flex:1"><label for="jdia">No máximo por dia</label><input id="jdia" type="number" min="1" max="80" value="' + c.porDia + '"></div></div>' +
             '<div class="tipos">' + Object.keys(NOMES_J).map(function (m) {
-                return '<label><input type="checkbox" data-jtipo="' + m + '"' + (c.tipos[m] ? " checked" : "") + '> ' + NOMES_J[m] + '</label>';
+                var off = !J.cobrancas && COB_J.indexOf(m) >= 0;
+                return '<label' + (off ? ' style="opacity:.5"' : '') + '><input type="checkbox" data-jtipo="' + m + '"' + (c.tipos[m] ? " checked" : "") + (off ? " disabled" : "") + '> ' + NOMES_J[m] + (off ? ' (💰 desligada)' : '') + '</label>';
             }).join("") + '</div>' +
             '<p class="ajuda">Entre uma mensagem e outra, o n8n espera de 1 a 3 minutos (cada vez um tempo diferente), para o WhatsApp não bloquear o número. A mesma pessoa recebe no máximo uma cobrança por dia.</p>' +
             '<button class="bt" type="button" data-acao="j-cfg">Gravar</button></div>';

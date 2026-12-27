@@ -20,6 +20,7 @@ import { lerContatos } from "../../lib/contatos.js";
 import { lerClientes } from "../../lib/clientes.js";
 import { chaveTel } from "../../lib/contatos.js";
 import { agoraBR } from "../../lib/zap.js";
+import { COBRANCAS_H4 } from "../../lib/zap-jarvis.js";
 import { textoDe } from "../../lib/zap-avulsa.js";
 import { bancoC, novoIdC, limparTextos, limparLista, linhaParaPagina, horaOk, montarItens, garantirCobranca, COBRANCA_ID, limparCobranca,
     devedoresPorTel, montarRodada, etapaDeHoje, textoCobranca, numeroTesteDe, modoDe, r2De, usoR2, somaUso, tipoMidia,
@@ -122,6 +123,8 @@ export async function onRequest(context) {
 
     if (acao === "midia-apagar") return json({ ok: await apagarMidia(env, db, String(corpo.id || "")) });
 
+    if (!COBRANCAS_H4 && (acao === "cobranca-disparar" || (acao === "cobranca" && corpo.ligada === true)))
+        return json({ erro: "💰 As cobranças de pagamento estão desligadas no H4 por enquanto (fora da fila dele)." }, 400);
     if (acao === "cobranca" || acao === "cobranca-disparar") {
         await garantirCobranca(db);
         var row = await db.prepare("SELECT * FROM camp WHERE id = ?1").bind(COBRANCA_ID).first();
@@ -181,9 +184,10 @@ export async function onRequest(context) {
     var c = await db.prepare("SELECT * FROM camp WHERE id = ?1").bind(cid).first();
     if (!c) return json({ erro: "Essa campanha não existe mais." }, 404);
 
+    if (acao === "teste" && c.tipo === "cobranca" && !COBRANCAS_H4) return json({ erro: "💰 As cobranças de pagamento estão desligadas no H4 por enquanto." }, 400);
     if (acao === "teste") {
         var num = await numeroTesteDe(env, c.agente);
-        if (!num) return json({ erro: "Grave o número de teste do " + (c.agente === "jarvis" ? "Jarvis" : "Bob (Sexta-feira)") + " em /admin/whatsapp/ primeiro." }, 400);
+        if (!num) return json({ erro: "Grave o número de teste do " + (c.agente === "jarvis" ? "H4" : "Bob (Sexta-feira)") + " em /admin/whatsapp/ primeiro." }, 400);
         var modo = await modoDe(env, c.agente);
         var rod = "t" + t.toString(36), st2 = [];
         var cab = function (x) { return "🧪 *TESTE* · Campanha “" + c.titulo + "”" + (x ? " · " + x : "") + "\n\n"; };

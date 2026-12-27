@@ -1292,7 +1292,7 @@ a.ini-t{ text-decoration:none; }
     /* A quem a tarefa está atribuída (12/dez): "resp" ("" = o administrador); sem "resp", quem criou ("por"); sem os dois, o administrador.
        Mesma regra do servidor (responsavel em lib/operador.js). */
     function respDe(t) { return !t ? "" : typeof t.resp === "string" ? t.resp : t.por ? String(t.por) : ""; }
-    function nomeResp(uid) { return uid === "ambos" ? nomeAmbos() : uid === "jarvis" ? "Jarvis 🤖" : uid ? nomePor(uid) : NOME_ADMIN; }
+    function nomeResp(uid) { return uid === "ambos" ? nomeAmbos() : uid === "jarvis" ? "H4 🤖" : uid ? nomePor(uid) : NOME_ADMIN; }
     /* "ambos" = o administrador e a(s) operadora(s) juntos (12/dez: definir tema, data, convites...) */
     function nomeAmbos() { var l = Object.keys(PESSOAS).map(function (k) { return PESSOAS[k]; }); return l.length ? NOME_ADMIN + " e " + l.join(" e ") : "Os dois"; }
     function fazParte(t, uid) { var r = respDe(t); return r === (uid || "") || (r === "ambos" && (uid || "") !== "ambos"); }
@@ -1302,7 +1302,7 @@ a.ini-t{ text-decoration:none; }
     function pessoasTarefa() { return [["", NOME_ADMIN]].concat(Object.keys(PESSOAS).map(function (id) { return [id, PESSOAS[id]]; })); }
     /* Opções do "quem faz": cada pessoa e, com operador(a) cadastrado, os dois juntos */
     /* 🤖 Jarvis (o atendente do WhatsApp) também pode ficar com uma tarefa (Farley, 25/dez/2026); só o administrador escolhe */
-    function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : [], ehOperador() ? [] : [["jarvis", "Jarvis 🤖"]]); }
+    function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : [], ehOperador() ? [] : [["jarvis", "H4 🤖"]]); }
     /* 14/dez: a operadora pode PEGAR para ela (ou para os dois) a tarefa do administrador, e devolver a que ela pegou ("pegou").
        A que o administrador passou para ela, ela não devolve. Lista vazia = só mostra o selo. */
     function opcoesRespPara(t) {

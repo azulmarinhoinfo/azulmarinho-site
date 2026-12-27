@@ -108,7 +108,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
   </div>
   <div id="lista"></div>
 
-  <h2 style="font-size:19px;margin:26px 0 4px">💼 Campanha pronta do Jarvis</h2>
+  <h2 style="font-size:19px;margin:26px 0 4px">💼 Campanha pronta do H4</h2>
   <div id="cobranca"></div>
 </main>
 
@@ -118,7 +118,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
     <h3 id="f-tit">＋ Nova campanha</h3>
     <div class="duas">
       <label class="campo">Nome da campanha<input id="f-nome" maxlength="80" placeholder="Ex.: Promoção de janeiro"></label>
-      <label class="campo">Quem manda<select id="f-agente"><option value="sexta">🎉 Bob / Sexta-feira (31 99964-6857)</option><option value="jarvis">💼 H4 / Jarvis (31 98883-6857)</option></select></label>
+      <label class="campo">Quem manda<select id="f-agente"><option value="sexta">🎉 Bob / Sexta-feira (31 99964-6857)</option><option value="jarvis">💼 H4 (31 98883-6857)</option></select></label>
     </div>
     <div class="campo">Mensagem <small>Use {nome} para o primeiro nome da pessoa. Até 5 versões: elas se alternam entre os contatos.</small>
       <div id="f-textos"></div>
@@ -181,7 +181,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var D = null, CTS = null, ED = null, ESC = {}, MID = null, MID_NOVA = null;
-  var NOME_AG = { sexta: "🎉 Bob / Sexta-feira", jarvis: "💼 H4 / Jarvis" };
+  var NOME_AG = { sexta: "🎉 Bob / Sexta-feira", jarvis: "💼 H4" };
   var NOME_MODO = { ligado: "✅ Ligado", teste: "🧪 Teste", desligado: "⏸️ Desligado" };
   var ST = { rascunho: ["📝 Rascunho", ""], disparando: ["🚀 Disparando", "ok"], pausada: ["⏸ Pausada", "w"], concluida: ["✅ Concluída", "ok"] };
   var SEG = { informatica: "Informática", seguranca: "Vigia", automacao: "Volt", sports: "Sports", assinaturas: "Assinaturas", eventos: "Eventos" };
@@ -255,7 +255,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
     }).join("");
     var hoje = c.etapaHoje ? cb.etapas.filter(function (e) { return e.id === c.etapaHoje; })[0] : null;
     return '<div class="card" id="cob"><h3>' + esc(c.titulo) + ' <span class="etq ' + (liga ? "ok" : "") + '">' + (liga ? "✅ Ligada" : "⏸ Desligada") + '</span></h3>' +
-      '<p class="sub">💼 H4 / Jarvis manda para quem <b>ainda não pagou</b> nas Assinaturas: lembrete no dia 5 e cobrança no dia 10. Antes de cada envio ele confere de novo: quem pagou sai da fila. Depois do dia 20 não manda mais (fica na tarefa 💰 Pagamentos pendentes).</p>' +
+      '<p class="sub">💼 H4 manda para quem <b>ainda não pagou</b> nas Assinaturas: lembrete no dia 5 e cobrança no dia 10. Antes de cada envio ele confere de novo: quem pagou sai da fila. Depois do dia 20 não manda mais (fica na tarefa 💰 Pagamentos pendentes).</p>' +
       '<div class="nums">' + (c.devedores != null ? "<span>Agora: <b>" + c.devedores + "</b> " + (c.devedores === 1 ? "pessoa deve" : "pessoas devem") + " com WhatsApp</span>" : "") +
       ((c.semTel || []).length ? '<span>⚠️ Sem telefone (não recebem): ' + esc(c.semTel.slice(0, 8).join(", ")) + (c.semTel.length > 8 ? "…" : "") + '</span>' : "") + '</div>' +
       '<div class="opcoes" style="margin-top:10px">' +
@@ -274,7 +274,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
       (liga && cb.modo !== "auto" && hoje ? '<div class="aviso i">Hoje vale a etapa ' + esc(hoje.nome) + '. Aperte ▶ Disparar quando quiser.</div>' : "") +
       (liga ? avisoModo("jarvis") : "") +
       (rodTxt ? '<p class="sub" style="margin-top:10px">Últimas vezes:</p><ul style="margin:0;padding-left:20px;font-size:14px">' + rodTxt + '</ul>' : "") +
-      '<p class="sub" style="margin-top:10px">Para não cobrar duas vezes, deixe desmarcados os tipos de cobrança do Jarvis em <a href="/admin/whatsapp/#jarvis">🤖 WhatsApp automático</a>.</p></div>';
+      '<p class="sub" style="margin-top:10px">Para não cobrar duas vezes, deixe desmarcados os tipos de cobrança do H4 em <a href="/admin/whatsapp/#jarvis">🤖 WhatsApp automático</a>.</p></div>';
   }
   function cobEtapas() {
     return D.cobranca.cobranca.etapas.map(function (e) { var t = document.querySelector('#cob textarea[data-et="' + e.id + '"]'); return { id: e.id, textos: [t ? t.value : e.textos[0]] }; });
@@ -283,7 +283,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
     var liga = $("cob-liga").checked, modo = (document.querySelector('input[name="cob-modo"]:checked') || {}).value || "manual";
     var corpo = Object.assign({ acao: "cobranca", ligada: liga, modo: modo, etapas: cobEtapas(), de: $("cob-de").value, ate: $("cob-ate").value }, extra || {});
     if (liga && !D.cobranca.cobranca.ligada) {
-      if (!confirm("Ligar a cobrança de assinatura pelo Jarvis?\n\n" + (modo === "auto" ? "🤖 Automático: no dia 5 e no dia 10 ele monta a lista sozinho e manda para quem ainda deve." : "👆 Só quando você apertar ▶ Disparar.") + "\n\nSó sai com o Jarvis ✅ Ligado em WhatsApp automático.")) { $("cob-liga").checked = false; return; }
+      if (!confirm("Ligar a cobrança de assinatura pelo H4?\n\n" + (modo === "auto" ? "🤖 Automático: no dia 5 e no dia 10 ele monta a lista sozinho e manda para quem ainda deve." : "👆 Só quando você apertar ▶ Disparar.") + "\n\nSó sai com o H4 ✅ Ligado em WhatsApp automático.")) { $("cob-liga").checked = false; return; }
       corpo.confirmar = true;
     }
     api(corpo).then(function (j) { if (j.erro) return toast(j.erro); toast("Salvo"); carregar(); });
@@ -300,7 +300,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
       var ag = c ? c.agente : "jarvis";
       if (!D.testes[ag]) return toast("Grave o número de teste do " + NOME_AG[ag] + " em WhatsApp automático primeiro.");
       if (D.modos[ag] === "desligado" && !confirm(NOME_AG[ag] + " está ⏸️ Desligado: o teste fica na fila até você pôr em 🧪 Teste ou ✅ Ligado. Pôr na fila mesmo assim?")) return;
-      return api({ acao: "teste", id: id }).then(function (j) { toast(j.erro || "🧪 " + j.n + (j.n === 1 ? " mensagem de teste vai" : " mensagens de teste vão") + " para o seu número" + (ag === "jarvis" ? " (no horário do Jarvis)" : "")); });
+      return api({ acao: "teste", id: id }).then(function (j) { toast(j.erro || "🧪 " + j.n + (j.n === 1 ? " mensagem de teste vai" : " mensagens de teste vão") + " para o seu número" + (ag === "jarvis" ? " (no horário do H4)" : "")); });
     }
     if (a === "disparar") {
       var n = c.publico === "todos" ? "todos os contatos com WhatsApp" : c.lista.length + " contato(s)";

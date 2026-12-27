@@ -160,7 +160,8 @@ async function jarvis(context, kv) {
     var cfg = configJarvis(await lerJSON(kv, CH_JCFG, null));
     var resp = async function (itens, motivo) {
         itens = await soNovos(kv, itens);
-        itens.forEach(function (it) { it.agente = "jarvis"; it.pausa = pausa(60, 180); });
+        /* O nome do agente para o cliente é H4 (27/dez/2026): texto antigo gravado (campanha, mensagem da tarefa) com "Jarvis" sai como H4 */
+        itens.forEach(function (it) { it.agente = "jarvis"; it.pausa = pausa(60, 180); if (typeof it.texto === "string") it.texto = it.texto.replace(/\bJarvis\b/g, "H4"); });
         return jsonBase({ agente: "jarvis", modo: cfg.modo, itens: itens, motivo: itens.length ? "" : motivo });
     };
     if (cfg.modo === "desligado") return resp([], "desligado");
@@ -199,7 +200,9 @@ async function jarvis(context, kv) {
         var idReal = "jarvis|real|" + x.id, idTeste = "jarvis|teste|" + x.id;
         if (ent[teste ? idTeste : idReal]) continue;
         if (teste) {
-            if (est.teste[x.tipo] || vistos[x.tipo] || (est.falhas[idTeste] || 0) >= MAX_FALHAS) continue;
+            /* 📬 Chegou: no teste vai uma vez por encomenda (os outros tipos: um exemplo de cada) */
+            if (x.tipo === "chegou" ? est.teste["chegou|" + x.id] : est.teste[x.tipo] || vistos[x.tipo]) continue;
+            if ((est.falhas[idTeste] || 0) >= MAX_FALHAS) continue;
             vistos[x.tipo] = 1;
             saida.push({ id: idTeste, numero: cfg.numeroTeste, texto: paraTeste(x.tipo, x.nome, x.num, x.texto), nome: x.nome, tipo: x.tipo });
         } else {
