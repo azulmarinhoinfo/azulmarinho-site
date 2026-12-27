@@ -162,6 +162,8 @@ export async function onRequest(context) {
         dados.tarefas.forEach(function (t) { if (t && t.id) fotoHist[t.id] = JSON.stringify(t); });
     }
     var config = await ler(env, CH_CONFIG, {});
+    /* 🖼️ Fotos de perfil (functions/api/perfil-foto.js): quem tem foto e a versão dela */
+    async function lerFotosPerfil() { try { return (await ler(env, "perfil:fotos", {})) || {}; } catch (e) { return {}; } }
     if (!config.ics || typeof config.ics !== "object") config.ics = {};
     /* 🎉 Feriados (lib/feriados.js): nacionais + Ipatinga (lista em config.feriados; sem ela, o padrão de Ipatinga) */
     var ferLocais = Array.isArray(config.feriados) ? config.feriados : FERIADOS_LOCAIS_PADRAO;
@@ -396,7 +398,7 @@ export async function onRequest(context) {
         return json(Object.assign({ pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: (await itensExternos(env, de, ate, ehAdmin)).concat(ehAdmin ? await itensAgentes(env, de, ate) : []), de: de, ate: ate, hoje: hoje,
-            pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics
+            pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics, fotos: await lerFotosPerfil()
         }, extra || {}));
     }
 

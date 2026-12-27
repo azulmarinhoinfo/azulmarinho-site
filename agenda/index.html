@@ -222,6 +222,10 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .grupos button.escuro{background:#1F2937;color:#fff;border-color:#1F2937;box-shadow:none}.grupos button.escuro i{background:#374151;color:#fff}
 .rh-lin{display:grid;grid-template-columns:minmax(70px,auto) 1fr 1fr auto;gap:6px;align-items:center;margin:4px 0}.rh-lin b{font-size:13.5px}.rh-lin input{min-width:0}
 #tf-ag-serie{margin:8px 0}#tf-ag-serie .rh-ok{color:var(--ok-ink,#15803d);font-size:13.5px;margin:4px 0}#tf-ag-serie .rh-tit{font-weight:700;font-size:13.5px;margin:6px 0 4px}
+.av{width:1.35em;height:1.35em;border-radius:50%;object-fit:cover;vertical-align:-.32em;display:inline-block;background:var(--line)}
+.av2{display:inline-flex}.av2 .av+.av{margin-left:-.45em;box-shadow:0 0 0 1.5px var(--card)}
+.grade .bl b .av{width:1.2em;height:1.2em;vertical-align:-.3em;box-shadow:0 0 0 1px rgba(255,255,255,.8)}
+.ft-lin{display:flex;align-items:center;gap:10px;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:12px}.ft-lin .grande{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:0 0 52px;display:flex;align-items:center;justify-content:center;font-size:28px;background:var(--bg)}.ft-lin span.nm{flex:1;font-weight:700}
 .grupos .sep{border-left:1px solid var(--line);margin:0 4px}
 .lin-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 10px}
 .lin-filtros select{font:inherit;font-size:14px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
@@ -555,6 +559,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <label><input type="checkbox" id="ver-feitas"> Mostrar concluídas</label>
       <label title="Mostra ou esconde as metas do Financeiro que ainda não têm data (as que já têm data aparecem no dia delas)"><input type="checkbox" id="ver-metas"> <span id="ver-metas-t">🎯 Exibir metas</span></label>
       <div class="filtros" role="group" aria-label="Tarefas Não fiz" style="margin:0"><button type="button" id="b-naofiz" aria-pressed="true" title="Mostra ou esconde as tarefas marcadas como ✖ Não fiz">✖ Não fiz</button></div>
+      <button type="button" class="btn peq" id="b-fotos" hidden title="Foto de perfil do Farley, da Nayane, do H4 e do Bob">🖼️ Fotos</button>
       <button type="button" class="btn peq" id="b-lixeira" title="Tarefas apagadas e versões de antes: dá para restaurar">🗑️ Lixeira e 🕘 Histórico</button>
     </div>
     <div class="subs-f" id="subs-f" role="group" aria-label="Subcategorias" hidden></div>
@@ -844,6 +849,17 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
 </dialog>
 
 <!-- ===== 📅 Adicionar à agenda ===== -->
+<!-- 🖼️ Fotos de perfil (26/dez/2026): no lugar dos emojis 👤 🤖 -->
+<dialog id="dlg-fotos">
+  <form method="dialog">
+    <h3>🖼️ Fotos de perfil</h3>
+    <p class="dica">A foto aparece redonda no lugar do 👤 ou 🤖, em toda a agenda e nas tarefas. Sem foto, fica o emoji. A foto é reduzida no aparelho antes de enviar.</p>
+    <div id="ft-lista"></div>
+    <input type="file" id="ft-arq" accept="image/*" hidden>
+    <p class="msg" id="ft-msg" role="status"></p>
+    <div class="acoes"><button class="btn" type="button" data-fechar>Fechar</button></div>
+  </form>
+</dialog>
 <!-- 🗑️ Lixeira (26/dez/2026): tarefas apagadas, para restaurar -->
 <dialog id="dlg-lix">
   <form method="dialog">
@@ -1152,7 +1168,18 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function ehAdmin() { return D.papel === "admin"; }
   function nomePessoa(id) { if (id === "ambos") return "Os dois"; var p = D.pessoas.filter(function (x) { return x.id === id; })[0]; return p ? p.nome : (id === "admin" ? "Farley" : id === "jarvis" ? "Jarvis 🤖" : id); }
   function corPessoa(id) { if (id === "ambos") return "#7C3AED"; if (id === "jarvis") return "#0F766E"; if (id === "sexta") return "#C2410C"; var i = D.pessoas.map(function (p) { return p.id; }).indexOf(id); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
-  function seloPessoa(id) { return '<span class="pes" style="--pc:' + corPessoa(id) + '">' + (id === "ambos" ? "👥" : id === "jarvis" || id === "sexta" ? "🤖" : "👤") + " " + esc(nomePessoa(id)) + "</span>"; }
+  /* 🖼️ Foto de perfil no lugar do emoji (Farley, 26/dez/2026, como no WhatsApp). Sem foto, fica o emoji. Fotos em ⚙️ 🖼️ Fotos (só o Farley). */
+  function emojiPessoa(id) { return id === "ambos" || id === "todos" || id === "geral" ? "👥" : ehAgente(id) ? "🤖" : "👤"; }
+  function fotoPessoa(id) { var v = D.fotos && D.fotos[id]; return v ? '<img class="av" src="/api/perfil-foto?id=' + encodeURIComponent(id) + "&v=" + v + '" alt="" loading="lazy">' : ""; }
+  function avatar(id) {
+    if (id === "eu") id = D.eu;
+    if (id === "ambos" || id === "todos" || id === "geral") {
+      var dois = (D.pessoas || []).filter(function (p) { return !ehAgente(p.id); }).slice(0, 2).map(function (p) { return fotoPessoa(p.id); }).filter(Boolean);
+      return dois.length === 2 ? '<span class="av2">' + dois.join("") + "</span>" : "👥";
+    }
+    return fotoPessoa(id) || emojiPessoa(id);
+  }
+  function seloPessoa(id) { return '<span class="pes" style="--pc:' + corPessoa(id) + '">' + avatar(id) + " " + esc(nomePessoa(id)) + "</span>"; }
   function lista(id) { return D.listas.filter(function (l) { return l.id === id; })[0] || { id: "geral", nome: "Geral", icone: "📥", cor: "#00ADEF" }; }
 
   /* ---------------- Datas ---------------- */
@@ -1194,7 +1221,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
         if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status);
-        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
+        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "fotos", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; });
         if (d.movEv && d.movEv.length) setTimeout(function () { toast("🎉 " + d.movEv.map(function (m) { return "\"" + m.t + "\" foi para o evento " + m.ev; }).join(" · ")); }, 400);
         return d;
       }); });
@@ -1363,9 +1390,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }
 
   function filtrosPessoa(el, atual, comGeral, rotGeral) {
-    var ops = (comGeral ? [["geral", rotGeral || "👥 Geral"]] : []).concat(D.pessoas.map(function (p) { return [p.id, "👤 " + (p.id === D.eu ? p.nome + " (eu)" : p.nome)]; }));
+    var ops = (comGeral ? [["geral", rotGeral || "Geral"]] : []).concat(D.pessoas.map(function (p) { return [p.id, p.id === D.eu ? p.nome + " (eu)" : p.nome]; }));
     if (D.pessoas.length < 2 && !comGeral) { el.innerHTML = ""; return; }
-    el.innerHTML = ops.map(function (o) { return '<button type="button" data-p="' + esc(o[0]) + '" aria-pressed="' + (o[0] === atual) + '">' + esc(o[1]) + "</button>"; }).join("");
+    el.innerHTML = ops.map(function (o) { var tx = String(o[1]).replace(/^👥\s*/, ""); return '<button type="button" data-p="' + esc(o[0]) + '" aria-pressed="' + (o[0] === atual) + '">' + avatar(o[0]) + " " + esc(tx) + "</button>"; }).join("");
   }
 
   /* =========================================================
@@ -1525,6 +1552,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function semAc(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
   $("busca-tf").addEventListener("input", function () { desenharTarefas(); });
   function desenharTarefas() {
+    $("b-fotos").hidden = !ehAdmin();
     if (D.listas.length && grpSel.some(function (id) { return !D.listas.some(function (l) { return l.id === id; }); })) { grpSel = grpSel.filter(function (id) { return D.listas.some(function (l) { return l.id === id; }); }); acertaG(); }
     var base = tarefasVisiveis().concat(evTarefas());
     /* números: quantas sobram se marcar aquele botão junto com o que já está marcado */
@@ -1574,8 +1602,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("com-f").hidden = !cl.length;
     var p = pessoaTf;
     if (D.pessoas.length > 1) {
-      $("tf-pessoa").innerHTML = [["eu", "👤 Minhas"]].concat(D.pessoas.filter(function (x) { return x.id !== D.eu; }).map(function (x) { return [x.id, "👤 " + x.nome]; })).concat([["todos", "👥 Todos"]])
-        .map(function (o) { return '<button type="button" data-p="' + esc(o[0]) + '" aria-pressed="' + (o[0] === p) + '">' + esc(o[1]) + "</button>"; }).join("");
+      $("tf-pessoa").innerHTML = [["eu", "Minhas"]].concat(D.pessoas.filter(function (x) { return x.id !== D.eu; }).map(function (x) { return [x.id, x.nome]; })).concat([["todos", "Todos"]])
+        .map(function (o) { return '<button type="button" data-p="' + esc(o[0]) + '" aria-pressed="' + (o[0] === p) + '">' + avatar(o[0]) + " " + esc(o[1]) + "</button>"; }).join("");
     } else $("tf-pessoa").innerHTML = "";
     $("ordem").value = ordem; $("ver-feitas").checked = verFeitas; $("ver-metas").checked = verMetas;
     var nMt = base.filter(function (t) { return !t.feito && ehMetaSemData(t); }).length;
@@ -1938,7 +1966,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (D.pessoas.length > 1) ops.push("ambos");
     if (ops.indexOf(respSel) < 0) ops.unshift(respSel);
     $("tf-resp").style.gridTemplateColumns = "repeat(" + Math.min(ops.length, 3) + ",1fr)";
-    $("tf-resp").innerHTML = ops.map(function (id) { return '<button type="button" data-r="' + esc(id) + '"' + (podeResp ? "" : " disabled") + ">" + (id === "ambos" ? "👥 Os dois" : "👤 " + esc(nomePessoa(id))) + "</button>"; }).join("");
+    $("tf-resp").innerHTML = ops.map(function (id) { return '<button type="button" data-r="' + esc(id) + '"' + (podeResp ? "" : " disabled") + ">" + avatar(id) + " " + (id === "ambos" ? "Os dois" : esc(nomePessoa(id))) + "</button>"; }).join("");
     $("tf-resp-dica").textContent = respSel === "jarvis" || respSel === "sexta" ? "🤖 " + nomePessoa(respSel) + ": fica na agenda dele para você acompanhar. O que ele manda sozinho está em 📲 WhatsApp automático." : respSel === "ambos" || D.pessoas.length > 1 ? "👥 Os dois: aparece na agenda do Farley e da Nayane ao mesmo tempo." : "";
     marcarResp();
     prioSel = x.prio || 0; marcarPrio();
@@ -2437,7 +2465,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var nResp = $("tf-resp").querySelectorAll("button").length, pode = !!$("tf-resp").querySelector("button:not([disabled])");
     var rb = $("tf-resp-b");
     rb.hidden = nResp < 2 && respSel === D.eu;
-    rb.textContent = (respSel === "ambos" ? "👥 Os dois" : "👤 " + nomePessoa(respSel)) + (nResp > 1 && pode ? " ▾" : "");
+    rb.innerHTML = avatar(respSel) + " " + esc(respSel === "ambos" ? "Os dois" : nomePessoa(respSel)) + (nResp > 1 && pode ? " ▾" : "");
     rb.disabled = !(nResp > 1 && pode);
     rb.setAttribute("aria-expanded", !$("tf-resp-box").hidden);
     $("tf-prio-b").textContent = ["🚦 Sem prioridade", "🔵 Prioridade baixa", "🟠 Prioridade média", "🔴 Prioridade alta"][prioSel] + " ▾";
@@ -2943,6 +2971,49 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       }).join("") : '<div class="vazio">Nada na lixeira. As tarefas apagadas daqui para frente ficam aqui.</div>';
     }).catch(function (e) { $("lix-lista").innerHTML = '<div class="vazio">⚠️ ' + esc(e.message) + "</div>"; });
   }
+  /* 🖼️ Fotos de perfil: escolher, reduzir no aparelho (256 px, redonda no site) e enviar; ✕ volta o emoji */
+  var ftQuem = "";
+  function abrirFotos() {
+    if (!$("dlg-fotos").open) $("dlg-fotos").showModal();
+    $("ft-msg").textContent = "";
+    $("ft-lista").innerHTML = (D.pessoas || []).map(function (p) {
+      var f = fotoPessoa(p.id);
+      return '<div class="ft-lin">' + (f ? f.replace('class="av"', 'class="grande"') : '<span class="grande">' + emojiPessoa(p.id) + "</span>") + '<span class="nm">' + esc(p.nome) + (ehAgente(p.id) ? " 🤖" : "") + "</span>" +
+        '<button type="button" class="btn peq prim" data-ftesc="' + esc(p.id) + '">📷 ' + (f ? "Trocar" : "Escolher foto") + "</button>" + (f ? ' <button type="button" class="btn peq" data-fttira="' + esc(p.id) + '" aria-label="Tirar a foto">✕</button>' : "") + "</div>";
+    }).join("");
+  }
+  function reduzirFoto(arq) {
+    return new Promise(function (ok, erro) {
+      var img = new Image(), u = URL.createObjectURL(arq);
+      img.onload = function () {
+        var lado = Math.min(img.naturalWidth, img.naturalHeight), t = 256, c = document.createElement("canvas");
+        c.width = t; c.height = t;
+        c.getContext("2d").drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, t, t);
+        URL.revokeObjectURL(u);
+        c.toBlob(function (b) { b ? ok(b) : erro(new Error("Não consegui ler a foto.")); }, "image/jpeg", 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); erro(new Error("Não consegui abrir essa foto. Tente outra (JPG ou PNG).")); };
+      img.src = u;
+    });
+  }
+  function fotoMudou(d) { D.fotos = (d && d.fotos) || {}; abrirFotos(); desenhar(); }
+  $("b-fotos").addEventListener("click", abrirFotos);
+  $("ft-lista").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ftesc]");
+    if (b) { ftQuem = b.dataset.ftesc; $("ft-arq").value = ""; $("ft-arq").click(); return; }
+    b = e.target.closest("[data-fttira]"); if (!b) return;
+    if (!confirm("Tirar a foto? Volta o emoji.")) return;
+    fetch("/api/perfil-foto?id=" + encodeURIComponent(b.dataset.fttira), { method: "DELETE", credentials: "same-origin" }).then(function (r) { return r.json(); })
+      .then(function (d) { if (d.erro) throw new Error(d.erro); fotoMudou(d); toast("Foto tirada"); }).catch(function (er) { $("ft-msg").textContent = "⚠️ " + er.message; });
+  });
+  $("ft-arq").addEventListener("change", function () {
+    var arq = this.files && this.files[0]; if (!arq || !ftQuem) return;
+    $("ft-msg").textContent = "Enviando…";
+    reduzirFoto(arq).then(function (blob) {
+      return fetch("/api/perfil-foto?id=" + encodeURIComponent(ftQuem), { method: "POST", credentials: "same-origin", headers: { "Content-Type": "image/jpeg" }, body: blob });
+    }).then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); $("ft-msg").textContent = ""; fotoMudou(d); toast("🖼️ Foto salva"); })
+      .catch(function (er) { $("ft-msg").textContent = "⚠️ " + er.message; });
+  });
   $("b-lixeira").addEventListener("click", function () { lixAba = "lix"; histId = ""; abrirLixeira(); });
   $("tf-hist").addEventListener("click", function () { if (atual) abrirHistorico(atual.id); });
   $("dlg-lix").addEventListener("click", function (e) { var b = e.target.closest("[data-lixaba]"); if (b) { lixAba = b.dataset.lixaba; if (lixAba === "lix") histId = ""; abrirLixeira(); } });
@@ -3531,7 +3602,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       grupos.forEach(function (gr) { var n = Math.max.apply(null, gr.map(function (x) { return x._p; })) + 1; gr.forEach(function (x) { x._n = n; }); });
       var bl = l.map(function (x) {
         var top = Math.max(0, (x._f[0] - H0 * 60) / 60 * PX), alt = Math.max(18, (x._f[1] - Math.max(x._f[0], H0 * 60)) / 60 * PX - 2);
-        return '<div class="bl' + (x.feito ? " feito" : "") + (x.fora ? " fora" : "") + (podeMexerHora(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? "👥" : esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
+        return '<div class="bl' + (x.feito ? " feito" : "") + (x.fora ? " fora" : "") + (podeMexerHora(x) ? " mexe" : "") + (x.choques && x.choques.length ? " choque" : "") + '" data-item="' + esc(x.id) + '" style="--cor:' + esc(x.cor) + ";top:" + top + "px;height:" + alt + "px;left:calc(" + (x._p / x._n * 100) + "% + 2px);width:calc(" + (100 / x._n) + '% - 4px)" title="' + esc(x.ini + (x.fim ? "–" + x.fim : "") + " " + x.t + (D.pessoas.length > 1 ? " · " + nomePessoa(x.quem) : "")) + '"><b>' + esc(x.ini) + (pessoaAg === "geral" && D.pessoas.length > 1 ? " " + (x.quem === "ambos" ? avatar("ambos") : fotoPessoa(x.quem) || esc(nomePessoa(x.quem).charAt(0))) : "") + "</b>" + esc(x.t) + "</div>";
       }).join("");
       var linhaAgora = d === h && agoraMin() > H0 * 60 ? '<div class="agora" style="top:' + (agoraMin() - H0 * 60) / 60 * PX + 'px"></div>' : "";
       var rz = reservasDoDia(d).map(function (r) {
