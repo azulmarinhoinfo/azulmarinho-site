@@ -8,6 +8,9 @@
      mensagem do próprio número (fromMe = true)   → de "ia" (a IA pelo n8n, ou alguém digitando no celular);
                                                     a que o site mandou já está guardada (mesmo id) e não repete
    Grupos e status são ignorados. Responde sempre 200 rápido (o Evolution não precisa tentar de novo).
+   🙋 A resposta diz ao n8n se o H4 pode responder (26/dez/2026): { humano, nao_responder } da conversa da última
+   mensagem do cliente: true = uma pessoa está atendendo pela Central (ou o cliente espera uma) → o H4 fica quieto.
+   Número com ou sem o 9 cai na mesma conversa (lib/zap-central.js variantes).
    📎 Foto, vídeo, áudio, documento e figurinha (26/dez/2026): depois de responder, baixa o arquivo do Evolution e guarda
    no R2 FOTOS (lib/zap-midia.js). Se o corpo já trouxer a mídia (message.base64), usa direto.
    ========================================================= */
@@ -35,7 +38,7 @@ export async function onRequestPost(context) {
     if (ev && ev !== "messages.upsert" && ev !== "send.message") return json({ ok: true, ignorado: ev });
     var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
-    var n = 0, avisos = [], baixar = [];
+    var n = 0, avisos = [], baixar = [], ultCli = null;
     for (var i = 0; i < lista.length && i < 20; i++) {
         var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
         if (!jid || /@g\.us$|@broadcast$|^status@/.test(jid)) continue;
@@ -49,6 +52,7 @@ export async function onRequestPost(context) {
                 conv = await novaConv(db, { inst: inst, numero: numero, status: "ia" });
             } else conv = await novaConv(db, { inst: inst, numero: numero, nome: String(d.pushName || "").slice(0, 80), status: "ia" });
         }
+        if (!meu) ultCli = conv;
         var md = midiaInicial(d, inst);
         var gid = await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80), midia: md });
         if (gid) {
@@ -79,5 +83,6 @@ export async function onRequestPost(context) {
         }).catch(function () {});
         if (context.waitUntil) context.waitUntil(pm);
     }
-    return json({ ok: true, guardadas: n });
+    var hum = !!(ultCli && (ultCli.status === "humano" || ultCli.status === "aguardando"));
+    return json({ ok: true, guardadas: n, humano: hum, nao_responder: hum, status: ultCli ? ultCli.status : "" });
 }

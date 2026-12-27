@@ -3,8 +3,10 @@
    (a mesma chave do /api/ia/pedido, em 💬 Central do WhatsApp › ⚙ Gestão › Ajustes).
 
    GET  ?numero=5531999998888[&instancia=jarvis]
-        → { humano, status, fila, agente }   humano = true: alguém do site assumiu (ou o cliente está na fila
-          esperando um humano) → a IA NÃO deve responder. Sem conversa aberta: humano = false.
+        → { humano, nao_responder, motivo, ate, status, fila, agente }
+          humano = nao_responder = true: alguém do site está atendendo (ou o cliente está na fila esperando uma pessoa)
+          → o H4 NÃO responde nem manda menu. Sem conversa aberta: false. ate = até quando vale (ms), 24 h depois da
+          última mensagem de quem atende; passou disso volta sozinho para o H4. Número com ou sem o 9 dá no mesmo.
    POST { numero, instancia?, nome?, fila: "informatica" | "vigia" | "volt" | "sports" | "assinaturas" (ou o assunto como o cliente disse),
           humano?: true }
         → marca a fila da conversa pelo assunto que o cliente escolheu; humano: true = "quero falar com uma pessoa":
@@ -16,7 +18,7 @@
 import { json } from "../../../lib/acesso.js";
 import { lerConfig } from "../../../lib/pedidos.js";
 import { avisarDepois } from "../../../lib/avisos.js";
-import { lerCfg, banco, convAberta, novaConv, evento, filaDe, soNumero, chaveConfere, agora } from "../../../lib/zap-central.js";
+import { lerCfg, banco, convAberta, novaConv, evento, filaDe, soNumero, chaveConfere, agora, fimHumano } from "../../../lib/zap-central.js";
 
 async function base(context) {
     var env = context.env;
@@ -33,8 +35,10 @@ export async function onRequestGet(context) {
     var u = new URL(context.request.url), numero = soNumero(u.searchParams.get("numero"));
     if (!numero) return json({ erro: "Falta o número." }, 400);
     var c = await convAberta(b.db, numero, (u.searchParams.get("instancia") || "").slice(0, 60));
-    if (!c) return json({ humano: false, status: "", fila: "", agente: "" });
-    return json({ humano: c.status === "humano" || c.status === "aguardando", status: c.status, fila: c.fila || "", agente: c.agente ? "pessoa" : "" });
+    if (!c) return json({ humano: false, nao_responder: false, motivo: "", ate: 0, status: "", fila: "", agente: "" });
+    var h = c.status === "humano" || c.status === "aguardando";
+    return json({ humano: h, nao_responder: h, motivo: c.status === "humano" ? "pessoa atendendo pela Central" : c.status === "aguardando" ? "cliente esperando uma pessoa" : "",
+        ate: h ? await fimHumano(b.db, c) : 0, status: c.status, fila: c.fila || "", agente: c.agente ? "pessoa" : "" });
 }
 
 export async function onRequestPost(context) {

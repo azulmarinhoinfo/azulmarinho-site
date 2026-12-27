@@ -21,7 +21,7 @@
    ========================================================= */
 
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
-import { lerCfg, gravarCfg, limparFilas, filaDe, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
+import { lerCfg, gravarCfg, limparFilas, filaDe, variantes, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
 import { novaChave } from "../../lib/pedidos.js";
 import { midiaPublica } from "../../lib/zap-midia.js";
 
@@ -62,7 +62,7 @@ async function tratar(context) {
             msgs.forEach(function (m) { m.midia = midiaPublica(m.midia); });
             var evs = (await db.prepare("SELECT tipo, autor, em, info FROM eventos WHERE conv = ?1 ORDER BY id").bind(c.id).all()).results;
             /* Conversas anteriores do mesmo número (histórico) */
-            var antes = (await db.prepare("SELECT id, criada, finalizada_em, fila FROM conversas WHERE numero = ?1 AND id != ?2 ORDER BY criada DESC LIMIT 10").bind(c.numero, c.id).all()).results;
+            var antes = (await db.prepare("SELECT id, criada, finalizada_em, fila FROM conversas WHERE numero IN (?1, ?3) AND id != ?2 ORDER BY criada DESC LIMIT 10").bind(c.numero, c.id, variantes(c.numero).slice(-1)[0]).all()).results;
             if (c.nao_lidas && (c.agente === eu || (!c.agente && ehAdmin))) { await db.prepare("UPDATE conversas SET nao_lidas = 0 WHERE id = ?1").bind(c.id).run(); c.nao_lidas = 0; }
             return json({ conv: c, msgs: msgs, eventos: evs, antes: antes });
         }
