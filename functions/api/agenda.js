@@ -50,7 +50,7 @@ import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, sincronizarVencAssin, tarefasDosEventos,
-    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora, usarStatus, statusAtuais, listaStatus, setFundo
+    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora, usarStatus, statusAtuais, listaStatus, setFundo, CH_EXT_AJ, CH_SPORTS, lerDatasSports
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
@@ -687,6 +687,52 @@ export async function onRequest(context) {
                 if (nIni) { a.ini = nIni; a.fim = nFim && nFim > nIni ? nFim : a.fim && a.fim > nIni ? a.fim : nIni; }
             } else return json({ erro: "Não entendi o que mudar." }, 400);
             await gravar(env, chAg, ag);
+            return resposta();
+        }
+        /* 👕 Loja Sports (27/dez/2026): pós-venda e parcela abrem, arrastam e ganham horário na agenda; concluir o pós-venda marca na Sports */
+        var mS = /^sp-(pv|p)-(.+)$/.exec(item);
+        if (mS) {
+            var ajX = await ler(env, CH_EXT_AJ, {});
+            if (!ajX || typeof ajX !== "object" || Array.isArray(ajX)) ajX = {};
+            var oS = ajX[item] || {};
+            if (op === "mover") {
+                if (!nDia) return json({ erro: "Escolha o dia." }, 400);
+                oS.dia = nDia;
+                if (nIni) { var mI = +nIni.slice(0, 2) * 60 + +nIni.slice(3) + 60; oS.ini = nIni; oS.fim = nFim && nFim > nIni ? nFim : (mI >= 1440 ? "23:59" : String(Math.floor(mI / 60)).padStart(2, "0") + ":" + String(mI % 60).padStart(2, "0")); }
+                else { delete oS.ini; delete oS.fim; }
+            } else if (op === "nota") {
+                var ntS = String(corpo.nota || "").trim().slice(0, 1000);
+                if (ntS) oS.nota = ntS; else delete oS.nota;
+            } else if (op === "feito") {
+                if (mS[1] !== "pv") return json({ erro: "Parcela: marque o recebimento pela Loja Sports." }, 400);
+                var mK = /^(.+)-(semana|mes|tres)$/.exec(mS[2]);
+                if (!mK) return json({ erro: "Não achei esse pós-venda." }, 404);
+                var kE = "sports:encomenda:" + mK[1], enc = await ler(env, kE, null);
+                if (!enc || typeof enc !== "object") return json({ erro: "Essa encomenda não existe mais na Sports." }, 404);
+                var pvA = enc.posVenda ? JSON.parse(JSON.stringify(enc.posVenda)) : null, pvN = Object.assign({}, enc.posVenda || {});
+                if (corpo.feito === true) pvN[mK[2]] = { em: new Date(agora).toISOString(), como: corpo.naoFez === true ? "pulado" : "enviado" };
+                else delete pvN[mK[2]];
+                if (Object.keys(pvN).length) enc.posVenda = pvN; else delete enc.posVenda;
+                /* igual à Sports: fica no histórico da encomenda e dá para desfazer lá */
+                var hS = Array.isArray(enc.historico) ? enc.historico.slice() : [];
+                hS.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), em: new Date(agora).toISOString(), antes: { posVenda: pvA }, depois: { posVenda: enc.posVenda || null },
+                    desc: (corpo.feito === true ? (corpo.naoFez === true ? "🔔 Pós-venda pulado" : "🔔 Pós-venda enviado ✓") : "🔔 Pós-venda desmarcado") + " (pela agenda)" });
+                enc.historico = hS.slice(0, 80); enc.mudouEm = new Date(agora).toISOString();
+                await gravar(env, kE, enc);
+                if (corpo.feito === true) {
+                    var cS = await ler(env, CH_SPORTS, null);
+                    if (cS && Array.isArray(cS.itens)) { cS.itens = cS.itens.filter(function (i) { return i.id !== item; }); await env.DADOS.put(CH_SPORTS, JSON.stringify(cS), { expirationTtl: 86400 }); }
+                    if (context.waitUntil) context.waitUntil(lerDatasSports(env).catch(function () {}));     // o próximo passo (1 mês, 3 meses) aparece logo
+                } else await lerDatasSports(env);
+                delete ajX[item];
+                await gravar(env, CH_EXT_AJ, ajX);
+                return resposta();
+            } else return json({ erro: "Não entendi o que mudar." }, 400);
+            if (Object.keys(oS).length) ajX[item] = oS; else delete ajX[item];
+            /* guarda só uns 120 dias para trás */
+            var corteS = somaDias(hojeBrasilia(), -120);
+            Object.keys(ajX).forEach(function (k) { if (!ajX[k] || (ajX[k].dia && ajX[k].dia < corteS)) delete ajX[k]; });
+            await gravar(env, CH_EXT_AJ, ajX);
             return resposta();
         }
         return json({ erro: "Esse item não dá para mudar por aqui. Abra a página dele." }, 400);

@@ -1055,6 +1055,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <label class="campo">Começa<input type="time" id="x-ini"></label>
       <label class="campo" id="x-fim-l">Termina<input type="time" id="x-fim"></label>
     </div>
+    <div id="x-ocup"></div>
     <div class="x-passos" id="x-passos"></div>
     <div class="x-passos-ed" id="x-passos-ed" hidden>
       <label class="campo">Passos só deste dia (um por linha)<textarea id="x-passos-txt" rows="6"></textarea></label>
@@ -3302,7 +3303,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* O que a pessoa já tem nesse dia (e se cruza com o horário escolhido) + horários livres */
   function ocupacao(dia, ini, fim, quem, tid, pref) {
     if (!dia) return "";
-    var ext = todosItens().filter(function (x) { return x.dia === dia && !x.feito && x.tid !== tid && daPessoa(x.quem, quem); });
+    var ext = todosItens().filter(function (x) { return x.dia === dia && !x.feito && x.tid !== tid && !(tid && x.id === tid) && daPessoa(x.quem, quem); });
     var com = ext.filter(function (x) { return x.ini && !x.prazo; }).sort(ordHora), semH = ext.filter(function (x) { return !x.ini || x.prazo; });
     var eu = ini ? { ini: ini, fim: fim } : null, fe = eu ? faixa(eu) : null;
     var linhas = com.map(function (x) {
@@ -3357,11 +3358,15 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       (nCh ? '<button type="button" class="ocup-ch" data-ocup="' + pref + ':choque" aria-expanded="' + !!v.choque + '">⚠️ Esse horário bate com ' + nCh + (nCh > 1 ? " compromissos" : " compromisso") + (v.choque ? " · esconder" : " · ver") + "</button>" : "") + cCh +
       '<div class="ocup-bts">' + bt("dia", "📋 O que tem no dia" + (nDia ? " (" + nDia + ")" : "")) + bt("livres", "🕒 Horários livres") + "</div>" + paineis;
   }
-  var ocupVer = { tf: {}, ag: {} }, ocupOutros = { tf: false, ag: false }, ocupEd = { tf: "", ag: "" };
+  var ocupVer = { tf: {}, ag: {}, x: {} }, ocupOutros = { tf: false, ag: false, x: false }, ocupEd = { tf: "", ag: "", x: "" };
+  /* 🕒 27/dez/2026: pós-venda, evento, atendimento... também mostram o que tem no dia e os horários livres */
+  function ocupX() { $("x-ocup").innerHTML = xAtual && $("x-dia").value ? ocupacao($("x-dia").value, $("x-ini").value, $("x-fim").value, xAtual.quem || "admin", xAtual.id, "x") : ""; }
+  ["x-dia", "x-fim"].forEach(function (id) { $(id).addEventListener("change", ocupX); });
+  $("x-ini").addEventListener("change", function () { if (this.value && (!$("x-fim").value || $("x-fim").value <= this.value)) $("x-fim").value = hhmm(Math.min(min(this.value) + 60, 1439)); ocupX(); });
   function zerarOcup(pref) { ocupVer[pref] = {}; ocupOutros[pref] = false; ocupEd[pref] = ""; }
-  function refazerOcup(pref) { if (pref === "ag") ocupAg(); else ocupTf(); }
+  function refazerOcup(pref) { if (pref === "ag") ocupAg(); else if (pref === "x") ocupX(); else ocupTf(); }
   /* Depois de mudar o horário de algo do dia, atualiza o quadro que está aberto */
-  function refazerOcupAberto() { if ($("dlg-tf").open) ocupTf(); if ($("dlg-ag").open) ocupAg(); }
+  function refazerOcupAberto() { if ($("dlg-tf").open) ocupTf(); if ($("dlg-ag").open) ocupAg(); if ($("dlg-x").open) ocupX(); }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-ocup]"); if (!b) return;
     var p = b.dataset.ocup.split(":");
@@ -3372,8 +3377,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-livre]"); if (!b) return;
     var p = b.dataset.livre.split(":"), pre = p[0], ini = p[1] + ":" + p[2];
-    $(pre === "ag" ? "ag-ini" : "tf-ag-ini").value = ini;
-    $(pre === "ag" ? "ag-fim" : "tf-ag-fim").value = hhmm(min(ini) + 60);
+    $(pre === "ag" ? "ag-ini" : pre === "x" ? "x-ini" : "tf-ag-ini").value = ini;
+    $(pre === "ag" ? "ag-fim" : pre === "x" ? "x-fim" : "tf-ag-fim").value = hhmm(min(ini) + 60);
     refazerOcup(pre);
   });
   /* ✏️ Mudar o horário de algo do dia sem sair da tarefa (tarefa que repete pergunta Só esta vez / Todas as vezes) */
@@ -3393,7 +3398,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var b = e.target.closest("[data-oded]");
     if (b) { var q = b.dataset.oded.split("|"); ocupEd[q[0]] = ocupEd[q[0]] === q[1] ? "" : q[1]; refazerOcup(q[0]); return; }
     var box = e.target.closest(".od-ed"); if (!box) return;
-    var pref = $("dlg-ag").open && $("ag-ocup").contains(box) ? "ag" : "tf", id = ocupEd[pref]; if (!id) return;
+    var pref = $("dlg-ag").open && $("ag-ocup").contains(box) ? "ag" : $("dlg-x").open && $("x-ocup").contains(box) ? "x" : "tf", id = ocupEd[pref]; if (!id) return;
     var ei = box.querySelector("[data-odi]"), ef = box.querySelector("[data-odf]");
     if ((b = e.target.closest("[data-odm]"))) {
       var d = +b.dataset.odm, i0 = min(ei.value), f0 = ef ? min(ef.value) : null;
@@ -3989,6 +3994,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function cronDaTarefa(t) { cronBox("tf-cron", t && t.tempo, t && t.id ? "id:" + t.id : "", t && t.feito, t && podeEditar(t), ""); }
   function cronDoItem(x) {
     var onde = x.fonte === "piscina" ? (x.tempoEvento ? "Fica registrado no evento e na Piscina." : "Fica registrado na Piscina.") : x.fonte === "evento" ? "Fica registrado no evento." : "";
+    if (x.fonte === "sports") { $("x-cron").hidden = true; return; }
     cronBox("x-cron", x.tempo, "item:" + x.id, x.feito, !!x.editavel, onde);
   }
   document.addEventListener("click", function (e) {
@@ -4052,7 +4058,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if ((xVerF.id || "") !== x.id) xVerF = { id: x.id, v: false };
     desenharXP();
     $("x-feito").textContent = x.feito ? (x.naoFez ? "↩️ Desfazer \"Não fiz\"" : "↩️ Desmarcar") : "✓ Concluir";
-    $("x-naofiz").hidden = !!x.feito;
+    $("x-naofiz").hidden = !!x.feito || !!x.semFeito;
+    $("x-feito").hidden = !!x.semFeito;
+    zerarOcup("x"); ocupX();
     $("x-ir").href = x.link || "#"; $("x-ir").hidden = !x.link; $("x-ir").textContent = "Abrir " + (f.nome || "");
     $("x-msg").textContent = pis && x.base !== x.dia ? "Era do dia " + diaCurto(x.base) + "." : "";
     /* 17/dez: piscina com passos editáveis; tarefa de evento com tudo que é ligado a ela (igual à agenda dentro de Eventos) */
@@ -4176,7 +4184,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     return podeMexer(x);
   }
   function podeMexerTodo(x) {
-    if (x.festa || x.repetida || x.feito) return false;
+    if (x.festa || x.feito) return false;
+    /* 🔁 27/dez/2026 (Farley: "a tarefa do Eduardo ficou o dia todo e não consigo arrastar"): a vez futura sem horário vai para um horário daquele dia */
+    if (x.repetida) { if (x.prazo || x.ini || !x.tid) return false; var tR = acharTf(x.tid); return !!tR && !tR.oculta && podeEditar(tR); }
     if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
     return !!x.editavel && !x.ini;
   }
@@ -4239,6 +4249,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     /* 🔁 Uma vez futura de quem repete (Farley, 26/dez/2026): arrastar muda o horário daquela vez (pergunta só esta ou todas); o dia muda abrindo a tarefa */
     if (x.repetida) {
       if (a.alvo === "td" || a.dia !== x.dia) { desenharAgenda(); toast("Para mudar o dia de uma vez que repete, abra a tarefa"); return; }
+      if (a.todo) { perguntarDur(a); return; }
       if (a.novoIni === a.ini) { desenharAgenda(); return; }
       var iniR = hhmm(a.novoIni), fimR = hhmm(Math.min(a.novoIni + a.dur, 1439));
       if (!okReserva(x, t, x.dia, iniR, fimR)) { desenharAgenda(); toast("Não mudou nada"); return; }
@@ -4341,6 +4352,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var du = Math.max(5, Math.min(1440, +$("dur-min").value || 60)), x = a.x, t = x.tid ? acharTf(x.tid) : null;
     var ini = hhmm(a.novoIni), fim = hhmm(Math.min(a.novoIni + du, 1439)), corpo;
     if (x.passo != null) corpo = { acao: "agenda", id: x.tid, passo: x.passo, ag: { dia: a.dia, ini: ini } };
+    else if (x.repetida && t) corpo = { acao: "agenda", id: x.tid, vez: x.dia, vezOrig: x.orig || x.dia, ag: { dia: x.dia, ini: ini, fim: fim } };
     else if (t) corpo = { acao: "agenda", id: x.tid, ag: { dia: a.dia, ini: ini, fim: fim } };
     else corpo = { acao: "ext", item: x.id, op: "mover", dia: a.dia, ini: ini, fim: fim };
     durA = null; $("dlg-dur").close();
