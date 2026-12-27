@@ -153,7 +153,7 @@ window.ICONES = {
                     }
                     /* 👥 Clientes saiu daqui (24/dez/2026): cada segmento tem os clientes dele (/clientes/?seg=<id>, botão dentro da página do segmento) */
                     icone("/financeiro/", "💰", "Financeiro", "Financeiro", ["financeiro"]);
-                    icone("/casa/", "🏠", "Casa", "Casa: piscina e automação da casa", ["casa", "piscina", "automacao"]);
+                    icone("/casa/", "🏠", "Casa", "Casa: organização (todos os lugares do site) e as coisas da casa", ["casa", "piscina", "automacao"]);
                 }
             })
             .catch(function () {});

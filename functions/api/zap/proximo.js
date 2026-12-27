@@ -1,6 +1,6 @@
 /* =========================================================
    POST /api/zap/proximo — o n8n pergunta o que mandar agora (lib/zap.js explica tudo).
-   Cabeçalho x-zap-chave: a chave gravada na página /admin/whatsapp/.
+   Cabeçalho x-zap-chave: a chave gravada na página /whatsapp/#robos.
    Resposta: { modo, itens: [ { id, numero, texto, nome, tipo } ], motivo }
    Não grava nada: quem marca é o /api/zap/feito, depois de cada envio.
 

@@ -95,7 +95,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
 <body>
 <header class="hero">
   <div class="wrap">
-    <nav class="h-volta" aria-label="Voltar"><a href="/whatsapp/">← Central do WhatsApp</a><a href="/admin/whatsapp/">🤖 WhatsApp automático</a></nav>
+    <nav class="h-volta" aria-label="Voltar"><a href="/whatsapp/">← Central do WhatsApp</a><a href="/whatsapp/#robos">🤖 Robôs</a></nav>
     <h1>📣 Campanhas do WhatsApp</h1>
     <p>Crie a campanha, escolha para quem vai (todos os contatos, alguns, ou uma lista importada de CSV ou bloco de notas), ponha foto, vídeo ou PDF se quiser, e dispare quando quiser. Nada sai antes de você apertar 🚀 Disparar.</p>
   </div>
@@ -118,7 +118,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
     <h3 id="f-tit">＋ Nova campanha</h3>
     <div class="duas">
       <label class="campo">Nome da campanha<input id="f-nome" maxlength="80" placeholder="Ex.: Promoção de janeiro"></label>
-      <label class="campo">Quem manda<select id="f-agente"><option value="sexta">🎉 Bob / Sexta-feira (31 99964-6857)</option><option value="jarvis">💼 H4 (31 98883-6857)</option></select></label>
+      <label class="campo">Quem manda<select id="f-agente"><option value="sexta">🎉 Bob (31 99964-6857)</option><option value="jarvis">💼 H4 (31 98883-6857)</option></select></label>
     </div>
     <div class="campo">Mensagem <small>Use {nome} para o primeiro nome da pessoa. Até 5 versões: elas se alternam entre os contatos.</small>
       <div id="f-textos"></div>
@@ -181,7 +181,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var D = null, CTS = null, ED = null, ESC = {}, MID = null, MID_NOVA = null;
-  var NOME_AG = { sexta: "🎉 Bob / Sexta-feira", jarvis: "💼 H4" };
+  var NOME_AG = { sexta: "🎉 Bob", jarvis: "💼 H4" };
   var NOME_MODO = { ligado: "✅ Ligado", teste: "🧪 Teste", desligado: "⏸️ Desligado" };
   var ST = { rascunho: ["📝 Rascunho", ""], disparando: ["🚀 Disparando", "ok"], pausada: ["⏸ Pausada", "w"], concluida: ["✅ Concluída", "ok"] };
   var SEG = { informatica: "Informática", seguranca: "Vigia", automacao: "Volt", sports: "Sports", assinaturas: "Assinaturas", eventos: "Eventos" };
@@ -206,7 +206,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
   function avisoModo(ag) {
     var m = D.modos[ag];
     if (m === "ligado") return "";
-    return '<div class="aviso w">' + NOME_AG[ag] + ' está ' + NOME_MODO[m] + ' em <a href="/admin/whatsapp/">🤖 WhatsApp automático</a>: campanhas dele ' + (m === "teste" ? "só mandam o 🧪 Teste para o seu número." : "não mandam nada.") + ' Os disparos ficam na fila esperando ele ficar ✅ Ligado.</div>';
+    return '<div class="aviso w">' + NOME_AG[ag] + ' está ' + NOME_MODO[m] + ' em <a href="/whatsapp/#robos">🤖 Robôs</a>: campanhas dele ' + (m === "teste" ? "só mandam o 🧪 Teste para o seu número." : "não mandam nada.") + ' Os disparos ficam na fila esperando ele ficar ✅ Ligado.</div>';
   }
   function desenhar() {
     var av = "";
@@ -274,7 +274,7 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
       (liga && cb.modo !== "auto" && hoje ? '<div class="aviso i">Hoje vale a etapa ' + esc(hoje.nome) + '. Aperte ▶ Disparar quando quiser.</div>' : "") +
       (liga ? avisoModo("jarvis") : "") +
       (rodTxt ? '<p class="sub" style="margin-top:10px">Últimas vezes:</p><ul style="margin:0;padding-left:20px;font-size:14px">' + rodTxt + '</ul>' : "") +
-      '<p class="sub" style="margin-top:10px">Para não cobrar duas vezes, deixe desmarcados os tipos de cobrança do H4 em <a href="/admin/whatsapp/#jarvis">🤖 WhatsApp automático</a>.</p></div>';
+      '<p class="sub" style="margin-top:10px">Para não cobrar duas vezes, deixe desmarcados os tipos de cobrança do H4 em <a href="/whatsapp/#jarvis">🤖 Robôs › H4</a>.</p></div>';
   }
   function cobEtapas() {
     return D.cobranca.cobranca.etapas.map(function (e) { var t = document.querySelector('#cob textarea[data-et="' + e.id + '"]'); return { id: e.id, textos: [t ? t.value : e.textos[0]] }; });

@@ -2336,8 +2336,7 @@ a.ini-t{ text-decoration:none; }
             (n.admin ? at('data-acao="ini-padrao"', "🗓️", "Padronização", plural(n.pd, "tarefa", "tarefas") + " · Dia 1 a " + PAD_DIAS) : "") +
             at('href="/agenda/?seg=eventos#agenda"', "📅", "Agenda e tarefas", n.semana ? n.semana + " nos próximos 7 dias" : "a Rotina dos eventos") +
             at('href="' + linkTempo() + '"', "⏱️", "Tempo das tarefas", n.tempo + " planejado") +
-            (n.admin ? at('href="/admin/whatsapp/"', "📲", "WhatsApp automático", "convites e lembretes") : "") +
-            (n.admin ? at('href="/whatsapp/"', "💬", "Central do WhatsApp", "pedidos da IA, preços e taxas") : "") +
+            (n.admin ? at('href="/whatsapp/"', "💬", "WhatsApp", "conversas, robôs, pedidos e preços") : "") +
             (n.admin ? at('href="/whatsapp/campanhas/"', "📣", "Campanhas", "criar e disparar no WhatsApp") : "") +
             at('data-acao="ini-ir" data-v="passados"', "📜", "Já aconteceram", plural(n.pass, "evento", "eventos")) +
             '</nav>';
@@ -11726,7 +11725,7 @@ a.ini-t{ text-decoration:none; }
        1) monta a fila com os textos de cada convidado e a hora de cada um (a da tarefa do evento)
           e grava em /api/admin/zap (só quando mudou);
        2) ao abrir, marca nos convidados o que já saiu sozinho (Convidado, pedido, lembrado, agradecido).
-       Ligar, testar e ver o que saiu: página /admin/whatsapp/. Explicação completa em lib/zap.js.
+       Ligar, testar e ver o que saiu: painel 🤖 Robôs da Central (/whatsapp/#robos). Explicação completa em lib/zap.js.
        Começa DESLIGADO: nada sai para ninguém até o Farley ligar lá. */
     var ZAP = { cfg: null, temChave: false, ultimo: "" };
     var ZAP_TAREFA = {
@@ -11845,7 +11844,7 @@ a.ini-t{ text-decoration:none; }
         var c = ZAP ? ZAP.cfg : null, estado2 = !c ? "convites, lembretes e agradecimentos saindo sozinhos" :
             c.modo === "ligado" ? "✅ ligado: as mensagens saem sozinhas" : c.modo === "teste" ? "🧪 em teste: só para o seu número" : "desligado";
         return cartaoIni("zap", "📲", "WhatsApp automático", "", estado2,
-            '<div class="ini-acoes"><a class="b cheio pequeno" href="/admin/whatsapp/">Abrir</a></div>', "", "");
+            '<div class="ini-acoes"><a class="b cheio pequeno" href="/whatsapp/#robos">Abrir</a></div>', "", "");
     }
 
     document.getElementById("salvar").addEventListener("click", function () { salvar(false); });

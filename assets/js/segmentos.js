@@ -66,7 +66,7 @@ window.SEG_RESTRITO = {
     informatica: [["/atendimentos/", "💻", "Atendimentos"], ["/clientes/?seg=informatica", "👥", "Clientes da Informática", true], ["/atendimentos/#casa", "🏡", "Minha casa (redes)", true]],
     /* 🎫 Atendimentos do Volt e do Vigia = a mesma tela da Informática (24/dez/2026), cada um com os seus dados; 🏡 Minha casa é a última guia */
     seguranca: [["/atendimentos/?emp=vigia", "🛡️", "Atendimentos do Vigia"], ["/clientes/?seg=seguranca", "👥", "Clientes do Vigia", true], ["/atendimentos/?emp=vigia#casa", "🏡", "Minha casa (Vigia)", true]],
-    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/admin/whatsapp/", "💬", "WhatsApp automático", true]],
+    eventos: [["/admin/", "🎉", "Área do organizador"], ["/admin/#padrao", "🗓️", "Padronização do evento", true], ["/admin/tempos/", "⏱️", "Tempo das tarefas"], ["/whatsapp/#robos", "🤖", "Robôs do WhatsApp (Bob)", true]],
     sports: [["/loja/", "👕", "Gestão da loja", true], ["/clientes/?seg=sports", "👥", "Clientes da Sports", true], ["/sports/admin/", "🛒", "Painel completo da loja"]],
     assinaturas: [["/clientes/?seg=assinaturas", "👥", "Clientes das Assinaturas", true], ["/assinaturas/#pessoas", "👥", "Pessoas", true], ["/assinaturas/#falta", "⚠️", "Falta pagar", true],
         ["/assinaturas/#acessos", "🔑", "Acessos (logins)", true], ["/assinaturas/#caixa", "📊", "Caixa das assinaturas", true]],
@@ -95,7 +95,7 @@ window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
 [["informatica", "WhatsApp da Informática"], ["seguranca", "WhatsApp do Vigia"], ["automacao", "WhatsApp do Volt"], ["sports", "WhatsApp da Sports"], ["assinaturas", "WhatsApp das Assinaturas"]].forEach(function (x) {
     (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/whatsapp/?seg=" + x[0], "💬", x[1], true]);
 });
-window.SEG_GERAL.splice(2, 0, ["/whatsapp/", "💬", "Central do WhatsApp", true]);
+window.SEG_GERAL.splice(2, 0, ["/whatsapp/", "💬", "WhatsApp (conversas e robôs)", true]);
 /* 📣 Campanhas do WhatsApp (25/dez/2026, só o administrador): criar, escolher ou importar contatos, mídia e disparo manual */
 window.SEG_GERAL.splice(3, 0, ["/whatsapp/campanhas/", "📣", "Campanhas do WhatsApp", true]);
 
@@ -159,7 +159,7 @@ window.SEG_GERAL.push(["/avisos/", "🔔", "Avisos no celular", true]);
             /* 👤 Topo do menu, ao lado do nome (Farley, 25/dez/2026: "tudo que o Farley consegue administrar"): 5 botões
                ✅ Tarefas, 📅 Agenda, 💰 Financeiro, 🗺️ Rotas do dia e 💬 Central do WhatsApp. Eles saem dos Atalhos; 📺 Assinaturas sai dos Atalhos (já está no menu do site). */
             var base = s && !(s.admin && op) ? "/agenda/?seg=" + s.id : "/agenda/";
-            var topo = [[base + "#tarefas", "✅", "Tarefas"], [base + "#agenda", "📅", "Agenda"], ["/financeiro/", "💰", "Financeiro", true], ["/rotas/", "🗺️", "Rotas do dia"], ["/whatsapp/", "💬", "Central do WhatsApp", true]]
+            var topo = [[base + "#tarefas", "✅", "Tarefas"], [base + "#agenda", "📅", "Agenda"], ["/financeiro/", "💰", "Financeiro", true], ["/rotas/", "🗺️", "Rotas do dia"], ["/whatsapp/", "💬", "WhatsApp (conversas e robôs)", true]]
                 .filter(function (x) { return !(x[3] && op); });
             var noTopo = { "/financeiro/": 1, "/rotas/": 1, "/whatsapp/": 1, "/assinaturas/": 1 };
             desta = desta.filter(function (x) { return !noTopo[x[0]]; });

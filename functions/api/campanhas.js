@@ -187,7 +187,7 @@ export async function onRequest(context) {
     if (acao === "teste" && c.tipo === "cobranca" && !COBRANCAS_H4) return json({ erro: "💰 As cobranças de pagamento estão desligadas no H4 por enquanto." }, 400);
     if (acao === "teste") {
         var num = await numeroTesteDe(env, c.agente);
-        if (!num) return json({ erro: "Grave o número de teste do " + (c.agente === "jarvis" ? "H4" : "Bob (Sexta-feira)") + " em /admin/whatsapp/ primeiro." }, 400);
+        if (!num) return json({ erro: "Grave o número de teste do " + (c.agente === "jarvis" ? "H4" : "Bob") + " na Central do WhatsApp › 🤖 Robôs primeiro." }, 400);
         var modo = await modoDe(env, c.agente);
         var rod = "t" + t.toString(36), st2 = [];
         var cab = function (x) { return "🧪 *TESTE* · Campanha “" + c.titulo + "”" + (x ? " · " + x : "") + "\n\n"; };

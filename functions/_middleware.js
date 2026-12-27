@@ -90,6 +90,10 @@ async function rotear(context) {
         if (acessoX.erro) return paginaSenha(acessoX.codigo === "sem-login", { titulo: "Automação", icone: "🤖", aberto: "" });
         if (acessoX.papel === "operador") return paginaSenha(false, { titulo: "Automação", icone: "🤖", aberto: "", soAdmin: true });
     }
+    /* 🤖 O WhatsApp automático (/admin/whatsapp/) virou o painel 🤖 Robôs da Central (Farley, 27/dez/2026: "junta numa só") */
+    if (caminho === "/admin/whatsapp" || caminho.indexOf("/admin/whatsapp/") === 0) {
+        return Response.redirect(new URL("/whatsapp/#robos", url).toString(), 302);
+    }
     /* 💬 Central do WhatsApp (24/dez/2026): só o administrador, como os Clientes. O endereço antigo /pedidos/ vem para cá. */
     if (caminho === "/pedidos" || caminho.indexOf("/pedidos/") === 0) {
         return Response.redirect(new URL("/whatsapp/" + url.search, url).toString(), 302);

@@ -1,6 +1,6 @@
 /* =========================================================
    📞 POST /api/zap/retorno — o n8n do Bob (99964) e do H4 (98883) cobra o retorno de uma pessoa (lib/zap-retorno.js)
-   Cabeçalho x-zap-chave: a MESMA chave do /api/zap/proximo (página /admin/whatsapp/). Nada novo no GitHub.
+   Cabeçalho x-zap-chave: a MESMA chave do /api/zap/proximo (página /whatsapp/#robos). Nada novo no GitHub.
    Começa ⏸️ DESLIGADO: enquanto estiver desligado, "proximo" devolve lista vazia e "recebido" responde ignorado.
 
    O que o n8n faz (um fluxo por robô, ?agente=sexta para o Bob ou ?agente=jarvis para o H4):
