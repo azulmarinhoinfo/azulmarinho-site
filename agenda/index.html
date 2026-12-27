@@ -698,32 +698,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       </div>
     </div>
     <!-- 🤖 26/dez/2026: tarefa do H4 ou do Bob — o que o agente faz e as instruções para ele -->
-    <div id="tf-agente" class="caixa-in" hidden>
-      <div class="campo" style="margin-bottom:6px"><span>🤖 O que o <b id="tf-agente-nome">H4</b> faz</span>
-        <div class="escolha" id="tf-agf" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
-          <button type="button" data-agf="lembrar">🔔 Só me lembrar</button>
-          <button type="button" data-agf="conferir">🔎 Só conferir se foi pago e me avisar</button>
-          <button type="button" data-agf="cobrar">💬 Cobrar o cliente</button>
-          <button type="button" data-agf="retorno">📞 Cobrar retorno de uma pessoa</button>
-        </div>
-      </div>
-      <!-- 📞 26/dez/2026: o robô cobra o retorno de alguém pelo número dele (desligado até o Farley ligar) -->
-      <div id="tf-seg" hidden>
-        <div class="seg-modo" id="tf-seg-modo"></div>
-        <div class="duas"><label class="campo">Nome da pessoa<input id="tf-seg-nome" maxlength="60" placeholder="ex.: Naldo"></label>
-          <label class="campo">WhatsApp dela<input id="tf-seg-whats" inputmode="tel" maxlength="20" placeholder="(31) 99999-9999"></label></div>
-        <label class="campo" id="tf-seg-robo-l">Manda pelo<select id="tf-seg-robo"><option value="sexta">🤖 Bob (99964)</option><option value="jarvis">🤖 H4 (98883)</option></select></label>
-        <div class="duas"><label class="campo">Frequência<select id="tf-seg-freq"><option value="1">Todo dia</option><option value="2">A cada 2 dias</option><option value="7">1 vez por semana</option><option value="dias">Dias marcados</option></select></label>
-          <label class="campo">A partir das<input type="time" id="tf-seg-hora" value="10:00"></label></div>
-        <div class="chips" id="tf-seg-dias" hidden></div>
-        <div class="duas"><label class="campo">Começa em <small>vazio = já</small><input type="date" id="tf-seg-de"></label>
-          <label class="campo">Até<input type="date" id="tf-seg-ate"></label></div>
-        <label class="lin-ck"><input type="checkbox" id="tf-seg-parar" checked> Parar de cobrar quando a pessoa responder (o robô continua a conversa)</label>
-        <div class="seg-conv" id="tf-seg-conv"></div>
-      </div>
-      <label class="campo">📝 Instruções para ele <small>opcional · ex.: "não cobrar a vovó, só me avisar se não pagou"</small><textarea id="tf-ag-instr" rows="2" maxlength="1000"></textarea></label>
-      <p class="dica" id="tf-agf-dica" style="margin:0"></p>
-    </div>
+    <!-- 🤖 27/dez/2026 (Farley): cada robô da tarefa com a sua ação e configuração (ex.: Bob confirma, H4 cobra retorno) -->
+    <div id="tf-agente" hidden></div>
     <div class="esc-box" id="tf-prio-box" hidden><div class="escolha quatro" id="tf-prio">
       <button type="button" data-p="0">Nenhuma</button><button type="button" data-p="1">🔵 Baixa</button><button type="button" data-p="2">🟠 Média</button><button type="button" data-p="3">🔴 Alta</button>
     </div></div>
@@ -2043,9 +2019,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     stSel = stAntes = x.st || ""; desenharSt(); desenharEnc();
     pedSel = x.pedPor || ""; desenharPed();
     respSel = x.resp || "admin";
-    agFazSel = x.agFaz || "lembrar"; $("tf-ag-instr").value = x.agInstr || "";
+    agsSel = agsDaTarefa(x); segTid = t && t.id || ""; segCfgs = null; segEsts = {}; segCfgAb = "";
     respsSel = (x.resps || []).map(function (r) { return { q: r.q, parte: r.parte || "" }; }); respParte = x.respParte || "";
-    segEncher(x.seg || {}, t && t.id); desenharResps();
+    desenharResps();
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
     if (D.pessoas.length > 1) ops.push("ambos");
@@ -2504,21 +2480,6 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       v ? "🤖 H4: lembra 5 dias antes, cobra no dia " + dm(v) + " e de novo 5 dias depois, só se não estiver pago (quando ele estiver ligado)" : "🤖 H4: cobra no dia 10 se não tiver data combinada (quando ele estiver ligado)";
   }
   $("tf-pag-venc").addEventListener("change", pagVis);
-  /* 🤖 Tarefa do H4 ou do Bob: o que ele faz e as instruções (26/dez/2026). Cobrar só no H4. */
-  function agenteVis() {
-    var rb = robosTf(), ag = rb.length > 0;
-    $("tf-agente").hidden = !ag; if (!ag) { $("tf-seg").hidden = true; return; }
-    if (rb.indexOf("jarvis") < 0 && agFazSel === "cobrar") agFazSel = "lembrar";
-    $("tf-agente-nome").textContent = rb.map(function (q) { return nomePessoa(q).replace(/\s*🤖/, ""); }).join(" e o ");
-    $("tf-agf").querySelectorAll("button").forEach(function (b) { b.hidden = b.dataset.agf === "cobrar" && rb.indexOf("jarvis") < 0; b.setAttribute("aria-pressed", b.dataset.agf === agFazSel); });
-    var segAb = $("tf-seg").hidden;
-    $("tf-seg").hidden = agFazSel !== "retorno";
-    if (agFazSel === "retorno") { segVis(); if (segAb) segCarregar(); }
-    $("tf-agf-dica").textContent = agFazSel === "retorno" ? "📞 O robô manda pelo número dele (Bob 99964 ou H4 98883), se apresenta como seu assistente virtual, muda o texto a cada vez, segue a frequência até a data e conversa. Se não entender, passa para você e avisa no celular. Só quando o robô estiver ligado." : agFazSel === "cobrar" ? "💬 O H4 manda a cobrança ao cliente no WhatsApp pela 📅 data combinada do 💰 Financeiro (5 dias antes, no dia e 5 dias depois, só se não estiver pago). Só quando ele estiver ligado."
-      : agFazSel === "conferir" ? "🔎 No dia (📅 data combinada do 💰, ou o prazo/agenda da tarefa), se ainda não estiver marcado como recebido, você recebe um aviso no celular. O cliente não recebe nada."
-      : "🔔 No dia da tarefa você recebe um aviso no celular. O cliente não recebe nada.";
-  }
-  $("tf-agf").addEventListener("click", function (e) { var b = e.target.closest("[data-agf]"); if (!b) return; agFazSel = b.dataset.agf; agenteVis(); pagVis(); });
   /* 👥 Vários responsáveis (Farley, 26/dez/2026): pessoas e robôs além do principal, cada um com a sua parte */
   var respsSel = [], respParte = "";
   function robosTf() { return [respSel].concat(respsSel.map(function (r) { return r.q; })).filter(function (q) { return q === "jarvis" || q === "sexta"; }); }
@@ -2544,69 +2505,104 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var i = e.target.getAttribute("data-mrparte"); if (i == null) return;
     if (i === "principal") respParte = e.target.value; else if (respsSel[+i]) respsSel[+i].parte = e.target.value;
   });
-  /* 📞 Cobrar retorno de uma pessoa pelo robô */
-  var segDias = [1, 2, 3, 4, 5], segCfg = null;
-  function segEncher(g, tid) {
-    $("tf-seg-nome").value = g.nome || ""; $("tf-seg-whats").value = g.whats || ""; $("tf-seg-robo").value = g.robo || "sexta";
-    $("tf-seg-freq").value = g.freq || "1"; $("tf-seg-hora").value = g.hora || "10:00"; $("tf-seg-de").value = g.de || ""; $("tf-seg-ate").value = g.ate || "";
-    $("tf-seg-parar").checked = g.pararResp !== false; segDias = (g.dias || [1, 2, 3, 4, 5]).slice();
-    $("tf-seg-conv").innerHTML = ""; $("tf-seg-conv").dataset.tid = tid || "";
-    segVis();
+  /* 🤖 Cada robô da tarefa com a sua ação e a sua configuração (Farley, 27/dez/2026: "o Bob pode fazer uma confirmação e o H4 cobrar um retorno").
+     agsSel = { sexta: {faz, instr, seg}, jarvis: {...} }. Tarefa antiga sem "ags": a configuração que tinha fica com o robô dela. */
+  var agsSel = {}, segTid = "", segCfgs = null, segEsts = {}, segCfgAb = "";
+  var NOME_MODO_R = { desligado: "⏸️ Desligado: nada é enviado", teste: "🧪 Teste: vai só para o número de teste", ligado: "✅ Ligado: manda de verdade" };
+  function agsDaTarefa(x) {
+    if (x.ags) return JSON.parse(JSON.stringify(x.ags));
+    var r = {}, rb = [x.resp].concat((x.resps || []).map(function (q) { return q.q; })).filter(function (q) { return q === "jarvis" || q === "sexta"; });
+    var dono = x.seg && rb.indexOf(x.seg.robo) >= 0 ? x.seg.robo : rb.indexOf(x.resp) >= 0 ? x.resp : rb[0];
+    if (dono && x.agFaz) r[dono] = { faz: x.agFaz, instr: x.agInstr || "", seg: x.seg ? JSON.parse(JSON.stringify(x.seg)) : undefined };
+    return r;
   }
-  function segVis() {
-    var dias = $("tf-seg-freq").value === "dias";
-    $("tf-seg-dias").hidden = !dias;
-    if (dias) $("tf-seg-dias").innerHTML = SEMANA.map(function (n, i) { return '<button type="button" class="chip" data-segdia="' + i + '" aria-pressed="' + (segDias.indexOf(i) >= 0) + '">' + esc(n) + "</button>"; }).join("");
-    var rb = robosTf();
-    $("tf-seg-robo-l").hidden = rb.length < 2;
-    if (rb.length && rb.indexOf($("tf-seg-robo").value) < 0) $("tf-seg-robo").value = rb[0];
+  function agDe(rb) { if (!agsSel[rb]) agsSel[rb] = { faz: "lembrar", instr: "" }; return agsSel[rb]; }
+  function nomeRobo(rb) { return nomePessoa(rb).replace(/\s*🤖/, ""); }
+  function dicaAg(rb, faz) {
+    return faz === "retorno" ? "📞 O " + nomeRobo(rb) + " manda pelo número dele (" + (rb === "jarvis" ? "98883" : "99964") + "), se apresenta como seu assistente virtual, muda o texto a cada vez, segue a frequência até a data e conversa. Se não entender, passa para você e avisa no celular. Só quando ele estiver ligado."
+      : faz === "cobrar" ? "💬 O H4 manda a cobrança ao cliente no WhatsApp pela 📅 data combinada do 💰 Financeiro (5 dias antes, no dia e 5 dias depois, só se não estiver pago). Só quando ele estiver ligado."
+      : faz === "conferir" ? "🔎 No dia (📅 data combinada do 💰, ou o prazo/agenda da tarefa), se ainda não estiver marcado como recebido, você recebe um aviso no celular. O cliente não recebe nada."
+      : "🔔 No dia da tarefa você recebe um aviso no celular. O cliente não recebe nada.";
   }
-  $("tf-seg-freq").addEventListener("change", segVis);
-  $("tf-seg-dias").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-segdia]"); if (!b) return;
-    var d = +b.dataset.segdia, k = segDias.indexOf(d);
-    if (k >= 0) segDias.splice(k, 1); else segDias.push(d);
-    segVis();
-  });
-  function lerSeg() {
-    return { robo: $("tf-seg-robo").value, nome: $("tf-seg-nome").value.trim(), whats: $("tf-seg-whats").value.replace(/\D/g, ""), freq: $("tf-seg-freq").value, hora: $("tf-seg-hora").value,
-      de: $("tf-seg-de").value, ate: $("tf-seg-ate").value, pararResp: $("tf-seg-parar").checked, dias: segDias.slice().sort() };
-  }
-  var NOME_MODO_R = { desligado: "⏸️ Robô desligado: nada é enviado", teste: "🧪 Teste: tudo vai só para o número de teste", ligado: "✅ Ligado: manda de verdade" };
-  function segModo() {
-    var c = segCfg || { modo: "desligado" };
-    $("tf-seg-modo").innerHTML = "<span>" + esc(NOME_MODO_R[c.modo] || c.modo) + "</span>" + (ehAdmin() ? '<button type="button" id="tf-seg-cfg-b">⚙ Mudar</button>' : "");
-  }
-  function segConv(d) {
-    var e = d && d.estado, l = (e && e.log) || [];
-    var nomes = { robo: "🤖 Robô", contato: "👤 " + ($("tf-seg-nome").value.trim() || "Contato"), passar: "🙋 Passou para você", resolvido: "✅ Resolvido", erro: "⚠️ Falhou", farley: "👤 Você" };
-    $("tf-seg-conv").innerHTML = (l.length ? "<b>📞 Conversa</b>" + l.slice(-30).map(function (x) {
+  function convHtml(rb, g) {
+    var e = segEsts[rb], l = (e && e.log) || [], seg = g.seg || {};
+    var nomes = { robo: "🤖 " + nomeRobo(rb), contato: "👤 " + (seg.nome || "Contato"), passar: "🙋 Passou para você", resolvido: "✅ Resolvido", erro: "⚠️ Falhou", farley: "👤 Você" };
+    if (!segTid) return "";
+    return (l.length ? "<b>📞 Conversa</b>" + l.slice(-30).map(function (x) {
       var dt = new Date(x.em); return '<p class="' + esc(x.de) + '"><small>' + esc(nomes[x.de] || x.de) + " · " + dt.toLocaleDateString("pt-BR") + " " + dt.toTimeString().slice(0, 5) + (x.teste ? " · teste" : "") + "</small><br>" + esc(x.txt) + "</p>";
-    }).join("") : '<small>Ainda não mandou nada.</small>') +
-      (e && (e.parado || e.respondeu) && ehAdmin() ? '<p style="background:none;padding:0"><button type="button" class="btn peq" id="tf-seg-zerar">↺ Recomeçar a cobrar</button> <small>' + (e.comoParou === "passar" ? "Parou: passou para você." : e.comoParou === "resolvido" ? "Parou: retorno conseguido." : e.respondeu ? "A pessoa respondeu." : "") + "</small></p>" : "");
+    }).join("") : "<small>Ainda não mandou nada.</small>") +
+      (e && (e.parado || e.respondeu) && ehAdmin() ? '<p style="background:none;padding:0"><button type="button" class="btn peq" data-agzerar="1">↺ Recomeçar a cobrar</button> <small>' + (e.comoParou === "passar" ? "Parou: passou para você." : e.comoParou === "resolvido" ? "Parou: retorno conseguido." : e.respondeu ? "A pessoa respondeu." : "") + "</small></p>" : "");
   }
-  function segCarregar() {
-    var tid = $("tf-seg-conv").dataset.tid;
-    if (!tid) { segModo(); if (ehAdmin()) api({ acao: "retornoVer" }).then(function (d) { segCfg = d.cfg; segModo(); segConv(null); }).catch(function () {}); return; }
-    api({ acao: "retornoVer", id: tid }).then(function (d) { segCfg = d.cfg; segModo(); segConv(d); }).catch(function () { segModo(); });
+  function modoHtml(rb) {
+    var c = (segCfgs && segCfgs[rb]) || { modo: "desligado", numeroTeste: "", de: "09:00", ate: "19:00" };
+    if (segCfgAb === rb) return '<div class="seg-modo"><div class="seg-cfg"><select data-cf="modo"><option value="desligado"' + (c.modo === "desligado" ? " selected" : "") + '>⏸️ Desligado</option><option value="teste"' + (c.modo === "teste" ? " selected" : "") + '>🧪 Teste</option><option value="ligado"' + (c.modo === "ligado" ? " selected" : "") + ">✅ Ligado</option></select>" +
+      '<input data-cf="num" inputmode="tel" placeholder="nº de teste (seu)" value="' + esc(c.numeroTeste || "") + '"> das <input type="time" data-cf="de" value="' + esc(c.de) + '" style="width:90px"> às <input type="time" data-cf="ate" value="' + esc(c.ate) + '" style="width:90px">' +
+      '<button type="button" data-cfok="1">Salvar</button><button type="button" data-cfx="1">Cancelar</button></div><small>Vale para todas as cobranças de retorno do ' + esc(nomeRobo(rb)) + ".</small></div>";
+    return '<div class="seg-modo"><span>' + esc(nomeRobo(rb)) + ": " + esc(NOME_MODO_R[c.modo] || c.modo) + "</span>" + (ehAdmin() ? '<button type="button" data-cfab="1">⚙ Mudar</button>' : "") + "</div>";
   }
-  $("tf-seg").addEventListener("click", function (e) {
-    var b = e.target.closest("button"); if (!b) return;
-    if (b.id === "tf-seg-zerar") { api({ acao: "retornoZerar", id: $("tf-seg-conv").dataset.tid }).then(function (d) { segCfg = d.cfg; segModo(); segConv(d); toast("↺ Vai cobrar de novo"); }).catch(function (er) { toast("⚠️ " + er.message); }); return; }
-    if (b.id === "tf-seg-cfg-b") {
-      var c = segCfg || { modo: "desligado", numeroTeste: "", de: "09:00", ate: "19:00" };
-      $("tf-seg-modo").innerHTML = '<div class="seg-cfg"><select id="tf-segc-modo"><option value="desligado">⏸️ Desligado</option><option value="teste">🧪 Teste</option><option value="ligado">✅ Ligado</option></select>' +
-        '<input id="tf-segc-num" inputmode="tel" placeholder="nº de teste (seu)" value="' + esc(c.numeroTeste || "") + '"> das <input type="time" id="tf-segc-de" value="' + esc(c.de) + '" style="width:90px"> às <input type="time" id="tf-segc-ate" value="' + esc(c.ate) + '" style="width:90px">' +
-        '<button type="button" id="tf-segc-ok">Salvar</button><button type="button" id="tf-segc-x">Cancelar</button></div><small>Vale para todas as cobranças de retorno do Bob e do H4.</small>';
-      $("tf-segc-modo").value = c.modo; return;
+  function blocoAg(rb) {
+    var g = agDe(rb), principal = rb === respSel;
+    if (g.faz === "cobrar" && !(rb === "jarvis" && principal)) g.faz = "lembrar";
+    var ops = [["lembrar", "🔔 Só me lembrar"], ["conferir", "🔎 Só conferir se foi pago e me avisar"]].concat(rb === "jarvis" && principal ? [["cobrar", "💬 Cobrar o cliente"]] : []).concat([["retorno", "📞 Cobrar retorno de uma pessoa"]]);
+    var h = '<div class="caixa-in ag-bloco" data-ag="' + rb + '"><div class="campo" style="margin-bottom:6px"><span>' + avatar(rb) + " O que o <b>" + esc(nomeRobo(rb)) + "</b> faz</span>" +
+      '<div class="escolha" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">' + ops.map(function (o) { return '<button type="button" data-agf="' + o[0] + '" aria-pressed="' + (g.faz === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></div>";
+    if (g.faz === "retorno") {
+      var sg = g.seg = g.seg || { freq: "1", hora: "10:00", pararResp: true };
+      var dias = sg.dias || [1, 2, 3, 4, 5];
+      h += modoHtml(rb) +
+        '<div class="duas"><label class="campo">Nome da pessoa<input data-sf="nome" maxlength="60" placeholder="ex.: Naldo" value="' + esc(sg.nome || "") + '"></label>' +
+        '<label class="campo">WhatsApp dela<input data-sf="whats" inputmode="tel" maxlength="20" placeholder="(31) 99999-9999" value="' + esc(sg.whats || "") + '"></label></div>' +
+        '<div class="duas"><label class="campo">Frequência<select data-sf="freq">' + [["1", "Todo dia"], ["2", "A cada 2 dias"], ["7", "1 vez por semana"], ["dias", "Dias marcados"]].map(function (o) { return '<option value="' + o[0] + '"' + (String(sg.freq || "1") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
+        '<label class="campo">A partir das<input type="time" data-sf="hora" value="' + esc(sg.hora || "10:00") + '"></label></div>' +
+        (sg.freq === "dias" ? '<div class="chips">' + SEMANA.map(function (n, i) { return '<button type="button" class="chip" data-segdia="' + i + '" aria-pressed="' + (dias.indexOf(i) >= 0) + '">' + esc(n) + "</button>"; }).join("") + "</div>" : "") +
+        '<div class="duas"><label class="campo">Começa em <small>vazio = já</small><input type="date" data-sf="de" value="' + esc(sg.de || "") + '"></label>' +
+        '<label class="campo">Até<input type="date" data-sf="ate" value="' + esc(sg.ate || "") + '"></label></div>' +
+        '<label class="lin-ck"><input type="checkbox" data-sf="pararResp"' + (sg.pararResp !== false ? " checked" : "") + "> Parar de cobrar quando a pessoa responder (o robô continua a conversa)</label>" +
+        '<div class="seg-conv">' + convHtml(rb, g) + "</div>";
     }
-    if (b.id === "tf-segc-x") { segModo(); return; }
-    if (b.id === "tf-segc-ok") {
-      var cf = { modo: $("tf-segc-modo").value, numeroTeste: $("tf-segc-num").value.replace(/\D/g, ""), de: $("tf-segc-de").value, ate: $("tf-segc-ate").value }, conf = "";
-      if (cf.modo === "ligado" && (segCfg || {}).modo !== "ligado") { conf = prompt("O robô vai mandar mensagens de verdade para as pessoas das tarefas. Para ligar, escreva LIGAR:") || ""; if (!conf) return; }
-      api({ acao: "retornoCfg", cfg: cf, confirma: conf }).then(function (d) { segCfg = d.cfg; segModo(); toast("✓ Robô: " + NOME_MODO_R[d.cfg.modo]); }).catch(function (er) { toast("⚠️ " + er.message); });
+    h += '<label class="campo">📝 Instruções para o ' + esc(nomeRobo(rb)) + ' <small>opcional</small><textarea data-ai="1" rows="2" maxlength="1000">' + esc(g.instr || "") + "</textarea></label>" +
+      '<p class="dica" style="margin:0">' + esc(dicaAg(rb, g.faz)) + "</p></div>";
+    return h;
+  }
+  function agenteVis() {
+    var rb = robosTf();
+    $("tf-agente").hidden = !rb.length;
+    agFazSel = agsSel[respSel] ? agsSel[respSel].faz : "lembrar";
+    if (!rb.length) { $("tf-agente").innerHTML = ""; return; }
+    $("tf-agente").innerHTML = rb.map(blocoAg).join("");
+    agFazSel = agsSel[respSel] ? agsSel[respSel].faz : "lembrar";
+    if (rb.some(function (q) { return agDe(q).faz === "retorno"; }) && !segCfgs && ehAdmin()) {
+      segCfgs = {};
+      api(segTid ? { acao: "retornoVer", id: segTid } : { acao: "retornoVer" }).then(function (d) { segCfgs = d.cfgs || {}; segEsts = d.estados || {}; agenteVis(); }).catch(function () {});
     }
+  }
+  $("tf-agente").addEventListener("click", function (e) {
+    var bl = e.target.closest("[data-ag]"); if (!bl) return;
+    var rb = bl.dataset.ag, g = agDe(rb), b;
+    if ((b = e.target.closest("[data-agf]"))) { g.faz = b.dataset.agf; agenteVis(); pagVis(); return; }
+    if ((b = e.target.closest("[data-segdia]"))) { var d = +b.dataset.segdia, ds = (g.seg.dias || [1, 2, 3, 4, 5]).slice(), k = ds.indexOf(d); if (k >= 0) ds.splice(k, 1); else ds.push(d); g.seg.dias = ds.sort(); agenteVis(); return; }
+    if (e.target.closest("[data-cfab]")) { segCfgAb = rb; agenteVis(); return; }
+    if (e.target.closest("[data-cfx]")) { segCfgAb = ""; agenteVis(); return; }
+    if (e.target.closest("[data-cfok]")) {
+      var q = function (k) { return bl.querySelector('[data-cf="' + k + '"]').value; };
+      var cf = { modo: q("modo"), numeroTeste: q("num").replace(/\D/g, ""), de: q("de"), ate: q("ate") }, conf = "";
+      if (cf.modo === "ligado" && ((segCfgs || {})[rb] || {}).modo !== "ligado") { conf = prompt("O " + nomeRobo(rb) + " vai mandar mensagens de verdade para as pessoas das tarefas. Para ligar, escreva LIGAR:") || ""; if (!conf) return; }
+      api({ acao: "retornoCfg", robo: rb, cfg: cf, confirma: conf }).then(function (d) { segCfgs = d.cfgs; segCfgAb = ""; agenteVis(); toast("✓ " + nomeRobo(rb) + ": " + NOME_MODO_R[d.cfgs[rb].modo]); }).catch(function (er) { toast("⚠️ " + er.message); });
+      return;
+    }
+    if (e.target.closest("[data-agzerar]")) { api({ acao: "retornoZerar", id: segTid, robo: rb }).then(function (d) { segCfgs = d.cfgs; segEsts = d.estados || {}; agenteVis(); toast("↺ Vai cobrar de novo"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
   });
+  function agCampo(e) {
+    var bl = e.target.closest("[data-ag]"); if (!bl) return;
+    var g = agDe(bl.dataset.ag), f = e.target.getAttribute("data-sf");
+    if (e.target.hasAttribute("data-ai")) { g.instr = e.target.value; return; }
+    if (!f) return;
+    g.seg = g.seg || {};
+    g.seg[f] = f === "pararResp" ? e.target.checked : e.target.value;
+    if (f === "freq" && e.type === "change") agenteVis();
+  }
+  $("tf-agente").addEventListener("input", agCampo);
+  $("tf-agente").addEventListener("change", agCampo);
   /* 👕 Etapas da encomenda (as mesmas da loja e da /loja/, lib/sports.js ETAPAS): trocar aqui muda a encomenda */
   var ETAPAS_ENC = [["novo", "🆕 Nova"], ["pedido", "📝 Pedido feito"], ["transporte", "🚚 Em transporte"], ["chegou", "📬 Chegou"], ["aguardando", "🤝 Aguardando entrega"], ["entregue", "🏁 Entregue"], ["cancelado", "✖️ Cancelada"]];
   function desenharEnc() {
@@ -2976,7 +2972,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
   function lerTf() {
     var rp = $("tf-repete").value;
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, agFaz: agFazSel, agInstr: $("tf-ag-instr").value.trim(), prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos" && !grpPartic($("tf-lista").value), publica: ehAdmin() && respSel !== "ambos" && grpPartic($("tf-lista").value) && !$("tf-priv").checked,
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),
@@ -2985,10 +2981,19 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     t.st = stSel;
     t.resps = respsSel.filter(function (r) { return r.q && r.q !== respSel; }).map(function (r) { return { q: r.q, parte: r.parte.trim() }; });
     if (respParte.trim()) t.respParte = respParte.trim();
-    if (agFazSel === "retorno" && robosTf().length) {
-      t.seg = lerSeg();
-      if (!t.seg.whats || t.seg.whats.length < 10) { $("tf-msg").textContent = "📞 Ponha o WhatsApp da pessoa (com DDD) para o robô cobrar o retorno."; return null; }
+    /* 🤖 a parte de cada robô (agFaz/agInstr = os do principal, para página/servidor antigos) */
+    var rbs = robosTf(); t.ags = {};
+    for (var ir = 0; ir < rbs.length; ir++) {
+      var gA = agDe(rbs[ir]), ag = { faz: gA.faz, instr: String(gA.instr || "").trim() };
+      if (gA.faz === "retorno") {
+        var sgA = gA.seg || {};
+        ag.seg = { nome: String(sgA.nome || "").trim(), whats: String(sgA.whats || "").replace(/\D/g, ""), freq: sgA.freq || "1", hora: sgA.hora || "10:00", de: sgA.de || "", ate: sgA.ate || "", pararResp: sgA.pararResp !== false, dias: (sgA.dias || [1, 2, 3, 4, 5]).slice() };
+        if (ag.seg.whats.length < 10) { $("tf-msg").textContent = "📞 Ponha o WhatsApp (com DDD) da pessoa que o " + nomeRobo(rbs[ir]) + " vai cobrar."; return null; }
+      }
+      t.ags[rbs[ir]] = ag;
     }
+    var pr = rbs.indexOf(respSel) >= 0 ? respSel : rbs[0];
+    if (pr) { t.agFaz = t.ags[pr].faz; t.agInstr = t.ags[pr].instr; }
     var cPed = cliObj();
     if (ehAdmin() && cPed && pedSel && (cPed.resp || []).some(function (r) { return normal(r.nome) === normal(pedSel); })) t.pedPor = pedSel;
     if (rp === "datas") {

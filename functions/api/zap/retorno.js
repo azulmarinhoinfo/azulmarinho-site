@@ -20,19 +20,21 @@
           (para de cobrar e o Farley recebe um aviso no celular).
           Se a pessoa deu o retorno: POST { "op": "resolvido", "id", "resumo": "..." } (para de cobrar e avisa o Farley).
 
-   Tudo o que é mandado e recebido fica na tarefa (📞 Conversa, na própria tarefa em /agenda/).
+   O "id" é "<tarefa>~<robô>" (cada robô da tarefa tem a sua cobrança): o n8n só devolve o id que recebeu.
+   Ligado/teste é de cada robô (o Bob pode estar em teste e o H4 desligado).
+   Tudo o que é mandado e recebido fica na tarefa (📞 Conversa, no bloco de cada robô em /agenda/).
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
 import { CHAVE_CONFIG, lerJSON, configPadrao, chaveConfere } from "../../../lib/zap.js";
 import { lerDados } from "../../../lib/agenda.js";
 import { avisar } from "../../../lib/avisos.js";
-import { CH_RCFG, configRetorno, lerJ, lerEstado, gravarEstado, anotar, devidas, contexto, agoraBRT, com55, mesmoNumero, NOME_ROBO } from "../../../lib/zap-retorno.js";
+import { CH_RCFG, ROBOS, configRetorno, lerJ, lerEstado, gravarEstado, anotar, devidas, contexto, agoraBRT, com55, mesmoNumero, NOME_ROBO, retornosDe, partesId } from "../../../lib/zap-retorno.js";
 
-function itemDe(t, e, cfg) {
-    var seg = t.seg;
-    return { id: t.id, agente: seg.robo, para: cfg.modo === "teste" ? com55(cfg.numeroTeste) : com55(seg.whats), nome: seg.nome || "", tarefa: String(t.t || "").slice(0, 200),
-        contexto: contexto(t, seg), conversa: ((e && e.log) || []).slice(-20).map(function (x) { return { de: x.de, txt: x.txt, em: new Date(x.em).toISOString() }; }),
+function itemDe(x, e, cfg) {
+    var seg = x.ag.seg;
+    return { id: x.id, agente: x.robo, para: cfg.modo === "teste" ? com55(cfg.numeroTeste) : com55(seg.whats), nome: seg.nome || "", tarefa: String(x.t.t || "").slice(0, 200),
+        contexto: contexto(x.t, x.ag, x.robo), conversa: ((e && e.log) || []).slice(-20).map(function (m) { return { de: m.de, txt: m.txt, em: new Date(m.em).toISOString() }; }),
         vez: ((e && e.n) || 0) + 1, teste: cfg.modo === "teste", pausa: 20 + Math.floor(Math.random() * 40) };
 }
 
@@ -44,59 +46,62 @@ export async function onRequestPost(context) {
     var corpo = {}; try { corpo = await context.request.json(); } catch (e) { return json({ erro: "JSON inválido." }, 400); }
     if (Array.isArray(corpo)) corpo = corpo[0] || {};
     var agente = String(new URL(context.request.url).searchParams.get("agente") || corpo.agente || "").toLowerCase();
-    if (agente && !/^(sexta|jarvis)$/.test(agente)) return json({ erro: "Agente desconhecido: use sexta ou jarvis." }, 400);
+    if (agente && ROBOS.indexOf(agente) < 0) return json({ erro: "Agente desconhecido: use sexta ou jarvis." }, 400);
     var op = String(corpo.op || "");
-    var cfg = configRetorno(await lerJ(kv, CH_RCFG, null));
-    if (cfg.modo === "desligado") return json({ ok: true, modo: "desligado", ignorado: true, itens: [] });
-    if (cfg.modo === "teste" && !cfg.numeroTeste) return json({ ok: true, modo: "teste", ignorado: true, itens: [], erro: "Falta o número de teste." });
+    var cfgs = (await lerJ(kv, CH_RCFG, null)) || {};
+    var ativos = ROBOS.filter(function (rb) { var c = configRetorno(cfgs, rb); return (!agente || rb === agente) && (c.modo === "ligado" || (c.modo === "teste" && c.numeroTeste)); });
+    if (!ativos.length) return json({ ok: true, modo: "desligado", ignorado: true, itens: [] });
     var dados = await lerDados(env), tarefas = dados.tarefas || [];
     var est = await lerEstado(kv);
+    var todos = [];
+    tarefas.forEach(function (t) { if (t && !t.feito) retornosDe(t).forEach(function (x) { if (ativos.indexOf(x.robo) >= 0) todos.push(x); }); });
 
     if (op === "proximo") {
-        var l = devidas(tarefas, est, cfg, agente).slice(0, 5);
-        l.forEach(function (t) { est[t.id] = est[t.id] || { log: [] }; est[t.id].reservado = Date.now(); });
+        var l = devidas(tarefas, est, cfgs, agente).slice(0, 5);
+        l.forEach(function (x) { est[x.id] = est[x.id] || { log: [] }; est[x.id].reservado = Date.now(); });
         if (l.length) await gravarEstado(kv, est);
-        return json({ ok: true, modo: cfg.modo, itens: l.map(function (t) { return itemDe(t, est[t.id], cfg); }) });
+        return json({ ok: true, itens: l.map(function (x) { return itemDe(x, est[x.id], configRetorno(cfgs, x.robo)); }) });
     }
 
     if (op === "recebido") {
         var num = String(corpo.numero || "");
-        /* No teste, a resposta vem do número de teste: vale a última tarefa mandada no teste */
-        var cand = tarefas.filter(function (t) {
-            if (!t || t.feito || t.agFaz !== "retorno" || !t.seg || (agente && t.seg.robo !== agente)) return false;
-            var e = est[t.id]; if (!e || !e.n) return false;        // só quem já recebeu mensagem do robô
-            return cfg.modo === "teste" ? mesmoNumero(num, cfg.numeroTeste) : mesmoNumero(num, t.seg.whats);
+        /* No teste, a resposta vem do número de teste: vale a última cobrança mandada no teste */
+        var cand = todos.filter(function (x) {
+            var e = est[x.id]; if (!e || !e.n) return false;        // só quem já recebeu mensagem do robô
+            var c = configRetorno(cfgs, x.robo);
+            return c.modo === "teste" ? mesmoNumero(num, c.numeroTeste) : mesmoNumero(num, x.ag.seg.whats);
         }).sort(function (a, b) { return ((est[b.id] || {}).ultimoEm || 0) - ((est[a.id] || {}).ultimoEm || 0); });
-        var t = cand[0];
-        if (!t) return json({ ok: true, ignorado: true });
-        var e = anotar(est, t.id, "contato", corpo.texto);
+        var x = cand[0];
+        if (!x) return json({ ok: true, ignorado: true });
+        var e = anotar(est, x.id, "contato", corpo.texto);
         var primeira = !e.respondeu;
         e.respondeu = Date.now();
         await gravarEstado(kv, est);
         if (primeira) {
-            var p = avisar(env, "agentes", { title: "📞 " + (t.seg.nome || "Contato") + " respondeu", message: String(t.t || "").slice(0, 80) + ": " + String(corpo.texto || "").slice(0, 200), tags: ["telephone_receiver"] }).catch(function () {});
+            var p = avisar(env, "agentes", { title: "📞 " + (x.ag.seg.nome || "Contato") + " respondeu ao " + NOME_ROBO[x.robo], message: String(x.t.t || "").slice(0, 80) + ": " + String(corpo.texto || "").slice(0, 200), tags: ["telephone_receiver"] }).catch(function () {});
             if (context.waitUntil) context.waitUntil(p);
         }
-        return json(Object.assign({ ok: true }, itemDe(t, e, cfg)));
+        return json(Object.assign({ ok: true }, itemDe(x, e, configRetorno(cfgs, x.robo))));
     }
 
-    var tt = tarefas.filter(function (x) { return x && x.id === String(corpo.id || ""); })[0];
-    if (!tt || tt.agFaz !== "retorno" || !tt.seg) return json({ erro: "Tarefa não encontrada (ou não é cobrança de retorno)." }, 404);
+    var pid = partesId(corpo.id);
+    var xx = pid && todos.filter(function (y) { return y.id === String(corpo.id); })[0];
+    if (!xx) return json({ erro: "Cobrança não encontrada (id é \"<tarefa>~<robô>\")." }, 404);
     var ee;
     if (op === "enviado") {
-        ee = anotar(est, tt.id, "robo", corpo.texto, cfg.modo === "teste" ? { teste: true } : null);
+        ee = anotar(est, xx.id, "robo", corpo.texto, configRetorno(cfgs, xx.robo).modo === "teste" ? { teste: true } : null);
         delete ee.reservado;
         if (corpo.resposta !== true) { ee.n = (ee.n || 0) + 1; ee.ultimo = agoraBRT().dia; ee.ultimoEm = Date.now(); }
         else if (!ee.n) ee.n = 1;
     } else if (op === "falhou") {
-        ee = anotar(est, tt.id, "erro", corpo.erro || "falhou");
+        ee = anotar(est, xx.id, "erro", corpo.erro || "falhou");
         delete ee.reservado;
     } else if (op === "passar" || op === "resolvido") {
-        ee = anotar(est, tt.id, op, corpo.motivo || corpo.resumo || "");
+        ee = anotar(est, xx.id, op, corpo.motivo || corpo.resumo || "");
         ee.parado = Date.now(); ee.comoParou = op;
-        var robo = NOME_ROBO[tt.seg.robo] || "Robô";
+        var robo = NOME_ROBO[xx.robo] || "Robô";
         var pa = avisar(env, "agentes", { title: op === "passar" ? "🙋 " + robo + " passou para você" : "✅ " + robo + ": retorno conseguido",
-            message: (tt.seg.nome || "Contato") + " · " + String(tt.t || "").slice(0, 80) + (corpo.motivo || corpo.resumo ? ": " + String(corpo.motivo || corpo.resumo).slice(0, 200) : ""), tags: ["robot"] }).catch(function () {});
+            message: (xx.ag.seg.nome || "Contato") + " · " + String(xx.t.t || "").slice(0, 80) + (corpo.motivo || corpo.resumo ? ": " + String(corpo.motivo || corpo.resumo).slice(0, 200) : ""), tags: ["robot"] }).catch(function () {});
         if (context.waitUntil) context.waitUntil(pa);
     } else return json({ erro: "op desconhecida: use proximo, enviado, falhou, recebido, passar ou resolvido." }, 400);
     await gravarEstado(kv, est);

@@ -64,7 +64,7 @@ import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assi
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
-import { CH_RCFG, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR } from "../../lib/zap-retorno.js";
+import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR } from "../../lib/zap-retorno.js";
 
 function fotoMetas(tarefas) { var f = {}; (tarefas || []).forEach(function (t) { var k = chaveMetaTarefa(t); if (k) f[t.id] = k; }); return f; }
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
@@ -629,31 +629,39 @@ export async function onRequest(context) {
 
     /* ---------------- Itens de outras páginas (eventos, Piscina, atendimentos) ---------------- */
     /* 📞 Cobrar retorno pelo robô (26/dez/2026, lib/zap-retorno.js): ver a conversa, recomeçar e ligar/desligar (só o Farley liga) */
-    if (acao === "retornoVer" && !corpo.id && ehAdmin) return json({ ok: true, cfg: configRetorno(await lerJR(env.DADOS, CH_RCFG, null)), estado: null });
-    if (acao === "retornoVer" || acao === "retornoZerar") {
+    /* 📞 Cobrar retorno pelo robô (lib/zap-retorno.js): ver a conversa de cada robô, recomeçar e ligar/desligar cada robô (só o Farley liga) */
+    if (acao === "retornoVer" || acao === "retornoZerar" || acao === "retornoCfg") {
+        var cfgsR = (await lerJR(env.DADOS, CH_RCFG, null)) || {};
+        var cfgsV = function () { var o = {}; ROBOS_R.forEach(function (rb) { o[rb] = configRetorno(cfgsR, rb); }); return o; };
+        if (acao === "retornoCfg") {
+            if (!ehAdmin) return json(SO_ADMIN, 403);
+            var rbC = String(corpo.robo || "");
+            if (ROBOS_R.indexOf(rbC) < 0) return json({ erro: "Escolha o robô (Bob ou H4)." }, 400);
+            var cAnt = configRetorno(cfgsR, rbC), tmp = {}; tmp[rbC] = Object.assign({}, cAnt, corpo.cfg || {});
+            var cN = configRetorno(tmp, rbC);
+            if (cN.modo === "ligado" && cAnt.modo !== "ligado") {
+                if (String(corpo.confirma || "").trim().toUpperCase() !== "LIGAR") return json({ erro: "Para ligar de verdade, escreva LIGAR." }, 400);
+                cN.ligadoEm = agora;
+            }
+            if (cN.modo === "teste" && !cN.numeroTeste) return json({ erro: "Ponha o número de teste (o seu WhatsApp)." }, 400);
+            cfgsR[rbC] = cN;
+            await env.DADOS.put(CH_RCFG, JSON.stringify(cfgsR));
+            return json({ ok: true, cfgs: cfgsV() });
+        }
+        if (!corpo.id) return json({ ok: true, cfgs: cfgsV(), estados: {} });
         var kR = achar(corpo.id);
         if (kR < 0) return json(SUMIU, 404);
         if (!podeEditar(dados.tarefas[kR])) return json(NAO_SUA, 403);
         var estR = await lerEstadoR(env.DADOS);
         if (acao === "retornoZerar") {
             if (!ehAdmin) return json(SO_ADMIN, 403);
-            var eZ = estR[corpo.id] || { log: [] };
+            var kZ = corpo.id + "~" + String(corpo.robo || ""), eZ = estR[kZ] || { log: [] };
             delete eZ.parado; delete eZ.comoParou; delete eZ.respondeu; delete eZ.reservado; delete eZ.ultimo;
             eZ.log = (eZ.log || []).concat([{ em: agora, de: "farley", txt: "↺ Recomeçou a cobrar" }]).slice(-60);
-            estR[corpo.id] = eZ; await gravarEstadoR(env.DADOS, estR);
+            estR[kZ] = eZ; await gravarEstadoR(env.DADOS, estR);
         }
-        return json({ ok: true, cfg: configRetorno(await lerJR(env.DADOS, CH_RCFG, null)), estado: estR[corpo.id] || null });
-    }
-    if (acao === "retornoCfg") {
-        if (!ehAdmin) return json(SO_ADMIN, 403);
-        var cAnt = configRetorno(await lerJR(env.DADOS, CH_RCFG, null)), cN = configRetorno(Object.assign({}, cAnt, corpo.cfg || {}));
-        if (cN.modo === "ligado" && cAnt.modo !== "ligado") {
-            if (String(corpo.confirma || "").trim().toUpperCase() !== "LIGAR") return json({ erro: "Para ligar de verdade, escreva LIGAR." }, 400);
-            cN.ligadoEm = agora;
-        }
-        if (cN.modo === "teste" && !cN.numeroTeste) return json({ erro: "Ponha o número de teste (o seu WhatsApp)." }, 400);
-        await env.DADOS.put(CH_RCFG, JSON.stringify(cN));
-        return json({ ok: true, cfg: cN });
+        var estsR = {}; ROBOS_R.forEach(function (rb) { if (estR[corpo.id + "~" + rb]) estsR[rb] = estR[corpo.id + "~" + rb]; });
+        return json({ ok: true, cfgs: cfgsV(), estados: estsR });
     }
     if (acao === "ext") {
         var item = String(corpo.item || ""), op = String(corpo.op || "");
