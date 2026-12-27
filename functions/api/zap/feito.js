@@ -87,14 +87,14 @@ export async function onRequestPost(context) {
                 if (ok || x.tent >= MAX_FALHAS) est.extra.splice(i, 1);
             }
         } else {
-            if (partes.length !== 4) return;
-            var ev = partes[0], c = partes[1], modo = partes[2], dia = partes[3];
+            if (partes.length !== 4 && !(partes.length === 5 && partes[2] === "tarefa")) return;
+            var ev = partes[0], c = partes[1], modo = partes[2], dia = partes[3], tid = partes[4] || "";
             reg.ev = ev; reg.tipo = reg.tipo || modo;
             var idReal = partes.join("|");
             if (ok) {
                 delete est.falhas[r.id];
-                if (tipo === "teste") est.teste[chaveTeste(ev, { modo: modo, dia: dia })] = agora;
-                else ((est.marcas[ev] = est.marcas[ev] || {})[c] = est.marcas[ev][c] || {})[chaveMarca(modo, dia)] = agora;
+                if (tipo === "teste") est.teste[chaveTeste(ev, { modo: modo, dia: dia, tid: tid })] = agora;
+                else ((est.marcas[ev] = est.marcas[ev] || {})[c] = est.marcas[ev][c] || {})[chaveMarca(modo, dia, tid)] = agora;
             } else {
                 var chaveF = tipo === "teste" ? r.id : idReal;
                 est.falhas[chaveF] = (est.falhas[chaveF] || 0) + 1;

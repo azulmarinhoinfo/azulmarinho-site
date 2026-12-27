@@ -72,9 +72,12 @@ function limparFila(f) {
         f[ev].itens.forEach(function (it) {
             if (total >= 3000 || !it || MODOS.indexOf(it.modo) < 0) return;
             if (!QUANDO.test(it.quando || "") || !QUANDO.test(it.ate || "") || !DIA.test(it.dia || "")) return;
-            var c = txt(it.c, 24), texto = txt(it.texto, 4000);
+            var c = txt(it.c, 24), texto = txt(it.texto, 4000), tid = it.modo === "tarefa" ? txt(it.tid, 24) : "";
             if (!/^[A-Za-z0-9_-]+$/.test(c) || !texto.trim()) return;
-            itens.push({ c: c, nome: txt(it.nome, 80), modo: it.modo, dia: it.dia || "", quando: it.quando, ate: it.ate, texto: texto });
+            if (it.modo === "tarefa" && !/^[A-Za-z0-9_-]+$/.test(tid)) return;
+            var novoIt = { c: c, nome: txt(it.nome, 80), modo: it.modo, dia: it.dia || "", quando: it.quando, ate: it.ate, texto: texto };
+            if (tid) { novoIt.tid = tid; if (it.so === "conf") novoIt.so = "conf"; }
+            itens.push(novoIt);
             total++;
         });
         saida[ev] = { titulo: txt(f[ev].titulo, 120), data: txt(f[ev].data, 10), itens: itens };

@@ -108,6 +108,7 @@ async function tarefasEntre(env, de, ate) {
 function quemFaz(t) {
     var r = typeof t.resp === "string" ? t.resp : t.por || "";
     if (r === "ambos") return " 👥 Os dois";
+    if (r === "sexta" || r === "jarvis") return " 🤖 " + (r === "sexta" ? "Bob" : "H4");
     return r ? " 👤 " + r.charAt(0).toUpperCase() + r.slice(1) : "";
 }
 function aviso(g) {

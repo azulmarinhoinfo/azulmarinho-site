@@ -41,6 +41,8 @@ function precisa(it, p, resp, marcas, doisDiasAtras) {
     if (it.modo === "cobrar") return (p.enviado || m.convite) && !(m.convite && m.convite > doisDiasAtras) && !respondeu && !p.cobrado && !m.cobrar;
     if (it.modo === "lembrete") return vai && !(p.lembrado && p.lembrado >= it.dia) && !m[chaveMarca("lembrete", it.dia)];
     if (it.modo === "agradecer") return vai && !p.agradecido && !m.agradecer;
+    /* 🤖 Tarefa do evento com o Bob: uma vez por convidado; "conf" = só quem confirmou, senão todos menos quem disse que não vai */
+    if (it.modo === "tarefa") return (it.so === "conf" ? vai : !(p.naoVai || (resp && resp.r === "nao"))) && !m[chaveMarca("tarefa", it.dia, it.tid)];
     return false;
 }
 
@@ -129,7 +131,7 @@ async function sexta(context, kv, cfg) {
         });
     });
     /* O que vence antes sai primeiro; no mesmo prazo, o lembrete da véspera passa na frente (tem que caber naquela noite) */
-    var PRIO = { lembrete: 0, cobrar: 1, convite: 2, agradecer: 3 };
+    var PRIO = { lembrete: 0, cobrar: 1, convite: 2, agradecer: 3, tarefa: 3 };
     candidatos.sort(function (a, b) {
         if (a.it.ate !== b.it.ate) return a.it.ate < b.it.ate ? -1 : 1;
         if (PRIO[a.it.modo] !== PRIO[b.it.modo]) return PRIO[a.it.modo] - PRIO[b.it.modo];

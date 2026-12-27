@@ -1199,6 +1199,16 @@ a.ini-t{ text-decoration:none; }
 .pd-itens .pd-abre small{ color:var(--texto-claro); font-size:12px; }
 .pd-mover{ display:flex; gap:4px; }
 .pd-editor{ max-width:460px; }
+.av-r{ width:18px; height:18px; border-radius:50%; object-fit:cover; vertical-align:-4px; }
+.ag-bloco{ margin:10px 0 0; padding:10px 12px; border:1px solid #f3c9a8; border-radius:10px; background:#fff7f0; }
+.ag-bloco > b{ font:700 13px "Montserrat",sans-serif; color:var(--marinho); }
+.ag-esc{ display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; }
+.ag-esc button{ font:inherit; font-size:13px; padding:6px 10px; border:1px solid #e5c3a6; border-radius:8px; background:#fff; cursor:pointer; }
+.ag-esc button[aria-pressed="true"]{ background:#C2410C; border-color:#C2410C; color:#fff; }
+.ag-dica{ display:block; font-size:12.5px; color:#6b5446; margin:6px 0 0; }
+.ag-aviso{ font-size:13px; margin:6px 0 0; padding:6px 8px; border-radius:8px; background:#fff1d6; color:#7a4a00; }
+.ag-resumo{ font-size:12.5px; color:#7a3b12; margin:4px 0 0; }
+.ag-aviso-in{ color:#9a3412; font-weight:600; }
 .pd-campo{ display:flex; flex-direction:column; gap:4px; font:600 13px "Montserrat",sans-serif; color:var(--marinho); margin:10px 0 0; }
 .pd-campo input, .pd-campo select{ font:400 15px "Ubuntu",sans-serif; padding:8px 10px; border:1px solid var(--borda); border-radius:10px; }
 .pd-2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
@@ -1292,7 +1302,82 @@ a.ini-t{ text-decoration:none; }
     /* A quem a tarefa está atribuída (12/dez): "resp" ("" = o administrador); sem "resp", quem criou ("por"); sem os dois, o administrador.
        Mesma regra do servidor (responsavel em lib/operador.js). */
     function respDe(t) { return !t ? "" : typeof t.resp === "string" ? t.resp : t.por ? String(t.por) : ""; }
-    function nomeResp(uid) { return uid === "ambos" ? nomeAmbos() : uid === "jarvis" ? "H4 🤖" : uid ? nomePor(uid) : NOME_ADMIN; }
+    function nomeResp(uid) { return uid === "ambos" ? nomeAmbos() : uid === "jarvis" ? "H4 🤖" : uid === "sexta" ? "Bob 🤖" : uid ? nomePor(uid) : NOME_ADMIN; }
+    /* 🤖 Robôs que podem ficar com uma tarefa (Farley, 27/dez/2026: o Bob também, nas tarefas dos eventos e no padrão) */
+    var ROBOS_T = [["sexta", "Bob 🤖"], ["jarvis", "H4 🤖"]];
+    function ehRobo(uid) { return uid === "sexta" || uid === "jarvis"; }
+    function icoResp(uid) { return uid === "ambos" ? "👥 " : ehRobo(uid) ? "" : "👤 "; }
+    /* 🤖 O que o robô faz numa tarefa de evento (Farley, 27/dez/2026: "eu escolho o que ele faz... quando eu mudo para Bob").
+       ag = { faz: "enviar" | "avisar", msg, para: "todos" | "conf" }. Só o Bob manda para os convidados (pelo número dele, lib/zap.js);
+       o H4 só avisa no celular. Tarefa de convite, confirmação, lembrete ou agradecimento manda a mensagem pronta do painel;
+       outra tarefa manda o texto escrito aqui ([nome], [link], [fotos]). Sem o link das fotos que a mensagem pede: avisa e não manda. */
+    function agDe(r, ag) {
+        var g = ag && typeof ag === "object" ? copia(ag) : {};
+        g.faz = r === "sexta" && g.faz !== "avisar" ? "enviar" : "avisar";
+        g.para = g.para === "conf" ? "conf" : "todos";
+        g.msg = String(g.msg || "");
+        return g;
+    }
+    var TIPOS_ZAP_T = [["convite", /enviar (o )?convite/, "o convite"], ["cobrar", /confirmar presenc/, "o pedido de confirmação (com o Vou / Não vou)"],
+        ["lembrete", /lembrete|lembrar/, "o lembrete da festa"], ["agradecer", /agradec/, "o agradecimento com o link das fotos"]];
+    function zapTipoDe(nome) { var k = chaveNome(nome); for (var i = 0; i < TIPOS_ZAP_T.length; i++) if (TIPOS_ZAP_T[i][1].test(k)) return TIPOS_ZAP_T[i]; return null; }
+    function temFotos(ev) { return !!(ev && (ev.album || ev.albumGoogle)); }
+    function agProblema(ev, nome, r, ag) {
+        var g = agDe(r, ag), tp = zapTipoDe(nome);
+        if (g.faz !== "enviar") return "";
+        if (tp) return tp[0] === "agradecer" && ev && !temFotos(ev) ? "Falta o link das fotos no evento (álbum do iPhone ou do Android). Sem ele, o Bob não manda." : "";
+        if (!g.msg.trim()) return "Escreva a mensagem que o Bob vai mandar. Sem ela, ele não manda.";
+        if (/\[fotos\]/.test(g.msg) && ev && !temFotos(ev)) return "A mensagem usa [fotos], mas falta o link das fotos no evento. Sem ele, o Bob não manda.";
+        return "";
+    }
+    function agTexto(ev, p, msg) {
+        return String(msg).split("[nome]").join(primeiroNome(p)).split("[fotos]").join(linksFotos(ev)).split("[link]").join(linkEvento(ev, p)).replace(/\n{3,}/g, "\n\n").trim();
+    }
+    function agBobEstado() {
+        var c = typeof ZAP !== "undefined" && ZAP ? ZAP.cfg : null;
+        if (!c || c.modo === "ligado") return "";
+        return c.modo === "teste" ? "🧪 O Bob está em Teste para os eventos: vai só para o seu número." : "⏸️ O Bob está desligado para os eventos: nada sai até ligar em <a href=\"/whatsapp/#robos\">🤖 Robôs</a>.";
+    }
+    /* O bloco (no editor do padrão: tid vazio; na tarefa do evento: tid = id da tarefa) */
+    function agBlocoHTML(r, ag, nome, ev, tid) {
+        var g = agDe(r, ag), tp = zapTipoDe(nome), nm = r === "sexta" ? "Bob" : "H4";
+        var acao = tid ? 'data-acao="tf-agfaz" data-id="' + esc(tid) + '"' : 'data-acao="pd-agfaz"', idA = tid ? ' data-id="' + esc(tid) + '"' : '';
+        var c = typeof ZAP !== "undefined" && ZAP && ZAP.cfg ? ZAP.cfg : { de: "18:00", ate: "20:30" };
+        var h = '<div class="ag-bloco"><b>' + fotoRobo(r) + ' O que o ' + nm + ' faz</b>';
+        if (r !== "sexta") return h + '<p class="ag-dica">🔔 O H4 só te avisa no celular na hora da tarefa. Para mandar aos convidados, escolha o <b>Bob</b> em Quem faz.</p></div>';
+        h += '<div class="ag-esc"><button type="button" ' + acao + ' data-v="avisar" aria-pressed="' + (g.faz === "avisar") + '">🔔 Só me avisar no celular</button>' +
+            '<button type="button" ' + acao + ' data-v="enviar" aria-pressed="' + (g.faz === "enviar") + '">📲 Mandar para os convidados</button></div>';
+        if (g.faz === "avisar") return h + '<p class="ag-dica">🔔 Na hora da tarefa você recebe o aviso no celular. Nenhum convidado recebe mensagem' + (tp ? ' (o Bob não manda ' + tp[2] + ' sozinho)' : '') + '.</p></div>';
+        if (tp) h += '<p class="ag-dica">📲 Vai <b>' + tp[2] + '</b>, a mesma mensagem do painel, com o nome de cada convidado.' + (tp[0] === "agradecer" && !ev ? ' Precisa do link das fotos no evento: sem ele, o Bob não manda e avisa na tarefa.' : '') + '</p>';
+        else h += '<label class="pd-campo">Mensagem para os convidados<textarea data-agc="msg"' + idA + ' rows="4" maxlength="3000" placeholder="Ex.: Oi, [nome]! As fotos da festa já estão aqui: [fotos]">' + esc(g.msg) + '</textarea></label>' +
+            '<small class="ag-dica">[nome] vira o primeiro nome · [link] o link do evento · [fotos] os links das fotos</small>' +
+            '<label class="pd-campo">Para quem<select data-agc="para"' + idA + '><option value="todos"' + (g.para === "todos" ? ' selected' : '') + '>Todos os convidados, menos quem disse que não vai</option>' +
+                '<option value="conf"' + (g.para === "conf" ? ' selected' : '') + '>Só os confirmados</option></select></label>';
+        h += '<p class="ag-dica">Sai no dia e hora desta tarefa pelo número do Bob, no horário dele (' + esc(c.de) + ' às ' + esc(c.ate) + '), uma vez para cada convidado.</p>';
+        var pr = agProblema(ev, nome, r, g), bs = agBobEstado();
+        if (pr) h += '<p class="ag-aviso">⚠️ ' + esc(pr) + '</p>';
+        if (bs) h += '<p class="ag-aviso">' + bs + '</p>';
+        return h + '</div>';
+    }
+    /* Na linha da tarefa do evento: aberta (janelinha ou ✏️ Editar) = o bloco; fechada = uma linha só */
+    function agTarefaHTML(ev, t, noPop) {
+        var r = respDe(t);
+        if (!ehRobo(r) || t.pis || ehOperador()) return "";
+        if (noPop || tarefaEditando[t.id]) return agBlocoHTML(r, t.ag, t.t, ev, t.id);
+        var g = agDe(r, t.ag), pr = agProblema(ev, t.t, r, t.ag);
+        return '<div class="ag-resumo">' + fotoRobo(r) + ' ' + (r === "sexta" ? "Bob" : "H4") + ': ' + (g.faz === "enviar" ? "📲 manda para os convidados" : "🔔 só te avisa no celular") +
+            (pr ? ' · <span class="ag-aviso-in">⚠️ ' + esc(pr) + '</span>' : '') + '</div>';
+    }
+    function agLerCampos(box, vals) {
+        if (!box || !vals) return;
+        var m = box.querySelector('[data-agc="msg"]'), pa = box.querySelector('[data-agc="para"]');
+        if (!m && !pa) return;
+        vals.ag = agDe(vals.r, vals.ag);
+        if (m) vals.ag.msg = m.value;
+        if (pa) vals.ag.para = pa.value;
+    }
+    /* Foto do robô (a mesma das Tarefas, ⚙️ 🖼️ Fotos); sem foto, o 🤖 */
+    function fotoRobo(uid) { return '<img class="av-r" src="/api/perfil-foto?id=' + uid + '" alt="" loading="lazy" onerror="this.outerHTML=\'🤖\'">'; }
     /* "ambos" = o administrador e a(s) operadora(s) juntos (12/dez: definir tema, data, convites...) */
     function nomeAmbos() { var l = Object.keys(PESSOAS).map(function (k) { return PESSOAS[k]; }); return l.length ? NOME_ADMIN + " e " + l.join(" e ") : "Os dois"; }
     function fazParte(t, uid) { var r = respDe(t); return r === (uid || "") || (r === "ambos" && (uid || "") !== "ambos"); }
@@ -1302,7 +1387,7 @@ a.ini-t{ text-decoration:none; }
     function pessoasTarefa() { return [["", NOME_ADMIN]].concat(Object.keys(PESSOAS).map(function (id) { return [id, PESSOAS[id]]; })); }
     /* Opções do "quem faz": cada pessoa e, com operador(a) cadastrado, os dois juntos */
     /* 🤖 Jarvis (o atendente do WhatsApp) também pode ficar com uma tarefa (Farley, 25/dez/2026); só o administrador escolhe */
-    function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : [], ehOperador() ? [] : [["jarvis", "H4 🤖"]]); }
+    function opcoesResp() { return pessoasTarefa().concat(Object.keys(PESSOAS).length ? [["ambos", nomeAmbos()]] : [], ehOperador() ? [] : ROBOS_T); }
     /* 14/dez: a operadora pode PEGAR para ela (ou para os dois) a tarefa do administrador, e devolver a que ela pegou ("pegou").
        A que o administrador passou para ela, ela não devolve. Lista vazia = só mostra o selo. */
     function opcoesRespPara(t) {
@@ -1313,8 +1398,8 @@ a.ini-t{ text-decoration:none; }
         return [];
     }
     var CORES_PESSOA = ["#0F1F47", "#DB2777", "#7C3AED", "#EA580C", "#0D9488"];
-    function corPessoa(uid) { if (uid === "ambos") return "#7C3AED"; if (uid === "jarvis") return "#0F766E"; var l = pessoasTarefa().map(function (x) { return x[0]; }), i = l.indexOf(uid || ""); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
-    function seloResp(t) { var r = respDe(t); return '<span class="selo-resp" style="--cor:' + corPessoa(r) + '">' + (r === "ambos" ? "👥 " : "👤 ") + esc(nomeResp(r)) + '</span>'; }
+    function corPessoa(uid) { if (uid === "ambos") return "#7C3AED"; if (uid === "jarvis") return "#0F766E"; if (uid === "sexta") return "#C2410C"; var l = pessoasTarefa().map(function (x) { return x[0]; }), i = l.indexOf(uid || ""); return CORES_PESSOA[(i < 0 ? 0 : i) % CORES_PESSOA.length]; }
+    function seloResp(t) { var r = respDe(t); return '<span class="selo-resp" style="--cor:' + corPessoa(r) + '">' + icoResp(r) + esc(nomeResp(r)) + '</span>'; }
 
     /* ---------------- Utilidades ---------------- */
 
@@ -2369,7 +2454,7 @@ a.ini-t{ text-decoration:none; }
             if (!Array.isArray(x)) return null;
             var rel = typeof x[3] === "number", ini = rel ? hhmm(PAD_FESTA + x[3]) : String(x[3] || "");
             var fim = typeof x[4] === "number" ? hhmm((minutos(ini) || 0) + x[4]) : String(x[4] || "");
-            return { i: i, g: x[0] || "Outras", t: String(x[1] || ""), d: +x[2] || 0, ini: ini, fim: fim, r: x[5] ? String(x[5]) : "", rel: rel, mais: Array.isArray(x[6]) ? x[6] : [] };
+            return { i: i, g: x[0] || "Outras", t: String(x[1] || ""), d: +x[2] || 0, ini: ini, fim: fim, r: x[5] ? String(x[5]) : "", rel: rel, mais: Array.isArray(x[6]) ? x[6] : [], ag: x[7] && typeof x[7] === "object" ? x[7] : null };
         }).filter(Boolean);
     }
     function minPorPessoa(l) { var m = {}; l.forEach(function (x) { var k = x.r || ""; m[k] = (m[k] || 0) + minutosTarefa(x); }); return m; }
@@ -2438,7 +2523,7 @@ a.ini-t{ text-decoration:none; }
         }
         return '<div class="pd-mapa" aria-label="Os 26 dias">' + h + '</div>';
     }
-    function padPassa(x) { return padPessoa === "todos" || padPessoa === "lado" || fazParte({ resp: x.r }, padPessoa); }
+    function padPassa(x) { return padPessoa === "todos" || padPessoa === "lado" || (ehRobo(padPessoa) ? x.r === padPessoa : fazParte({ resp: x.r }, padPessoa)); }
     function padRedesenhar() {
         var sc = painel.querySelector(".pd-scroll"), sx = sc ? sc.scrollLeft : 0, sy = sc ? sc.scrollTop : 0, y = window.scrollY;
         desenhar(); window.scrollTo(0, y);
@@ -2495,6 +2580,7 @@ a.ini-t{ text-decoration:none; }
             padMapaHTML(itens, ch) +
             '<div class="pd-linha"><span class="opcoes" role="group" aria-label="De quem">' + botao("pd-pessoa", "todos", padPessoa, "👥 Juntos") +
                 pessoas.map(function (pp) { return botao("pd-pessoa", pp[0], padPessoa, "👤 " + esc(pp[1])); }).join("") +
+                ROBOS_T.map(function (pp) { return botao("pd-pessoa", pp[0], padPessoa, fotoRobo(pp[0]) + " " + esc(pp[1].replace(/\s*🤖/, ""))); }).join("") +
                 (pessoas.length > 1 ? botao("pd-pessoa", "lado", padPessoa, "↔️ Lado a lado") : '') + '</span>' +
                 '<span class="opcoes" role="group" aria-label="Como ver">' + botao("pd-vista", "agenda", padVista, "📅 Agenda") + botao("pd-vista", "lista", padVista, "📋 Lista") + '</span></div>' +
             '<div class="pd-linha"><button class="b cheio pequeno" data-acao="pd-novo" data-d="-' + (PAD_DIAS - 1) + '">＋ Nova tarefa padrão</button>' +
@@ -2560,7 +2646,7 @@ a.ini-t{ text-decoration:none; }
         for (var d = 1 - PAD_DIAS; d <= 3; d++) opD += '<option value="' + d + '"' + (d === x.d ? ' selected' : '') + '>' + padDiaNome(d) + (d < 0 ? ' (' + padDiaSub(d) + ')' : '') + '</option>';
         var novo = padEdit.i == null;
         if (!padEdit.mais) padEdit.mais = (x.mais || []).map(function (m) { return { d: +m.d || 0, ini: m.ini || "", fim: m.fim || "" }; });
-        if (!padEdit.vals) padEdit.vals = { t: x.t || "", d: x.d, ini: x.ini || "", fim: x.fim || "", g: x.g || "Outras", r: x.r || "" };
+        if (!padEdit.vals) padEdit.vals = { t: x.t || "", d: x.d, ini: x.ini || "", fim: x.fim || "", g: x.g || "Outras", r: x.r || "", ag: x.ag ? copia(x.ag) : null };
         var V = padEdit.vals, fxE = faixa({ ini: V.ini, fim: V.fim }), durE = V.ini && V.fim ? fxE.f - fxE.i : null;
         function opDias(sel) { var o = ""; for (var dd = 1 - PAD_DIAS; dd <= 3; dd++) o += '<option value="' + dd + '"' + (dd === sel ? ' selected' : '') + '>' + padDiaNome(dd) + (dd < 0 ? ' (' + padDiaSub(dd) + ')' : '') + '</option>'; return o; }
         /* 📋 Todos os detalhes da tarefa (Farley, 25/dez/2026) + ⏱️ tempo maior e médio dos eventos + 🔁 outros dias */
@@ -2586,7 +2672,8 @@ a.ini-t{ text-decoration:none; }
                     '<label class="pd-campo">Termina<input id="pd-e-fim" type="time" value="' + esc(V.fim) + '"></label></div>' +
                 (x.rel ? '<p class="pd-nota">⏰ Esta tarefa conta do horário da festa (aqui com a festa às 15h). Se continuar no dia da festa, continua contando assim.</p>' : '') +
                 '<div class="pd-2"><label class="pd-campo">Grupo<select id="pd-e-g">' + opcoesGrupoHTML(V.g) + '</select></label>' +
-                    '<label class="pd-campo">Quem faz<select id="pd-e-r">' + opcoesResp().map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === V.r ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : pp[0] === "jarvis" ? "" : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select></label></div>' +
+                    '<label class="pd-campo">Quem faz<select id="pd-e-r">' + opcoesResp().map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === V.r ? ' selected' : '') + '>' + icoResp(pp[0]) + esc(pp[1]) + '</option>'; }).join("") + '</select></label></div>' +
+                (ehRobo(V.r) ? agBlocoHTML(V.r, V.ag, V.t, null, null) : '') +
                 maisH +
                 '<div class="pop-acoes">' + (novo ? '' : '<button type="button" class="b perigo" data-acao="pd-tirar">🗑️ Tirar do padrão</button>') +
                     '<button type="button" class="b" data-acao="pd-fechar">Cancelar</button><button type="button" class="b cheio" data-acao="pd-salvar">' + (novo ? "Adicionar" : "Salvar") + '</button></div>' +
@@ -2602,13 +2689,16 @@ a.ini-t{ text-decoration:none; }
         /* 🔁 Outros dias da mesma tarefa: [ { d, ini, fim } ] na 7ª posição */
         var mais = novo.mais !== undefined ? novo.mais : x && Array.isArray(x[6]) ? x[6] : [];
         if (mais && mais.length) { lin[5] = novo.r || ""; lin[6] = mais; }
+        /* 🤖 O que o robô faz (8ª posição): { faz: "enviar" | "avisar", msg, para } — só com robô em "Quem faz" */
+        var ag = novo.ag !== undefined ? novo.ag : x && x[7] && typeof x[7] === "object" ? x[7] : null;
+        if (ehRobo(novo.r) && ag) { lin[5] = novo.r; lin[6] = mais && mais.length ? mais : []; lin[7] = ag; }
         return lin;
     }
     function padMover(i, d, ini, r) {
         var l = padMeu(), x = l[i];
         if (!Array.isArray(x)) return;
         var it = padItens().filter(function (y) { return y.i === i; })[0], fx = faixa(it), dur = fx.f - fx.i;
-        var novo = { g: it.g, t: it.t, d: d, ini: it.ini, fim: it.fim, r: r === undefined ? it.r : r };
+        var novo = { g: it.g, t: it.t, d: d, ini: it.ini, fim: it.fim, r: r === undefined ? it.r : r, ag: it.ag };
         if (ini != null) { novo.ini = hhmm(ini); novo.fim = hhmm(Math.min(ini + dur, 24 * 60 - 1)); }
         l[i] = padGravar(x, novo);
         marcarSujo();
@@ -2617,7 +2707,8 @@ a.ini-t{ text-decoration:none; }
     function padLerEditor() {
         if (!padEdit || !document.getElementById("pd-e-t")) return;
         padEdit.vals = { t: document.getElementById("pd-e-t").value, d: +document.getElementById("pd-e-d").value, ini: document.getElementById("pd-e-ini").value, fim: document.getElementById("pd-e-fim").value,
-            g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value };
+            g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value, ag: padEdit.vals ? padEdit.vals.ag : null };
+        agLerCampos(painel.querySelector(".pd-editor"), padEdit.vals);
         painel.querySelectorAll("[data-pdm]").forEach(function (c) { var m = padEdit.mais[+c.getAttribute("data-k")]; if (m) m[c.getAttribute("data-pdm")] = c.getAttribute("data-pdm") === "d" ? +c.value : c.value; });
     }
     function padAcao(acao, el) {
@@ -2684,7 +2775,7 @@ a.ini-t{ text-decoration:none; }
                 if (!nome) { document.getElementById("pd-e-t").focus(); return true; }
                 padLerEditor();
                 var nv = { t: nome, d: +document.getElementById("pd-e-d").value, ini: document.getElementById("pd-e-ini").value, fim: document.getElementById("pd-e-fim").value,
-                    g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value,
+                    g: document.getElementById("pd-e-g").value, r: document.getElementById("pd-e-r").value, ag: padEdit.vals.ag,
                     mais: padEdit.mais.filter(function (m) { return m.d !== +document.getElementById("pd-e-d").value || m.ini !== document.getElementById("pd-e-ini").value; }) };
                 if (nv.ini && nv.fim && minutos(nv.fim) <= minutos(nv.ini)) { alert("O horário de terminar está antes do de começar."); return true; }
                 if (!padConfirmaRes(nome, nv.d, nv.ini, nv.fim, nv.r, padEdit.i != null ? padItens().filter(function (z) { return z.i === padEdit.i; })[0] : null)) return true;
@@ -2708,6 +2799,7 @@ a.ini-t{ text-decoration:none; }
                 padMover(i, nd); padRedesenhar(); return true;
             }
             case "pd-dia1": padMover(i, 1 - PAD_DIAS); padRedesenhar(); return true;
+            case "pd-agfaz": padLerEditor(); padEdit.vals.ag = Object.assign(agDe(padEdit.vals.r, padEdit.vals.ag), { faz: el.getAttribute("data-v") }); padRedesenhar(); return true;
         }
         return false;
     }
@@ -5231,7 +5323,7 @@ a.ini-t{ text-decoration:none; }
         function colocar(m) {
             ocupar(m.d, m.i, m.i + m.dur);
             colocadas[chaveNome(m.x[1])] = m;
-            fica.push([m.x[0], m.x[1], m.d, hhmm(m.i), hhmm(m.i + m.dur)].concat(m.x[5] ? [m.x[5]] : []));
+            fica.push([m.x[0], m.x[1], m.d, hhmm(m.i), hhmm(m.i + m.dur)].concat(m.x[5] ? [m.x[5]] : []).concat(m.x[5] && m.x[7] ? [[], m.x[7]] : []));
             depois.forEach(function (n) {
                 if (n.i != null || !regraDepois(n)[1].test(chaveNome(m.x[1]))) return;
                 var i = lugarCedo(m.d, m.i + m.dur, m.d === 0 ? h : 24 * 60 - 1, n.dur);
@@ -5601,6 +5693,7 @@ a.ini-t{ text-decoration:none; }
             var fim = typeof x[4] === "number" ? hhmm(minutos(ini) + x[4]) : x[4];
             var nt = { id: "t" + novoCodigo().slice(0, 8), g: x[0], t: x[1], p: x[1], dia: somarDias(ev.data, x[2]), ini: ini, fim: fim };
             if (x[5]) nt.resp = String(x[5]);       // no padrão já estava com a Nayane: o evento novo já nasce com ela
+            if (ehRobo(nt.resp) && x[7] && typeof x[7] === "object") nt.ag = copia(x[7]);     // 🤖 o que o robô faz vem junto
             /* 🔁 a mesma tarefa em outros dias (ocupa o horário lá; concluiu, sai de todos) */
             if (Array.isArray(x[6]) && x[6].length) nt.mais = x[6].map(function (m) { return { dia: somarDias(ev.data, +m.d || 0), ini: m.ini || "", fim: m.fim || "" }; });
             return nt;
@@ -6264,7 +6357,7 @@ a.ini-t{ text-decoration:none; }
             '<span class="tt-box"><input type="text" data-tf="t" data-id="' + t.id + '" value="' + esc(t.t) + '" aria-label="Tarefa"' + (t.pis ? ' readonly title="Vem da agenda da Piscina"' : '') + '>' +
                 '<small>' + iconeGrupo(t.g) + " " + esc(t.g || "Outras") +
                     ' · ' + (t.pis || !opcoesRespPara(t).length ? seloResp(t) : '<select class="sel-resp" data-tf="resp" data-id="' + t.id + '" style="--cor:' + corPessoa(respDe(t)) + '" aria-label="Quem faz" title="' + (ehOperador() && respDe(t) === "" ? '🙋 Escolha você (ou os dois) para pegar esta tarefa' : 'Quem faz esta tarefa') + '">' +
-                        opcoesRespPara(t).map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === respDe(t) ? ' selected' : '') + '>' + (pp[0] === "ambos" ? "👥 " : "👤 ") + esc(pp[1]) + '</option>'; }).join("") + '</select>') +
+                        opcoesRespPara(t).map(function (pp) { return '<option value="' + esc(pp[0]) + '"' + (pp[0] === respDe(t) ? ' selected' : '') + '>' + icoResp(pp[0]) + esc(pp[1]) + '</option>'; }).join("") + '</select>') +
                     (t.por ? ' · <span class="selo-por">✍️ criada por ' + esc(nomePor(t.por)) + '</span>' : '') +
                     (t.ed ? ' · <span class="selo-por selo-ed">✏️ alterada por ' + esc(nomePor(t.ed)) + '</span>' : '') +
                     (t.naoFez ? ' · <span class="selo-por selo-naofez">✖ não fiz</span>' : '') + (t.feito && t.feitoPor ? ' · <span class="selo-por">' + (t.naoFez ? '✖' : '✅') + ' marcada por ' + esc(nomePor(t.feitoPor)) + '</span>' : '') + (lg && lg.resumo ? ' · <span class="resumo-t">' + esc(lg.resumo) + '</span>' : '') + '</small>' +
@@ -6281,7 +6374,7 @@ a.ini-t{ text-decoration:none; }
                 '<input type="time" data-tf="fim" data-id="' + t.id + '" value="' + esc(t.fim || "") + '" aria-label="Termina"' + tranca + '>' +
             '</span>' +
             (t.pis ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="tarefa-remover" data-id="' + t.id + '" title="Apagar tarefa" aria-label="Apagar ' + esc(t.t) + '">×</button>') +
-            obsHTML(t) + editarTarefaHTML(t) + maisDiasHTML(t, noPop) +
+            obsHTML(t) + editarTarefaHTML(t) + agTarefaHTML(ev, t, noPop) + maisDiasHTML(t, noPop) +
             (aberta ? '<div class="info-tarefa">' + lg.html + '</div>' : '') +
         '</li>';
     }
@@ -11780,10 +11873,17 @@ a.ini-t{ text-decoration:none; }
             if (!ev || !ev.id || ev.rascunho || ev._novo || !/^\d{4}-\d{2}-\d{2}$/.test(ev.data || "")) return;
             if (difDias(ev.data, a.dia) < -8) return;
             var itensT = (estado.tarefas[ev.id] && estado.tarefas[ev.id].itens) || [];
-            var hora = {};
+            var hora = {}, pula = {};
             Object.keys(ZAP_TAREFA).forEach(function (m) {
                 var z = ZAP_TAREFA[m], t = itensT.filter(function (x) { return x && x.dia && z[0].test(chaveNome(x.t)); })[0];
                 hora[m] = { dia: t ? t.dia : somarDias(ev.data, z[1]), ini: (t && /^\d{2}:\d{2}$/.test(t.ini || "") ? t.ini : z[2]) };
+                /* 🤖 Tarefa com robô em "Quem faz": só manda se for o Bob em "📲 Mandar" e não faltar nada (ex.: link das fotos) */
+                if (t && ehRobo(respDe(t))) pula[m] = agDe(respDe(t), t.ag).faz !== "enviar" || !!agProblema(ev, t.t, respDe(t), t.ag);
+            });
+            /* 🤖 Outras tarefas com o Bob em "📲 Mandar para os convidados": o texto escrito na tarefa */
+            var doBob = itensT.filter(function (x) {
+                return x && x.id && respDe(x) === "sexta" && !x.feito && /^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") && !zapTipoDe(x.t) &&
+                    agDe("sexta", x.ag).faz === "enviar" && !agProblema(ev, x.t, "sexta", x.ag) && somarDias(x.dia, 1) + "T00:00" > agoraTxt;
             });
             var ate = {
                 convite: ev.data + "T00:00", cobrar: ev.data + "T00:00",
@@ -11795,13 +11895,19 @@ a.ini-t{ text-decoration:none; }
                 if (!p.c) { p.c = novoCodigo(); semCodigo = true; return; }
                 var respondeu = p.confirmado || p.naoVai;
                 var por = function (modo, texto) {
-                    if (tipos[modo] === false || ate[modo] <= agoraTxt) return;
+                    if (pula[modo] || tipos[modo] === false || ate[modo] <= agoraTxt) return;
                     itens.push({ c: p.c, nome: String(p.nome).trim(), modo: modo, dia: hora[modo].dia, quando: hora[modo].dia + "T" + hora[modo].ini, ate: ate[modo], texto: texto() });
                 };
                 if (!p.enviado && !respondeu) por("convite", function () { return textoConvite(ev, p); });
                 if (!respondeu && !p.cobrado) por("cobrar", function () { return textoCobranca(ev, p); });
                 if (!p.naoVai && !(p.lembrado && p.lembrado >= hora.lembrete.dia)) por("lembrete", function () { return textoLembrete(ev, p, hora.lembrete.dia); });
                 if (!p.naoVai && !p.agradecido) por("agradecer", function () { return textoAgradecer(ev, p); });
+                if (!p.naoVai && tipos.tarefa !== false) doBob.forEach(function (x) {
+                    var g = agDe("sexta", x.ag), it = { c: p.c, nome: String(p.nome).trim(), modo: "tarefa", tid: x.id, dia: x.dia,
+                        quando: x.dia + "T" + (/^\d{2}:\d{2}$/.test(x.ini || "") ? x.ini : "09:00"), ate: somarDias(x.dia, 1) + "T00:00", texto: agTexto(ev, p, g.msg) };
+                    if (g.para === "conf") it.so = "conf";
+                    itens.push(it);
+                });
             });
             fila[ev.id] = { titulo: ev.titulo || "", data: ev.data, itens: itens };
         });
@@ -11846,6 +11952,32 @@ a.ini-t{ text-decoration:none; }
         return cartaoIni("zap", "📲", "WhatsApp automático", "", estado2,
             '<div class="ini-acoes"><a class="b cheio pequeno" href="/whatsapp/#robos">Abrir</a></div>', "", "");
     }
+
+    /* 🤖 O que o robô faz: no editor do padrão (Quem faz muda o bloco) e na tarefa do evento */
+    painel.addEventListener("change", function (e) {
+        if (e.target && e.target.id === "pd-e-r" && padEdit) { padLerEditor(); padRedesenhar(); }
+    });
+    function agCampoTarefa(e, redesenha) {
+        var el = e.target, k = el && el.getAttribute && el.getAttribute("data-agc"), id = k && el.getAttribute("data-id");
+        if (!id || ehOperador()) return;
+        var ev = evento(atual), tt = ev && tarefa(ev, id);
+        if (!tt) return;
+        tt.ag = agDe(respDe(tt), tt.ag);
+        tt.ag[k] = el.value;
+        marcarSujo();
+        if (redesenha) redesenharTarefas();
+    }
+    painel.addEventListener("input", function (e) { agCampoTarefa(e, false); });
+    painel.addEventListener("change", function (e) { agCampoTarefa(e, true); });
+    painel.addEventListener("click", function (e) {
+        var el = e.target.closest && e.target.closest('[data-acao="tf-agfaz"]');
+        if (!el || ehOperador()) return;
+        var ev = evento(atual), tt = ev && tarefa(ev, el.getAttribute("data-id"));
+        if (!tt) return;
+        tt.ag = Object.assign(agDe(respDe(tt), tt.ag), { faz: el.getAttribute("data-v") });
+        marcarSujo(); redesenharTarefas();
+        e.stopImmediatePropagation();
+    });
 
     document.getElementById("salvar").addEventListener("click", function () { salvar(false); });
 
