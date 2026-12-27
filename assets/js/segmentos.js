@@ -42,7 +42,7 @@ window.SEGMENTOS = [
     { id: "seguranca", vende: true, nome: "Segurança", titulo: "Azul Marinho Vigia", icone: "🛡️", cor: "#7C3AED", paginas: ["seguranca"], fontes: ["atendimento"], areas: ["seguranca"], volta: "/seguranca/" }
 ];
 
-/* 🚦 Status das tarefas de atendimento/serviço (Farley, 22/dez/2026). A MESMA lista está em lib/agenda.js (STATUS): mude nos dois.
+/* 🚦 Status das tarefas de atendimento/serviço (Farley, 22/dez/2026). A MESMA lista está em lib/agenda.js (STATUS): mude nos dois. Status novos: tela 🚦 Status da agenda (sem mexer no código).
    Trocar o status na tarefa conclui ela e cria outra igual com o status novo (Finalizado só conclui). */
 window.STATUS = [
     { id: "orc", n: "Orçamento", i: "📝" },
@@ -54,6 +54,8 @@ window.STATUS = [
     { id: "pagto", n: "Aguardando pagamento", i: "💵" },
     { id: "fim", n: "Finalizado", i: "🏁", fim: true }
 ];
+/* Os status cadastrados na tela 🚦 Status da agenda (agenda:config.status) chegam pelo /api/agenda e ficam guardados no aparelho */
+try { var stGuard = JSON.parse(localStorage.getItem("am:status") || "null"); if (Array.isArray(stGuard) && stGuard.length) window.STATUS = stGuard; } catch (eSt) {}
 
 /* 🔐 Partes só da equipe de cada segmento (Farley, 22/dez/2026: "quando eu fizer login na Azul Marinho, no eventos, no esportes,
    em qualquer lugar, acessar as partes que só eu tenho acesso ou a Nayane tem acesso").

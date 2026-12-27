@@ -439,7 +439,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   })();
   function api(url, corpo) {
     var o = corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" };
-    return fetch(url, o).then(function (r) { return r.json(); }).then(function (d) { if (d && d.erro) throw new Error(d.erro); return d; });
+    return fetch(url, o).then(function (r) { return r.json(); }).then(function (d) { if (d && d.erro) throw new Error(d.erro); if (d && Array.isArray(d.status) && d.status.length) window.STATUS = d.status; return d; });
   }
   function falhar(e) { $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir: " + e.message; }
 

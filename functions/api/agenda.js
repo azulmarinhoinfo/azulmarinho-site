@@ -50,7 +50,7 @@ import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
     limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, sincronizarVencAssin, tarefasDosEventos,
-    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora
+    dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora, usarStatus, statusAtuais, listaStatus
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
@@ -170,6 +170,8 @@ export async function onRequest(context) {
     /* 🖼️ Fotos de perfil (functions/api/perfil-foto.js): quem tem foto e a versão dela */
     async function lerFotosPerfil() { try { return (await ler(env, "perfil:fotos", {})) || {}; } catch (e) { return {}; } }
     if (!config.ics || typeof config.ics !== "object") config.ics = {};
+    /* 🚦 Status cadastrados (tela 🚦 Status da agenda; lib/agenda.js listaStatus) */
+    usarStatus(config.status);
     /* 🎉 Feriados (lib/feriados.js): nacionais + Ipatinga (lista em config.feriados; sem ela, o padrão de Ipatinga) */
     var ferLocais = Array.isArray(config.feriados) ? config.feriados : FERIADOS_LOCAIS_PADRAO;
     var feriados = [];
@@ -379,7 +381,7 @@ export async function onRequest(context) {
            já tem o que vem das outras páginas (eventos, piscina, assinaturas, loja, financeiro...). Com {leve: true} volta só
            tarefas e grupos, sem ler tudo de novo; a página atualiza o resto por trás. */
         if (request.method === "POST" && typeof corpo !== "undefined" && corpo && corpo.leve === true) {
-            return json(Object.assign({ ok: true, leve: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel), hoje: hoje }, movEv.length ? { movEv: movEv } : {}, extra || {}));
+            return json(Object.assign({ ok: true, leve: true, status: statusAtuais(), listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel), hoje: hoje }, movEv.length ? { movEv: movEv } : {}, extra || {}));
         }
         var de = DIA_OK.test(url.searchParams.get("de") || "") ? url.searchParams.get("de") : somaDias(hoje, -7);
         var ate = DIA_OK.test(url.searchParams.get("ate") || "") ? url.searchParams.get("ate") : somaDias(hoje, 70);
@@ -400,7 +402,7 @@ export async function onRequest(context) {
         if (movEv.length) extra = Object.assign({}, extra, { movEv: movEv });
         /* 🎉 Lista geral de Eventos pede também as tarefas de dentro de cada evento (?tev=1) */
         if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
-        return json(Object.assign({ pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
+        return json(Object.assign({ status: statusAtuais(), pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: (await itensExternos(env, de, ate, ehAdmin)).concat(ehAdmin ? await itensAgentes(env, de, ate) : []), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics, fotos: await lerFotosPerfil()
@@ -1183,6 +1185,26 @@ export async function onRequest(context) {
         ferLocais = fl;
         try { feriados = await feriadosDe(env, anosPara(url.searchParams.get("de"), url.searchParams.get("ate"), hojeBrasilia()), ferLocais); } catch (e) {}
         usarFeriados(feriados);
+        return resposta();
+    }
+
+    /* ---------------- 🚦 Cadastro dos status (Farley, 26/dez/2026) ---------------- */
+    if (acao === "statusCfg") {
+        if (!ehAdmin) return json(SO_ADMIN, 403);
+        if (!Array.isArray(corpo.lista)) return json({ erro: "Não entendi os status." }, 400);
+        var usados = {};
+        dados.tarefas.forEach(function (t) { if (t && t.st) usados[t.st] = 1; });
+        var novosSt = corpo.lista.map(function (x) {
+            if (x && x.novo === true && !x.id) x = Object.assign({}, x, { id: "x" + Math.random().toString(36).slice(2, 9).padEnd(7, "0") });
+            return x;
+        });
+        var lsSt = listaStatus(novosSt)
+            /* apagado e sem nenhuma tarefa com ele: some de vez (com tarefa, fica escondido para a tarefa continuar mostrando) */
+            .filter(function (x) { return x.base || !x.off || usados[x.id]; });
+        if (!lsSt.some(function (x) { return !x.off; })) return json({ erro: "Deixe pelo menos um status à vista." }, 400);
+        config.status = lsSt.map(function (x) { var y = Object.assign({}, x); delete y.base; return y; });
+        await gravar(env, CH_CONFIG, config);
+        usarStatus(config.status);
         return resposta();
     }
 

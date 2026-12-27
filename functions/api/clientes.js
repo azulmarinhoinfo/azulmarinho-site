@@ -16,7 +16,7 @@
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
-import { lerDados as lerAgenda } from "../../lib/agenda.js";
+import { lerDados as lerAgenda, ler as lerAg, CH_CONFIG as CH_AG_CFG, usarStatus } from "../../lib/agenda.js";
 import { EMPRESAS, EMP_IDS, chaves } from "../../lib/atendimentos.js";
 /* 🏢 Atendimentos de cada empresa (Informática, Volt, Vigia: lib/atendimentos.js EMPRESAS). atId = id do cliente lá (único entre as empresas). */
 function empDoSeg(seg) { return EMP_IDS.filter(function (e) { return EMPRESAS[e].seg === seg; })[0] || ""; }
@@ -68,6 +68,9 @@ export async function onRequest(context) {
 
     /* 👕 Clientes das encomendas da Sports entram no cadastro único sem duplicar pelo telefone (lib/sports.js; antes de ler a lista) */
     if (request.method === "GET" && url.searchParams.get("seg") === "sports") { try { await sincronizarSports(env, false); } catch (e) {} }
+    /* 🚦 Status cadastrados na agenda (nomes no histórico e na página do cliente) */
+    var stCad = [];
+    try { stCad = usarStatus(((await lerAg(env, CH_AG_CFG, {})) || {}).status); } catch (e) {}
     var d = await lerClientes(env);
     function achar(id) { return d.lista.filter(function (c) { return c.id === id; })[0] || null; }
 
@@ -78,6 +81,7 @@ export async function onRequest(context) {
         var ja = {};
         d.lista.forEach(function (c) { if (c.atId) ja[c.atId] = 1; ja["n:" + chave(c.nome)] = 1; });
         return json({
+            status: stCad,
             clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo((h[c.id] || []).concat(c.atId && cx[c.atId] || []), porCli[c.id]) }); })
                 .sort(function (a, b) { return chave(a.nome).localeCompare(chave(b.nome)); }),
             atend: (Array.isArray(at) ? at : []).filter(function (a) { return a && a.id && !ja[a.id] && !ja["n:" + chave(a.nome)]; })
@@ -99,7 +103,7 @@ export async function onRequest(context) {
         }
         var esp = await lerEspaco(env, id);
         var hist = (h[id] || []).concat(c.atId ? (await pagosDoCaixa(env))[c.atId] || [] : []);
-        return json({ cliente: c, espaco: esp, hist: hist, tarefas: tar, resumo: resumo(hist, tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
+        return json({ status: stCad, cliente: c, espaco: esp, hist: hist, tarefas: tar, resumo: resumo(hist, tar), chamados: chamados, listas: (ag.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, subs: l.subs || [] }; }) });
     }
 
     if (request.method === "GET") {
