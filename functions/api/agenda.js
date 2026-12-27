@@ -54,7 +54,8 @@ import {
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
-import { iniciarMetasDoMes } from "../../lib/metas-tarefas.js";
+import { iniciarMetasDoMes, chaveMetaTarefa, metaDaTarefa } from "../../lib/metas-tarefas.js";
+import { lerFin, gravarFin } from "../../lib/fin-config.js";
 import { backupDiario, backupAntes, listarBackups, tarefasDoBackup } from "../../lib/backup.js";
 import { chaves as chavesAt } from "../../lib/atendimentos.js";
 import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../lib/manutencao.js";
@@ -65,6 +66,7 @@ import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
 import { CH_RCFG, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR } from "../../lib/zap-retorno.js";
 
+function fotoMetas(tarefas) { var f = {}; (tarefas || []).forEach(function (t) { var k = chaveMetaTarefa(t); if (k) f[t.id] = k; }); return f; }
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var SO_ADMIN = { erro: "🔒 Só o administrador (Farley) pode fazer isso.", codigo: "operador" };
 var NAO_SUA = { erro: "🔒 Essa tarefa é do Farley. Você muda as tarefas que criou e as que estão com você (ou com os dois).", codigo: "operador" };
@@ -288,6 +290,17 @@ export async function onRequest(context) {
         dados.feitos = Object.assign({}, dados.feitos, { iniMetas: Date.now() });
         await salvar();
     }
+    /* Uma vez só (Farley, 27/dez/2026): o que ele já tinha mudado nas tarefas de meta (nome e passos) vai para a meta do Financeiro.
+       Ex.: a tarefa da meta "Refletores" virou "🎯 Iluminação" com 8 passos. Aqui não tira nenhum item da meta (só junta). */
+    if (ehAdmin && !(dados.feitos || {}).metaEspelho) {
+        try {
+            var cfgE = await lerFin(env), mudouE = false;
+            dados.tarefas.forEach(function (t) { if (chaveMetaTarefa(t) && metaDaTarefa(cfgE, t, true)) mudouE = true; });
+            if (mudouE) await gravarFin(env, cfgE);
+            dados.feitos = Object.assign({}, dados.feitos, { metaEspelho: Date.now() });
+            await salvar();
+        } catch (e) {}
+    }
     /* Uma vez só (Farley, 26/dez/2026): a rotina da Piscina vira tarefas normais (editar dia, horário, passos e repetição) */
     if (ehAdmin && !(dados.feitos || {}).pisTarefas) {
         var pcS = await ler(env, "piscina:config", {}) || {}, nPisT = semearPiscina(dados, autor, pcS.inicioSemana1, await ler(env, CH_PISCINA, {}));
@@ -452,6 +465,8 @@ export async function onRequest(context) {
     if (ehAdmin && /^(importar|juntarListas|apagarLista)$/.test(acao)) await backupAntes(env, acao, dados);
     /* 👥 Clientes: fotografia antes da mudança; salvar() escreve no histórico do cliente o que mudou */
     var antesCli = fotoCli(dados.tarefas);
+    /* 📋→🎯 fotografia das tarefas de meta (nome e passos): mudou aqui, a meta do Financeiro fica igual (lib/metas-tarefas.js metaDaTarefa) */
+    var antesMeta = fotoMetas(dados.tarefas);
     function achar(id) { id = String(id || ""); return ID_OK.test(id) ? dados.tarefas.findIndex(function (t) { return t.id === id; }) : -1; }
     function listaExiste(id) { return listasDe().some(function (l) { return l.id === id; }); }
     function pessoaExiste(id) { return id === "ambos" || pessoas.some(function (p) { return p.id === id; }); }
@@ -459,6 +474,16 @@ export async function onRequest(context) {
         await gravar(env, CH_DADOS, dados);
         await gravarHist();
         if (antesCli) { await registrarCli(env, antesCli, dados.tarefas, Date.now(), autor, acao); antesCli = fotoCli(dados.tarefas); }
+        if (antesMeta) { await espelharMetas(antesMeta); antesMeta = fotoMetas(dados.tarefas); }
+    }
+    async function espelharMetas(foto) {
+        var mudadas = dados.tarefas.filter(function (t) { var k = chaveMetaTarefa(t); return k && foto[t.id] !== undefined && foto[t.id] !== k; });
+        if (!mudadas.length) return;
+        try {
+            var cfgM = await lerFin(env), mudouM = false;
+            mudadas.forEach(function (t) { if (metaDaTarefa(cfgM, t)) mudouM = true; });
+            if (mudouM) await gravarFin(env, cfgM);
+        } catch (e) {}
     }
     function conferirSub(t) {
         var l = dados.listas.filter(function (x) { return x.id === t.lista; })[0];
