@@ -1337,6 +1337,17 @@ a.ini-t{ text-decoration:none; }
     function agTexto(ev, p, msg) {
         return String(msg).split("[nome]").join(primeiroNome(p)).split("[fotos]").join(linksFotos(ev)).split("[link]").join(linkEvento(ev, p)).replace(/\n{3,}/g, "\n\n").trim();
     }
+    /* Horário próprio da tarefa (hd/ha) para a fila do Bob: começa e termina; sem fim (ou fim antes), 2 horas */
+    function agHoras(t) {
+        var i = /^\d{2}:\d{2}$/.test(t && t.ini || "") ? t.ini : "", f = /^\d{2}:\d{2}$/.test(t && t.fim || "") ? t.fim : "";
+        if (!i) return null;
+        if (!f || f <= i) f = hhmm(Math.min(minutos(i) + 120, 24 * 60 - 1));
+        return { hd: i, ha: f };
+    }
+    function agForaBob(ev, tid) {
+        var c = typeof ZAP !== "undefined" && ZAP && ZAP.cfg, t = tid && tarefa(ev, tid), h = agHoras(t);
+        return !!(c && h && (h.hd < c.de || h.ha > c.ate));
+    }
     function agBobEstado() {
         var c = typeof ZAP !== "undefined" && ZAP ? ZAP.cfg : null;
         if (!c || c.modo === "ligado") return "";
@@ -1357,7 +1368,10 @@ a.ini-t{ text-decoration:none; }
             '<small class="ag-dica">[nome] vira o primeiro nome · [link] o link do evento · [fotos] os links das fotos</small>' +
             '<label class="pd-campo">Para quem<select data-agc="para"' + idA + '><option value="todos"' + (g.para === "todos" ? ' selected' : '') + '>Todos os convidados, menos quem disse que não vai</option>' +
                 '<option value="conf"' + (g.para === "conf" ? ' selected' : '') + '>Só os confirmados</option></select></label>';
-        h += '<p class="ag-dica">Sai no dia e hora desta tarefa pelo número do Bob, no horário dele (' + esc(c.de) + ' às ' + esc(c.ate) + '), uma vez para cada convidado.</p>';
+        h += '<p class="ag-dica">⏰ Vale o horário desta tarefa: o Bob começa a mandar na hora de começar e para na hora de terminar, uma vez para cada convidado (umas 24 por hora). ' +
+            (tp && (tp[0] === "convite" || tp[0] === "cobrar") ? 'O que não couber continua no mesmo horário nos dias seguintes, até o dia da festa.' :
+                tp && tp[0] === "agradecer" ? 'O que não couber continua no mesmo horário nos dias seguintes (até 8 dias depois da festa).' : 'Só vale neste dia: aumente o horário se forem muitos convidados.') + '</p>' +
+            (ev && agForaBob(ev, tid) ? '<p class="ag-dica">Fica fora do horário de sempre do Bob (' + esc(c.de) + ' às ' + esc(c.ate) + '), mas vale o desta tarefa.</p>' : '');
         var pr = agProblema(ev, nome, r, g), bs = agBobEstado();
         if (pr) h += '<p class="ag-aviso">⚠️ ' + esc(pr) + '</p>';
         if (bs) h += '<p class="ag-aviso">' + bs + '</p>';
@@ -11926,6 +11940,7 @@ a.ini-t{ text-decoration:none; }
                 hora[m] = { dia: t ? t.dia : somarDias(ev.data, z[1]), ini: (t && /^\d{2}:\d{2}$/.test(t.ini || "") ? t.ini : z[2]) };
                 /* 🤖 Tarefa com robô em "Quem faz": só manda se for o Bob em "📲 Mandar" e não faltar nada (ex.: link das fotos) */
                 if (t && ehRobo(respDe(t))) pula[m] = agDe(respDe(t), t.ag).faz !== "enviar" || !!agProblema(ev, t.t, respDe(t), t.ag);
+                if (t && respDe(t) === "sexta" && !pula[m]) hora[m].h = agHoras(t);      // ⏰ vale o horário da tarefa
             });
             /* 🤖 Outras tarefas com o Bob em "📲 Mandar para os convidados": o texto escrito na tarefa */
             var doBob = itensT.filter(function (x) {
@@ -11943,7 +11958,9 @@ a.ini-t{ text-decoration:none; }
                 var respondeu = p.confirmado || p.naoVai;
                 var por = function (modo, texto) {
                     if (pula[modo] || tipos[modo] === false || ate[modo] <= agoraTxt) return;
-                    itens.push({ c: p.c, nome: String(p.nome).trim(), modo: modo, dia: hora[modo].dia, quando: hora[modo].dia + "T" + hora[modo].ini, ate: ate[modo], texto: texto() });
+                    var itZ = { c: p.c, nome: String(p.nome).trim(), modo: modo, dia: hora[modo].dia, quando: hora[modo].dia + "T" + hora[modo].ini, ate: ate[modo], texto: texto() };
+                    if (hora[modo].h) { itZ.hd = hora[modo].h.hd; itZ.ha = hora[modo].h.ha; }
+                    itens.push(itZ);
                 };
                 if (!p.enviado && !respondeu) por("convite", function () { return textoConvite(ev, p); });
                 if (!respondeu && !p.cobrado) por("cobrar", function () { return textoCobranca(ev, p); });
@@ -11953,6 +11970,7 @@ a.ini-t{ text-decoration:none; }
                     var g = agDe("sexta", x.ag), it = { c: p.c, nome: String(p.nome).trim(), modo: "tarefa", tid: x.id, dia: x.dia,
                         quando: x.dia + "T" + (/^\d{2}:\d{2}$/.test(x.ini || "") ? x.ini : "09:00"), ate: somarDias(x.dia, 1) + "T00:00", texto: agTexto(ev, p, g.msg) };
                     if (g.para === "conf") it.so = "conf";
+                    var hz = agHoras(x); if (hz) { it.hd = hz.hd; it.ha = hz.ha; }
                     itens.push(it);
                 });
             });

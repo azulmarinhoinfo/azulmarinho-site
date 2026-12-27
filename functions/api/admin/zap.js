@@ -77,6 +77,8 @@ function limparFila(f) {
             if (it.modo === "tarefa" && !/^[A-Za-z0-9_-]+$/.test(tid)) return;
             var novoIt = { c: c, nome: txt(it.nome, 80), modo: it.modo, dia: it.dia || "", quando: it.quando, ate: it.ate, texto: texto };
             if (tid) { novoIt.tid = tid; if (it.so === "conf") novoIt.so = "conf"; }
+            /* ⏰ horário próprio da tarefa com o Bob (vale no lugar do horário do Bob) */
+            if (/^([01]\d|2[0-3]):[0-5]\d$/.test(it.hd || "")) { novoIt.hd = it.hd; if (/^([01]\d|2[0-3]):[0-5]\d$/.test(it.ha || "") && it.ha > it.hd) novoIt.ha = it.ha; }
             itens.push(novoIt);
             total++;
         });

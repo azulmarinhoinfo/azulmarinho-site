@@ -108,7 +108,8 @@ async function sexta(context, kv, cfg) {
     /* 📣 Campanhas da página /whatsapp/campanhas/ (lib/zap-campanhas.js): só no ✅ Ligado (teste no 🧪 Teste), horário próprio de cada campanha */
     try { saida = saida.concat(await pegarCampanhas(context.env, "sexta", { cabe: cfg.porVez - saida.length, cfg: cfg, url: context.request.url })); } catch (e) {}
 
-    if (hora < cfg.de || hora >= cfg.ate) return json({ modo: cfg.modo, itens: saida, motivo: saida.length ? "" : "fora do horário" });
+    /* ⏰ Fora do horário do Bob só sai o que tem horário próprio (tarefa do evento com o Bob em "Quem faz": hd/ha = começa/termina da tarefa) */
+    var foraBob = hora < cfg.de || hora >= cfg.ate;
 
     var fila = await lerJSON(kv, CHAVE_FILA, {}) || {};
     var eventos = await lerJSON(kv, "eventos", []) || [];
@@ -122,6 +123,7 @@ async function sexta(context, kv, cfg) {
         fila[ev].itens.forEach(function (it) {
             if (!it || !cfg.tipos[it.modo]) return;
             if (!(it.quando <= agora && agora < it.ate)) return;
+            if (it.hd ? !(it.hd <= hora && hora < (it.ha || "24:00")) : foraBob) return;
             var id = idItem(ev, it);
             if ((est.falhas[id] || 0) >= MAX_FALHAS) return;
             /* No teste vai um exemplo de cada tipo por evento (e por dia, no lembrete), não a lista inteira */
@@ -154,7 +156,7 @@ async function sexta(context, kv, cfg) {
         if (teste) vistos[chaveTeste(x.ev, x.it)] = 1;
         saida.push({ id: (teste ? "teste|" : "") + x.id, numero: teste ? cfg.numeroTeste : num, texto: teste ? paraTeste(x.it, nome, num) : x.it.texto, nome: nome, tipo: x.it.modo });
     }
-    return json({ modo: cfg.modo, itens: saida, motivo: saida.length ? "" : "nada para agora" });
+    return json({ modo: cfg.modo, itens: saida, motivo: saida.length ? "" : foraBob ? "fora do horário" : "nada para agora" });
 }
 
 /* 💼 Jarvis (empresas): cobranças (dia 5, 10 e 15) e confirmação de visita na véspera — lib/zap-jarvis.js */
