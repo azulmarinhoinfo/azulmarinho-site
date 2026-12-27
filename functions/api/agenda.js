@@ -144,6 +144,9 @@ export async function onRequest(context) {
     /* ⚡ 27/dez/2026 (lentidão: a cada 2 minutos a agenda levava 6 a 7 segundos para abrir esperando a loja): agora roda por trás,
        sem a página esperar; as etapas novas aparecem na próxima vez que a agenda carregar. */
     if (ehAdmin && request.method === "GET" && context.waitUntil) context.waitUntil(sincronizarSports(env, false).catch(function () {}));
+    /* ⚡ 27/dez/2026: as leituras do começo saem juntas (antes, uma depois da outra) */
+    var pConfig = ler(env, CH_CONFIG, {}), pUsuarios = lerUsuarios(env), pFotos = ler(env, "perfil:fotos", {});
+    pConfig.catch(function () {}); pUsuarios.catch(function () {}); pFotos.catch(function () {});
     var dados = await lerDados(env);
     tMarca("dados");
     /* 💾 Backup diário no R2 (lib/backup.js): no primeiro acesso do Farley no dia, por trás */
@@ -173,9 +176,9 @@ export async function onRequest(context) {
         fotoHist = {};
         dados.tarefas.forEach(function (t) { if (t && t.id) fotoHist[t.id] = JSON.stringify(t); });
     }
-    var config = await ler(env, CH_CONFIG, {});
+    var config = await pConfig;
     /* 🖼️ Fotos de perfil (functions/api/perfil-foto.js): quem tem foto e a versão dela */
-    async function lerFotosPerfil() { try { return (await ler(env, "perfil:fotos", {})) || {}; } catch (e) { return {}; } }
+    async function lerFotosPerfil() { try { return (await pFotos) || {}; } catch (e) { return {}; } }
     if (!config.ics || typeof config.ics !== "object") config.ics = {};
     /* 🚦 Status cadastrados (tela 🚦 Status da agenda; lib/agenda.js listaStatus) */
     usarStatus(config.status);
@@ -185,7 +188,7 @@ export async function onRequest(context) {
     try { feriados = await feriadosDe(env, anosPara(url.searchParams.get("de"), url.searchParams.get("ate"), hojeBrasilia()), ferLocais); } catch (e) {}
     usarFeriados(feriados);
 
-    var usuarios = await lerUsuarios(env);
+    var usuarios = await pUsuarios;
     tMarca("usuarios");
     var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }))
         /* 🤖 Os agentes do WhatsApp automático (24/dez/2026): Sexta-feira (eventos) e Jarvis (empresas). Não entram no site;
@@ -411,9 +414,8 @@ export async function onRequest(context) {
         /* 🎉 Lista geral de Eventos pede também as tarefas de dentro de cada evento (?tev=1) */
         if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
         tMarca("antes");
-        var extI = await itensExternos(env, de, ate, ehAdmin); tMarca("externos");
-        var extA = ehAdmin ? await itensAgentes(env, de, ate) : []; tMarca("agentes");
-        var fotosP = await lerFotosPerfil(); tMarca("fotos");
+        var juntos = await Promise.all([itensExternos(env, de, ate, ehAdmin), ehAdmin ? itensAgentes(env, de, ate) : [], lerFotosPerfil()]);
+        var extI = juntos[0], extA = juntos[1], fotosP = juntos[2]; tMarca("externos");
         var respG = json(Object.assign({ status: statusAtuais(), pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
             externos: extI.concat(extA), de: de, ate: ate, hoje: hoje,
