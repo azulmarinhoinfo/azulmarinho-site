@@ -128,7 +128,11 @@ function somaDias(dia, n) { var p = dia.split("-"); return new Date(Date.UTC(+p[
 export async function onRequest(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     setFundo(context.waitUntil ? context.waitUntil.bind(context) : null);
+    /* ⏱️ 27/dez/2026: quanto cada parte levou (cabeçalho Server-Timing), para achar o que deixa a agenda lenta */
+    var T0 = Date.now(), MARCAS = [];
+    function tMarca(n) { MARCAS.push(n + ";dur=" + (Date.now() - T0)); }
     var acesso = await conferirAcesso(request, env);
+    tMarca("acesso");
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
     if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
 
@@ -140,6 +144,7 @@ export async function onRequest(context) {
        sem a página esperar; as etapas novas aparecem na próxima vez que a agenda carregar. */
     if (ehAdmin && request.method === "GET" && context.waitUntil) context.waitUntil(sincronizarSports(env, false).catch(function () {}));
     var dados = await lerDados(env);
+    tMarca("dados");
     /* 💾 Backup diário no R2 (lib/backup.js): no primeiro acesso do Farley no dia, por trás */
     if (ehAdmin && request.method === "GET" && context.waitUntil) context.waitUntil(backupDiario(env, hojeBrasilia()));
     /* 🕘 Histórico das tarefas (Farley, 26/dez/2026: "eu tinha pedido um local de histórico"): fotografia de como estava cada tarefa;
@@ -180,6 +185,7 @@ export async function onRequest(context) {
     usarFeriados(feriados);
 
     var usuarios = await lerUsuarios(env);
+    tMarca("usuarios");
     var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat(usuarios.map(function (u) { return { id: u.id, nome: u.nome || u.id }; }))
         /* 🤖 Os agentes do WhatsApp automático (24/dez/2026): Sexta-feira (eventos) e Jarvis (empresas). Não entram no site;
            aparecem na agenda com o que vão mandar (lib/zap-jarvis.js itensAgentes) e podem ser responsáveis de uma tarefa. */
@@ -403,11 +409,17 @@ export async function onRequest(context) {
         if (movEv.length) extra = Object.assign({}, extra, { movEv: movEv });
         /* 🎉 Lista geral de Eventos pede também as tarefas de dentro de cada evento (?tev=1) */
         if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
-        return json(Object.assign({ status: statusAtuais(), pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
+        tMarca("antes");
+        var extI = await itensExternos(env, de, ate, ehAdmin); tMarca("externos");
+        var extA = ehAdmin ? await itensAgentes(env, de, ate) : []; tMarca("agentes");
+        var fotosP = await lerFotosPerfil(); tMarca("fotos");
+        var respG = json(Object.assign({ status: statusAtuais(), pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
             ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
-            externos: (await itensExternos(env, de, ate, ehAdmin)).concat(ehAdmin ? await itensAgentes(env, de, ate) : []), de: de, ate: ate, hoje: hoje,
-            pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics, fotos: await lerFotosPerfil()
+            externos: extI.concat(extA), de: de, ate: ate, hoje: hoje,
+            pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics, fotos: fotosP
         }, extra || {}));
+        try { respG.headers.set("Server-Timing", MARCAS.join(", ")); } catch (eH) {}
+        return respG;
     }
 
     if (request.method === "GET") {
