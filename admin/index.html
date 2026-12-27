@@ -1203,6 +1203,9 @@ a.ini-t{ text-decoration:none; }
 .pd-livres small{ color:#475569; }
 .pd-livre{ font:inherit; font-size:12px; padding:3px 8px; border:1px solid #86efac; border-radius:999px; background:#f0fdf4; color:#166534; cursor:pointer; }
 .pd-cruza{ width:100%; margin:4px 0 0; font-size:12.5px; padding:5px 8px; border-radius:8px; background:#fff1d6; color:#7a4a00; }
+.ag-trava{ display:flex; gap:6px; align-items:center; margin:8px 0 0; font:600 13px "Montserrat",sans-serif; color:#166534; cursor:pointer; }
+.aviso-convite{ margin:10px 0; padding:10px 12px; border-radius:10px; background:#fff1d6; color:#7a4a00; border:1px solid #f0c36d; }
+.aviso-convite p{ margin:0; font-size:13.5px; }
 .av-r{ width:18px; height:18px; border-radius:50%; object-fit:cover; vertical-align:-4px; }
 .ag-bloco{ margin:10px 0 0; padding:10px 12px; border:1px solid #f3c9a8; border-radius:10px; background:#fff7f0; }
 .ag-bloco > b{ font:700 13px "Montserrat",sans-serif; color:var(--marinho); }
@@ -1325,10 +1328,23 @@ a.ini-t{ text-decoration:none; }
     var TIPOS_ZAP_T = [["convite", /enviar (o )?convite/, "o convite"], ["cobrar", /confirmar presenc/, "o pedido de confirmação (com o Vou / Não vou)"],
         ["lembrete", /lembrete|lembrar/, "o lembrete da festa"], ["agradecer", /agradec/, "o agradecimento com o link das fotos"]];
     function zapTipoDe(nome) { var k = chaveNome(nome); for (var i = 0; i < TIPOS_ZAP_T.length; i++) if (TIPOS_ZAP_T[i][1].test(k)) return TIPOS_ZAP_T[i]; return null; }
+    /* 🔒 Trava do convite (Farley, 27/dez/2026): o convite só sai sozinho depois de "✅ Convite pronto" no evento (ev.convitePronto).
+       Evento que já mandou convite para alguém conta como pronto. Confirmação, lembrete e agradecimento não têm trava. */
+    function convitePronto(ev) { return !!(ev && (ev.convitePronto || convidados(ev.id).some(function (p) { return p && p.enviado; }))); }
+    function conviteDiaAuto(ev) {
+        var itensT = (estado.tarefas[ev.id] && estado.tarefas[ev.id].itens) || [];
+        var t = itensT.filter(function (x) { return x && x.dia && /enviar (o )?convite/.test(chaveNome(x.t)); })[0];
+        return t ? t.dia : somarDias(ev.data, -21);
+    }
+    function avisoConviteTxt(ev) { return "Atenção: está marcado para enviar o convite pelo Bob em " + dataCurta(conviteDiaAuto(ev)) + ", mas você ainda não fez o convite. Enquanto não marcar ✅ Convite pronto, o Bob não manda."; }
+    function travaConviteHTML(ev) {
+        return '<label class="ag-trava"><input type="checkbox" data-convpronto="1"' + (ev.convitePronto ? ' checked' : '') + '> ✅ Convite pronto: o Bob pode mandar</label>';
+    }
     function temFotos(ev) { return !!(ev && (ev.album || ev.albumGoogle)); }
     function agProblema(ev, nome, r, ag) {
         var g = agDe(r, ag), tp = zapTipoDe(nome);
         if (g.faz !== "enviar") return "";
+        if (tp && tp[0] === "convite") return ev && !convitePronto(ev) ? avisoConviteTxt(ev) : "";
         if (tp) return tp[0] === "agradecer" && ev && !temFotos(ev) ? "Falta o link das fotos no evento (álbum do iPhone ou do Android). Sem ele, o Bob não manda." : "";
         if (!g.msg.trim()) return "Escreva a mensagem que o Bob vai mandar. Sem ela, ele não manda.";
         if (/\[fotos\]/.test(g.msg) && ev && !temFotos(ev)) return "A mensagem usa [fotos], mas falta o link das fotos no evento. Sem ele, o Bob não manda.";
@@ -1363,7 +1379,8 @@ a.ini-t{ text-decoration:none; }
         h += '<div class="ag-esc"><button type="button" ' + acao + ' data-v="avisar" aria-pressed="' + (g.faz === "avisar") + '">🔔 Só me avisar no celular</button>' +
             '<button type="button" ' + acao + ' data-v="enviar" aria-pressed="' + (g.faz === "enviar") + '">📲 Mandar para os convidados</button></div>';
         if (g.faz === "avisar") return h + '<p class="ag-dica">🔔 Na hora da tarefa você recebe o aviso no celular. Nenhum convidado recebe mensagem' + (tp ? ' (o Bob não manda ' + tp[2] + ' sozinho)' : '') + '.</p></div>';
-        if (tp) h += '<p class="ag-dica">📲 Vai <b>' + tp[2] + '</b>, a mesma mensagem do painel, com o nome de cada convidado.' + (tp[0] === "agradecer" && !ev ? ' Precisa do link das fotos no evento: sem ele, o Bob não manda e avisa na tarefa.' : '') + '</p>';
+        if (tp) h += '<p class="ag-dica">📲 Vai <b>' + tp[2] + '</b>, a mesma mensagem do painel, com o nome de cada convidado.' + (tp[0] === "agradecer" && !ev ? ' Precisa do link das fotos no evento: sem ele, o Bob não manda e avisa na tarefa.' : '') +
+            (tp[0] === "convite" && !ev ? ' Em cada evento, ele só manda depois que você marcar ✅ Convite pronto.' : '') + '</p>' + (tp[0] === "convite" && ev ? travaConviteHTML(ev) : '');
         else h += '<label class="pd-campo">Mensagem para os convidados<textarea data-agc="msg"' + idA + ' rows="4" maxlength="3000" placeholder="Ex.: Oi, [nome]! As fotos da festa já estão aqui: [fotos]">' + esc(g.msg) + '</textarea></label>' +
             '<small class="ag-dica">[nome] vira o primeiro nome · [link] o link do evento · [fotos] os links das fotos</small>' +
             '<label class="pd-campo">Para quem<select data-agc="para"' + idA + '><option value="todos"' + (g.para === "todos" ? ' selected' : '') + '>Todos os convidados, menos quem disse que não vai</option>' +
@@ -8762,6 +8779,11 @@ a.ini-t{ text-decoration:none; }
     }
     /* 📲 Envios em sequência (19/dez, Farley: "em todos os lugares"): os mesmos botões das tarefas, juntos na aba Convidados */
     function enviosSequenciaHTML(ev, semConvite) {
+        var zc = typeof ZAP !== "undefined" && ZAP && ZAP.cfg, trava = !semConvite && !ehOperador() && zc && zc.modo !== "desligado" && zc.tipos && zc.tipos.convite !== false &&
+            !convitePronto(ev) && filaEnvio(ev).length && ev.data >= agora().dia;
+        return (trava ? '<div class="aviso-convite"><p>⚠️ ' + esc(avisoConviteTxt(ev)) + '</p>' + travaConviteHTML(ev) + '</div>' : '') + enviosSequenciaHTML2(ev, semConvite);
+    }
+    function enviosSequenciaHTML2(ev, semConvite) {
         var b = [], nE = semConvite ? 0 : filaEnvio(ev).length, nC = filaCobrar(ev).length, nL = filaLembrete(ev).length, nA = filaAgradecer(ev).length;
         var passou = ev.data && ev.data < agora().dia, temConf = convidados(ev.id).some(function (p) { return p.confirmado; });
         if (nE) b.push('<button class="b verde pequeno" data-acao="sequencia">' + I.whats + '💌 Convite (' + nE + ')</button>');
@@ -11943,6 +11965,7 @@ a.ini-t{ text-decoration:none; }
                 if (t && respDe(t) === "sexta" && !pula[m]) hora[m].h = agHoras(t);      // ⏰ vale o horário da tarefa
             });
             /* 🤖 Outras tarefas com o Bob em "📲 Mandar para os convidados": o texto escrito na tarefa */
+            if (!convitePronto(ev)) pula.convite = true;      // 🔒 sem ✅ Convite pronto, o convite não sai sozinho
             var doBob = itensT.filter(function (x) {
                 return x && x.id && respDe(x) === "sexta" && !x.feito && /^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") && !zapTipoDe(x.t) &&
                     agDe("sexta", x.ag).faz === "enviar" && !agProblema(ev, x.t, "sexta", x.ag) && somarDias(x.dia, 1) + "T00:00" > agoraTxt;
@@ -12039,6 +12062,14 @@ a.ini-t{ text-decoration:none; }
         if (redesenha) redesenharTarefas();
     }
     painel.addEventListener("input", function (e) { agCampoTarefa(e, false); });
+    painel.addEventListener("change", function (e) {
+        if (!e.target || !e.target.hasAttribute("data-convpronto") || ehOperador()) return;
+        var ev = evento(atual); if (!ev) return;
+        ev.convitePronto = !!e.target.checked;
+        marcarSujo();
+        mostrarBarra(ev.convitePronto ? "✅ Convite pronto: o Bob pode mandar o convite na data da tarefa." : "🔒 O Bob não manda o convite até você marcar ✅ Convite pronto.", false);
+        redesenharSeguro();
+    });
     painel.addEventListener("change", function (e) { agCampoTarefa(e, true); });
     painel.addEventListener("click", function (e) {
         var el = e.target.closest && e.target.closest('[data-acao="tf-agfaz"]');
