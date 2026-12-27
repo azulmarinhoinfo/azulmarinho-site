@@ -8,11 +8,14 @@
      mensagem do próprio número (fromMe = true)   → de "ia" (a IA pelo n8n, ou alguém digitando no celular);
                                                     a que o site mandou já está guardada (mesmo id) e não repete
    Grupos e status são ignorados. Responde sempre 200 rápido (o Evolution não precisa tentar de novo).
+   📎 Foto, vídeo, áudio, documento e figurinha (26/dez/2026): depois de responder, baixa o arquivo do Evolution e guarda
+   no R2 FOTOS (lib/zap-midia.js). Se o corpo já trouxer a mídia (message.base64), usa direto.
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
 import { avisar } from "../../../lib/avisos.js";
 import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere } from "../../../lib/zap-central.js";
+import { midiaInicial, baixarMidia } from "../../../lib/zap-midia.js";
 
 export async function onRequestPost(context) {
     var env = context.env;
@@ -22,7 +25,8 @@ export async function onRequestPost(context) {
     var db = await banco(env);
     if (!db) return json({ erro: "O banco do WhatsApp (ZAPDB) ainda não está ligado ao site." }, 503);
     var t = await context.request.text();
-    if (t.length > 200000) return json({ ok: true, ignorado: "grande" });
+    /* Com a opção "Webhook Base64" do Evolution a mídia vem dentro do corpo (até ~35 MB em texto) */
+    if (t.length > 40000000) return json({ ok: true, ignorado: "grande" });
     var corpo; try { corpo = JSON.parse(t || "{}"); } catch (e) { return json({ erro: "JSON inválido." }, 400); }
     /* Repasse do n8n (25/dez/2026): aceita o corpo do Evolution igual chegou, ou embrulhado pelo n8n ({ body: {...} } ou [ {...} ]) */
     if (Array.isArray(corpo)) corpo = corpo[0] || {};
@@ -31,7 +35,7 @@ export async function onRequestPost(context) {
     if (ev && ev !== "messages.upsert" && ev !== "send.message") return json({ ok: true, ignorado: ev });
     var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
-    var n = 0, avisos = [];
+    var n = 0, avisos = [], baixar = [];
     for (var i = 0; i < lista.length && i < 20; i++) {
         var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
         if (!jid || /@g\.us$|@broadcast$|^status@/.test(jid)) continue;
@@ -45,8 +49,11 @@ export async function onRequestPost(context) {
                 conv = await novaConv(db, { inst: inst, numero: numero, status: "ia" });
             } else conv = await novaConv(db, { inst: inst, numero: numero, nome: String(d.pushName || "").slice(0, 80), status: "ia" });
         }
-        if (await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80) })) {
+        var md = midiaInicial(d, inst);
+        var gid = await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80), midia: md });
+        if (gid) {
             n++;
+            if (md && md.st === "pendente" && typeof gid === "number") baixar.push({ id: gid, conv: conv.id, b64: d.message && typeof d.message.base64 === "string" ? d.message.base64 : (typeof d.base64 === "string" ? d.base64 : "") });
             /* 🔔 Cliente respondeu numa conversa esperando ou assumida: aviso no celular do Farley
                (no máximo 1 a cada 10 min por conversa; liga/desliga em /avisos/) */
             if (!meu && (conv.status === "aguardando" || conv.status === "humano")) avisos.push({ conv: conv, nome: String(d.pushName || conv.nome || "Cliente").slice(0, 60), t: tx.t });
@@ -65,6 +72,12 @@ export async function onRequestPost(context) {
             }
         }).catch(function () {});
         if (context.waitUntil) context.waitUntil(pz);
+    }
+    if (baixar.length) {
+        var pm = Promise.resolve().then(async function () {
+            for (var b = 0; b < baixar.length; b++) { try { await baixarMidia(env, db, cfg, baixar[b].id, baixar[b].conv, baixar[b].b64 || null); } catch (e) {} }
+        }).catch(function () {});
+        if (context.waitUntil) context.waitUntil(pm);
     }
     return json({ ok: true, guardadas: n });
 }

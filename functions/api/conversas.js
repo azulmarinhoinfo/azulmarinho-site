@@ -20,6 +20,7 @@
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { lerCfg, gravarCfg, limparFilas, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
 import { novaChave } from "../../lib/pedidos.js";
+import { midiaPublica } from "../../lib/zap-midia.js";
 
 function inicioHoje() { var b = new Date(Date.now() - 3 * 3600000); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), 3); }
 
@@ -53,7 +54,9 @@ async function tratar(context) {
         if (v === "conv") {
             var c = await db.prepare("SELECT * FROM conversas WHERE id = ?1").bind(String(url.searchParams.get("id") || "")).first();
             if (!c || !vejo(c)) return json({ erro: "Essa conversa não existe ou não é de uma fila sua." }, 404);
-            var msgs = (await db.prepare("SELECT id, de, autor, texto, tipo, em FROM mensagens WHERE conv = ?1 ORDER BY id DESC LIMIT 300").bind(c.id).all()).results.reverse();
+            var msgs = (await db.prepare("SELECT id, de, autor, texto, tipo, em, midia FROM mensagens WHERE conv = ?1 ORDER BY id DESC LIMIT 300").bind(c.id).all()).results.reverse();
+            /* 📎 mídia: só o que a tela precisa (situação, tipo do arquivo, nome, tamanho) — lib/zap-midia.js */
+            msgs.forEach(function (m) { m.midia = midiaPublica(m.midia); });
             var evs = (await db.prepare("SELECT tipo, autor, em, info FROM eventos WHERE conv = ?1 ORDER BY id").bind(c.id).all()).results;
             /* Conversas anteriores do mesmo número (histórico) */
             var antes = (await db.prepare("SELECT id, criada, finalizada_em, fila FROM conversas WHERE numero = ?1 AND id != ?2 ORDER BY criada DESC LIMIT 10").bind(c.numero, c.id).all()).results;

@@ -266,6 +266,13 @@ details.bloco>summary::-webkit-details-marker{display:none}
 .bl.eu{align-self:flex-end;background:#dcf8c6;border-color:#b5e3a1;color:#0f2e0b}
 .bl.ia{align-self:flex-end;background:#ede9fe;border-color:#d4ccfb;color:#2e1065}
 .bl small{display:block;font-size:11px;opacity:.7;margin-top:2px}
+.bl .md{display:block;margin:2px 0 4px}
+.bl .md img{display:block;max-width:100%;max-height:320px;border-radius:10px;cursor:zoom-in}
+.bl .md img.fig{max-width:150px;max-height:150px;cursor:default}
+.bl .md video{display:block;max-width:100%;max-height:340px;border-radius:10px;background:#000}
+.bl .md audio{display:block;width:260px;max-width:100%}
+.bl .md a.doc{display:inline-block;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;text-decoration:none;font-weight:600}
+.bl .md .aviso-md{font-size:13px;opacity:.8}
 .evl{align-self:center;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
 .ch-env{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
 .ch-env textarea{flex:1;font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);resize:vertical;min-height:44px;max-height:180px}
@@ -1116,10 +1123,49 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var id = aberta;
     return api("?v=conv&id=" + encodeURIComponent(id)).then(function (d) {
       if (id !== aberta) return;
-      var mudou = !CONV || CONV.conv.id !== d.conv.id || CONV.msgs.length !== d.msgs.length || CONV.conv.status !== d.conv.status || CONV.conv.agente !== d.conv.agente || CONV.eventos.length !== d.eventos.length;
-      CONV = d; if (mudou || primeira) pintarConv(primeira);
+      var mudou = !CONV || CONV.conv.id !== d.conv.id || CONV.msgs.length !== d.msgs.length || CONV.conv.status !== d.conv.status || CONV.conv.agente !== d.conv.agente || CONV.eventos.length !== d.eventos.length || sinalMd(CONV.msgs) !== sinalMd(d.msgs);
+      CONV = d;
+      /* Áudio ou vídeo tocando: espera terminar (ou pausar) para redesenhar, senão ele pararia no meio */
+      if ((mudou || primeira) && !primeira && tocando()) { MD_REPINTAR = true; return; }
+      if (mudou || primeira) pintarConv(primeira);
     }).catch(function (er) { if (primeira) $("at-c").innerHTML = '<div class="aviso erro" style="margin:12px">' + esc(er.message) + "</div>"; });
   }
+  /* 📎 Foto, áudio, vídeo, documento e figurinha dos clientes (26/dez/2026): o arquivo fica no R2 e abre por /api/zap/midia */
+  var MD_TIPOS = { foto: 1, video: 1, audio: 1, doc: 1, figurinha: 1 }, MD_PEDIDO = {}, MD_REPINTAR = false;
+  function tocando() { var box = $("ch-msgs"); return !!box && [].some.call(box.querySelectorAll("audio,video"), function (x) { return !x.paused && !x.ended; }); }
+  ["pause", "ended"].forEach(function (n) { document.addEventListener(n, function () { if (MD_REPINTAR && CONV && !tocando()) { MD_REPINTAR = false; pintarConv(false); } }, true); });
+  function sinalMd(l) { return (l || []).map(function (m) { return m.midia ? m.midia.st : ""; }).join(","); }
+  function tamTx(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : b > 1024 ? Math.round(b / 1024) + " KB" : ""; }
+  function midiaHtml(m) {
+    if (!MD_TIPOS[m.tipo]) return "";
+    var md = m.midia || { st: "pendente" }, src = "/api/zap/midia?id=" + encodeURIComponent(m.id);
+    if (md.st === "ok") {
+      if (m.tipo === "foto") return '<span class="md"><a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="Foto do cliente" loading="lazy"></a></span>';
+      if (m.tipo === "figurinha") return '<span class="md"><img class="fig" src="' + src + '" alt="Figurinha" loading="lazy"></span>';
+      if (m.tipo === "video") return '<span class="md"><video controls playsinline preload="metadata" src="' + src + '"></video></span>';
+      if (m.tipo === "audio") return '<span class="md"><audio controls preload="metadata" src="' + src + '"></audio></span>';
+      return '<span class="md"><a class="doc" href="' + src + '" target="_blank" rel="noopener">📄 Abrir ' + esc(md.nome || "documento") + (md.tam ? " (" + tamTx(md.tam) + ")" : "") + "</a></span>";
+    }
+    if (md.st === "grande") return '<span class="md"><span class="aviso-md">⚠️ Arquivo grande demais para guardar no site (mais de 25 MB). Veja no celular.</span></span>';
+    if (md.st === "cheio") return '<span class="md"><span class="aviso-md">⚠️ O espaço de fotos do site (R2) está perto de 10 GB. Esta mídia não foi guardada.</span></span>';
+    /* pendente ou erro: pede ao site para baixar (uma vez por abertura da página; "Tentar de novo" pede outra) */
+    if (!MD_PEDIDO[m.id]) prepararMd(m.id);
+    if (MD_PEDIDO[m.id] === "erro") return '<span class="md"><span class="aviso-md">⚠️ Não consegui baixar esta mídia do WhatsApp.</span> <button class="btn peq" type="button" data-md="' + esc(m.id) + '">Tentar de novo</button></span>';
+    return '<span class="md"><span class="aviso-md">⏳ Baixando a mídia…</span></span>';
+  }
+  function prepararMd(id) {
+    MD_PEDIDO[id] = "pedindo";
+    fetch("/api/zap/midia?preparar=1&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { MD_PEDIDO[id] = d && d.st === "ok" ? "ok" : d && (d.st === "grande" || d.st === "cheio") ? d.st : "erro"; })
+      .catch(function () { MD_PEDIDO[id] = "erro"; })
+      .then(function () { if (CONV && CONV.msgs.some(function (m) { return String(m.id) === String(id); })) { if (MD_PEDIDO[id] === "erro" && !tocando()) pintarConv(false); else carregarConv(false); } });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-md]");
+    if (!b) return;
+    ev.preventDefault(); delete MD_PEDIDO[b.getAttribute("data-md")]; b.disabled = true; b.textContent = "⏳ Baixando…"; prepararMd(b.getAttribute("data-md"));
+  });
   function pintarConv(rolar) {
     var c = CONV.conv, eu = L.eu, f = fila(c.fila), meu = c.status === "humano" && c.agente === eu;
     var rascunho = $("ch-txt") ? $("ch-txt").value : "";
@@ -1135,7 +1181,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       itens.map(function (x) {
         if (x.e) return '<div class="evl">' + esc(hora(x.em)) + " · " + esc(x.e.autor || "") + " " + esc(EV[x.e.tipo] || x.e.tipo) + (x.e.tipo === "fila" ? " " + esc(fila(x.e.info).nome) : "") + "</div>";
         var m = x.m, cls = m.de === "agente" ? "eu" : m.de === "ia" ? "ia" : "";
-        return '<div class="bl ' + cls + '">' + esc(m.texto) + "<small>" + esc(m.de === "cliente" ? (m.autor || "Cliente") : m.de === "ia" ? "🤖 IA / celular" : (m.autor || "Equipe")) + " · " + esc(quando(m.em)) + "</small></div>";
+        return '<div class="bl ' + cls + '">' + midiaHtml(m) + esc(m.texto) + "<small>" + esc(m.de === "cliente" ? (m.autor || "Cliente") : m.de === "ia" ? "🤖 IA / celular" : (m.autor || "Equipe")) + " · " + esc(quando(m.em)) + "</small></div>";
       }).join("") + "</div>";
     o += c.status === "finalizada" ? '<div class="ch-env"><span class="vazio" style="flex:1">Conversa finalizada' + (c.finalizou ? " por " + esc(c.finalizou) : "") + '. Escrever abre uma nova.</span></div><div class="ch-env"><textarea id="ch-txt" placeholder="Mensagem"></textarea><button class="btn prim" type="button" data-x="enviar">Enviar</button></div>'
       : '<div class="ch-env"><textarea id="ch-txt" placeholder="' + (meu ? "Escreva a mensagem (Enter envia, Shift+Enter pula linha)" : "Ao enviar, você assume a conversa e a IA para de responder") + '"></textarea><button class="btn prim" type="button" data-x="enviar">Enviar</button></div>';
