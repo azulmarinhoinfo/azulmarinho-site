@@ -1315,12 +1315,13 @@ details.bloco>summary::-webkit-details-marker{display:none}
   }
   /* 📝 Transcrição do áudio (28/dez/2026): o player fica em cima e o texto embaixo. Feita pelo Gemini grátis no site
      (lib/zap-midia.js transcreverAudio); se ainda não tem, a tela pede uma vez; "Transcrever de novo" refaz. */
-  var TR_PEDIDO = {};
+  var TR_PEDIDO = {}, TR_FALHA = {};
   function trHtml(m) {
     var tr = (m.midia && m.midia.tr) || null, bt = function (rot) { return ' <button class="btn peq" type="button" data-tr="' + esc(m.id) + '">' + rot + "</button>"; };
     if (tr && tr.st === "ok") return '<span class="tr"><b>📝 Transcrição</b>' + esc(tr.t) + "</span>";
     if (tr && tr.st === "vazio") return '<span class="tr"><b>📝 Transcrição</b>(sem fala no áudio)</span>';
     if (tr && tr.st === "erro") return '<span class="tr"><b>📝 Transcrição</b>⚠️ Não consegui transcrever' + (tr.erro ? ": " + esc(tr.erro) : ".") + bt("Transcrever de novo") + "</span>";
+    if (TR_FALHA[m.id]) return '<span class="tr"><b>📝 Transcrição</b>⚠️ Não consegui transcrever: ' + esc(TR_FALHA[m.id]) + bt("Transcrever de novo") + "</span>";
     if (!TR_PEDIDO[m.id]) transcrever(m.id, false);
     return '<span class="tr"><b>📝 Transcrição</b>⏳ Transcrevendo…</span>';
   }
@@ -1331,15 +1332,20 @@ details.bloco>summary::-webkit-details-marker{display:none}
       .then(function (d) {
         var em = CONV && CONV.msgs.some(function (m) { return String(m.id) === String(id); });
         if (!em) return;
-        /* ainda fazendo (outro pedido está transcrevendo): olha de novo daqui a pouco, no máximo 6 vezes */
-        if (d && d.tr && d.tr.st === "fazendo" && TR_PEDIDO[id] < 6) { setTimeout(function () { transcrever(id, false); }, 10000); return; }
+        /* ainda fazendo (outro pedido está transcrevendo): olha de novo a cada 10 s; o site desiste sozinho depois de 2 tentativas.
+           Resposta com falha (sem tr) ou espera longa demais: mostra o erro com "Transcrever de novo" em vez de girar para sempre */
+        var tr = d && d.tr;
+        if (tr && tr.st === "fazendo" && TR_PEDIDO[id] < 30) { setTimeout(function () { transcrever(id, false); }, 10000); return; }
+        if (!tr || tr.st === "fazendo") TR_FALHA[id] = (d && d.erro) || "o site não respondeu a tempo.";
+        else delete TR_FALHA[id];
+        if (!tocando()) pintarConv(false); else MD_REPINTAR = true;
         carregarConv(false);
       });
   }
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("[data-tr]");
     if (!b) return;
-    ev.preventDefault(); var id = b.getAttribute("data-tr"); TR_PEDIDO[id] = 0; b.disabled = true; b.textContent = "⏳ Transcrevendo…"; transcrever(id, true);
+    ev.preventDefault(); var id = b.getAttribute("data-tr"); TR_PEDIDO[id] = 0; delete TR_FALHA[id]; b.disabled = true; b.textContent = "⏳ Transcrevendo…"; transcrever(id, true);
   });
   function prepararMd(id) {
     MD_PEDIDO[id] = "pedindo";
