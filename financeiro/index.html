@@ -249,9 +249,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       <label class="campo">O que foi<input id="l-desc" maxlength="120" placeholder="Ex.: Mercado do mês, peça do notebook" autocomplete="off"></label>
       <label class="campo"><span id="l-cli-t">A quem paguei</span><input id="l-cli" maxlength="60" autocomplete="off"></label>
       <div class="duas">
-        <label class="campo">Empresa (caixa)<select id="l-emp"></select></label>
-        <label class="campo">Conta ou cartão<select id="l-conta"></select></label>
+        <label class="campo">Onde está o dinheiro<select id="l-conta"></select></label>
+        <label class="campo">De qual empresa (caixa)<select id="l-emp"></select></label>
       </div>
+      <p class="dica" style="margin:-6px 0 10px">Onde está = banco, cartão ou cofrinho. Empresa = de quem é o dinheiro (o caixa). Cofrinho de empresa já escolhe a empresa.</p>
       <div class="duas">
         <label class="campo">Categoria<select id="l-cat"></select></label>
         <label class="campo">Subcategoria<select id="l-sub"></select></label>
@@ -406,10 +407,25 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function nomeCat(m) { var c = cat(m.cat); if (!c) return ""; var s = (c.subs || []).filter(function (x) { return x.id === m.subcat; })[0]; return c.ic + " " + c.nome + (s ? " › " + s.nome : ""); }
   function opsEmp(sel, vazio) { return (vazio ? '<option value="">' + vazio + "</option>" : "") + cfg().empresas.map(function (e) { return '<option value="' + esc(e.id) + '"' + (e.id === sel ? " selected" : "") + ">" + esc(e.ic + " " + e.nome) + "</option>"; }).join(""); }
   function opsConta(sel, emp, vazio) {
-    var e = empresa(emp), dela = e ? (e.contas || []).concat(e.cartoes || []) : [];
-    var l = cfg().contas.filter(function (c) { return c.ativa !== false || c.id === sel; }).slice().sort(function (a, b) { return (dela.indexOf(a.id) < 0) - (dela.indexOf(b.id) < 0) || dela.indexOf(a.id) - dela.indexOf(b.id); });
-    return '<option value="">' + (vazio || "— a primeira da empresa —") + "</option>" + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(nomeConta(c)) + "</option>"; }).join("");
+    /* 28/dez/2026 (Farley: "isso aqui tá uma bagunça"): a lista vem em grupos, na ordem */
+    var l = cfg().contas.filter(function (c) { return c.ativa !== false || c.id === sel; }), g = {};
+    l.forEach(function (c) { var k = grupoConta(c); (g[k] = g[k] || []).push(c); });
+    var ordEmp = {}; cfg().empresas.forEach(function (x, i) { (x.contas || []).forEach(function (id, j) { if (ordEmp[id] == null) ordEmp[id] = i * 100 + j; }); });
+    return '<option value="">' + (vazio || "— a conta principal da empresa —") + "</option>" + GRUPOS_CT.filter(function (x) { return g[x[0]]; }).map(function (x) {
+      var it = g[x[0]].slice().sort(function (a, b) { return (ordEmp[a.id] == null ? 9999 : ordEmp[a.id]) - (ordEmp[b.id] == null ? 9999 : ordEmp[b.id]) || (a.nome < b.nome ? -1 : 1); });
+      return '<optgroup label="' + esc(x[1]) + '">' + it.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(nomeOpcao(c)) + "</option>"; }).join("") + "</optgroup>";
+    }).join("");
   }
+  var GRUPOS_CT = [["banco", "🏦 Bancos"], ["cartao", "💳 Cartões"], ["cofemp", "🐷 Cofrinhos das empresas"], ["cofpes", "🛟 Família e reservas"], ["cofmeta", "🎯 Metas"], ["dinheiro", "💵 Dinheiro"], ["cofoutro", "🐷 Outros cofrinhos"]];
+  function grupoConta(c) {
+    if (!c.cofre) return c.tipo;
+    var e = cfg().empresas.filter(function (x) { return (x.contas || []).indexOf(c.id) >= 0; })[0];
+    if (e) return e.id === "pessoal" ? "cofpes" : "cofemp";
+    return (cfg().metas || []).some(function (m) { return m.conta === c.id; }) ? "cofmeta" : "cofoutro";
+  }
+  function nomeOpcao(c) { return c.nome + (c.final4 ? " ••" + c.final4 : ""); }
+  /* 🐷 cofrinho de uma empresa: a empresa vem sozinha */
+  function empDaConta(id) { var c = conta(id); if (!c || !c.cofre) return ""; var e = cfg().empresas.filter(function (x) { return (x.contas || []).indexOf(id) >= 0; })[0]; return e ? e.id : ""; }
   function opsCat(tipo, sel) { return '<option value="">— sem categoria —</option>' + cfg().cats.filter(function (c) { return c.tipo === tipo || c.id === sel; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.ic + " " + c.nome) + "</option>"; }).join(""); }
   function opsSub(cid, sel) { var c = cat(cid); return '<option value="">—</option>' + (c ? c.subs : []).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === sel ? " selected" : "") + ">" + esc(s.nome) + "</option>"; }).join(""); }
   /* 👨‍👩‍👧‍👦 e 📊 (/financeiro/pessoas.js, 28/dez/2026) usam estas partes daqui */
@@ -1133,14 +1149,14 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     var corpo = '<div class="duas">' + campo("Valor (R$)", inp("x-v", String(x.v).replace(".", ","), ' inputmode="decimal"' + (x.origem ? " disabled" : ""))) + campo("Dia", inp("x-dia", x.dia, ' type="date"')) + "</div>" +
       (x.origem ? '<p class="dica" style="margin-top:-6px">O valor veio de uma tarefa: mude por ela.</p>' : "") +
       campo("O que foi", inp("x-desc", x.desc, ' maxlength="120"')) + campo(sai ? "A quem paguei" : "Quem pagou", inp("x-cli", x.quem, ' maxlength="60"')) +
-      '<div class="duas">' + campo("Empresa", '<select id="x-emp">' + opsEmp(emp, "—") + "</select>") + campo("Conta ou cartão", '<select id="x-conta">' + opsConta(x.conta, emp) + "</select>") + "</div>" +
+      '<div class="duas">' + campo("Onde está o dinheiro", '<select id="x-conta">' + opsConta(x.conta, emp) + "</select>") + campo("De qual empresa (caixa)", '<select id="x-emp">' + opsEmp(emp, "—") + "</select>") + "</div>" +
       '<div class="duas">' + campo("Categoria", '<select id="x-cat">' + opsCat(x.tipo, x.cat) + "</select>") + campo("Subcategoria", '<select id="x-sub">' + opsSub(x.cat, x.subcat) + "</select>") + "</div>";
     abrirDlg("✏️ " + (sai ? "Saída" : "Entrada"), corpo, function () {
       var e = val("x-emp");
       return post({ acao: "editarLanc", lanc: { id: x.id, v: x.origem ? undefined : numBR(val("x-v")), dia: val("x-dia"), desc: val("x-desc"), cli: val("x-cli"), empresa: e, area: e ? areaDaEmp(e) : undefined, conta: val("x-conta"), cat: val("x-cat"), subcat: val("x-sub") } }).then(function () { return "✓ Lançamento mudado"; });
     }, null);
     $("x-cat").addEventListener("change", function () { $("x-sub").innerHTML = opsSub(this.value, ""); });
-    $("x-emp").addEventListener("change", function () { $("x-conta").innerHTML = opsConta(val("x-conta"), this.value); });
+    $("x-conta").addEventListener("change", function () { var e2 = empDaConta(this.value); if (e2) $("x-emp").value = e2; });
   }
 
   function dlgTransf(para) {
@@ -1379,7 +1395,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("l-cli-t").textContent = lTipo === "saida" ? "A quem paguei" : "Quem pagou";
     $("l-cat").innerHTML = opsCat(lTipo, ""); $("l-sub").innerHTML = opsSub("", "");
   });
-  $("l-emp").addEventListener("change", function () { $("l-conta").innerHTML = opsConta("", this.value); });
+  $("l-conta").addEventListener("change", function () { var e = empDaConta(this.value); if (e) $("l-emp").value = e; });
   (function () { var h = ""; for (var i = 2; i <= 24; i++) h += '<option value="' + i + '">' + i + " vezes</option>"; $("l-parc").insertAdjacentHTML("beforeend", h); })();
   function dicaParc() {
     var n = +$("l-parc").value, v = numBR($("l-v").value), ct = conta($("l-conta").value);
