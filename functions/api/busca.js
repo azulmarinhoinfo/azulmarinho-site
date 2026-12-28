@@ -102,7 +102,7 @@ export async function onRequestGet(context) {
         /* 🤖 Automação: só o nome do cartão e para que serve */
         try {
             var au = await ler(env, "automacao:dados", {});
-            ((au && au.servicos) || (au && au.cartoes) || []).forEach(function (c) { if (c && c.nome) por("automacao", "🤖", c.nome, "Automação da casa", "/automacao/", achou(c.nome, c.serve || c.para || "")); });
+            ((au && au.servicos) || (au && au.cartoes) || []).forEach(function (c) { if (c && c.nome) por("automacao", "🤖", c.nome, "Acessos", "/acessos/", achou(c.nome, c.serve || c.para || "")); });
         } catch (e) {}
     }
     r.sort(function (a, b) { return b.p - a.p || (a.feito ? 1 : 0) - (b.feito ? 1 : 0); });

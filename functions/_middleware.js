@@ -17,7 +17,7 @@
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
    🧾 Notas fiscais (/nota/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 👥 Clientes (/clientes/), a 👕 Gestão da Sports (/loja/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 🔑 Acessos (/acessos/), os 👥 Clientes (/clientes/), a 👕 Gestão da Sports (/loja/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
    A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
 
@@ -84,6 +84,15 @@ async function rotear(context) {
         var acessoIg = await conferirAcesso(context.request, context.env);
         if (acessoIg.erro) return paginaSenha(acessoIg.codigo === "sem-login", { titulo: "Igreja", icone: "⛪", aberto: "" });
         if (acessoIg.papel === "operador") return paginaSenha(false, { titulo: "Igreja", icone: "⛪", aberto: "", soAdmin: true });
+    }
+    /* 🔑 Acessos (Farley, 28/dez/2026: "vai ter uma página de acesso... e uma outra página de automação"): só o administrador.
+       É a mesma página da Automação (automacao/index.html), que vê o endereço /acessos/ e mostra só os acessos e o guia. */
+    if (caminho === "/acessos" || caminho.indexOf("/acessos/") === 0) {
+        var acessoAc = await conferirAcesso(context.request, context.env);
+        if (acessoAc.erro) return paginaSenha(acessoAc.codigo === "sem-login", { titulo: "Acessos", icone: "🔑", aberto: "" });
+        if (acessoAc.papel === "operador") return paginaSenha(false, { titulo: "Acessos", icone: "🔑", aberto: "", soAdmin: true });
+        if (caminho !== "/acessos/" && caminho !== "/acessos/index.html") return Response.redirect(new URL("/acessos/" + url.search, url).toString(), 302);
+        return context.env.ASSETS.fetch(new Request(new URL("/automacao/" + url.search, url), context.request));
     }
     if (caminho === "/automacao" || caminho.indexOf("/automacao/") === 0) {
         var acessoX = await conferirAcesso(context.request, context.env);

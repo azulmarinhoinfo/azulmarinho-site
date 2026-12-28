@@ -6,7 +6,7 @@
    Mudou este arquivo? Troque a VERSAO para limpar as cópias antigas.
    ========================================================= */
 
-var VERSAO = "am-app-1";
+var VERSAO = "am-app-2";
 var BASICO = ["/", "/offline.html", "/assets/css/site.css", "/assets/js/site.js", "/assets/app/icone-192.png", "/logo.png"];
 
 self.addEventListener("install", function (e) {
@@ -21,7 +21,7 @@ self.addEventListener("activate", function (e) {
 
 /* Endereços que nunca são guardados (dados que mudam ou são pessoais) */
 function naoGuardar(url) {
-    return /^\/(api|admin|entrar|assinaturas|acesso|automacao|casa)(\/|$)/.test(url.pathname) ||
+    return /^\/(api|admin|entrar|assinaturas|acesso|acessos|automacao|casa)(\/|$)/.test(url.pathname) ||
         /^\/eventos\/(confirmar|totais|dados)$/.test(url.pathname) ||
         url.searchParams.has("previa") ||
         /^\/sports\/(admin|api|img)(\/|$)/.test(url.pathname);

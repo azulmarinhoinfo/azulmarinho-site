@@ -98,6 +98,8 @@ window.SEG_GERAL.splice(1, 0, ["/rotas/", "🗺️", "Rotas do dia"]);
 window.SEG_GERAL.splice(2, 0, ["/whatsapp/", "💬", "WhatsApp (conversas e robôs)", true]);
 /* 📣 Campanhas do WhatsApp (25/dez/2026, só o administrador): criar, escolher ou importar contatos, mídia e disparo manual */
 window.SEG_GERAL.splice(3, 0, ["/whatsapp/campanhas/", "📣", "Campanhas do WhatsApp", true]);
+/* 🔑 Acessos (28/dez/2026, só o administrador): endereços, usuários e o guia de cada serviço, para todas as empresas */
+window.SEG_GERAL.push(["/acessos/", "🔑", "Acessos", true]);
 
 /* ⛪ Igreja (25/dez/2026, só o administrador por enquanto): liturgia do dia, terço e orações, catecismo e canais */
 window.SEG_GERAL.push(["/igreja/", "⛪", "Igreja", true]);
