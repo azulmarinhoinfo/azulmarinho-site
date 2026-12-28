@@ -38,7 +38,7 @@ import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.j
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, caixasSemPiscina, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, caixasSemPiscina, caixaCasa, semearParaCats, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -83,9 +83,12 @@ export async function onRequest(context) {
         /* 📂 grupos da agenda (para escolher para onde vai cada meta) */
         var listasAg = (dados.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, cor: l.cor, subs: (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) }; });
         var cartBco = {}; try { cartBco = await cartoesDoBanco(env); } catch (e) {}
+        /* 🎉 eventos do site, para o "Para quem" → Eventos */
+        var eventosLista = [];
+        try { var evs = JSON.parse((await env.DADOS.get("eventos")) || "[]"); if (Array.isArray(evs)) eventosLista = evs.filter(function (e) { return e && e.id; }).map(function (e) { return { id: String(e.id).slice(0, 60), t: String(e.titulo || e.id).slice(0, 60), d: /^\d{4}-\d{2}-\d{2}$/.test(e.data || "") ? e.data : "" }; }).sort(function (a, z) { return a.d < z.d ? 1 : -1; }).slice(0, 40); } catch (e) {}
         var cofrPend = [];
         try { cofrPend = pendentesCofre(cfg, (await lerCaixa(env)).lanc); } catch (e) {}
-        return json(Object.assign(r, { cofrPend: cofrPend, listasAg: listasAg, cartBco: cartBco, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
+        return json(Object.assign(r, { eventosLista: eventosLista, cofrPend: cofrPend, listasAg: listasAg, cartBco: cartBco, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {
         /* 🐷 uma vez (28/dez/2026): caixa de cada empresa com cofrinho no Mercado Pago e as classificações (lib/fin-config.js semearCaixas).
@@ -116,6 +119,23 @@ export async function onRequest(context) {
                 if (mudouP) await gravarCaixa(env, cxP);
                 await gravarFin(env, cfg);
             }
+        } catch (e) {}
+        /* 🏠 Para quem = Pessoas, Empresas, Eventos ou Casa: a Casa vira caixa próprio (uma vez; cópias de antes) */
+        if (cfg.caixasV2 && !cfg.casaV1) try {
+            var cxK = await lerCaixa(env);
+            if (!(await env.DADOS.get("backup:fin:config:antes-casa"))) await env.DADOS.put("backup:fin:config:antes-casa", JSON.stringify(cfg));
+            if (!(await env.DADOS.get("backup:caixa:geral:antes-casa"))) await env.DADOS.put("backup:caixa:geral:antes-casa", JSON.stringify(cxK));
+            if (caixaCasa(cfg)) {
+                var mudouK = false;
+                cxK.lanc.forEach(function (l) { if (l.area === "piscinas" && (l.empresa === "pessoal" || l.empresa === "piscinas")) { l.empresa = "casa"; mudouK = true; } });
+                if (mudouK) await gravarCaixa(env, cxK);
+                await gravarFin(env, cfg);
+            }
+        } catch (e) {}
+        /* 📍 onde cada categoria aparece no "Para quem" (uma vez, depois da Casa) */
+        if (cfg.casaV1 && !cfg.paraV1) try {
+            if (!(await env.DADOS.get("backup:fin:config:antes-para"))) await env.DADOS.put("backup:fin:config:antes-para", JSON.stringify(cfg));
+            if (semearParaCats(cfg)) await gravarFin(env, cfg);
         } catch (e) {}
         /* 🛒 3ª parte: Cofrinho Mercado Livre = meta Compras mensais */
         if (!cfg.cofresV3) try {
@@ -329,6 +349,7 @@ export async function onRequest(context) {
         if (DIA_OK.test(x.dia || "")) lc.dia = x.dia;
         ["desc", "cli", "forma"].forEach(function (k) { if (x[k] !== undefined) lc[k] = String(x[k]).replace(/\s+/g, " ").trim().slice(k === "desc" ? 120 : 60); });
         if (x.area !== undefined && AREAS.indexOf(x.area) >= 0) lc.area = x.area;
+        if (x.evt !== undefined) { var evx = String(x.evt || ""); if (/^[A-Za-z0-9_-]{1,60}$/.test(evx)) lc.evt = evx; else delete lc.evt; }
         ["conta", "cat", "subcat", "empresa"].forEach(function (k) {
             if (x[k] === undefined) return;
             var s = String(x[k] || "").toLowerCase();
