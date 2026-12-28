@@ -13,12 +13,16 @@
    Número com ou sem o 9 cai na mesma conversa (lib/zap-central.js variantes).
    📎 Foto, vídeo, áudio, documento e figurinha (26/dez/2026): depois de responder, baixa o arquivo do Evolution e guarda
    no R2 FOTOS (lib/zap-midia.js). Se o corpo já trouxer a mídia (message.base64), usa direto.
+   🎉 Bob (28/dez/2026, lib/zap-eventos.js): mensagem que chega na instância do Bob (azulmarinho-eventos; o n8n do Bob manda
+   "instance" no corpo ou ?inst= no endereço) só entra se o número recebeu disparo do Bob de um evento ainda valendo;
+   entra na fila 🎉 Eventos aguardando uma pessoa. O resto do Bob não é guardado.
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
 import { avisar } from "../../../lib/avisos.js";
-import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere } from "../../../lib/zap-central.js";
+import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere, evento } from "../../../lib/zap-central.js";
 import { midiaInicial, baixarMidia } from "../../../lib/zap-midia.js";
+import { ehInstBob, numerosDoBob, resumoEvento, FILA_EVENTOS } from "../../../lib/zap-eventos.js";
 
 export async function onRequestPost(context) {
     var env = context.env;
@@ -36,7 +40,8 @@ export async function onRequestPost(context) {
     if (corpo && corpo.body && typeof corpo.body === "object" && !corpo.data) corpo = corpo.body;
     var ev = String(corpo.event || corpo.type || "").toLowerCase().replace(/_/g, ".");
     if (ev && ev !== "messages.upsert" && ev !== "send.message") return json({ ok: true, ignorado: ev });
-    var inst = String(corpo.instance || corpo.instanceName || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
+    var inst = String(corpo.instance || corpo.instanceName || url.searchParams.get("inst") || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
+    var bob = ehInstBob(cfg, inst), doBob = null, ignoradasBob = 0;
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
     var n = 0, avisos = [], baixar = [], ultCli = null;
     for (var i = 0; i < lista.length && i < 20; i++) {
@@ -46,6 +51,21 @@ export async function onRequestPost(context) {
         var numero = soNumero(jid); if (!numero) continue;
         var meu = !!key.fromMe, em = d.messageTimestamp ? +d.messageTimestamp * (String(d.messageTimestamp).length > 11 ? 1 : 1000) : Date.now();
         var conv = await convAberta(db, numero, inst);
+        if (bob && !conv) {
+            /* 🎉 Bob: só entra quem recebeu disparo de evento; a mensagem que o próprio Bob mandou só fica se a conversa já existe */
+            if (meu) { ignoradasBob++; continue; }
+            if (!doBob) doBob = await numerosDoBob(env.DADOS);
+            var info = doBob[numero];
+            if (!info) { ignoradasBob++; continue; }
+            conv = await novaConv(db, { inst: inst, numero: numero, nome: String(d.pushName || info.nome || "").slice(0, 80), fila: FILA_EVENTOS, status: "aguardando" });
+            try { await db.prepare("UPDATE conversas SET resumo = ?2 WHERE id = ?1").bind(conv.id, resumoEvento(info)).run(); } catch (e) {}
+            await evento(db, conv.id, "fila", "Bob", FILA_EVENTOS);
+        }
+        /* 🎉 Conversa do Bob que voltou para "ia" (24 h sem resposta): o Bob não atende, então volta a esperar uma pessoa */
+        if (bob && conv && conv.inst === inst && conv.status === "ia" && !meu) {
+            await db.prepare("UPDATE conversas SET status = 'aguardando', fila = CASE WHEN fila = '' OR fila IS NULL THEN ?2 ELSE fila END, aguardando_desde = ?3, atualizada = ?3 WHERE id = ?1").bind(conv.id, FILA_EVENTOS, Date.now()).run();
+            conv.status = "aguardando";
+        }
         if (!conv) {
             if (meu) {
                 /* Mensagem que saiu do número sem conversa aberta (ex.: cobrança automática): guarda numa conversa da IA */
@@ -84,5 +104,5 @@ export async function onRequestPost(context) {
         if (context.waitUntil) context.waitUntil(pm);
     }
     var hum = !!(ultCli && (ultCli.status === "humano" || ultCli.status === "aguardando"));
-    return json({ ok: true, guardadas: n, humano: hum, nao_responder: hum, status: ultCli ? ultCli.status : "" });
+    return json({ ok: true, guardadas: n, humano: hum, bob: bob || undefined, ignoradas: ignoradasBob || undefined, nao_responder: hum, status: ultCli ? ultCli.status : "" });
 }
