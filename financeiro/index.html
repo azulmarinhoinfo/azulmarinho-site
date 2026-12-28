@@ -437,7 +437,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       return '<optgroup label="' + esc(x[1]) + '">' + it.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(nomeOpcao(c)) + "</option>"; }).join("") + "</optgroup>";
     }).join("");
   }
-  var GRUPOS_CT = [["banco", "🏦 Bancos"], ["cartao", "💳 Cartões"], ["cofemp", "🐷 Cofrinhos das empresas"], ["cofpes", "🛟 Família e reservas"], ["cofmeta", "🎯 Metas"], ["dinheiro", "💵 Dinheiro"], ["cofoutro", "🐷 Outros cofrinhos"]];
+  /* ordem (28/dez/2026, Farley): dinheiro, cartões, bancos e depois os cofrinhos */
+  var GRUPOS_CT = [["dinheiro", "💵 Dinheiro"], ["cartao", "💳 Cartões"], ["banco", "🏦 Bancos"], ["cofemp", "🐷 Cofrinhos das empresas"], ["cofpes", "🛟 Família e reservas"], ["cofmeta", "🎯 Metas"], ["cofoutro", "🐷 Outros cofrinhos"]];
   function grupoConta(c) {
     if (!c.cofre) return c.tipo;
     var e = cfg().empresas.filter(function (x) { return (x.contas || []).indexOf(c.id) >= 0; })[0];
@@ -727,7 +728,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     /* ⏸️ Inativar (Farley, 28/dez/2026: "não quero excluir... mas também não quero ver ele aqui agora"): inativa some da lista e dos totais; 👁 mostra de novo */
     var g = { banco: [], cofre: [], cartao: [], dinheiro: [] }, nInat = 0;
     cfg().contas.forEach(function (c) { if (c.ativa === false) { nInat++; if (!verInativas) return; } g[c.cofre ? "cofre" : c.tipo].push(c); });
-    $("ct-lista").innerHTML = ["banco", "cofre", "cartao", "dinheiro"].map(function (t) {
+    $("ct-lista").innerHTML = ["dinheiro", "cartao", "banco", "cofre"].map(function (t) {
       if (!g[t].length) return "";
       return '<h2 class="grupo-t" style="font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px">' + ({ banco: "🏦 Bancos", cofre: "🐷 Cofrinhos", cartao: "💳 Cartões", dinheiro: "💵 Dinheiro" })[t] + "</h2>" + g[t].map(function (c) {
         var p = pn("contas", c.id), emps = cfg().empresas.filter(function (e) { return (e.contas || []).concat(e.cartoes || []).indexOf(c.id) >= 0; }).map(function (e) { return e.ic + " " + e.nome; });
