@@ -115,6 +115,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 .conta-c small{color:var(--muted);display:block;font-size:13px}
 .conta-c .sd{font-size:19px;font-weight:700;text-align:right}
 .meta-c{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
+.meta-c[style*="--cor"]{border-left:5px solid var(--cor)}.meta-c[style*="--cor"] .t i{background:var(--cor)}
 .meta-c h3{margin:0;font-size:17px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .meta-c .t{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 4px}
 .meta-c .t i{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#22c55e);border-radius:99px}
@@ -439,6 +440,13 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   /* 💳 Fatura do cartão (dívida, fatura fechada, próxima) */
   /* 💳 o que o banco mostra (Open Finance, /financeiro/bancos.html): limite, disponível e pagamento mínimo */
+  /* ⏸️ Não inativa conta com dinheiro ou cartão com fatura em aberto (Farley: "senão vai sumir dos meus relatórios um banco que tem dinheiro").
+     Os lançamentos antigos de uma conta inativa continuam nos relatórios dos meses em que aconteceram. */
+  function bloqueioInativar(c) {
+    var p = pn("contas", c.id) || {}, v = c.tipo === "cartao" ? (p.divida || 0) : (p.saldo || 0);
+    if (Math.abs(v) > 0.009) return c.nome + " ainda tem " + (c.tipo === "cartao" ? "fatura de " : "saldo de ") + reais(v) + ". Só dá para inativar com " + (c.tipo === "cartao" ? "a fatura zerada" : "o saldo zerado") + ", para não sumir dos relatórios.";
+    return "";
+  }
   function txtBanco(c) {
     var k = F && F.cartBco && F.cartBco[c.id]; if (!k) return "";
     var l = [];
@@ -658,6 +666,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       '<div class="duas">' + campo("Cor", inp("c-cor", c.cor, ' type="color"')) + campo("&nbsp;", '<span style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="c-ativa" style="width:auto"' + (c.ativa !== false ? " checked" : "") + "> Em uso</span>") + "</div>";
     abrirDlg(c.id ? "✏️ " + c.nome : "＋ " + TIPOS_CT[c.tipo], corpo, function () {
       if (/\d{5,}/.test(val("c-nome") + val("c-banco"))) throw new Error("Não escreva o número da conta ou do cartão: só os 4 últimos, no campo deles.");
+      if (c.id && c.ativa !== false && !$("c-ativa").checked) { var bq2 = bloqueioInativar(c); if (bq2) throw new Error(bq2); }
       return post({ acao: "salvar", tipo: "conta", item: { id: c.id, tipo: val("c-tipo"), nome: val("c-nome"), banco: val("c-banco"), final4: val("c-f4"), limite: numBR(val("c-lim")), diaFecha: val("c-fecha"), diaVence: val("c-vence"),
         saldoIni: numBR(val("c-saldo"), true), dataIni: val("c-dini"), cor: val("c-cor"), ativa: $("c-ativa").checked,
         cofre: val("c-tipo") === "banco" && $("c-cofre").checked, mae: val("c-mae"), palavras: val("c-pal") } }).then(function () { return "✓ Conta salva"; });
@@ -682,6 +691,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
 
   /* ---------- 🎯 Metas (21/dez/2026) ---------- */
+  /* 🎨 Cores padrão das metas por grupo (Farley, 28/dez/2026) */
+  var COR_GRUPO = { reserva: "#0EA5E9", produto: "#8B5CF6", servico: "#14B8A6", lazer: "#EC4899", grande: "#F59E0B", cofrinho: "#F97316" };
   var GRUPOS_M = [["reserva", "🛟 Reserva de emergência"], ["produto", "🛍️ Produtos"], ["servico", "🎓 Serviços e cursos"], ["lazer", "✈️ Viagens e lazer"], ["grande", "🏠 Metas grandes"], ["cofrinho", "🐷 Cofrinhos"]];
   var NOVO_M = { produto: ["🛍️", "Ex.: Bicicleta", "＋ Produto"], servico: ["🎓", "Ex.: Autoescola, curso de inglês", "＋ Serviço ou curso"], lazer: ["✈️", "Ex.: Viagem para a praia", "＋ Viagem e lazer"], grande: ["🏠", "Ex.: Casa própria, carro", "＋ Meta grande"], reserva: ["🛟", "Reserva de emergência", "＋ Reserva de emergência"], cofrinho: ["🐷", "Ex.: Presentes de Natal", "＋ Cofrinho"] };
   var GRUPO_UM = { reserva: "🛟 Reserva de emergência", produto: "🛍️ Produto", servico: "🎓 Serviço ou curso (autoescola, curso, tratamento)", lazer: "✈️ Viagem e lazer (viagem, passeio, festa)", grande: "🏠 Meta grande (casa, carro)", cofrinho: "🐷 Cofrinho" };
@@ -858,7 +869,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       var extra = it.ok ? "" : cp ? ' <small class="kit-m">🛒 ' + (cp.mes === mes ? "nas compras de " + esc(mc.toLowerCase()) : "nas compras de " + esc(MESES[+cp.mes.slice(5) - 1].toLowerCase())) + "</small>" : ' <button type="button" class="btn peq" data-kit-mes="' + esc(mt.id + "|" + it.id) + '">🛒 Comprar em ' + esc(mc) + "</button>";
       return '<li><label><input type="checkbox" data-kit="' + esc(mt.id + "|" + x.k) + '"' + (it.ok ? " checked" : "") + "> " + (it.pr ? esc(PRIO_IC[it.pr]) + " " : "") + esc(it.nome) + (it.v ? " · " + esc(reais(it.v)) : "") + "</label>" + (it.link ? ' <a href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">🔗</a>' : "") + extra + "</li>";
     }).join("") + "</ul>" : "";
-    return '<div class="meta-c"><h3><span><button type="button" class="estrela" data-mstar="' + esc(mt.id) + '" aria-pressed="' + !!mt.flag + '" title="Importante" aria-label="Importante">' + (mt.flag ? "⭐" : "☆") + "</button> " + esc(mt.ic + " " + mt.nome) + "</span><span>" + esc(reais(p.guardado)) + "</span></h3>" +
+    return '<div class="meta-c" style="--cor:' + (COR_GRUPO[g] || "#16A34A") + '"><h3><span><button type="button" class="estrela" data-mstar="' + esc(mt.id) + '" aria-pressed="' + !!mt.flag + '" title="Importante" aria-label="Importante">' + (mt.flag ? "⭐" : "☆") + "</button> " + esc(mt.ic + " " + mt.nome) + "</span><span>" + esc(reais(p.guardado)) + "</span></h3>" +
       '<p class="pr-m">' + (prM(mt) ? "Prioridade: " + esc(PRIO_M[prM(mt)]) : "Sem prioridade") + (mt.flag ? " · ⭐ Importante" : "") + "</p>" + kit +
       (mt.alvo ? '<div class="t"><i style="width:' + p.pct + '%"></i></div><p><b>' + p.pct + "%</b></p>" : "") + linhas.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join("") +
       (mt.link ? '<p><a href="' + esc(mt.link) + '" target="_blank" rel="noopener noreferrer">🔗 ' + (g === "produto" ? "Ver o produto" : "Abrir o link") + "</a></p>" : "") +
@@ -1275,6 +1286,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (d.verInat) { verInativas = !verInativas; desenhar(); }
     else if (d.inativar || d.ativar) {
       var ci = conta(d.inativar || d.ativar); if (!ci) return;
+      if (d.inativar) { var bq = bloqueioInativar(ci); if (bq) { alert(bq); return; } }
       if (d.inativar && !confirm("Inativar " + ci.nome + "? Ela some da lista e dos totais, mas não é apagada. Dá para reativar depois.")) return;
       b.disabled = true;
       post({ acao: "salvar", tipo: "conta", item: Object.assign({}, ci, { ativa: !!d.ativar }) }).then(function () { toast(d.ativar ? "▶️ " + ci.nome + " voltou" : "⏸️ " + ci.nome + " inativa"); }).catch(function (er) { b.disabled = false; toast("⚠️ " + er.message); });

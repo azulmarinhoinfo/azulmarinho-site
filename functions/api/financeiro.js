@@ -38,7 +38,7 @@ import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.j
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, aplicarCores, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -100,6 +100,8 @@ export async function onRequest(context) {
             var sv2 = semearCofresMP(cfg, hoje);
             if (sv2) { await gravarFin(env, cfg); if (sv2 === "metas") await tarefasMetas(); }
         } catch (e) {}
+        /* 🎨 uma vez (28/dez/2026): cores dos bancos e dos cofrinhos */
+        if (cfg.cofresV2 && !cfg.coresV1) try { aplicarCores(cfg); await gravarFin(env, cfg); } catch (e) {}
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
         /* 26/dez/2026: uma vez, as tarefas de empréstimo que já existiam ganham a subcategoria 💰 Financeiro › Empréstimos */
         var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && (!e.tarefa || !cfg.subEmp) && !temParcelas(e); });
