@@ -246,6 +246,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
       <button class="btn prim" type="button" id="b-novo">➕ Novo cliente</button>
       <button class="btn" type="button" id="b-conv" aria-pressed="false" title="Procurar entre os convidados dos eventos">🎉 Buscar convidado</button>
     </div>
+    <!-- 👥 Cadastro único (28/dez/2026): aviso de uma vez, com o que foi ligado e o que ficou sem par claro -->
+    <div class="bloco" id="unico-box" hidden style="margin-bottom:10px"></div>
     <div class="filtros" id="segs"></div>
     <div id="lista"></div>
     <!-- Achados em outros segmentos: ➕ põe o cliente neste segmento também -->
@@ -480,10 +482,24 @@ details.bloco>summary::-webkit-details-marker{display:none}
       return '<div class="tl"><span><b>' + (c.tipo === "pj" ? "🏢 " : "") + esc(c.nome) + "</b><small>" + esc(segsDe(c).map(function (k) { var x = seg(k); return x.icone + " " + x.nome; }).join(", ") + (c.tel ? " · " + c.tel : "")) + "</small></span>" +
         '<span class="bts"><button class="btn peq" type="button" data-add="' + esc(c.id) + '">➕ ' + esc(seg(SEG_FIX).nome) + "</button></span></div>";
     }).join("");
-    desenharConv();
+    desenharConv(); desenharUnico();
     $("at-box").hidden = !L.atend.length || (SEG_FIX && !ATEND[SEG_FIX]);
     $("at-n").textContent = L.atend.length ? "(" + L.atend.length + ")" : "";
     $("at-lista").innerHTML = L.atend.map(function (a) { return '<div class="tl"><span>' + esc(a.nome) + (a.tel ? "<small>" + esc(a.tel) + "</small>" : "") + '</span><span class="bts"><button class="btn peq" type="button" data-trazer="' + esc(a.id) + '">➕ Trazer</button></span></div>'; }).join("");
+  }
+  /* 👥 Cadastro único: esta lista é a oficial; os clientes dos Atendimentos foram ligados a ela (lib/clientes-unico.js).
+     Aviso por 10 dias depois da junção, até tocar em ✕. */
+  function desenharUnico() {
+    var u = L.unico, box = $("unico-box"), vi = "";
+    try { vi = localStorage.getItem("am:unicoVisto") || ""; } catch (e) {}
+    if (!u || SEG_FIX || vi === String(u.em) || Date.now() - u.em > 10 * 864e5) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<h2 style="display:flex;justify-content:space-between;gap:8px"><span>👥 Cadastro único</span><button class="btn peq" type="button" id="unico-x">✕</button></h2>' +
+      '<p class="dica" style="margin-top:0">Esta lista é o cadastro oficial: nada dela foi apagado ou trocado. Os clientes dos 🎫 Atendimentos (Informática, Volt e Vigia) agora ficam ligados aqui; só entrou o que faltava (telefone, e-mail, endereço).</p>' +
+      "<p>🔗 " + (u.ligados || 0) + " ligados a clientes que já existiam · ➕ " + (u.novos || 0) + " novos nesta lista</p>" +
+      ((u.nomesNovos || []).length ? '<p class="dica">Novos: ' + esc(u.nomesNovos.join(", ")) + "</p>" : "") +
+      ((u.duvida || []).length ? '<p class="dica">⚠️ Sem par claro (mesmo nome com outro telefone, ou mais de um parecido), ficaram só nos Atendimentos, sem mudar nada: ' + esc(u.duvida.join(", ")) + "</p>" : "");
+    $("unico-x").onclick = function () { try { localStorage.setItem("am:unicoVisto", String(u.em)); } catch (e) {} box.hidden = true; };
   }
   $("q").addEventListener("input", desenharLista);
   $("outros").addEventListener("click", function (e) {
@@ -986,7 +1002,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var ir = function (id) { location.replace(location.pathname + location.search + "#c=" + id); };
     api("/api/clientes" + (ATEND[SEG_FIX] ? "?seg=" + SEG_FIX : "")).then(function (d) {
       var l = d.clientes || [], c = null;
-      if (at) c = l.filter(function (x) { return x.atId === at; })[0];
+      if (at) c = l.filter(function (x) { return x.atId === at || (x.atIds || []).indexOf(at) >= 0; })[0];
       else {
         var kt = chaveTel(tel), kn = normal(nome);
         c = (kt && l.filter(function (x) { return chaveTel(x.tel) === kt; })[0]) || l.filter(function (x) { return normal(x.nome) === kn; })[0];

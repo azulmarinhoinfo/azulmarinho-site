@@ -29,6 +29,7 @@ async function deTodas(env, qual) {
     }
     return r;
 }
+import { juntarTudo, idsAt } from "../../lib/clientes-unico.js";
 import { lerClientes, gravarClientes, lerHist, gravarHist, limparCliente, limparVer, podeCriar, novoId, novoCod, chave, resumo, VER_PADRAO,
     lerEspaco, gravarEspaco, chaveEspaco, chaveFoto, limparProjeto, limparEquip, catFoto } from "../../lib/clientes.js";
 
@@ -59,6 +60,9 @@ async function pagosDoCaixa(env) {
     return r;
 }
 
+/* Recebidos do caixa de todos os clientes dos Atendimentos ligados a este (Informática, Volt, Vigia) */
+function dosIds(cx, c) { var r = []; idsAt(c).forEach(function (x) { r = r.concat(cx[x] || []); }); return r; }
+
 export async function onRequest(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     var acesso = await conferirAcesso(request, env);
@@ -73,6 +77,9 @@ export async function onRequest(context) {
     var stCad = [];
     try { stCad = usarStatus(((await lerAg(env, CH_AG_CFG, {})) || {}).status); } catch (e) {}
     var d = await lerClientes(env);
+    /* 👥 Cadastro único (28/dez/2026, lib/clientes-unico.js): na primeira vez, liga os clientes dos Atendimentos a esta lista
+       (com cópia de segurança antes). Esta lista é a oficial: só acrescenta o que falta. */
+    if (!d.unicoV1 && request.method === "GET") { try { if (await juntarTudo(env)) d = await lerClientes(env); } catch (e) {} }
     function achar(id) { return d.lista.filter(function (c) { return c.id === id; })[0] || null; }
 
     async function lista() {
@@ -80,10 +87,10 @@ export async function onRequest(context) {
         var porCli = {};
         (ag.tarefas || []).forEach(function (t) { if (t.cliId) (porCli[t.cliId] = porCli[t.cliId] || []).push(t); });
         var ja = {};
-        d.lista.forEach(function (c) { if (c.atId) ja[c.atId] = 1; ja["n:" + chave(c.nome)] = 1; });
+        d.lista.forEach(function (c) { idsAt(c).forEach(function (x) { ja[x] = 1; }); ja["n:" + chave(c.nome)] = 1; });
         return json({
-            status: stCad,
-            clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo((h[c.id] || []).concat(c.atId && cx[c.atId] || []), porCli[c.id]) }); })
+            status: stCad, unico: d.unicoV1 || null,
+            clientes: d.lista.map(function (c) { return Object.assign({}, c, { resumo: resumo((h[c.id] || []).concat(dosIds(cx, c)), porCli[c.id]) }); })
                 .sort(function (a, b) { return chave(a.nome).localeCompare(chave(b.nome)); }),
             atend: (Array.isArray(at) ? at : []).filter(function (a) { return a && a.id && !ja[a.id] && !ja["n:" + chave(a.nome)]; })
                 .map(function (a) { return { id: a.id, nome: a.nome, tel: a.tel || "" }; }).slice(0, 500)
@@ -95,15 +102,16 @@ export async function onRequest(context) {
         var h = await lerHist(env), ag = await lerAgenda(env);
         var tar = (ag.tarefas || []).filter(function (t) { return t.cliId === id; });
         var chamados = [];
-        if (c.atId) {
+        var ids = idsAt(c);
+        if (ids.length) {
             var ch = await deTodas(env, "CHAMADOS");
-            chamados = ch.filter(function (x) { return x && x.clienteId === c.atId; }).map(function (x) {
+            chamados = ch.filter(function (x) { return x && ids.indexOf(x.clienteId) >= 0; }).map(function (x) {
                 var eq = x.equip || {};
                 return { id: x.id, emp: x._emp, num: x.num, status: x.status, em: x.criadoEm, equip: [eq.tipo, eq.marca, eq.modelo].filter(Boolean).join(" "), defeito: String(x.defeito || "").slice(0, 160) };
             }).sort(function (a, b) { return (b.em || 0) - (a.em || 0); });
         }
         var esp = await lerEspaco(env, id);
-        var hist = (h[id] || []).concat(c.atId ? (await pagosDoCaixa(env))[c.atId] || [] : []);
+        var hist = (h[id] || []).concat(ids.length ? dosIds(await pagosDoCaixa(env), c) : []);
         /* 👤 Quem faz cada pendência (aba ⏳ Pendente igual às Tarefas, 27/dez/2026): os mesmos nomes da agenda */
         var us = []; try { us = await lerUsuarios(env); } catch (e) {}
         var pessoas = [{ id: "admin", nome: nomeAdmin(env) }].concat((us || []).map(function (u) { return { id: u.id, nome: u.nome || u.id }; }))
@@ -131,11 +139,11 @@ export async function onRequest(context) {
         }
         if (!n.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
         /* Já trazido dos Atendimentos: abre o mesmo (o clique no cliente lá abre a tela completa aqui, 27/dez/2026) */
-        var jaAt = n.atId ? d.lista.filter(function (c) { return c.atId === n.atId; })[0] : null;
+        var jaAt = n.atId ? d.lista.filter(function (c) { return idsAt(c).indexOf(n.atId) >= 0; })[0] : null;
         if (jaAt) return json({ ok: true, id: jaAt.id, ja: true, cliente: jaAt });
         var igual = d.lista.filter(function (c) { return chave(c.nome) === chave(n.nome); })[0];
         if (igual) {
-            if (n.atId && !igual.atId) { igual.atId = n.atId; await gravarClientes(env, d); }   // liga ao cadastro dos Atendimentos (chamados e caixa aparecem aqui)
+            if (n.atId && idsAt(igual).indexOf(n.atId) < 0) { var li = idsAt(igual); li.push(n.atId); if (!igual.atId) igual.atId = n.atId; igual.atIds = li; await gravarClientes(env, d); }   // liga ao cadastro dos Atendimentos (chamados e caixa aparecem aqui)
             return json({ ok: true, id: igual.id, ja: true, cliente: igual });
         }
         if (!podeCriar(d)) return json({ erro: "Chegou no máximo de clientes." }, 400);

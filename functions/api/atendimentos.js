@@ -37,6 +37,7 @@ import {
     empDe, chaves
 } from "../../lib/atendimentos.js";
 import { sincronizarTarefas } from "../../lib/atendimentos-tarefas.js";
+import { ligarUm } from "../../lib/clientes-unico.js";
 import { atualizarContatos, tudoQueExiste, paraPagina, lerContatos } from "../../lib/contatos.js";
 
 var MAX = 5000;
@@ -103,6 +104,11 @@ export async function onRequest(context) {
     function meu(x) { return ehAdmin || (eu && x.criadoPor === eu); }
     function carimboNovo(x) { x.id = novoId(); x.criadoEm = agora; x.criadoPor = eu; x.autor = autor; return x; }
     function carimboEdit(x) { x.editadoPor = autor; x.editadoEm = agora; }
+    /* 👥 Cadastro único (28/dez/2026): o cliente dos Atendimentos liga ao cliente da tela principal de Clientes
+       (só acrescenta o que falta lá; sem par claro, não liga). x = o cliente como ficou na lista desta empresa. */
+    async function unico(x) {
+        try { if (x && await ligarUm(env, emp, x)) await gravar(env, CH_CLIENTES, clientes); } catch (e) {}
+    }
     async function contato(c) {
         if (c && c.nome) await atualizarContatos(env.DADOS, [{ nome: c.nome, tel: c.tel, email: c.email }], function () { return tudoQueExiste(env.DADOS); });
     }
@@ -130,7 +136,7 @@ export async function onRequest(context) {
         if (!nc.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
         if (clientes.length >= MAX) return json({ erro: "Limite de clientes atingido." }, 400);
         carimboNovo(nc); clientes.push(nc);
-        await gravar(env, CH_CLIENTES, clientes); await contato(nc);
+        await gravar(env, CH_CLIENTES, clientes); await contato(nc); await unico(nc);
         return resposta({ novoId: nc.id });
     }
     if (acao === "editarCliente" || acao === "apagarCliente") {
@@ -153,7 +159,7 @@ export async function onRequest(context) {
         var ec = limparCliente(corpo.cliente);
         if (!ec.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
         Object.assign(clientes[pc], ec); carimboEdit(clientes[pc]);
-        await gravar(env, CH_CLIENTES, clientes); await contato(ec);
+        await gravar(env, CH_CLIENTES, clientes); await contato(ec); await unico(clientes[pc]);
         return resposta();
     }
 
@@ -164,7 +170,7 @@ export async function onRequest(context) {
             var cn = limparCliente(corpo.cliente);
             if (!cn.nome) return json({ erro: "Escreva o nome do cliente." }, 400);
             carimboNovo(cn); clientes.push(cn);
-            await gravar(env, CH_CLIENTES, clientes); await contato(cn);
+            await gravar(env, CH_CLIENTES, clientes); await contato(cn); await unico(cn);
             ch.clienteId = cn.id;
         }
         if (!ch.clienteId || !clientes.some(function (c) { return c.id === ch.clienteId; })) return json({ erro: "Escolha o cliente do chamado." }, 400);
