@@ -610,11 +610,21 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     if (k.minimo != null) l.push("mínimo " + reais(k.minimo));
     if (k.vence) l.push("vence " + dm(k.vence));
     var f = (k.faturas || [])[0], hj = hojeISO(), fl = "";
-    if (f) fl = "<small><b>🧾 Fatura do banco: " + esc(reais(f.v)) + (f.venc < hj ? " · venceu " : " · vence ") + esc(dm(f.venc)) + (f.min != null ? " · mínimo " + esc(reais(f.min)) : "") + "</b></small>";
+    if (f) fl = "<small><b>🧾 " + (f.venc < hj ? "Última fatura do banco (já venceu): " : "Fatura do banco: ") + esc(reais(f.v)) + (f.venc < hj ? " · venceu " : " · vence ") + esc(dm(f.venc)) + (f.min != null ? " · mínimo " + esc(reais(f.min)) : "") + "</b></small>";
     return (l.length ? "<small>🏦 No banco: " + esc(l.join(" · ")) + "</small>" : "") + fl;
   }
   function txtFatura(c, p) {
     var l = [];
+    /* Farley, 28/dez/2026: "fazendo uma confusão com o valor total da fatura com o valor do mês de janeiro". Cartão ligado ao banco:
+       a fatura a pagar é a próxima que o banco mostra (com o vencimento dela); o resto é o total usado no cartão, não uma fatura. */
+    var k = F && F.cartBco && F.cartBco[c.id], pr = k && k.prox;
+    if (k) {
+      if (pr && pr.v > 0) l.push("fatura a pagar " + reais(pr.v) + (pr.venc ? " vence " + dm(pr.venc) : "") + (pr.estimado ? " (estimativa)" : ""));
+      else l.push("nenhuma fatura a pagar agora");
+      if (p.divida > 0.009) l.push("total usado no cartão " + reais(p.divida));
+      if (c.limite) l.push("disponível " + reais(p.disponivel));
+      return l.join(" · ");
+    }
     if (p.fechada) l.push("fatura " + reais(p.fechada) + (p.vence ? " vence " + dm(p.vence) : ""));
     else if (p.divida <= 0.009) l.push("nada a pagar agora");
     if (p.ciclo) l.push("próxima " + reais(p.ciclo));
@@ -655,7 +665,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
       card(res < 0 ? "#dc2626" : "#16a34a", res, "📊 Resultado do mês", res < 0 ? "s" : "e") + card("#0b7fb0", F.aReceber, "⏳ A receber até o fim do mês") + card("#f59e0b", F.aPagar, "⏳ A pagar até o fim do mês") +
-      (P.aPagarFaturas ? card("#7C3AED", somaFaturas(), "💳 Faturas a pagar") : P.dividaCartoes ? card("#7C3AED", P.dividaCartoes, "💳 Devo nos cartões") : "") +
+      (P.aPagarFaturas ? card("#7C3AED", somaFaturas(), "💳 Próximas faturas dos cartões") : P.dividaCartoes ? card("#7C3AED", P.dividaCartoes, "💳 Devo nos cartões") : "") +
       (F.emprestimos && F.emprestimos.devo ? card("#b91c1c", F.emprestimos.devo, "🏦 Falta pagar de empréstimos") : "") +
       (F.emprestimos && F.emprestimos.aReceber ? card("#16a34a", F.emprestimos.aReceber, "💵 Falta receber de empréstimos") : "");
     var mx = Math.max.apply(null, F.meses.map(function (x) { return Math.max(x.ent, x.sai); }).concat([1]));
