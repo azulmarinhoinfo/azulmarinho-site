@@ -1,0 +1,49 @@
+/* =========================================================
+   /api/bancos-agendado — 🏦 atualiza os bancos sozinho 4 vezes por dia (Farley, 28/dez/2026)
+
+     POST   chamado pelo agendamento do GitHub (.github/workflows/bancos-atualizar.yml)
+            às 7h, 12h, 18h e 22h de Brasília, duas vezes em cada horário:
+              1ª chamada: pede ao Pluggy que busque nos bancos agora (lib/bancos.js pedirAtualizacao)
+              2ª chamada (uns 3 minutos depois): puxa os movimentos para o Financeiro (puxar)
+            Não precisa de login, mas só age dentro de 2 horas depois de cada horário e uma vez
+            por horário (b.agendado no KV fin:bancos): chamar de fora não gasta a cota do Open Finance.
+   ========================================================= */
+
+import { json } from "../../lib/acesso.js";
+import { lerB, gravarB, publico, puxar, pedirAtualizacao } from "../../lib/bancos.js";
+
+var HORAS = [7, 12, 18, 22];   // horário de Brasília
+var JANELA_MIN = 120;          // o GitHub pode atrasar: vale até 2 horas depois do horário
+var ESPERA_MS = 90000;         // entre pedir e puxar
+
+function horarioAgora() {
+    var br = new Date(Date.now() - 3 * 3600000), h = br.getUTCHours(), m = br.getUTCMinutes(), dia = br.toISOString().slice(0, 10), slot = "";
+    HORAS.forEach(function (H) { var dif = (h - H) * 60 + m; if (dif >= 0 && dif < JANELA_MIN) slot = dia + " " + H + "h"; });
+    return slot;
+}
+
+export async function onRequestPost(context) {
+    var env = context.env;
+    if (!env.DADOS) return json({ ok: false, erro: "O KV DADOS não está ligado ao projeto." }, 503);
+    var slot = horarioAgora();
+    if (!slot) return json({ ok: true, motivo: "fora do horário" });
+    try {
+        var b = await lerB(env), p = publico(env, b);
+        if (!p.temChaves || !b.itens.length) return json({ ok: true, motivo: "sem chaves ou sem banco ligado" });
+        var ag = b.agendado || {};
+        if (ag.slot !== slot) {
+            var r = await pedirAtualizacao(env, false);
+            b = await lerB(env); b.agendado = { slot: slot, fase: "pedido", em: Date.now() }; await gravarB(env, b);
+            return json({ ok: true, slot: slot, fase: "pedido", falhas: r.falhas });
+        }
+        if (ag.fase === "pedido") {
+            if (Date.now() - (ag.em || 0) < ESPERA_MS) return json({ ok: false, slot: slot, erro: "cedo demais para puxar" });
+            await puxar(env);
+            b = await lerB(env); b.agendado = { slot: slot, fase: "puxado", em: Date.now() }; await gravarB(env, b);
+            return json({ ok: true, slot: slot, fase: "puxado", res: b.res || null, erroBanco: b.erro || "" });
+        }
+        return json({ ok: true, slot: slot, motivo: "já feito neste horário" });
+    } catch (e) {
+        return json({ ok: false, erro: String(e && e.message || e).slice(0, 200) }, 500);
+    }
+}

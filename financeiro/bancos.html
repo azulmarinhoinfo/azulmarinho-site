@@ -45,7 +45,7 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}details summary{cursor:pointer
     <h2>🔄 Situação</h2>
     <div id="sit" class="vazio">Carregando…</div>
     <p><button class="btn prim" id="puxar" type="button">🔄 Puxar agora</button></p>
-    <small class="vazio">O site também puxa sozinho quando você abre o Financeiro (no máximo a cada 6 horas).</small>
+    <small class="vazio">O botão pede aos bancos os dados de agora (pode levar até 2 minutos). O site também atualiza sozinho às 7h, 12h, 18h e 22h.</small>
   </section>
 
   <section class="bloco">
@@ -139,7 +139,29 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}details summary{cursor:pointer
     }).join("") : '<div class="vazio">Nada ainda.</div>';
   }
 
-  $("puxar").addEventListener("click", function () { post({ acao: "puxar" }, this); });
+  /* 🔄 Puxar agora: pede aos bancos os dados de agora (no máximo 1 vez a cada 15 min), espera o Pluggy e puxa */
+  function api(corpo) {
+    return fetch("/api/bancos", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); return d; });
+  }
+  $("puxar").addEventListener("click", function () {
+    var btn = this, txt = btn.textContent, aviso = "";
+    btn.disabled = true; erro(""); btn.textContent = "⏳ Pedindo aos bancos…";
+    api({ acao: "atualizar" }).then(function (d) {
+      if (d.pulou) return;
+      var vezes = 0;
+      return new Promise(function (ok) {
+        (function olhar() {
+          vezes++; btn.textContent = "⏳ Esperando os bancos… " + (vezes * 10) + "s";
+          setTimeout(function () {
+            api({ acao: "conferir" }).then(function (c) { if (!c.atualizando || vezes >= 12) ok(); else olhar(); }).catch(function () { ok(); });
+          }, 10000);
+        })();
+      });
+    }).catch(function (e) { aviso = "Não consegui pedir aos bancos (" + e.message + "). Puxei o que já estava no Pluggy."; })
+      .then(function () { btn.textContent = "⏳ Puxando…"; return post({ acao: "puxar" }); })
+      .finally(function () { btn.textContent = txt; btn.disabled = false; if (aviso) erro(aviso); });
+  });
   $("salvar-ch").addEventListener("click", function () {
     var btn = this; post({ acao: "chaves", cid: $("cid").value, sec: $("sec").value }, btn).then(function () { if (!$("erro").textContent) { $("sec").value = ""; $("cid").value = ""; } });
   });

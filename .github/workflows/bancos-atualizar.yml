@@ -1,0 +1,42 @@
+# Atualiza os bancos do Financeiro (Open Finance pelo Meu Pluggy) 4 vezes por dia:
+# 7h, 12h, 18h e 22h de Brasília (10h, 15h, 21h e 1h UTC).
+# Primeiro pede ao Pluggy que busque nos bancos, espera 3 minutos e chama de novo para puxar
+# os movimentos para o Financeiro (functions/api/bancos-agendado.js). O site só age uma vez por horário.
+#
+# O GitHub desliga agendamentos de repositório público depois de 60 dias sem
+# alteração. O passo "Manter ligado" reativa este próprio workflow pela API.
+name: Atualizar os bancos
+
+on:
+  schedule:
+    - cron: "2 10,15,21,1 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pedir ao banco
+        run: |
+          r=$(curl -fsS -X POST https://azulmarinhoinfo.com.br/api/bancos-agendado || true)
+          echo "$r"
+
+      - name: Puxar para o Financeiro
+        run: |
+          sleep 180
+          for i in 1 2 3; do
+            r=$(curl -fsS -X POST https://azulmarinhoinfo.com.br/api/bancos-agendado || true)
+            echo "$r"
+            if echo "$r" | grep -q -e '"ok":true'; then exit 0; fi
+            [ "$i" -lt 3 ] && sleep 60
+          done
+          exit 1
+
+      - name: Manter ligado
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/bancos-atualizar.yml/enable"
