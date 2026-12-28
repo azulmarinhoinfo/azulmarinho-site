@@ -1557,7 +1557,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     var dia = $("l-dia").value || hojeISO();
     $("l-ok").disabled = true;
     var lanc = { tipo: lTipo, v: v, desc: $("l-desc").value, cli: $("l-cli").value, dia: dia, area: areaDaEmp(emp), empresa: emp,
-      conta: $("l-conta").value, cat: $("l-cat").value, subcat: $("l-sub").value, forma: forma, pago: !$("l-aberto").checked, pes: quem.k === "pessoas" && window.FinPes ? FinPes.escolhidos() : [], evt: quem.k === "eventos" ? quem.evt : "" }, np = +$("l-parc").value;
+      conta: $("l-conta").value, cat: $("l-cat").value, subcat: $("l-sub").value, forma: forma, pago: !$("l-aberto").checked, pes: quem.k === "pessoas" && window.FinPes ? FinPes.escolhidos() : [], evt: quem.k === "eventos" ? quem.evt : "", pq: quem.k !== "pessoas" ? 1 : 0 }, np = +$("l-parc").value;
     (np >= 2 ? post({ acao: "lancarParcelas", lanc: lanc, n: np }) : postCaixa({ acao: "lancar", lanc: lanc }))
       .then(function () {
         ["l-v", "l-desc", "l-cli"].forEach(function (id) { $(id).value = ""; }); $("l-aberto").checked = false; if (window.FinPes) FinPes.limparForm(); $("l-parc").value = "1"; dicaParc();

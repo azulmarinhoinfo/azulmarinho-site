@@ -73,39 +73,65 @@
       .then(function (r) { return r.json(); }).then(receber);
   }
   /* depois de marcar: muda na tela sem recarregar o Financeiro inteiro */
-  function aplicarLocal(ids, pes, todosSug) {
+  /* marca = { pes, emp, evt } (👥 Para quem: Pessoas, Empresas, Eventos ou Casa) */
+  function aplicarLocal(ids, marca, todosSug) {
     var F = A.F(), por = {};
-    ids.forEach(function (id) { por[id] = todosSug ? lista(todosSug[id] && todosSug[id].pes) : pes; });
-    [F.movs || [], F.abertos || []].forEach(function (l) { l.forEach(function (x) { if (x.fonte === "caixa" && por[x.id]) x.pes = por[x.id]; }); });
-    if (D && D.movs) D.movs.forEach(function (m) { if (m[10] && por[m[10]]) m[4] = por[m[10]].join(","); });
+    ids.forEach(function (id) { var m = todosSug ? todosSug[id] : marca; if (m) por[id] = m; });
+    function ap(x) {
+      var m = por[x.id]; if (!m) return;
+      var emp = m.emp || "", pes = lista(m.pes);
+      if (emp && emp !== "pessoal") { x.empresa = emp; x.pes = []; x.evt = emp === "eventos" ? m.evt || "" : ""; x.pq = 1; }
+      else if (pes.length) { x.pes = pes; x.empresa = "pessoal"; x.evt = ""; x.pq = 1; }
+      else { x.pes = []; x.pq = 0; x.evt = ""; }
+    }
+    [F.movs || [], F.abertos || []].forEach(function (l) { l.forEach(function (x) { if (x.fonte === "caixa") ap(x); }); });
+    if (D && D.movs) D.movs.forEach(function (m) { if (m[10] && por[m[10]]) { var x = { id: m[10] }; ap(x); m[4] = (x.pes || []).join(","); if (x.empresa) m[6] = x.empresa; m[16] = x.pq ? 1 : 0; } });
+  }
+  function nomeQuem(emp, evt) {
+    var e = A.empresa(emp); if (!e) return "";
+    var ev = evt && (A.F().eventosLista || []).filter(function (v) { return v.id === evt; })[0];
+    return e.ic + " " + (emp === "pessoal" ? "Família" : e.nome) + (ev ? " · " + ev.t : "");
   }
   function sugDe(id) { return D && D.sug && D.sug[id]; }
 
   /* ---------- 🏷️ chip em cada lançamento ---------- */
   function chip(x) {
     if (!x || x.fonte !== "caixa" || !x.id) return "";
-    var p = lista(x.pes), s = !p.length && sugDe(x.id);
-    var t = p.length ? rotulo(p) : s ? "💡 " + rotulo(s.pes).replace(/^\S+\s/, "") + "?" : "👥 Para quem?";
-    return '<button class="pz-chip' + (p.length ? " ok" : s ? " sug" : "") + '" type="button" data-pes-lanc="' + esc(x.id) + '" title="Para quem é">' + esc(t) + "</button>";
+    var p = lista(x.pes), ok = p.length || x.pq, s = !ok && sugDe(x.id);
+    var t = p.length ? rotulo(p) : x.pq ? nomeQuem(x.empresa, x.evt) || "👥 Para quem?" : s ? "💡 " + (lista(s.pes).length ? rotulo(s.pes).replace(/^\S+\s/, "") : nomeQuem(s.emp, s.evt)) + "?" : "👥 Para quem?";
+    return '<button class="pz-chip' + (ok ? " ok" : s ? " sug" : "") + '" type="button" data-pes-lanc="' + esc(x.id) + '" title="Para quem é">' + esc(t) + "</button>";
   }
   function acharMov(id) {
     var F = A.F(), x = (F.movs || []).concat(F.abertos || []).filter(function (m) { return m.fonte === "caixa" && m.id === id; })[0];
     if (x) return x;
     var m = D && D.movs && D.movs.filter(function (y) { return y[10] === id; })[0];
-    return m ? { id: id, fonte: "caixa", dia: m[0], tipo: m[1] ? "saida" : "entrada", v: m[2], desc: m[9], pes: lista(m[4]) } : null;
+    return m ? { id: id, fonte: "caixa", dia: m[0], tipo: m[1] ? "saida" : "entrada", v: m[2], desc: m[9], pes: lista(m[4]), empresa: m[6], pq: m[16] } : null;
   }
 
   /* ---------- janela "Para quem é?" ---------- */
   var dlg = document.createElement("dialog");
   dlg.innerHTML = '<form method="dialog" style="padding:20px"><h3 style="margin:0 0 4px;font-size:20px">👥 Para quem é?</h3><p id="pz-o" style="margin:0 0 8px;color:var(--muted);font-size:14px"></p>' +
-    '<div class="pz-pes" id="pz-p"></div><div class="pz-pes g" id="pz-g"></div><p id="pz-msg" style="color:var(--bad-ink);font-size:14px;min-height:1em;margin:4px 0"></p>' +
+    '<div class="dz-seg" id="pz-abas" style="margin:4px 0 8px"><button type="button" data-pz-k="pessoas">👨‍👩‍👧‍👦 Pessoas</button><button type="button" data-pz-k="empresas">💼 Empresas</button><button type="button" data-pz-k="eventos">🎉 Eventos</button><button type="button" data-pz-k="casa">🏠 Casa</button></div>' +
+    '<div id="pz-kp"><div class="pz-pes" id="pz-p"></div><div class="pz-pes g" id="pz-g"></div></div><div class="pz-pes" id="pz-ke"></div><div class="pz-pes" id="pz-kv"></div>' +
+    '<p id="pz-kc" style="margin:4px 0 8px;font-size:14px;color:var(--muted)">🏠 É da casa (água, luz, manutenção, piscina...).</p><p id="pz-msg" style="color:var(--bad-ink);font-size:14px;min-height:1em;margin:4px 0"></p>' +
     '<div class="pz-acoes"><button class="btn prim" type="button" data-pz="so">✓ Só esta<small>Marca só este movimento.</small></button>' +
     '<button class="btn" type="button" data-pz="sugerir">💡 Sugerir nas próximas<small id="pz-sug-t"></small></button>' +
     '<button class="btn" type="button" data-pz="sempre">⚡ Aplicar sempre<small id="pz-sem-t"></small></button></div>' +
     '<div class="dlg-bts" style="margin-top:12px"><button class="btn perigo esq" type="button" data-pz="tirar" id="pz-tirar">Tirar a marca</button><button class="btn" type="button" data-pz="x">Fechar</button></div></form>';
   document.body.appendChild(dlg);
-  var atual = null, escolha = [];
+  var atual = null, escolha = [], aba = "pessoas", empE = "", evtE = "";
+  function empresasAM() { return ((A.F().cfg || {}).empresas || []).filter(function (e) { return ["pessoal", "eventos", "casa"].indexOf(e.id) < 0; }); }
+  function abaDe(emp) { return !emp || emp === "pessoal" ? "pessoas" : emp === "eventos" ? "eventos" : emp === "casa" ? "casa" : "empresas"; }
   function desenharEscolha() {
+    [].forEach.call(dlg.querySelector("#pz-abas").children, function (b) { b.setAttribute("aria-pressed", b.dataset.pzK === aba); });
+    dlg.querySelector("#pz-kp").style.display = aba === "pessoas" ? "" : "none";
+    dlg.querySelector("#pz-ke").style.display = aba === "empresas" ? "" : "none";
+    dlg.querySelector("#pz-kv").style.display = aba === "eventos" ? "" : "none";
+    dlg.querySelector("#pz-kc").style.display = aba === "casa" ? "" : "none";
+    dlg.querySelector("#pz-ke").innerHTML = empresasAM().map(function (e) { return '<button type="button" data-pz-e="' + esc(e.id) + '" aria-pressed="' + (empE === e.id) + '">' + esc(e.ic + " " + e.nome) + "</button>"; }).join("");
+    var evs = A.F().eventosLista || [];
+    dlg.querySelector("#pz-kv").innerHTML = evs.slice(0, 12).map(function (v) { return '<button type="button" data-pz-v="' + esc(v.id) + '" aria-pressed="' + (evtE === v.id) + '">' + esc("🎉 " + v.t + (v.d ? " · " + A.dm(v.d) : "")) + "</button>"; }).join("") +
+      '<button type="button" data-pz-v="" aria-pressed="' + (!evtE) + '">' + (evs.length ? "Geral (sem evento)" : "🎉 Eventos") + "</button>";
     dlg.querySelector("#pz-p").innerHTML = PES.map(function (p) { return '<button type="button" data-pz-p="' + p.id + '" aria-pressed="' + (escolha.indexOf(p.id) >= 0) + '">' + p.ic + " " + esc(p.nome) + "</button>"; }).join("");
     dlg.querySelector("#pz-g").innerHTML = GRU.map(function (g) { return '<button type="button" data-pz-g="' + g.id + '" aria-pressed="' + igual(g.ids, escolha) + '">' + g.ic + " " + esc(g.nome) + "</button>"; }).join("");
   }
@@ -113,11 +139,13 @@
     var x = acharMov(id); if (!x) { A.toast("Não achei esse movimento."); return; }
     atual = x; var s = sugDe(id);
     escolha = lista(x.pes).length ? lista(x.pes).slice() : s ? lista(s.pes).slice() : [];
+    var empIni = lista(x.pes).length ? "pessoal" : x.pq ? x.empresa : s ? s.emp || "" : "";
+    aba = abaDe(empIni); empE = aba === "empresas" ? empIni : ""; evtE = aba === "eventos" ? (x.pq ? x.evt : s && s.evt) || "" : "";
     var onde = x.quem || x.desc || "esse lugar";
     dlg.querySelector("#pz-o").textContent = (x.tipo === "saida" ? "− " : "+ ") + reais(x.v) + " · " + (x.desc || x.quem || "") + (x.dia ? " · " + A.dm(x.dia) : "");
     dlg.querySelector("#pz-sug-t").textContent = "As próximas de “" + onde.slice(0, 40) + "” vêm com essa sugestão para você confirmar.";
     dlg.querySelector("#pz-sem-t").textContent = "As próximas de “" + onde.slice(0, 40) + "” já entram marcadas (as parecidas sem marca também). Dá para trocar depois.";
-    dlg.querySelector("#pz-tirar").hidden = !lista(x.pes).length;
+    dlg.querySelector("#pz-tirar").hidden = !lista(x.pes).length && !x.pq;
     dlg.querySelector("#pz-msg").textContent = "";
     desenharEscolha(); dlg.showModal();
   }
@@ -125,17 +153,22 @@
     var b = e.target.closest("button"); if (!b) return;
     if (b.dataset.pzP) { var i = escolha.indexOf(b.dataset.pzP); if (i >= 0) escolha.splice(i, 1); else escolha.push(b.dataset.pzP); escolha = ordenar(escolha); desenharEscolha(); return; }
     if (b.dataset.pzG) { var g = GRU.filter(function (x) { return x.id === b.dataset.pzG; })[0]; escolha = igual(g.ids, escolha) ? [] : g.ids.slice(); desenharEscolha(); return; }
+    if (b.dataset.pzK) { aba = b.dataset.pzK; if (aba === "empresas" && !empE) empE = (empresasAM()[0] || {}).id || ""; desenharEscolha(); return; }
+    if (b.dataset.pzE) { empE = b.dataset.pzE; desenharEscolha(); return; }
+    if (b.dataset.pzV !== undefined) { evtE = b.dataset.pzV; desenharEscolha(); return; }
     var modo = b.dataset.pz; if (!modo) return;
     if (modo === "x") { dlg.close(); return; }
-    var pes = modo === "tirar" ? [] : escolha.slice();
-    if (modo !== "tirar" && !pes.length) { dlg.querySelector("#pz-msg").textContent = "Escolha uma pessoa ou um grupo."; return; }
+    var marca = modo === "tirar" ? { pes: [], emp: "", evt: "" } : aba === "pessoas" ? { pes: escolha.slice(), emp: "", evt: "" } : aba === "empresas" ? { pes: [], emp: empE, evt: "" } : aba === "eventos" ? { pes: [], emp: "eventos", evt: evtE } : { pes: [], emp: "casa", evt: "" };
+    var pes = marca.pes;
+    if (modo !== "tirar" && aba === "pessoas" && !pes.length) { dlg.querySelector("#pz-msg").textContent = "Escolha uma pessoa ou um grupo."; return; }
+    if (modo !== "tirar" && aba === "empresas" && !empE) { dlg.querySelector("#pz-msg").textContent = "Escolha a empresa."; return; }
     b.disabled = true; b.setAttribute("aria-busy", "true");
     var id = atual.id;
-    post({ acao: "marcar", id: id, pes: pes, modo: modo === "tirar" ? "so" : modo }).then(function (d) {
-      aplicarLocal([id], pes);
+    post({ acao: "marcar", id: id, pes: pes, emp: marca.emp, evt: marca.evt, modo: modo === "tirar" ? "so" : modo }).then(function (d) {
+      aplicarLocal([id], marca);
       if (d.marcados) velho = true;   // marcou outros: o dashboard puxa de novo
       dlg.close(); A.desenhar();
-      A.toast(modo === "tirar" ? "Marca tirada" : "✓ " + rotulo(pes) + (modo === "sempre" ? " · sempre" + (d.marcados ? " (+" + d.marcados + " parecidos)" : "") : modo === "sugerir" ? " · vou sugerir nas próximas" : ""));
+      A.toast(modo === "tirar" ? "Marca tirada" : "✓ " + (pes.length ? rotulo(pes) : nomeQuem(marca.emp, marca.evt)) + (modo === "sempre" ? " · sempre" + (d.marcados ? " (+" + d.marcados + " parecidos)" : "") : modo === "sugerir" ? " · vou sugerir nas próximas" : ""));
       if (d.marcados) carregar(true);
     }).catch(function (er) { dlg.querySelector("#pz-msg").textContent = "⚠️ " + er.message; }).then(function () { b.disabled = false; b.removeAttribute("aria-busy"); });
   });
@@ -152,17 +185,17 @@
   });
 
   /* ---------- 💳 Lançamentos: o que falta marcar no mês + filtro ---------- */
-  function movsSemMarca() { return (A.F().movs || []).filter(function (x) { return x.fonte === "caixa" && x.id && !lista(x.pes).length; }); }
+  function movsSemMarca() { return (A.F().movs || []).filter(function (x) { return x.fonte === "caixa" && x.id && !lista(x.pes).length && !x.pq; }); }
   var mvPes = "";
   function opsPessoa(sel, todos) {
     return '<option value="">' + todos + "</option>" + PES.map(function (p) { return '<option value="p:' + p.id + '"' + ("p:" + p.id === sel ? " selected" : "") + ">" + p.ic + " " + esc(p.nome) + " (inclui divididos)</option>"; }).join("") +
       GRU.map(function (g) { return '<option value="g:' + g.id + '"' + ("g:" + g.id === sel ? " selected" : "") + ">" + g.ic + " Só " + esc(g.nome) + "</option>"; }).join("") +
       '<option value="sem"' + (sel === "sem" ? " selected" : "") + ">❔ Sem marcar</option>";
   }
-  function passaPes(pes, fonte, f) {
+  function passaPes(pes, fonte, f, pq) {
     if (!f) return true;
     pes = lista(pes);
-    if (f === "sem") return fonte === "caixa" && !pes.length;
+    if (f === "sem") return fonte === "caixa" && !pes.length && !pq;
     if (f.slice(0, 2) === "p:") return pes.indexOf(f.slice(2)) >= 0;
     var g = GRU.filter(function (x) { return "g:" + x.id === f; })[0];
     return !!g && igual(g.ids, pes);
@@ -181,7 +214,7 @@
   }
   document.addEventListener("change", function (e) { if (e.target.id === "mv-pes") { mvPes = e.target.value; A.desenhar(); } });
   document.addEventListener("click", function (e) { if (e.target.closest("[data-pz-sem]")) { mvPes = "sem"; A.desenhar(); var s = document.getElementById("mv-pes"); if (s) s.scrollIntoView({ block: "center", behavior: "smooth" }); } });
-  function passa(x) { return passaPes(x.pes, x.fonte, mvPes); }
+  function passa(x) { return passaPes(x.pes, x.fonte, mvPes, x.pq); }
 
   /* ---------- ✍️ Lançar: para quem ---------- */
   var formPes = [];
@@ -243,7 +276,7 @@
       if (Z.lado === "e" && m[1]) return false;
       if (Z.conta && m[3] !== Z.conta) return false;
       if (Z.emp && empDe(m) !== Z.emp) return false;
-      return passaPes(m[4], m[8], Z.pes);
+      return passaPes(m[4], m[8], Z.pes, m[16]);
     });
   }
   function hb(nome, v, tot, extra, dado, cor) {
@@ -380,7 +413,7 @@
       if (!D || !D.movs) { if (!carregandoD) carregar(true); return null; }
       return D.movs.map(function (m) {
         return { dia: m[0], tipo: m[1] ? "saida" : "entrada", v: m[2], conta: m[3], pes: lista(m[4]), cat: m[5], empresa: m[6], area: m[7], fonte: m[8], desc: m[9], id: m[10] || undefined,
-          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", parcela: m[15] || "", bco: /^banco:/.test(m[13] || ""), pago: true };
+          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", parcela: m[15] || "", bco: /^banco:/.test(m[13] || ""), pq: m[16] || 0, pago: true };
       });
     }
   };

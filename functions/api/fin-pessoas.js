@@ -14,7 +14,7 @@ import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
 import { lerDados } from "../../lib/agenda.js";
 import { juntarTudo, movsAssinaturas } from "../../lib/financeiro.js";
 import { backupAntes } from "../../lib/backup.js";
-import { PESSOAS, GRUPOS, limparPes, chaveMov, lerP, gravarP, sugestoes } from "../../lib/fin-pessoas.js";
+import { PESSOAS, GRUPOS, limparPes, chaveMov, lerP, gravarP, sugestoes, marcado, temMarca, aplicarMarca, marcaDaRegra } from "../../lib/fin-pessoas.js";
 import { lerFin, gravarFin, slugF } from "../../lib/fin-config.js";
 
 /* 📂 Uma vez (28/dez/2026: "quanto gastei nos produtos da casa, quanto gastei para estudo"): Casa › Produtos da casa e a categoria 🎓 Estudo.
@@ -49,12 +49,12 @@ async function movsDash(env) {
     for (var i = 0; i < lista.length; i++) {
         try { todos = todos.concat((await movsAssinaturas(env, lista[i])).movs.filter(function (x) { return x.pago; })); } catch (e) {}
     }
-    var cx = await lerCaixa(env), pesDe = {};
-    cx.lanc.forEach(function (l) { if (l.pes && l.pes.length) pesDe[l.id] = l.pes.join(","); });
-    /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id, subcategoria, quem, origem, forma, parcela] */
+    var cx = await lerCaixa(env), pesDe = {}, pqDe = {};
+    cx.lanc.forEach(function (l) { if (l.pes && l.pes.length) pesDe[l.id] = l.pes.join(","); if (l.pq) pqDe[l.id] = 1; });
+    /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id, subcategoria, quem, origem, forma, parcela, para quem escolhido] */
     return todos.filter(function (x) { return x.pago && x.dia && x.dia <= hj && x.v > 0; }).map(function (x) {
         return [x.dia, x.tipo === "saida" ? 1 : 0, x.v, x.conta || "", x.fonte === "caixa" ? (pesDe[x.id] || "") : "", x.cat || "", x.empresa || "", x.area || "",
-            x.fonte || "", linha(x.desc || x.quem || "", 70), x.fonte === "caixa" ? x.id : "", x.subcat || "", linha(x.quem || "", 50), x.origem || "", x.forma || "", x.parcela || ""];
+            x.fonte || "", linha(x.desc || x.quem || "", 70), x.fonte === "caixa" ? x.id : "", x.subcat || "", linha(x.quem || "", 50), x.origem || "", x.forma || "", x.parcela || "", x.fonte === "caixa" && pqDe[x.id] ? 1 : 0];
     });
 }
 
@@ -86,19 +86,22 @@ export async function onRequest(context) {
         var cx = await lerCaixa(env), l = cx.lanc.filter(function (x) { return x.id === c.id; })[0];
         if (!l) return json({ erro: "Esse lançamento não existe mais (só dá para marcar o que está no caixa do Financeiro)." }, 404);
         var pes = limparPes(c.pes), modo = c.modo === "sempre" || c.modo === "sugerir" ? c.modo : "so", n = 0;
-        if (pes.length) l.pes = pes; else delete l.pes;
+        var cfgP = await lerFin(env), emp = String(c.emp || "");
+        if (emp && !cfgP.empresas.some(function (e) { return e.id === emp; })) return json({ erro: "Esse Para quem não existe mais." }, 400);
+        var marca = { pes: emp && emp !== "pessoal" ? [] : pes, emp: emp, evt: emp === "eventos" ? String(c.evt || "") : "" };
+        aplicarMarca(l, marca);
         if (modo !== "so") {
-            if (!pes.length) return json({ erro: "Escolha para quem é." }, 400);
+            if (!temMarca(marca)) return json({ erro: "Escolha para quem é." }, 400);
             var k = chaveMov(l);
             if (!k) return json({ erro: "Esse movimento não tem nome de loja ou pessoa para eu reconhecer os próximos. Marquei só este." }, 400);
             var p = await lerP(env), r = p.regras.filter(function (x) { return x.chave === k; })[0];
             if (!r) { r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), chave: k }; p.regras.push(r); }
-            r.pes = pes; r.modo = modo; r.ex = linha(l.cli || l.desc, 60); r.em = Date.now(); r.por = por;
+            r.pes = marca.pes; r.emp = marca.emp; r.evt = marca.evt; r.modo = modo; r.ex = linha(l.cli || l.desc, 60); r.em = Date.now(); r.por = por;
             if (modo === "sempre") {
-                var outros = cx.lanc.filter(function (x) { return x !== l && !(x.pes && x.pes.length) && chaveMov(x) === k; });
+                var outros = cx.lanc.filter(function (x) { return x !== l && !marcado(x) && chaveMov(x) === k; });
                 if (outros.length) {
                     await backupAntes(env, "pessoasSempre", cx, "caixa:geral");
-                    outros.forEach(function (x) { x.pes = pes.slice(); }); n = outros.length;
+                    outros.forEach(function (x) { aplicarMarca(x, marca); }); n = outros.length;
                 }
             }
             await gravarP(env, p);
@@ -108,7 +111,7 @@ export async function onRequest(context) {
     }
     if (c.acao === "confirmar") {
         var ids = Array.isArray(c.ids) ? c.ids.slice(0, 2000) : [], cx2 = await lerCaixa(env), p2 = await lerP(env), sg = sugestoes(p2.regras, cx2.lanc), n2 = 0;
-        cx2.lanc.forEach(function (x) { if (ids.indexOf(x.id) >= 0 && sg[x.id]) { x.pes = sg[x.id].pes.slice(); n2++; } });
+        cx2.lanc.forEach(function (x) { if (ids.indexOf(x.id) >= 0 && sg[x.id]) { aplicarMarca(x, sg[x.id]); n2++; } });
         if (n2) await gravarCaixa(env, cx2);
         return resposta({ marcados: n2 });
     }
@@ -120,8 +123,8 @@ export async function onRequest(context) {
         var n3 = 0;
         if (c.acao === "modoRegra" && r3.modo === "sempre") {
             /* passou para "sempre": os parecidos que estavam sem marca também ficam marcados */
-            var cx3 = await lerCaixa(env), sem = cx3.lanc.filter(function (x) { return !(x.pes && x.pes.length) && chaveMov(x) === r3.chave; });
-            if (sem.length) { await backupAntes(env, "pessoasSempre", cx3, "caixa:geral"); sem.forEach(function (x) { x.pes = r3.pes.slice(); }); n3 = sem.length; await gravarCaixa(env, cx3); }
+            var cx3 = await lerCaixa(env), sem = cx3.lanc.filter(function (x) { return !marcado(x) && chaveMov(x) === r3.chave; });
+            if (sem.length) { await backupAntes(env, "pessoasSempre", cx3, "caixa:geral"); sem.forEach(function (x) { aplicarMarca(x, marcaDaRegra(r3)); }); n3 = sem.length; await gravarCaixa(env, cx3); }
         }
         await gravarP(env, p3);
         return resposta({ marcados: n3 });

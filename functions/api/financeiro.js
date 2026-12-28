@@ -373,6 +373,7 @@ export async function onRequest(context) {
         if (DIA_OK.test(x.dia || "")) lc.dia = x.dia;
         ["desc", "cli", "forma"].forEach(function (k) { if (x[k] !== undefined) lc[k] = String(x[k]).replace(/\s+/g, " ").trim().slice(k === "desc" ? 120 : 60); });
         if (x.area !== undefined && AREAS.indexOf(x.area) >= 0) lc.area = x.area;
+        if (x.empresa && x.empresa !== "pessoal" && x.empresa !== lc.empresa) { lc.pq = 1; delete lc.pes; }
         if (x.evt !== undefined) { var evx = String(x.evt || ""); if (/^[A-Za-z0-9_-]{1,60}$/.test(evx)) lc.evt = evx; else delete lc.evt; }
         ["conta", "cat", "subcat", "empresa"].forEach(function (k) {
             if (x[k] === undefined) return;
