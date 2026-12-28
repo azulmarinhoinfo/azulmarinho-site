@@ -978,7 +978,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     function item(c, botoes) {
       var velho = c.mes && c.mes < mes && !c.comprado ? " · ficou de " + MESES[+c.mes.slice(5) - 1].toLowerCase() : "";
       return '<li><span class="v">' + esc(reais(c.comprado ? c.comprado.v : c.v)) + '</span><span class="d">' + esc((PRIO[c.prio] ? PRIO[c.prio] + " " : "") + c.nome) +
-        "<small>" + (c.link ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">🔗 ver</a> ' : "") + esc((c.comprado ? "comprado em " + dm(c.comprado.dia) : "") + velho + (c.obs ? " · " + c.obs : "")) + "</small></span>" +
+        "<small>" + (c.link ? '<a href="' + esc(c.link) + '" target="_blank" rel="noopener noreferrer">🔗 ver</a> ' : "") + esc((c.comprado ? "comprado em " + dm(c.comprado.dia) + (c.comprado.cofre ? " · 🐷 do cofrinho" : "") : "") + velho + (c.obs ? " · " + c.obs : "")) + "</small></span>" +
         '<span class="acoes">' + botoes + "</span></li>";
     }
     var h = '<div class="barra" style="margin-top:0"><button class="btn ' + (!escolheu && lista.length ? "prim " : "") + 'peq" type="button" id="b-escolher">📝 Escolher as compras de ' + mn + '</button><button class="btn peq" type="button" data-nova-compra>＋ Item na lista</button></div>';
@@ -1057,8 +1057,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
   function dlgComprei(c) {
     abrirDlg("✓ Comprei: " + c.nome, '<div class="duas">' + campo("Quanto pagou (R$)", inp("cr-v", c.v ? String(c.v).replace(".", ",") : "", ' inputmode="decimal" required')) + campo("Dia", inp("cr-dia", hojeISO(), ' type="date"')) + "</div>" +
-      '<p class="dica">Lance o gasto em 💳 Lançamentos (ou ele vem sozinho do banco) para entrar no que sobrou do mês. Aqui fica só o controle das compras.</p>', function () {
-      return post({ acao: "comprei", id: c.id, v: numBR(val("cr-v")), dia: val("cr-dia") }).then(function () { return "🛍️ Compra anotada"; });
+      ((cfg().metas || []).some(function (m) { return m.comprasMes && !m.feita && m.conta; }) ? '<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:4px 0 8px"><input type="checkbox" id="cr-cof" style="width:auto"> 🐷 Paguei do cofrinho (Cofrinho Mercado Livre)</label>' : "") +
+      '<p class="dica">Se pagou do cofrinho, eu desconto da meta Compras mensais e lanço a saída. Se pagou com banco ou cartão, ela vem sozinha do banco (ou lance em 💳 Lançamentos).</p>', function () {
+      return post({ acao: "comprei", id: c.id, v: numBR(val("cr-v")), dia: val("cr-dia"), cofre: !!($("cr-cof") && $("cr-cof").checked), leve: false }).then(function () { return "🛍️ Compra anotada"; });
     }, null, "Comprei");
   }
   function dlgRegra() {

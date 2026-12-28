@@ -222,12 +222,31 @@ export async function onRequest(context) {
     if (c.acao === "comprei" || c.acao === "descomprar") {
         var itc = cfg.compras.filter(function (x) { return x.id === c.id; })[0];
         if (!itc) return json({ erro: "Esse item não existe mais." }, 404);
+        /* 🐷 Paguei do cofrinho (28/dez/2026): pagou no Mercado Livre direto do Cofrinho Mercado Livre, que o banco não mostra.
+           Vira uma saída no caixa geral com conta = o cofrinho (origem "cp:<compra>") e uma retirada na meta Compras mensais
+           (hist com cp = id da compra). Desfazer a compra tira os dois. */
+        var cxCp = await lerCaixa(env), mudouCp = false, origCp = "cp:" + itc.id;
+        var antesN = cxCp.lanc.length;
+        cxCp.lanc = cxCp.lanc.filter(function (l) { return l.origem !== origCp; });
+        if (cxCp.lanc.length !== antesN) mudouCp = true;
+        cfg.metas.forEach(function (m) { if ((m.hist || []).some(function (h) { return h.cp === itc.id; })) m.hist = m.hist.filter(function (h) { return h.cp !== itc.id; }); });
         if (c.acao === "descomprar") itc.comprado = null;
         else {
             var dc = DIA_OK.test(c.dia || "") ? c.dia : hoje;
             itc.comprado = { dia: dc, v: valorF(c.v) || itc.v || 0 };
             if (!itc.mes) itc.mes = dc.slice(0, 7);
+            var mCp = c.cofre ? cfg.metas.filter(function (m) { return m.comprasMes && !m.feita; })[0] : null;
+            var cofCp = mCp && cfg.contas.filter(function (k) { return k.id === mCp.conta && k.cofre; })[0];
+            if (c.cofre && !cofCp) return json({ erro: "Não achei o cofrinho das Compras mensais." }, 400);
+            if (cofCp && itc.comprado.v > 0) {
+                itc.comprado.cofre = cofCp.id;
+                cxCp.lanc.push(novoLanc({ tipo: "saida", v: itc.comprado.v, dia: dc, desc: "🛒 " + itc.nome, conta: cofCp.id, empresa: "pessoal", area: "outro",
+                    forma: "Cofrinho", origem: origCp }, acesso.nome || "Farley"));
+                mCp.hist = (mCp.hist || []).concat([{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dia: dc, v: -itc.comprado.v, obs: ("🛒 Paguei do cofrinho: " + itc.nome).slice(0, 80), cp: itc.id }]);
+                mudouCp = true;
+            }
         }
+        if (mudouCp) await gravarCaixa(env, cxCp);
         /* 🎯 item que veio de uma meta: comprou → a meta fica concluída (desfazer reabre).
            🧩 Se é só um item do kit (itemId), marca só esse item e a meta continua aberta (26/dez/2026). */
         var mtc = itc.metaId && cfg.metas.filter(function (x) { return x.id === itc.metaId; })[0];
