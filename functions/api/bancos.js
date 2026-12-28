@@ -78,6 +78,7 @@ export async function onRequest(context) {
         return situacao(env);
     }
     if (c.acao === "puxar") { await puxar(env); return situacao(env); }
+    if (c.acao === "historico") { var rh = await puxar(env, { hist: true, simular: !!c.simular }); if (c.simular) return json({ ok: true, sim: rh }); var bh = await lerB(env); return json({ ok: !bh.erro, erro: bh.erro, res: bh.res }); }
     if (c.acao === "atualizar") {
         try { var r = await pedirAtualizacao(env, true); return json({ ok: true, pulou: r.pulou, falhas: r.falhas }); }
         catch (e) { return json({ erro: e.message }, 400); }
