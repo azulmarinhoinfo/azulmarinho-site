@@ -424,6 +424,16 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
 
   /* 💳 Fatura do cartão (dívida, fatura fechada, próxima) */
+  /* 💳 o que o banco mostra (Open Finance, /financeiro/bancos.html): limite, disponível e pagamento mínimo */
+  function txtBanco(c) {
+    var k = F && F.cartBco && F.cartBco[c.id]; if (!k) return "";
+    var l = [];
+    if (k.limite != null) l.push("limite " + reais(k.limite));
+    if (k.disponivel != null) l.push("disponível " + reais(k.disponivel));
+    if (k.minimo != null) l.push("mínimo " + reais(k.minimo));
+    if (k.vence) l.push("vence " + dm(k.vence));
+    return l.length ? "<small>🏦 No banco: " + esc(l.join(" · ")) + "</small>" : "";
+  }
   function txtFatura(c, p) {
     var l = [];
     if (p.fechada) l.push("fatura " + reais(p.fechada) + (p.vence ? " vence " + dm(p.vence) : ""));
@@ -528,7 +538,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
         var cart = c.tipo === "cartao";
         var sub = cart ? "gasto em " + MESES[+mes.slice(5) - 1] + " " + reais(p.saldo) + (c.limite ? " · limite " + reais(c.limite) : "") + (c.diaFecha ? " · fecha dia " + c.diaFecha : "") + (c.diaVence ? " · vence dia " + c.diaVence : "")
           : "entrou " + reais(p.entMes) + " · saiu " + reais(p.saiMes) + " no mês" + (p.trMes ? " · transferências " + reais(p.trMes) : "") + (p.reservado ? " · reservado " + reais(p.reservado) : "") + (c.dataIni ? " · desde " + dm(c.dataIni) + "/" + c.dataIni.slice(0, 4) : "");
-        return '<div class="conta-c" style="--cor:' + esc(c.cor) + '"><div><b>' + esc(c.nome) + "</b><small>" + esc(info) + "</small><small>" + esc(sub) + "</small>" + (cart ? "<small><b>" + esc(txtFatura(c, p)) + "</b></small>" : "") +
+        return '<div class="conta-c" style="--cor:' + esc(c.cor) + '"><div><b>' + esc(c.nome) + "</b><small>" + esc(info) + "</small><small>" + esc(sub) + "</small>" + (cart ? "<small><b>" + esc(txtFatura(c, p)) + "</b></small>" + txtBanco(c) : "") +
           '</div><div><div class="sd' + (!cart && p.saldo < 0 ? " s" : "") + '"' + (cart ? ' title="Quanto deve no cartão"' : "") + ">" + esc(reais(cart ? p.divida : p.saldo)) + (cart ? '<small style="font-size:12px;font-weight:500">devo</small>' : "") +
           '</div><span style="display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap">' + (cart && p.divida > 0.009 ? '<button class="btn peq" type="button" data-transf="' + esc(c.id) + '">💳 Pagar</button>' : "") + '<button class="btn peq" type="button" data-ed-conta="' + esc(c.id) + '">✏️ Mudar</button></span></div></div>';
       }).join("");

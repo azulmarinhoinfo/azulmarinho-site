@@ -129,7 +129,8 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}details summary{cursor:pointer
         return '<option value="' + esc(x.id) + '"' + (x.id === c.liga ? " selected" : "") + ">" + esc(nomeSite(x.id)) + "</option>";
       }).join("");
       return '<div class="linha"><div><b>' + (c.tipo === "CREDIT" ? "💳 " : "🏦 ") + esc(c.nome) + (c.final4 ? " ••" + esc(c.final4) : "") + "</b>" + (c.dono ? " · " + esc(c.dono) : "") + "<small>" +
-        (c.saldo != null ? (c.tipo === "CREDIT" ? "Fatura no banco: " : "Saldo no banco: ") + esc(reais(c.saldo)) : "") + "</small></div>" +
+        (c.saldo != null ? (c.tipo === "CREDIT" ? "Fatura no banco: " : "Saldo no banco: ") + esc(reais(c.saldo)) : "") +
+        (c.tipo === "CREDIT" ? [c.limite != null ? "limite " + reais(c.limite) : "", c.disponivel != null ? "disponível " + reais(c.disponivel) : "", c.minimo != null ? "mínimo " + reais(c.minimo) : "", c.vence ? "vence " + dataBR(c.vence) : ""].filter(Boolean).map(function (x) { return " · " + esc(x); }).join("") : "") + "</small></div>" +
         '<label style="min-width:220px;font-size:13px">Entra no Financeiro como<select data-ligar="' + esc(c.id) + '">' + ops + "</select></label></div>";
     }).join("") : '<div class="vazio">Nenhuma ainda.</div>';
     $("recentes").innerHTML = D.recentes.length ? D.recentes.map(function (l) {

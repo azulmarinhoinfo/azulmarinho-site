@@ -32,7 +32,7 @@ import { sincronizarMetas, grupoMetas } from "../../lib/metas-tarefas.js";
 import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
-import { puxarSeVelho } from "../../lib/bancos.js";
+import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
 import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF } from "../../lib/fin-config.js";
 
@@ -78,7 +78,8 @@ export async function onRequest(context) {
         emListaFin(cfg);
         /* 📂 grupos da agenda (para escolher para onde vai cada meta) */
         var listasAg = (dados.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, cor: l.cor, subs: (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) }; });
-        return json(Object.assign(r, { listasAg: listasAg, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
+        var cartBco = {}; try { cartBco = await cartoesDoBanco(env); } catch (e) {}
+        return json(Object.assign(r, { listasAg: listasAg, cartBco: cartBco, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
