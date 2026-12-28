@@ -413,7 +413,7 @@
       if (!D || !D.movs) { if (!carregandoD) carregar(true); return null; }
       return D.movs.map(function (m) {
         return { dia: m[0], tipo: m[1] ? "saida" : "entrada", v: m[2], conta: m[3], pes: lista(m[4]), cat: m[5], empresa: m[6], area: m[7], fonte: m[8], desc: m[9], id: m[10] || undefined,
-          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", parcela: m[15] || "", bco: /^banco:/.test(m[13] || ""), pq: m[16] || 0, pago: true };
+          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", parcela: m[15] || "", bco: !!m[17] || /^banco:/.test(m[13] || ""), pq: m[16] || 0, pago: true };
       });
     }
   };

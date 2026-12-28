@@ -51,10 +51,10 @@ async function movsDash(env) {
     }
     var cx = await lerCaixa(env), pesDe = {}, pqDe = {};
     cx.lanc.forEach(function (l) { if (l.pes && l.pes.length) pesDe[l.id] = l.pes.join(","); if (l.pq) pqDe[l.id] = 1; });
-    /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id, subcategoria, quem, origem, forma, parcela, para quem escolhido] */
+    /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id, subcategoria, quem, origem, forma, parcela, para quem escolhido, veio do banco ou ligado a ele] */
     return todos.filter(function (x) { return x.pago && x.dia && x.dia <= hj && x.v > 0; }).map(function (x) {
         return [x.dia, x.tipo === "saida" ? 1 : 0, x.v, x.conta || "", x.fonte === "caixa" ? (pesDe[x.id] || "") : "", x.cat || "", x.empresa || "", x.area || "",
-            x.fonte || "", linha(x.desc || x.quem || "", 70), x.fonte === "caixa" ? x.id : "", x.subcat || "", linha(x.quem || "", 50), x.origem || "", x.forma || "", x.parcela || "", x.fonte === "caixa" && pqDe[x.id] ? 1 : 0];
+            x.fonte || "", linha(x.desc || x.quem || "", 70), x.fonte === "caixa" ? x.id : "", x.subcat || "", linha(x.quem || "", 50), x.origem || "", x.forma || "", x.parcela || "", x.fonte === "caixa" && pqDe[x.id] ? 1 : 0, x.bco ? 1 : 0];
     });
 }
 

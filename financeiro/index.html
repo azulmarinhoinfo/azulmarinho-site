@@ -181,6 +181,17 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 @media (min-width:901px){html.logado .topo .menu{gap:16px}}
 @media (max-width:1320px) and (min-width:901px){html.logado .topo .menu{gap:10px}html.logado .logo-grupo{font-size:24px}html.logado .menu .selo-marca{padding:6px 10px 5px}html.logado .ls-palavra{font-size:13px}html.logado .ls-sub{font-size:7.5px}html.logado .menu .menu-entrar{padding:6px 12px}}
 #l-quem #l-pes>span{display:none}#l-quem #l-pes .pz-pes{margin-top:0}
+/* 🔎 filtros grandes dos Lançamentos (28/dez/2026) */
+.mvf{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:0 0 12px}
+.mvf label{display:flex;flex-direction:column;gap:5px;font-size:15px;font-weight:700}
+.mvf select,.mvf input{font:inherit;font-weight:500;font-size:17px;min-height:50px;padding:10px 12px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.mvf select:focus,.mvf input:focus{border-color:var(--ciano);outline:none}
+.mvf .mvf-2{display:flex;gap:6px}.mvf .mvf-2 input{min-width:0}
+.mvf .ativo{border-color:var(--brand);background:var(--brand-soft)}
+.mvf-tipo{display:flex;gap:8px;margin:0 0 12px}
+.mvf-tipo button{flex:1;font:inherit;font-weight:700;font-size:17px;min-height:52px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;cursor:pointer}
+.mvf-tipo button[aria-pressed="true"]{border-color:var(--brand);background:var(--brand);color:#fff}
+#mv-limpar{font-size:16px;padding:11px 18px}
 </style>
 </style>
 </head>
@@ -233,11 +244,24 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     <!-- 🔎 Filtros dos movimentos no topo da aba (28/dez/2026: "eu quero vir aqui no lançamento e ter o filtro") -->
     <div class="bloco" data-recolhe="aberto" data-recolhe-id="movs">
       <h2>🔎 Movimentos e filtros <small id="mv-tot"></small></h2>
-      <div class="filtros"><select id="mv-per" aria-label="Período"><option value="mes">📅 Mês do topo</option><option value="ano">📅 Ano todo</option><option value="faixa">📅 De… até…</option><option value="tudo">📅 Tudo</option></select>
-        <span id="mv-faixa" hidden><input id="mv-de" type="date" aria-label="De"> até <input id="mv-ate" type="date" aria-label="Até"></span>
-        <select id="mv-tipo" aria-label="Gastos ou entradas"><option value="">💸💵 Gastos e entradas</option><option value="saida">💸 Só gastos</option><option value="entrada">💵 Só entradas</option></select>
-        <select id="mv-cat" aria-label="Categoria"></select><select id="mv-emp" aria-label="Empresa"></select><select id="mv-conta" aria-label="Conta"></select><select id="mv-pes" aria-label="Pessoa"></select><input id="mv-busca" type="search" placeholder="Buscar" aria-label="Buscar">
-        <button class="btn peq" type="button" id="mv-limpar" hidden>✕ Limpar</button></div>
+      <!-- 28/dez/2026: "esses botões ficaram pequenos, eu quero esses botões maiores" → filtros grandes, cada um com o nome em cima -->
+      <div class="mvf-tipo" id="mv-tipo-b" role="group" aria-label="Gastos ou entradas"><button type="button" data-mvt="" aria-pressed="true">💸💵 Tudo</button><button type="button" data-mvt="saida" aria-pressed="false">💸 Gastos</button><button type="button" data-mvt="entrada" aria-pressed="false">💵 Entradas</button></div>
+      <input type="hidden" id="mv-tipo" value="">
+      <div class="mvf">
+        <label>📅 Período<select id="mv-per"><option value="mes">Mês do topo</option><option value="ano">Ano todo</option><option value="faixa">De… até…</option><option value="tudo">Tudo</option></select></label>
+        <label id="mv-faixa" hidden>📆 De… até…<span class="mvf-2"><input id="mv-de" type="date" aria-label="De"><input id="mv-ate" type="date" aria-label="Até"></span></label>
+        <label>📂 Categoria<select id="mv-cat"></select></label>
+        <label>🏢 Empresa<select id="mv-emp"></select></label>
+        <label>🏦 Conta ou cartão<select id="mv-conta"></select></label>
+        <label>💳 Tipo de conta<select id="mv-tconta"><option value="">Todos</option><option value="banco">🏦 Contas do banco</option><option value="cartao">💳 Cartões</option><option value="cofre">🐷 Cofrinhos</option><option value="dinheiro">💵 Dinheiro</option><option value="-">Sem conta</option></select></label>
+        <label>👥 Para quem<select id="mv-pes"></select></label>
+        <label>📥 De onde veio<select id="mv-orig"><option value="">De todo lugar</option><option value="banco">🏦 Do banco (ou ligado a ele)</option><option value="mao">✍️ Lançado à mão, sem banco</option><option value="tarefa">📋 Das tarefas</option><option value="emp">🏢 Das empresas (loja, eventos, assinaturas)</option></select></label>
+        <label>🧾 Parcelas<select id="mv-parc"><option value="">À vista e parcelado</option><option value="sim">Só parcelados</option><option value="nao">Só à vista</option></select></label>
+        <label>💰 Valor (R$)<span class="mvf-2"><input id="mv-vmin" inputmode="decimal" placeholder="de" aria-label="Valor de"><input id="mv-vmax" inputmode="decimal" placeholder="até" aria-label="Valor até"></span></label>
+        <label>↕️ Ordem<select id="mv-ord"><option value="novo">Mais novos primeiro</option><option value="velho">Mais antigos primeiro</option><option value="maior">Maior valor primeiro</option><option value="menor">Menor valor primeiro</option></select></label>
+        <label class="mvf-busca">🔎 Buscar<input id="mv-busca" type="search" placeholder="loja, pessoa, valor..."></label>
+      </div>
+      <div style="margin:0 0 8px"><button class="btn" type="button" id="mv-limpar" hidden>✕ Limpar os filtros</button></div>
       <div class="cards" id="mv-cards" style="margin:4px 0 10px"></div>
       <div id="pz-marcar"></div>
       <ul class="lst" id="mv-lista"></ul>
@@ -684,18 +708,20 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
      empresa, conta, pessoa e busca, com os totais do que está filtrado. Fora do mês do topo, usa todos os movimentos (/financeiro/pessoas.js). */
   function dFiltroMov() {
     var fe = $("mv-emp").value, fc = $("mv-cat").value, fk = $("mv-conta").value, per = $("mv-per").value, ft = $("mv-tipo").value;
-    $("mv-emp").innerHTML = opsEmp(fe, "🏢 Todas as empresas");
-    $("mv-cat").innerHTML = '<option value="">📂 Todas as categorias</option><option value="-"' + (fc === "-" ? " selected" : "") + ">❔ Sem categoria</option>" +
+    var ftc = $("mv-tconta").value, fo = $("mv-orig").value, fpa = $("mv-parc").value, ord = $("mv-ord").value, vmin = numBR($("mv-vmin").value), vmax = numBR($("mv-vmax").value);
+    [].forEach.call($("mv-tipo-b").children, function (b) { b.setAttribute("aria-pressed", b.dataset.mvt === ft); });
+    $("mv-emp").innerHTML = opsEmp(fe, "Todas as empresas");
+    $("mv-cat").innerHTML = '<option value="">Todas as categorias</option><option value="-"' + (fc === "-" ? " selected" : "") + ">❔ Sem categoria</option>" +
       ["saida", "entrada"].map(function (t) {
         return '<optgroup label="' + (t === "saida" ? "💸 Gastos" : "💵 Entradas") + '">' + cfg().cats.filter(function (c) { return c.tipo === t; }).map(function (c) {
           return '<option value="' + esc(c.id) + '"' + (c.id === fc ? " selected" : "") + ">" + esc(c.ic + " " + c.nome) + " (tudo)</option>" +
             (c.subs || []).map(function (sb) { var v = c.id + "/" + sb.id; return '<option value="' + esc(v) + '"' + (v === fc ? " selected" : "") + ">&nbsp;&nbsp;&nbsp;› " + esc(sb.nome) + "</option>"; }).join("");
         }).join("") + "</optgroup>";
       }).join("");
-    $("mv-conta").innerHTML = opsConta(fk, "", "🏦 Todas as contas");
+    $("mv-conta").innerHTML = opsConta(fk, "", "Todas as contas");
     $("mv-faixa").hidden = per !== "faixa";
-    var opPer = $("mv-per").options[0]; opPer.textContent = "📅 " + nomeMes(mes);
-    $("mv-per").options[1].textContent = "📅 Ano de " + mes.slice(0, 4);
+    var opPer = $("mv-per").options[0]; opPer.textContent = nomeMes(mes);
+    $("mv-per").options[1].textContent = "Ano de " + mes.slice(0, 4);
     var q = $("mv-busca").value.trim().toLowerCase(), base, rot;
     if (per === "mes") { base = F.movs; rot = nomeMes(mes).toLowerCase(); }
     else {
@@ -712,15 +738,30 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       if (fe && empDe(x) !== fe) return false;
       if (fc) { if (fc === "-") { if (cat(x.cat)) return false; } else { var p = fc.split("/"); if (x.cat !== p[0] || (p[1] && x.subcat !== p[1])) return false; } }
       if (fk && x.conta !== fk) return false;
+      if (ftc) { var ct = conta(x.conta); if (ftc === "-" ? !!ct : !ct || (ftc === "cofre" ? !ct.cofre : ct.cofre || ct.tipo !== ftc)) return false; }
+      if (fo) {
+        var doBanco = !!x.bco || /^banco:/.test(x.origem || "");
+        if (fo === "banco" && !doBanco) return false;
+        if (fo === "mao" && (x.fonte !== "caixa" || doBanco || /^(tf|emp|sp):/.test(x.origem || ""))) return false;
+        if (fo === "tarefa" && x.fonte !== "tarefa" && !/^tf:/.test(x.origem || "")) return false;
+        if (fo === "emp" && (x.fonte === "caixa" || x.fonte === "tarefa")) return false;
+      }
+      if (fpa === "sim" && !x.parcela) return false;
+      if (fpa === "nao" && x.parcela) return false;
+      if (vmin && x.v < vmin) return false;
+      if (vmax && x.v > vmax) return false;
       if (window.FinPes && !FinPes.passa(x)) return false;
       return !q || Busca.bate([x.desc, x.quem, nomeCat(x), x.forma, x.obs, x.v].join(" "), q);      // 🔎 pesquisa inteligente (busca.js)
     });
+    /* filtro em uso fica marcado */
+    [["mv-per", per !== "mes"], ["mv-cat", fc], ["mv-emp", fe], ["mv-conta", fk], ["mv-tconta", ftc], ["mv-pes", $("mv-pes") && $("mv-pes").value], ["mv-orig", fo], ["mv-parc", fpa], ["mv-vmin", vmin], ["mv-vmax", vmax], ["mv-ord", ord !== "novo"], ["mv-busca", q]]
+      .forEach(function (k) { var el = $(k[0]); if (el) el.classList.toggle("ativo", !!k[1]); });
     var ent = 0, sai = 0; l.forEach(function (x) { if (x.tipo === "saida") sai += x.v; else ent += x.v; });
     $("mv-tot").textContent = l.length + (l.length === 1 ? " movimento" : " movimentos");
     $("mv-cards").innerHTML = (ft !== "entrada" ? card("#dc2626", sai, "💸 Gastos", "s") : "") + (ft !== "saida" ? card("#16a34a", ent, "💵 Entradas", "e") : "") +
       (!ft ? card(ent - sai < 0 ? "#dc2626" : "#16a34a", Math.round((ent - sai) * 100) / 100, "📊 Resultado", ent - sai < 0 ? "s" : "e") : "");
-    $("mv-limpar").hidden = !(fe || fc || fk || ft || q || per !== "mes" || ($("mv-pes") && $("mv-pes").value));
-    l = l.slice().sort(function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0; });
+    $("mv-limpar").hidden = !(fe || fc || fk || ft || q || ftc || fo || fpa || vmin || vmax || ord !== "novo" || per !== "mes" || ($("mv-pes") && $("mv-pes").value));
+    l = l.slice().sort(ord === "maior" ? function (a, b) { return b.v - a.v; } : ord === "menor" ? function (a, b) { return a.v - b.v; } : ord === "velho" ? function (a, b) { return a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0; } : function (a, b) { return a.dia < b.dia ? 1 : a.dia > b.dia ? -1 : 0; });
     $("mv-lista").innerHTML = l.length ? l.slice(0, 300).map(function (x) { return linhaMov(x, false); }).join("") + (l.length > 300 ? '<li><span class="vazio">Mostrando os 300 mais novos de ' + l.length + ". Os totais contam todos.</span></li>" : "") : '<li><span class="vazio">Nada nesse filtro em ' + esc(rot) + ".</span></li>";
   }
 
@@ -1501,8 +1542,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (d.reabrirEmprest) post({ acao: "quitarEmp", id: d.reabrirEmprest, quitado: false }).then(function () { toast("Empréstimo reaberto"); }).catch(function (er) { toast("⚠️ " + er.message); });
     else if (d.f) { abF = d.f; dLanc(); }
   });
-  ["mv-emp", "mv-cat", "mv-conta", "mv-per", "mv-tipo", "mv-de", "mv-ate"].forEach(function (id) { $(id).addEventListener("change", dFiltroMov); });
-  $("mv-limpar").addEventListener("click", function () { ["mv-emp", "mv-cat", "mv-conta", "mv-tipo", "mv-busca", "mv-de", "mv-ate"].forEach(function (id) { $(id).value = ""; }); $("mv-per").value = "mes"; if ($("mv-pes")) { $("mv-pes").value = ""; $("mv-pes").dispatchEvent(new Event("change", { bubbles: true })); } dFiltroMov(); });
+  ["mv-emp", "mv-cat", "mv-conta", "mv-per", "mv-de", "mv-ate", "mv-tconta", "mv-orig", "mv-parc", "mv-ord"].forEach(function (id) { $(id).addEventListener("change", dFiltroMov); });
+  ["mv-vmin", "mv-vmax"].forEach(function (id) { $(id).addEventListener("input", dFiltroMov); });
+  $("mv-tipo-b").addEventListener("click", function (e) { var b = e.target.closest("[data-mvt]"); if (!b) return; $("mv-tipo").value = b.dataset.mvt; dFiltroMov(); });
+  $("mv-limpar").addEventListener("click", function () { ["mv-emp", "mv-cat", "mv-conta", "mv-tipo", "mv-busca", "mv-de", "mv-ate", "mv-tconta", "mv-orig", "mv-parc", "mv-vmin", "mv-vmax"].forEach(function (id) { $(id).value = ""; }); $("mv-per").value = "mes"; $("mv-ord").value = "novo"; if ($("mv-pes")) { $("mv-pes").value = ""; $("mv-pes").dispatchEvent(new Event("change", { bubbles: true })); } dFiltroMov(); });
   $("mv-busca").addEventListener("input", dFiltroMov);
 
   /* ---------- Lançar ---------- */
