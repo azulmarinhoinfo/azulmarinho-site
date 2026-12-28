@@ -117,7 +117,9 @@
     }
 
     /* ---------- 💼 Jarvis (empresas) ---------- */
-    var NOMES_J = { lembrete: "🔔 Lembrete (5 dias antes, dia 5)", vencimento: "📅 Vencimento (no dia, dia 10)", atraso: "⚠️ Em atraso (5 dias depois, dia 15)", visita: "🗓️ Confirmar a visita (véspera)", chegou: "📬 Chegou a encomenda da Sports (avisa o cliente uma vez)" };
+    var NOMES_J = { lembrete: "🔔 Lembrete (5 dias antes, dia 5)", vencimento: "📅 Vencimento (no dia, dia 10)", atraso: "⚠️ Em atraso (5 dias depois, dia 15)", visita: "🗓️ Confirmar a visita (véspera)", chegou: "📬 Chegou a encomenda da Sports (avisa o cliente uma vez)",
+        sp_novo: "🆕 Sports: pedido recebido", sp_pedido: "📝 Sports: encomenda feita no fornecedor", sp_transporte: "🚚 Sports: em transporte", sp_entregue: "🏁 Sports: entregue",
+        sp_cancelado: "✖️ Sports: cancelada", sp_pv: "🔔 Sports: pós-venda (1 semana, 1 mês, 3 meses)", os: "🎫 Ordem de serviço: cada etapa do chamado (Informática, Vigia e Volt)" };
     var COB_J = ["lembrete", "vencimento", "atraso"];
     var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
     function cartaoAvulsa() {
@@ -153,7 +155,7 @@
         if (J.erro) { app.innerHTML = h + '<div class="cartao erro">' + esc(J.erro) + '</div>'; return; }
         var c = J.config, tem = D.temChave;
         h += '<div class="cartao"><p class="ajuda" style="margin:0">💼 O <b>H4</b> cuida dos clientes da Informática, Vigia, Volt, Sports e Assinaturas. Sai pelo número da empresa (31 98883-6857). ' +
-            'Ele manda sozinho: 📬 o aviso de que a encomenda da Sports chegou (uma vez por encomenda, assim que você marca Chegou) e a 🗓️ confirmação da visita na véspera. ' +
+            'Ele manda sozinho (28/dez/2026): 👕 cada etapa da encomenda da Sports (pedido recebido, feito no fornecedor, em transporte, chegou, entregue, cancelada) e o pós-venda; 🎫 cada etapa da ordem de serviço da Informática, Vigia e Volt; e a 🗓️ confirmação da visita na véspera. Só o que muda depois de ligado, uma vez por etapa, sem Pix. ' +
             (J.cobrancas ? 'E as cobranças (dia 5 lembrete, dia 10 vencimento, dia 15 atraso). ' : '💰 As cobranças de pagamento estão <b>desligadas</b>: não entram na fila do H4. ') +
             'Os botões de mandar à mão continuam todos onde estão.</p></div>';
         h += '<div class="cartao"><h2>Como está</h2><div class="modos">' +

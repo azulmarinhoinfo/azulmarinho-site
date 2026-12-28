@@ -233,6 +233,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .mais-resp .mr-t{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.mais-resp .mr-t small{font-weight:400;color:var(--muted)}
 .mr-lin{display:flex;gap:6px;align-items:center;margin-bottom:6px}.mr-lin b{white-space:nowrap;font-size:13px}.mr-lin input{flex:1;min-width:0;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
 .mr-lin button{border:0;background:none;cursor:pointer;font-size:15px;color:var(--muted)}
+.mr-lin{flex-wrap:wrap}.mr-quando{display:flex;gap:4px}.mr-lin .mr-quando input{flex:0 0 auto;width:auto;padding:5px 6px;font-size:13px}
 .mr-add{display:flex;flex-wrap:wrap;gap:6px}.mr-add button{font:inherit;font-size:13px;padding:4px 10px;border:1px dashed var(--line);border-radius:999px;background:none;color:var(--ink);cursor:pointer}
 .seg-modo{font-size:13px;padding:6px 10px;border-radius:8px;background:var(--bg);margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .seg-aviso{display:block;width:100%;text-align:left;font:inherit;font-size:13px;padding:7px 10px;margin:6px 0;border:1px solid #f0c36d;border-radius:8px;background:#fff7e0;color:#7a5200;cursor:pointer}
@@ -1291,7 +1292,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       .then(function (r) { return r.json().catch(function () { return { erro: "Resposta inválida (" + r.status + ")." }; }).then(function (d) {
         if (r.status === 401) { location.reload(); throw new Error("login"); }
         if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status);
-        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "fotos", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; }); rhCache = null;
+        ["listas", "ocultas", "tarefas", "externos", "pessoas", "papel", "eu", "ics", "fotos", "hoje", "de", "ate", "pix", "eventos", "reservas", "tarefasEv", "feriados", "ferLocais", "robosAg"].forEach(function (k) { if (d[k] !== undefined) D[k] = d[k]; }); rhCache = null;
         if (Array.isArray(d.status) && d.status.length) { window.STATUS = d.status; try { localStorage.setItem("am:status", JSON.stringify(d.status)); } catch (eS) {} }
         if (d.movEv && d.movEv.length) setTimeout(function () { toast("🎉 " + d.movEv.map(function (m) { return "\"" + m.t + "\" foi para o evento " + m.ev; }).join(" · ")); }, 400);
         return d;
@@ -1323,10 +1324,35 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* 🕒 Horário de cada dia da repetição (Farley, 26/dez/2026): t.repHoras { "w3": {ini, fim} (quarta), "d11": {...} (dia 11) }. Igual a lib/agenda.js horaDe */
   function rhChave(rep, dias, dia) { if (!dias || !dias.length || !/^\d{4}-\d{2}-\d{2}$/.test(dia || "")) return ""; if (rep === "semana") return "w" + dUTC(dia).getUTCDay(); if (rep === "mes") return "d" + (+dia.slice(8)); return ""; }
   function rhHoraT(t, dia, ag, diaOrig) { var ex = t.repExc && t.repExc[dia]; if (ex && ex.ini) return { ini: ex.ini, fim: ex.fim || "" }; var k = rhChave(t.repete, t.repDias, diaOrig || dia), h = k && t.repHoras && t.repHoras[k]; return h && h.ini ? { ini: h.ini, fim: h.fim || "" } : { ini: ag ? ag.ini || "" : "", fim: ag ? ag.fim || "" : "" }; }
+  /* 🤖👤 Partes separadas (Farley, 27/dez/2026, liberado 28/dez): cada um com o seu horário na agenda.
+     Robô com 📞 cobrar retorno: aparece no próximo envio (D.robosAg, calculado no servidor); depois de mandar, sai do dia e vai para o próximo.
+     Pessoa com 📅 dia na sua parte (resps[].dia/ini): aparece no dia dela, com o nome dela. */
+  var NOME_ROBO_AG = { jarvis: "H4", sexta: "Bob" };
+  function partesDe(t) {
+    var r = { robos: {}, pessoas: [] };
+    if (t.feito || t.oculta) return r;
+    var ra = (D.robosAg || {})[t.id] || {};
+    Object.keys(ra).forEach(function (rb) { r.robos[rb] = ra[rb]; });
+    (t.resps || []).forEach(function (q, i) { if (q && q.dia && !ehAgente(q.q)) r.pessoas.push({ q: q, i: i }); });
+    return r;
+  }
   function itensTarefas() {
     var r = [];
     D.tarefas.forEach(function (t) {
       var l = lista(t.lista);
+      var pt = partesDe(t), roboPrinc = !!pt.robos[t.resp];
+      Object.keys(pt.robos).forEach(function (rb) {
+        var a = pt.robos[rb]; if (!a.prox) return;
+        r.push({ id: "tg-" + t.id + "-" + rb, tid: t.id, fonte: "tarefa", parte: true, t: "🤖 " + NOME_ROBO_AG[rb] + " · 📞 " + (a.nome || "cobrar retorno") + " — " + t.t,
+          sub: (a.n ? "💬 " + a.n + (a.n === 1 ? " mensagem mandada" : " mensagens mandadas") + " · próximo envio" : "1º envio") + (a.modo && a.modo !== "ligado" ? " · " + (a.modo === "teste" ? "🧪 teste" : "⏸️ desligado") : ""),
+          dia: a.prox, ini: a.ini || "", fim: "", quem: rb, feito: false, cor: l.cor, prio: t.prio });
+      });
+      pt.pessoas.forEach(function (p) {
+        var q = p.q;
+        r.push({ id: "tq-" + t.id + "-" + p.i, tid: t.id, fonte: "tarefa", parte: true, t: "👤 " + (q.parte || t.t), sub: q.parte ? t.t : l.icone + " " + l.nome,
+          dia: q.dia, ini: q.ini || "", fim: q.fim || "", quem: q.q, feito: false, cor: l.cor, prio: t.prio });
+      });
+      var antes = r.length;
       var hA = t.ag ? (t.repete && (!t.agBase || t.utilAj) ? rhHoraT(t, t.ag.dia, t.ag, t.utilAj && t.agBase && t.agBase.dia) : { ini: t.ag.ini || "", fim: t.ag.fim || "" }) : null;
       if (t.ag && t.ag.dia) r.push({ id: "tf-" + t.id, tid: t.id, fonte: "tarefa", t: (t.naoFez ? "✖ " : "") + t.t, naoFez: !!t.naoFez, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: t.ag.dia, ini: hA.ini || "", fim: hA.fim || "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
       else if (t.prazo && (!t.feito || t.naoFez)) r.push({ id: "tp-" + t.id, tid: t.id, fonte: "tarefa", prazo: true, t: (t.naoFez ? "✖ ⏰ " : "⏰ ") + t.t, naoFez: !!t.naoFez, sub: "Prazo", dia: t.prazo, ini: "", fim: "", quem: t.resp || "admin", feito: !!t.feito, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
@@ -1337,6 +1363,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         if (sr.ag) r.push({ id: "tr-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, orig: vzR.orig[d] || d, t: "🔁 " + t.t, sub: t.oculta ? "" : l.icone + " " + l.nome, dia: d, ini: hR.ini || "", fim: hR.fim || "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta, prio: t.prio });
         else r.push({ id: "trp-" + t.id + "-" + d, tid: t.id, fonte: "tarefa", repetida: true, prazo: true, t: "⏰🔁 " + t.t, sub: "Prazo", dia: d, ini: "", fim: "", quem: t.resp || "admin", feito: false, cor: t.oculta ? "#64748B" : l.cor, oculta: t.oculta });
       });
+      /* robô principal com a parte dele: a vez da tarefa é a do robô (aparece no próximo envio, não duas vezes) */
+      if (roboPrinc) r.splice(antes, r.length - antes);
       /* Passos com dia marcado (ex.: cobrar a 1ª parcela no dia 5) */
       if (!t.feito && !t.oculta) (t.sub || []).forEach(function (s, i) {
         if (!s.dia || s.f) return;
@@ -1344,7 +1372,14 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
         r.push({ id: "ps-" + t.id + "-" + i, tid: t.id, passo: i, fonte: "tarefa", t: "✔️ " + s.t, sub: t.t, dia: s.dia, ini: s.ini || "", fim: fim, quem: t.resp || "admin", feito: false, cor: l.cor, prio: t.prio });
       });
     });
-    r.forEach(function (x) { var tq = x.tid && D.tarefas.filter(function (t) { return t.id === x.tid; })[0]; if (tq && tq.resps) x.quens = tq.resps.map(function (q) { return q.q; }); });
+    /* quem tem a parte com horário próprio não aparece de novo na vez principal */
+    r.forEach(function (x) {
+      if (x.parte) return;
+      var tq = x.tid && D.tarefas.filter(function (t) { return t.id === x.tid; })[0];
+      if (!tq || !tq.resps) return;
+      var ra = (D.robosAg || {})[tq.id] || {};
+      x.quens = tq.resps.filter(function (q) { return !(q.dia && !ehAgente(q.q)) && !(ra[q.q] && ra[q.q].prox); }).map(function (q) { return q.q; });
+    });
     return r;
   }
   /* 🔁 Tarefa que repete ocupa a agenda em todas as próximas vezes (até onde a agenda carregou), não só na primeira.
@@ -2068,7 +2103,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     pedSel = x.pedPor || ""; desenharPed();
     respSel = x.resp || "admin";
     agsSel = agsDaTarefa(x); segTid = t && t.id || ""; segCfgs = null; segEsts = {}; segCfgAb = ""; segPrev = {};
-    respsSel = (x.resps || []).map(function (r) { return { q: r.q, parte: r.parte || "" }; }); respParte = x.respParte || "";
+    respsSel = (x.resps || []).map(function (r) { return { q: r.q, parte: r.parte || "", dia: r.dia || "", ini: r.ini || "" }; }); respParte = x.respParte || "";
     desenharResps();
     var podeResp = ehAdmin() || !t || t.criadoPor === D.eu;
     var ops = ehAdmin() ? D.pessoas.map(function (p) { return p.id; }) : [D.eu];
@@ -2561,7 +2596,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     $("tf-mais-resp").hidden = !ehAdmin() && !respsSel.length;
     var lin = respsSel.length ? '<div class="mr-lin"><b>' + avatar(respSel) + " " + esc(respSel === "ambos" ? "Os dois" : nomePessoa(respSel)) + '</b><input data-mrparte="principal" maxlength="300" placeholder="parte do principal (opcional)" value="' + esc(respParte) + '"' + (pode ? "" : " disabled") + "></div>" : "";
     $("tf-resps").innerHTML = lin + respsSel.map(function (r, i) {
-      return '<div class="mr-lin"><b>' + avatar(r.q) + " " + esc(nomePessoa(r.q)) + '</b><input data-mrparte="' + i + '" maxlength="300" placeholder="o que ' + esc(nomePessoa(r.q).replace(/\s*🤖/, "")) + ' faz" value="' + esc(r.parte) + '"' + (pode ? "" : " disabled") + ">" +
+      /* 📅 a parte da pessoa com dia e hora próprios (28/dez/2026): aparece na agenda dela, separada da vez principal. Robô usa o horário do bloco dele. */
+      var quando = ehAgente(r.q) ? "" : '<span class="mr-quando" title="Dia e hora desta parte na agenda (opcional)"><input type="date" data-mrdia="' + i + '" value="' + esc(r.dia || "") + '"' + (pode ? "" : " disabled") + '><input type="time" data-mrini="' + i + '" value="' + esc(r.ini || "") + '"' + (pode ? "" : " disabled") + "></span>";
+      return '<div class="mr-lin"><b>' + avatar(r.q) + " " + esc(nomePessoa(r.q)) + '</b><input data-mrparte="' + i + '" maxlength="300" placeholder="o que ' + esc(nomePessoa(r.q).replace(/\s*🤖/, "")) + ' faz" value="' + esc(r.parte) + '"' + (pode ? "" : " disabled") + ">" + quando +
         (pode ? '<button type="button" data-mrtira="' + i + '" title="Tirar" aria-label="Tirar">✕</button>' : "") + "</div>";
     }).join("");
     var ja = {}; ja[respSel] = 1; respsSel.forEach(function (r) { ja[r.q] = 1; });
@@ -2575,6 +2612,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if ((b = e.target.closest("[data-mrtira]"))) { respsSel.splice(+b.dataset.mrtira, 1); desenharResps(); agenteVis(); }
   });
   $("tf-mais-resp").addEventListener("input", function (e) {
+    var iD = e.target.getAttribute("data-mrdia"), iH = e.target.getAttribute("data-mrini");
+    if (iD != null && respsSel[+iD]) { respsSel[+iD].dia = e.target.value; return; }
+    if (iH != null && respsSel[+iH]) { respsSel[+iH].ini = e.target.value; return; }
     var i = e.target.getAttribute("data-mrparte"); if (i == null) return;
     if (i === "principal") respParte = e.target.value; else if (respsSel[+i]) respsSel[+i].parte = e.target.value;
   });
@@ -3098,7 +3138,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       outras: outras.filter(function (o) { return !(o.lista === $("tf-lista").value && o.subcat === $("tf-subcat").value); }), min: +$("tf-min").value || 0 };
     if (ehAdmin()) t.cliId = cliSel;
     t.st = stSel;
-    t.resps = respsSel.filter(function (r) { return r.q && r.q !== respSel; }).map(function (r) { return { q: r.q, parte: r.parte.trim() }; });
+    t.resps = respsSel.filter(function (r) { return r.q && r.q !== respSel; }).map(function (r) { var o = { q: r.q, parte: r.parte.trim() }; if (r.dia && !ehAgente(r.q)) { o.dia = r.dia; if (r.ini) o.ini = r.ini; } return o; });
     if (respParte.trim()) t.respParte = respParte.trim();
     /* 🤖 a parte de cada robô (agFaz/agInstr = os do principal, para página/servidor antigos) */
     var rbs = robosTf(); t.ags = {};
@@ -4453,17 +4493,18 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
      Também as de "dia todo": para outro dia (dia todo) ou para um horário (pergunta quanto tempo leva).
      E uma com horário pode ir para a faixa "dia todo". */
   function podeMexer(x) {
-    if (x.prazo || !x.ini || x.festa || x.repetida) return false;
+    if (x.parte || x.prazo || !x.ini || x.festa || x.repetida) return false;
     if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
     return !!x.editavel;
   }
   /* ✏️ Mudar só o horário (no aviso de choque / O que tem no dia): vale também para uma vez futura de quem repete (Farley, 26/dez/2026) */
   function podeMexerHora(x) {
+    if (x.parte) return false;
     if (x.repetida && !x.prazo && x.ini && x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }
     return podeMexer(x);
   }
   function podeMexerTodo(x) {
-    if (x.festa || x.feito) return false;
+    if (x.parte || x.festa || x.feito) return false;
     /* 🔁 27/dez/2026 (Farley: "a tarefa do Eduardo ficou o dia todo e não consigo arrastar"): a vez futura sem horário vai para um horário daquele dia */
     if (x.repetida) { if (x.prazo || x.ini || !x.tid) return false; var tR = acharTf(x.tid); return !!tR && !tR.oculta && podeEditar(tR); }
     if (x.tid) { var t = acharTf(x.tid); return !!t && !t.oculta && podeEditar(t); }

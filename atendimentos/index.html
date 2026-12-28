@@ -1057,7 +1057,7 @@ document.body.setAttribute("data-pagina", window.EMPRESAS_AT[window.EMP_AT].pagi
     }
     var ms = mensagens(c), agora = ms.filter(function (m) { return m.e.indexOf(c.status) >= 0; }), outras = ms.filter(function (m) { return m.e.indexOf(c.status) < 0; });
     function zap(m, dest) { return '<a class="btn zap peq' + (dest ? " agora" : "") + '" target="_blank" rel="noopener" href="' + esc(linkZap(cl.tel, m.t)) + '">' + m.rot + "</a>"; }
-    h += "<h4>📲 Avisar o cliente no WhatsApp</h4>" + (cl.tel ? "" : "<p class='dica'>Este cliente está sem telefone: o WhatsApp abre para você escolher a conversa.</p>") +
+    h += "<h4>📲 Avisar o cliente no WhatsApp</h4>" + (cl.tel ? "<p class='dica'>🤖 O H4 já manda sozinho a mensagem de cada etapa nova (seg a sex, 9h às 18h). Os botões são só para mandar de novo à mão.</p>" : "<p class='dica'>Este cliente está sem telefone: o WhatsApp abre para você escolher a conversa.</p>") +
       "<div class='zaps'>" + (agora.length ? agora.map(function (m) { return zap(m, true); }).join("") : "<span class='dica' style='margin:0'>Nenhuma mensagem para esta etapa.</span>") + "</div>" +
       vsec("zaps", "💬 Outras mensagens", outras.length + "", "<div class='zaps'>" + outras.map(function (m) { return zap(m, false); }).join("") + "</div>");
     var notas = c.notas || [];

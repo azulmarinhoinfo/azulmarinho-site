@@ -31,7 +31,9 @@ import { json } from "../../../lib/acesso.js";
 import { CHAVE_CONFIG, lerJSON, configPadrao, chaveConfere } from "../../../lib/zap.js";
 import { lerDados } from "../../../lib/agenda.js";
 import { avisar } from "../../../lib/avisos.js";
-import { CH_RCFG, ROBOS, configRetorno, lerJ, lerEstado, gravarEstado, anotar, devidas, contexto, agoraBRT, com55, mesmoNumero, NOME_ROBO, retornosDe, partesId, aprovValida, primeiraVez } from "../../../lib/zap-retorno.js";
+import { CH_RCFG, ROBOS, configRetorno, lerJ, lerEstado, gravarEstado, anotar, devidas, contexto, agoraBRT, com55, mesmoNumero, NOME_ROBO, retornosDe, partesId, aprovValida, primeiraVez, regraH4, proxEnvio } from "../../../lib/zap-retorno.js";
+import { CH_JCFG, configJarvis } from "../../../lib/zap-jarvis.js";
+import { depoisDoEnvio, tarefaDoFarley, quandoTxt } from "../../../lib/retorno-agenda.js";
 
 function itemDe(x, e, cfg, proximo) {
     var seg = x.ag.seg;
@@ -54,6 +56,17 @@ export async function onRequestPost(context) {
     if (agente && ROBOS.indexOf(agente) < 0) return json({ erro: "Agente desconhecido: use sexta ou jarvis." }, 400);
     var op = String(corpo.op || "");
     var cfgs = (await lerJ(kv, CH_RCFG, null)) || {};
+    /* 🤖 28/dez/2026 (Farley: "Criei uma tarefa lá... e já envia tudo automático para H4. Eu quero já tudo isso ativado"): uma vez só,
+       a cobrança de retorno do H4 passa a ✅ Ligado (9h às 18h). Cada tarefa continua pedindo a aprovação da 1ª mensagem. */
+    if (!cfgs.h4Auto2812) {
+        var cj0 = configRetorno(cfgs, "jarvis");
+        if (cj0.modo === "desligado") cfgs.jarvis = Object.assign({}, cj0, { modo: "ligado", de: "09:00", ate: "18:00", ligadoEm: Date.now() });
+        cfgs.h4Auto2812 = 1;
+        await kv.put(CH_RCFG, JSON.stringify(cfgs));
+    }
+    /* 📅 H4: segunda a sexta, 9h às 18h, sem feriado (o mesmo do painel 🤖 Robôs > H4) */
+    var cfgAg = (await lerJ(kv, "agenda:config", null)) || {};
+    var h4 = regraH4(configJarvis(await lerJ(kv, CH_JCFG, null)), Array.isArray(cfgAg.feriados) ? cfgAg.feriados : null, +agoraBRT().dia.slice(0, 4));
     var ativos = ROBOS.filter(function (rb) { var c = configRetorno(cfgs, rb); return (!agente || rb === agente) && (c.modo === "ligado" || (c.modo === "teste" && c.numeroTeste)); });
     if (!ativos.length) return json({ ok: true, modo: "desligado", ignorado: true, itens: [] });
     var dados = await lerDados(env), tarefas = dados.tarefas || [];
@@ -63,7 +76,17 @@ export async function onRequestPost(context) {
 
     if (op === "proximo") {
         /* ✅ Só sai cobrança com a 1ª mensagem aprovada pelo Farley (e ainda valendo: mesma pessoa e mesmas instruções) */
-        var cands = devidas(tarefas, est, cfgs, agente), l = [];
+        var cands = devidas(tarefas, est, cfgs, agente, h4), l = [];
+        /* ⏳ Sem resposta depois do último envio (passou do "até" e não tem mais envio): tarefa "<nome> não respondeu" para o Farley (uma vez) */
+        var semResp = todos.filter(function (x) { var e = est[x.id]; return e && e.n > 0 && !e.respondeu && !e.parado && !e.semResp && x.ag.seg.ate && x.ag.seg.ate < agoraBRT().dia && !proxEnvio(x, e, h4); });
+        for (var isr = 0; isr < semResp.length && isr < 3; isr++) {
+            var xs = semResp[isr], nomeS = xs.ag.seg.nome || "O contato";
+            var cr = await tarefaDoFarley(env, xs, "📞 " + nomeS + " não respondeu", "O " + NOME_ROBO[xs.robo] + " cobrou o retorno sobre \"" + String(xs.t.t || "").slice(0, 150) + "\" " + est[xs.id].n + (est[xs.id].n === 1 ? " vez" : " vezes") + " e não teve resposta até " + xs.ag.seg.ate.split("-").reverse().join("/") + ".", false);
+            est[xs.id].semResp = cr.id; est[xs.id].parado = Date.now(); est[xs.id].comoParou = "semresposta";
+            var ps = avisar(env, "agentes", { title: "📞 " + nomeS + " não respondeu ao " + NOME_ROBO[xs.robo], message: String(xs.t.t || "").slice(0, 80) + " · tarefa para você " + quandoTxt(cr.slot), tags: ["telephone_receiver"] }).catch(function () {});
+            if (context.waitUntil) context.waitUntil(ps);
+        }
+        if (semResp.length) await gravarEstado(kv, est);
         for (var ic = 0; ic < cands.length && l.length < 5; ic++) if (await aprovValida(cands[ic].robo, cands[ic].ag, zc.chave)) l.push(cands[ic]);
         l.forEach(function (x) { est[x.id] = est[x.id] || { log: [] }; est[x.id].reservado = Date.now(); });
         if (l.length) await gravarEstado(kv, est);
@@ -85,7 +108,10 @@ export async function onRequestPost(context) {
         e.respondeu = Date.now();
         await gravarEstado(kv, est);
         if (primeira) {
-            var p = avisar(env, "agentes", { title: "📞 " + (x.ag.seg.nome || "Contato") + " respondeu ao " + NOME_ROBO[x.robo], message: String(x.t.t || "").slice(0, 80) + ": " + String(corpo.texto || "").slice(0, 200), tags: ["telephone_receiver"] }).catch(function () {});
+            /* ✅ A pessoa respondeu: o robô para de cobrar e o Farley ganha "Concluir alinhamento com <nome>" no próximo horário livre */
+            var al = null;
+            if (!e.alinhamento) { try { al = await tarefaDoFarley(env, x, "📞 Concluir alinhamento com " + (x.ag.seg.nome || "o contato"), "Respondeu ao " + NOME_ROBO[x.robo] + " sobre \"" + String(x.t.t || "").slice(0, 150) + "\":\n" + String(corpo.texto || "").slice(0, 500), true); e.alinhamento = al.id; await gravarEstado(kv, est); } catch (eA) {} }
+            var p = avisar(env, "agentes", { title: "📞 " + (x.ag.seg.nome || "Contato") + " respondeu ao " + NOME_ROBO[x.robo], message: String(x.t.t || "").slice(0, 80) + ": " + String(corpo.texto || "").slice(0, 200) + (al ? " · Concluir alinhamento: " + quandoTxt(al.slot) : ""), tags: ["telephone_receiver"] }).catch(function () {});
             if (context.waitUntil) context.waitUntil(p);
         }
         return json(Object.assign({ ok: true }, itemDe(x, e, configRetorno(cfgs, x.robo))));
@@ -98,7 +124,11 @@ export async function onRequestPost(context) {
     if (op === "enviado") {
         ee = anotar(est, xx.id, "robo", corpo.texto, configRetorno(cfgs, xx.robo).modo === "teste" ? { teste: true } : null);
         delete ee.reservado;
-        if (corpo.resposta !== true) { ee.n = (ee.n || 0) + 1; ee.ultimo = agoraBRT().dia; ee.ultimoEm = Date.now(); delete ee.nova; }
+        if (corpo.resposta !== true) {
+            ee.n = (ee.n || 0) + 1; ee.ultimo = agoraBRT().dia; ee.ultimoEm = Date.now(); delete ee.nova;
+            /* 📋 a parte do robô sai de hoje e vai para o próximo envio; a tarefa fica 💬 Aguardando resposta */
+            try { await depoisDoEnvio(env, xx, ee, h4); } catch (eD) {}
+        }
         else if (!ee.n) ee.n = 1;
     } else if (op === "falhou") {
         ee = anotar(est, xx.id, "erro", corpo.erro || "falhou");

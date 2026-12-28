@@ -64,6 +64,7 @@ import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, de
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
+import { robosNaAgenda } from "../../lib/retorno-agenda.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
 import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR, URL_PREVIA, assinAprov, tokenAprov, contexto as contextoR } from "../../lib/zap-retorno.js";
 import { CHAVE_CONFIG as ZAP_CFG, lerJSON as lerJSONZ, configPadrao as zapPadrao } from "../../lib/zap.js";
@@ -413,7 +414,8 @@ export async function onRequest(context) {
            já tem o que vem das outras páginas (eventos, piscina, assinaturas, loja, financeiro...). Com {leve: true} volta só
            tarefas e grupos, sem ler tudo de novo; a página atualiza o resto por trás. */
         if (request.method === "POST" && typeof corpo !== "undefined" && corpo && corpo.leve === true) {
-            return json(Object.assign({ ok: true, leve: true, status: statusAtuais(), listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel), hoje: hoje }, movEv.length ? { movEv: movEv } : {}, extra || {}));
+            var raL = {}; if (ehAdmin) { try { raL = await robosNaAgenda(env, dados.tarefas); } catch (eR) {} }
+            return json(Object.assign({ ok: true, leve: true, status: statusAtuais(), listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel), robosAg: raL, hoje: hoje }, movEv.length ? { movEv: movEv } : {}, extra || {}));
         }
         var de = DIA_OK.test(url.searchParams.get("de") || "") ? url.searchParams.get("de") : somaDias(hoje, -7);
         var ate = DIA_OK.test(url.searchParams.get("ate") || "") ? url.searchParams.get("ate") : somaDias(hoje, 70);
@@ -435,10 +437,10 @@ export async function onRequest(context) {
         /* 🎉 Lista geral de Eventos pede também as tarefas de dentro de cada evento (?tev=1) */
         if (url.searchParams.get("tev") === "1") { try { extra = Object.assign({}, extra, { tarefasEv: await tarefasDosEventos(env, hoje) }); } catch (e) { extra = Object.assign({}, extra, { tarefasEv: [] }); } }
         tMarca("antes");
-        var juntos = await Promise.all([itensExternos(env, de, ate, ehAdmin), ehAdmin ? itensAgentes(env, de, ate) : [], lerFotosPerfil()]);
-        var extI = juntos[0], extA = juntos[1], fotosP = juntos[2]; tMarca("externos");
+        var juntos = await Promise.all([itensExternos(env, de, ate, ehAdmin), ehAdmin ? itensAgentes(env, de, ate) : [], lerFotosPerfil(), ehAdmin ? robosNaAgenda(env, dados.tarefas).catch(function () { return {}; }) : {}]);
+        var extI = juntos[0], extA = juntos[1], fotosP = juntos[2], robosAg = juntos[3]; tMarca("externos");
         var respG = json(Object.assign({ status: statusAtuais(), pix: pix, eventos: eventosL, feriados: feriados, ferLocais: ferLocais, reservas: ehAdmin ? (Array.isArray(config.reservas) ? config.reservas : RESERVAS_PADRAO) : [],
-            ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel),
+            ok: true, listas: listasDe(), ocultas: dados.ocultas[eu] || [], tarefas: dados.tarefas.map(visivel), robosAg: robosAg,
             externos: extI.concat(extA), de: de, ate: ate, hoje: hoje,
             pessoas: pessoas, papel: ehAdmin ? "admin" : "operador", eu: eu, ics: ics, fotos: fotosP
         }, extra || {}));

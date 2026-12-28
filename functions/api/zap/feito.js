@@ -7,6 +7,7 @@
 import { json } from "../../../lib/acesso.js";
 import { CH_JEST, estadoJarvis, marcaFeito } from "../../../lib/zap-jarvis.js";
 import { CH_AV, avulsaPadrao, marcarAvulsa } from "../../../lib/zap-avulsa.js";
+import { depoisDoH4 } from "../../../lib/zap-depois.js";
 import { marcarCampanhas } from "../../../lib/zap-campanhas.js";
 import { CHAVE_CONFIG, CHAVE_ESTADO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao, agoraBR, chaveConfere, chaveMarca, chaveTeste } from "../../../lib/zap.js";
 
@@ -47,6 +48,9 @@ export async function onRequestPost(context) {
             if (marcaFeito(estJ, r.id, r.ok === true || r.ok === "true", r.erro, { nome: txt(r.nome, 60), tipo: txt(r.tipo, 20) })) gravadosJ++;
         });
         if (gravadosJ) { estJ.log = estJ.log.slice(-300); await kv.put(CH_JEST, JSON.stringify(estJ)); }
+        /* 🤖 28/dez/2026: o que o H4 mandou de verdade sai da agenda (tarefa "avisar que chegou", pós-venda) — lib/zap-depois.js */
+        var okJ = doJarvis.filter(function (r) { return r.ok === true || r.ok === "true"; }).map(function (r) { return r.id; });
+        if (okJ.length) { try { await depoisDoH4(context.env, okJ); } catch (eD) {} }
         if (!lista.length) return json({ ok: true, gravados: gravadosJ });
     }
 
