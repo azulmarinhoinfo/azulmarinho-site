@@ -510,7 +510,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     if (k.disponivel != null) l.push("disponível " + reais(k.disponivel));
     if (k.minimo != null) l.push("mínimo " + reais(k.minimo));
     if (k.vence) l.push("vence " + dm(k.vence));
-    return l.length ? "<small>🏦 No banco: " + esc(l.join(" · ")) + "</small>" : "";
+    var f = (k.faturas || [])[0], hj = hojeISO(), fl = "";
+    if (f) fl = "<small><b>🧾 Fatura do banco: " + esc(reais(f.v)) + (f.venc < hj ? " · venceu " : " · vence ") + esc(dm(f.venc)) + (f.min != null ? " · mínimo " + esc(reais(f.min)) : "") + "</b></small>";
+    return (l.length ? "<small>🏦 No banco: " + esc(l.join(" · ")) + "</small>" : "") + fl;
   }
   function txtFatura(c, p) {
     var l = [];

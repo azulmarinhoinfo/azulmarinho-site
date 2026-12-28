@@ -130,7 +130,7 @@ ol{padding-left:20px;margin:6px 0}li{margin:4px 0}details summary{cursor:pointer
       }).join("");
       return '<div class="linha"><div><b>' + (c.tipo === "CREDIT" ? "💳 " : "🏦 ") + esc(c.nome) + (c.final4 ? " ••" + esc(c.final4) : "") + "</b>" + (c.dono ? " · " + esc(c.dono) : "") + "<small>" +
         (c.saldo != null ? (c.tipo === "CREDIT" ? "Fatura no banco: " : "Saldo no banco: ") + esc(reais(c.saldo)) : "") +
-        (c.tipo === "CREDIT" ? [c.limite != null ? "limite " + reais(c.limite) : "", c.disponivel != null ? "disponível " + reais(c.disponivel) : "", c.minimo != null ? "mínimo " + reais(c.minimo) : "", c.vence ? "vence " + dataBR(c.vence) : ""].filter(Boolean).map(function (x) { return " · " + esc(x); }).join("") : "") + "</small></div>" +
+        (c.tipo === "CREDIT" ? [c.limite != null ? "limite " + reais(c.limite) : "", c.disponivel != null ? "disponível " + reais(c.disponivel) : "", c.minimo != null ? "mínimo " + reais(c.minimo) : "", c.vence ? "vence " + dataBR(c.vence) : "", c.faturas && c.faturas[0] ? "fatura " + reais(c.faturas[0].v) + " vence " + dataBR(c.faturas[0].venc) : "", c.faturasErro ? "faturas: " + c.faturasErro : ""].filter(Boolean).map(function (x) { return " · " + esc(x); }).join("") : "") + "</small></div>" +
         '<label style="min-width:220px;font-size:13px">Entra no Financeiro como<select data-ligar="' + esc(c.id) + '">' + ops + "</select></label></div>";
     }).join("") : '<div class="vazio">Nenhuma ainda.</div>';
     $("recentes").innerHTML = D.recentes.length ? D.recentes.map(function (l) {
