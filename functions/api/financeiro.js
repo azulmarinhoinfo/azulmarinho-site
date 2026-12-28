@@ -38,7 +38,7 @@ import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.j
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, caixasSemPiscina, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -104,6 +104,18 @@ export async function onRequest(context) {
         if (!cfg.nomesV1) try {
             if (!(await env.DADOS.get("backup:fin:config:antes-nomes"))) await env.DADOS.put("backup:fin:config:antes-nomes", JSON.stringify(cfg));
             if (padronizarNomes(cfg)) await gravarFin(env, cfg);
+        } catch (e) {}
+        /* 💰 Empresas viram Caixas; a Piscina sai e vai para Pessoal/Família (uma vez; cópia de antes do cadastro e do caixa geral) */
+        if (!cfg.caixasV2) try {
+            var cxP = await lerCaixa(env);
+            if (!(await env.DADOS.get("backup:fin:config:antes-caixasv2"))) await env.DADOS.put("backup:fin:config:antes-caixasv2", JSON.stringify(cfg));
+            if (!(await env.DADOS.get("backup:caixa:geral:antes-caixasv2"))) await env.DADOS.put("backup:caixa:geral:antes-caixasv2", JSON.stringify(cxP));
+            if (caixasSemPiscina(cfg)) {
+                var mudouP = false;
+                cxP.lanc.forEach(function (l) { if (l.empresa === "piscinas") { l.empresa = "pessoal"; mudouP = true; } });
+                if (mudouP) await gravarCaixa(env, cxP);
+                await gravarFin(env, cfg);
+            }
         } catch (e) {}
         /* 🛒 3ª parte: Cofrinho Mercado Livre = meta Compras mensais */
         if (!cfg.cofresV3) try {
