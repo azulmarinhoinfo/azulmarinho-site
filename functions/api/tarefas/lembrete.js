@@ -25,6 +25,7 @@ import { conferirAcesso, soAdmin, json } from "../../../lib/acesso.js";
 import { EMPRESAS, EMP_IDS, chaves as chavesAt, paginaEmp } from "../../../lib/atendimentos.js";
 import { avisar, lerLigados, gravarLigados, topicoDe } from "../../../lib/avisos.js";
 import { lerDados, itensDasTarefas, itensExternos, hojeBrasilia } from "../../../lib/agenda.js";
+import { migrarPadroes } from "../../../lib/padrao-sabado.js";
 
 /* Tópico do app ntfy (funciona como senha: não divulgar). Fica SÓ na variável NTFY_TOPICO_TAREFAS do Cloudflare
    (25/dez/2026: saiu do GitHub). Sem ela, nada quebra: o aviso só não sai. lib/avisos.js explica. */
@@ -176,6 +177,11 @@ export async function onRequest(context) {
         return json({ enviado: await enviar(env, m), mensagem: Object.assign({ topic: topico(env) }, m) });
     }
 
+    /* 🗓️ Uma vez só (28/dez/2026, lib/padrao-sabado.js): padrão do sábado refeito a partir do domingo e a tarefa
+       "Mensagem do dia da festa" nos dois padrões. Depois disso, não faz mais nada aqui. */
+    var migr = null;
+    try { migr = await migrarPadroes(env); } catch (e) { migr = { erro: String(e && e.message || e).slice(0, 120) }; }
+
     /* Chamada do agendamento (a cada 30 min). Cada tipo obedece ao liga/desliga da página /avisos/ */
     if (!topico(env)) return json({ ok: true, motivo: "falta o tópico NTFY_TOPICO_TAREFAS no Cloudflare (nada foi avisado)" });
     var lig = await lerLigados(env);
@@ -248,7 +254,7 @@ export async function onRequest(context) {
         try { await resumoDoDia(env, mandar); } catch (e) { falhas.push({ resumo: "erro", status: String(e && e.message || e) }); }
     }
 
-    return json({ ok: !falhas.length, agendados: feitos, falharam: falhas, jaAvisados: ja });
+    return json({ ok: !falhas.length, agendados: feitos, falharam: falhas, jaAvisados: ja, padroes: migr && Object.keys(migr).length ? migr : undefined });
 }
 
 /* ---------- 📋 Rotina (/agenda/) ---------- */

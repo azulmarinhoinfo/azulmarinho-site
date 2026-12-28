@@ -10,7 +10,7 @@
 (function () {
     "use strict";
     var app = document.getElementById("rb-app"), D = null, CHAVE_NOVA = "";
-    var NOMES = { convite: "💌 Convite", cobrar: "🙋 Pedido de confirmação", lembrete: "🔔 Lembrete (véspera)", agradecer: "💙 Agradecimento", avulsa: "🎄 Natal" };
+    var NOMES = { convite: "💌 Convite", cobrar: "🙋 Pedido de confirmação", lembrete: "🔔 Lembrete (véspera)", agradecer: "💙 Agradecimento", festa: "🎉 Mensagem do dia da festa", tarefa: "🤖 Mensagem de tarefa", avulsa: "🎄 Natal" };
     function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
     function quando(q) { if (!q) return ""; var p = q.split("T"), d = p[0].split("-"); return d[2] + "/" + d[1] + (p[1] ? " às " + p[1] : ""); }
     function aviso(t, erro) {

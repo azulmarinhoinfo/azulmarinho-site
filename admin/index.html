@@ -1327,7 +1327,8 @@ a.ini-t{ text-decoration:none; }
         return g;
     }
     var TIPOS_ZAP_T = [["convite", /enviar (o )?convite/, "o convite"], ["cobrar", /confirmar presenc/, "o pedido de confirmação (com o Vou / Não vou)"],
-        ["lembrete", /lembrete|lembrar/, "o lembrete da festa"], ["agradecer", /agradec/, "o agradecimento com o link das fotos"]];
+        ["lembrete", /lembrete|lembrar/, "o lembrete da festa"], ["agradecer", /agradec/, "o agradecimento com o link das fotos"],
+        ["festa", /mensagem do dia da festa/, "a mensagem do dia da festa (horário, local, mapa, fotos e playlist; uma versão sorteada para cada um, só para os confirmados)"]];
     function zapTipoDe(nome) { var k = chaveNome(nome); for (var i = 0; i < TIPOS_ZAP_T.length; i++) if (TIPOS_ZAP_T[i][1].test(k)) return TIPOS_ZAP_T[i]; return null; }
     /* 🔒 Trava do convite (Farley, 27/dez/2026): o convite só sai sozinho depois de "✅ Convite pronto" no evento (ev.convitePronto).
        Evento que já mandou convite para alguém conta como pronto. Confirmação, lembrete e agradecimento não têm trava. */
@@ -1346,6 +1347,7 @@ a.ini-t{ text-decoration:none; }
         var g = agDe(r, ag), tp = zapTipoDe(nome);
         if (g.faz !== "enviar") return "";
         if (tp && tp[0] === "convite") return ev && !convitePronto(ev) ? avisoConviteTxt(ev) : "";
+        if (tp && tp[0] === "festa") return ev && faltaFesta(ev) ? "Falta o horário ou o local no evento (aba Detalhes). Sem eles, o Bob não manda a mensagem do dia da festa." : "";
         if (tp) return tp[0] === "agradecer" && ev && !temFotos(ev) ? "Falta o link das fotos no evento (álbum do iPhone ou do Android). Sem ele, o Bob não manda." : "";
         if (!g.msg.trim()) return "Escreva a mensagem que o Bob vai mandar. Sem ela, ele não manda.";
         if (/\[fotos\]/.test(g.msg) && ev && !temFotos(ev)) return "A mensagem usa [fotos], mas falta o link das fotos no evento. Sem ele, o Bob não manda.";
@@ -1392,7 +1394,8 @@ a.ini-t{ text-decoration:none; }
             '<button type="button" ' + acao + ' data-v="enviar" aria-pressed="' + (g.faz === "enviar") + '">📲 Mandar para os convidados</button></div>';
         if (g.faz === "avisar") return h + '<p class="ag-dica">🔔 Na hora da tarefa você recebe o aviso no celular. Nenhum convidado recebe mensagem' + (tp ? ' (o Bob não manda ' + tp[2] + ' sozinho)' : '') + '.</p></div>';
         if (tp) h += '<p class="ag-dica">📲 Vai <b>' + tp[2] + '</b>, a mesma mensagem do painel, com o nome de cada convidado.' + (tp[0] === "agradecer" && !ev ? ' Precisa do link das fotos no evento: sem ele, o Bob não manda e avisa na tarefa.' : '') +
-            (tp[0] === "convite" && !ev ? ' Em cada evento, ele só manda depois que você marcar ✅ Convite pronto.' : '') + '</p>' + (tp[0] === "convite" && ev ? travaConviteHTML(ev) : '');
+            (tp[0] === "convite" && !ev ? ' Em cada evento, ele só manda depois que você marcar ✅ Convite pronto.' : '') + (tp[0] === "festa" && !ev ? ' Precisa do horário e do local no evento: sem eles, o Bob não manda e avisa na tarefa.' : '') + '</p>' +
+            (tp[0] === "convite" && ev ? travaConviteHTML(ev) : '') + (tp[0] === "festa" && ev && tid ? editorFestaHTML(ev) : '');
         else h += '<label class="pd-campo">Mensagem para os convidados<textarea data-agc="msg"' + idA + ' rows="4" maxlength="3000" placeholder="Ex.: Oi, [nome]! As fotos da festa já estão aqui: [fotos]">' + esc(g.msg) + '</textarea></label>' +
             '<small class="ag-dica">[nome] vira o primeiro nome · [link] o link do evento · [fotos] os links das fotos</small>' +
             '<label class="pd-campo">Para quem<select data-agc="para"' + idA + '><option value="todos"' + (g.para === "todos" ? ' selected' : '') + '>Todos os convidados, menos quem disse que não vai</option>' +
@@ -1401,7 +1404,7 @@ a.ini-t{ text-decoration:none; }
         h += '<p class="ag-dica">⏰ O Bob começa a mandar na hora de começar desta tarefa, uma vez para cada convidado (umas 24 por hora). Se não couber até a hora de terminar, continua no mesmo dia até as <b>' + esc(lim) + '</b>. ' +
             (tp && (tp[0] === "convite" || tp[0] === "cobrar") ? 'O que sobrar continua no dia seguinte a partir da hora de começar, até o dia da festa.' :
                 tp && tp[0] === "agradecer" ? 'O que sobrar continua no dia seguinte a partir da hora de começar (até 8 dias depois da festa).' :
-                tp && tp[0] === "lembrete" ? 'O lembrete só vale neste dia.' : 'O que sobrar continua no dia seguinte a partir da hora de começar (antes da festa, até a véspera; no dia da festa, até a hora da festa; depois da festa, por mais 2 dias).') + '</p>' +
+                tp && tp[0] === "lembrete" ? 'O lembrete só vale neste dia.' : tp && tp[0] === "festa" ? 'O que sobrar continua até a hora da festa; depois disso não sai mais.' : 'O que sobrar continua no dia seguinte a partir da hora de começar (antes da festa, até a véspera; no dia da festa, até a hora da festa; depois da festa, por mais 2 dias).') + '</p>' +
             (ev && tid ? '<label class="pd-campo">⏰ Neste evento, o Bob manda no máximo até<input type="time" data-bobate="1" value="' + esc(lim) + '"><small class="ag-dica">Padrão 22:00. Mude só num caso especial; vale para todas as tarefas do Bob deste evento.</small></label>' : '') +
             (ev && agForaBob(ev, tid) ? '<p class="ag-dica">Fica fora do horário de sempre do Bob (' + esc(c.de) + ' às ' + esc(c.ate) + '), mas vale o desta tarefa.</p>' : '');
         var pr = agProblema(ev, nome, r, g), bs = agBobEstado();
@@ -7321,6 +7324,53 @@ a.ini-t{ text-decoration:none; }
             .split("[link]").join(linkEvento(ev, p))
             .replace(/\n{3,}/g, "\n\n").replace(/^\s+|\s+$/g, "");
     }
+    /* 🎉 Mensagem do dia da festa pelo Bob (Farley, 28/dez/2026): "uma mensagem para o dia da festa, avisando que é o dia da festa,
+       que a gente vai receber as pessoas com muito carinho, faz uma mensagem criativa... mensagem aleatória para cada um... avisa o
+       horário da festa, o local... o link para as fotos... o mapa... a playlist... quem vai estar responsável por ela é o Bob...
+       disparar para as pessoas que confirmou". Vai só para os confirmados, uma vez por convidado (marca "festa"), na tarefa
+       "Mensagem do dia da festa" com o 🤖 Bob em 📲 Mandar. Cada convidado recebe uma das versões (sorteada pelo código dele,
+       sempre a mesma para ele). Editar: ev.festaTexto (as versões separadas por uma linha com ---; vazio = as automáticas).
+       [nome] [festa] [hora] [local] [mapa] [fotos] [playlist] [link]; a linha cujo link falta sai inteira.
+       Sem horário ou sem local no evento, o Bob não manda e avisa na tarefa. */
+    var FESTA_VERSOES = [
+        "Bom dia, [nome]! ☀️🎉\nHoje é o grande dia: dia de comemorar [festa]! Está tudo sendo preparado com muito carinho para receber você.\n\n🕒 Começa às [hora]\n📍 [local]\n🗺️ Como chegar: [mapa]\n📸 Fotos da festa: [fotos]\n🎶 Playlist: [playlist]\n\nTe esperamos de braços abertos! 💙",
+        "[nome], chegou o dia! 🥳\nA casa já está ficando pronta para comemorar [festa], e a sua presença é o que vai deixar tudo mais especial.\n\n⏰ Horário: [hora]\n📍 Local: [local]\n🗺️ Mapa: [mapa]\n🎵 A playlist da festa: [playlist]\n📷 Coloque suas fotos aqui: [fotos]\n\nVamos te receber com muito carinho. Até daqui a pouco! 💙",
+        "Oi, [nome]! 🎈\nO dia que a gente tanto esperou finalmente chegou: hoje é dia de comemorar [festa]! 🎉\n\n🕒 [hora]\n📍 [local]\n🗺️ [mapa]\n🎶 Já pode ir entrando no clima: [playlist]\n📸 As fotos de hoje vão ficar aqui: [fotos]\n\nPreparamos tudo com muito amor para você. Te esperamos! 🥰",
+        "Bom dia, [nome]! 💙\nPassando para avisar que hoje é o dia de comemorar [festa], e que vai ser uma alegria enorme te receber.\n\n🕒 Começamos às [hora]\n📍 [local]\n🗺️ Como chegar: [mapa]\n📸 Fotos (e dá para colocar as suas): [fotos]\n🎶 Playlist: [playlist]\n\nVem com o coração leve e bastante vontade de festejar! 🎉",
+        "[nome], é hoje! 🎉🎉🎉\nJá estamos arrumando cada detalhe para comemorar [festa], e o seu lugar já está guardado com carinho.\n\n⏰ A partir das [hora]\n📍 [local]\n🗺️ Mapa: [mapa]\n🎵 Playlist para ir no clima: [playlist]\n📸 Fotos: [fotos]\n\nNos vemos daqui a pouco. Um abraço apertado! 🤗",
+        "Oi, [nome]! ☀️\nHoje o dia é de festa: vamos comemorar [festa]! Tudo foi pensado com muito carinho para que você se sinta em casa.\n\n🕒 Horário: [hora]\n📍 Endereço: [local]\n🗺️ Como chegar: [mapa]\n🎶 Playlist: [playlist]\n📸 Álbum de fotos: [fotos]\n\nObrigado por fazer parte deste dia. Te esperamos! 💙🎈"
+    ];
+    function modeloFesta() { return FESTA_VERSOES.join("\n\n---\n\n"); }
+    function versoesFesta(ev) {
+        var t = String(ev.festaTexto || "").trim();
+        var l = (t ? t.split(/\n\s*-{3,}\s*\n/) : FESTA_VERSOES).map(function (x) { return String(x).trim(); }).filter(Boolean);
+        return l.length ? l : FESTA_VERSOES;
+    }
+    function faltaFesta(ev) { return !ev || !String(ev.hora || "").trim() || !String(ev.local || ev.endereco || "").trim(); }
+    function textoFesta(ev, p) {
+        var vs = versoesFesta(ev), sem = String((p && p.c) || (p && p.nome) || "") + "|" + ev.id, h = 0;
+        for (var i = 0; i < sem.length; i++) h = (h * 31 + sem.charCodeAt(i)) >>> 0;
+        var t = vs[h % vs.length];
+        var local = String(ev.local || "").trim() + (ev.endereco && String(ev.endereco).trim() !== String(ev.local || "").trim() ? (ev.local ? " (" + String(ev.endereco).trim() + ")" : String(ev.endereco).trim()) : "");
+        var fotos = ev.album && ev.albumGoogle ? "\niPhone: " + ev.album + "\nAndroid: " + ev.albumGoogle : (ev.album || ev.albumGoogle || "");
+        var val = { nome: p ? primeiroNome(p) : "", festa: festaDe(ev).tipo === "outro" ? "*" + (ev.titulo || "") + "*" : aFesta(ev) + festaDe(ev).tema,
+            hora: horaCurta(ev.hora) || String(ev.hora || ""), local: local, mapa: (ev.local || ev.endereco || ev.mapa) ? EV.linkMapa(ev) : "",
+            fotos: fotos, playlist: String(ev.playlist || "").trim(), link: linkEvento(ev, p) };
+        return t.split("\n").filter(function (linha) {
+            var falta = false;
+            linha.replace(/\[(\w+)\]/g, function (m, k) { if (k in val && !String(val[k]).trim()) falta = true; return m; });
+            return !falta;
+        }).join("\n").replace(/\[(\w+)\]/g, function (m, k) { return k in val ? val[k] : m; }).replace(/\n{3,}/g, "\n\n").trim();
+    }
+    function editorFestaHTML(ev) {
+        var mudou = !!String(ev.festaTexto || "").trim();
+        return '<details class="editar-convite editar-agradecer"' + (mudou ? " open" : "") + '><summary>✏️ Editar as mensagens do dia da festa' + (mudou ? " <small>(texto mudado por você)</small>" : "") + '</summary>' +
+            '<p class="nota-info">São ' + versoesFesta(ev).length + ' versões; o Bob sorteia uma para cada confirmado. Separe as versões com uma linha só com <b>---</b>. ' +
+            '<b>[nome]</b> = primeiro nome, <b>[festa]</b> = o que se comemora, <b>[hora]</b>, <b>[local]</b>, <b>[mapa]</b>, <b>[fotos]</b>, <b>[playlist]</b> e <b>[link]</b> (link do evento). A linha com um link que falta no evento sai inteira.</p>' +
+            '<textarea data-c="festaTexto" rows="14" aria-label="Mensagens do dia da festa">' + esc(mudou ? ev.festaTexto : modeloFesta()) + '</textarea>' +
+            '<div class="acoes-info"><button class="b pequeno" data-acao="agradecer-auto" data-v="festaTexto">↩️ Voltar às mensagens automáticas</button></div>' +
+            '<p class="nota-info">Exemplo: ' + esc(textoFesta(ev, { nome: "Farley", c: "exemplo" })).replace(/\n/g, "<br>") + '</p></details>';
+    }
     /* Caixa "Editar a mensagem" do agradecimento (tarefa de agradecer) */
     function editorAgradecerHTML(ev, grupo) {
         var c = grupo ? "agradecerGrupoTexto" : "agradecerTexto", mudou = !!String(ev[c] || "").trim();
@@ -9508,6 +9558,7 @@ a.ini-t{ text-decoration:none; }
         if (c === "lat" || c === "lon") v = v === "" || isNaN(+v) ? "" : +v;
         if (c === "conviteTexto" && v.trim() === modeloConvite(ev).trim()) v = "";
         if ((c === "agradecerTexto" || c === "agradecerGrupoTexto") && v.trim() === modeloAgradecer(ev, c === "agradecerGrupoTexto").trim()) v = "";
+        if (c === "festaTexto" && v.trim() === modeloFesta().trim()) v = "";
         var temaAntigo = ev.tema, tituloAntigo = ev.titulo;
         ev[c] = v;
         if (c === "titulo") { descricaoSegueTitulo(ev, null); idSegueTitulo(ev, null); }
@@ -10396,7 +10447,7 @@ a.ini-t{ text-decoration:none; }
 
             case "agradecer-auto":
                 var cAg = alvo.getAttribute("data-v");
-                if (cAg !== "agradecerTexto" && cAg !== "agradecerGrupoTexto") break;
+                if (cAg !== "agradecerTexto" && cAg !== "agradecerGrupoTexto" && cAg !== "festaTexto") break;
                 ev[cAg] = "";
                 marcarSujo();
                 atualizarPrevias(ev);
@@ -11933,7 +11984,8 @@ a.ini-t{ text-decoration:none; }
         convite: [/enviar (o )?convite/, -21, "19:00"],
         cobrar: [/confirmar presenc/, -5, "19:00"],
         lembrete: [/lembrete|lembrar/, -1, "12:00"],
-        agradecer: [/agradec/, 1, "19:00"]
+        agradecer: [/agradec/, 1, "19:00"],
+        festa: [/mensagem do dia da festa/, 0, "09:00"]       // 🎉 28/dez/2026: só com a tarefa e o Bob em 📲 Mandar
     };
     function zapIniciar() {
         if (ehOperador()) return;
@@ -11964,6 +12016,7 @@ a.ini-t{ text-decoration:none; }
                     if (k === "convite" && !p.enviado) { p.enviado = true; marcarFamiliaConvidada(ev, p); n++; }
                     else if (k === "cobrar" && !p.cobrado) { p.cobrado = dia; n++; }
                     else if (k === "agradecer" && !p.agradecido) { p.agradecido = dia; n++; }
+                    else if (k === "festa" && !p.festaMsg) { p.festaMsg = dia; n++; }
                     else if (k.indexOf("lembrete:") === 0) {
                         var dl = k.slice(9) || dia;
                         if (!(p.lembrado && p.lembrado >= dl)) { p.lembrado = dl; n++; }
@@ -11991,13 +12044,17 @@ a.ini-t{ text-decoration:none; }
             });
             /* 🤖 Outras tarefas com o Bob em "📲 Mandar para os convidados": o texto escrito na tarefa */
             if (!convitePronto(ev)) pula.convite = true;      // 🔒 sem ✅ Convite pronto, o convite não sai sozinho
+            /* 🎉 Mensagem do dia da festa: só quando o evento tem a tarefa com o 🤖 Bob em "📲 Mandar" (e horário e local no evento) */
+            var tFesta = itensT.filter(function (x) { return x && x.dia && ZAP_TAREFA.festa[0].test(chaveNome(x.t)); })[0];
+            if (!tFesta || respDe(tFesta) !== "sexta") pula.festa = true;
             var doBob = itensT.filter(function (x) {
                 return x && x.id && respDe(x) === "sexta" && !x.feito && /^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") && !zapTipoDe(x.t) &&
                     agDe("sexta", x.ag).faz === "enviar" && !agProblema(ev, x.t, "sexta", x.ag) && agAteTarefa(ev, x.dia) > agoraTxt;
             });
             var ate = {
                 convite: ev.data + "T00:00", cobrar: ev.data + "T00:00",
-                lembrete: somarDias(hora.lembrete.dia, 1) + "T00:00", agradecer: somarDias(ev.data, 8) + "T00:00"
+                lembrete: somarDias(hora.lembrete.dia, 1) + "T00:00", agradecer: somarDias(ev.data, 8) + "T00:00",
+                festa: ev.data + "T" + hhmm(horasEvento(ev).ini)
             };
             var itens = [];
             (estado.convidados[ev.id] || []).forEach(function (p) {
@@ -12014,6 +12071,7 @@ a.ini-t{ text-decoration:none; }
                 if (!respondeu && !p.cobrado) por("cobrar", function () { return textoCobranca(ev, p); });
                 if (!p.naoVai && !(p.lembrado && p.lembrado >= hora.lembrete.dia)) por("lembrete", function () { return textoLembrete(ev, p, hora.lembrete.dia); });
                 if (!p.naoVai && !p.agradecido) por("agradecer", function () { return textoAgradecer(ev, p); });
+                if (p.confirmado && !p.naoVai && !p.festaMsg) por("festa", function () { return textoFesta(ev, p); });
                 if (!p.naoVai && tipos.tarefa !== false) doBob.forEach(function (x) {
                     var g = agDe("sexta", x.ag), it = { c: p.c, nome: String(p.nome).trim(), modo: "tarefa", tid: x.id, dia: x.dia,
                         quando: x.dia + "T" + (/^\d{2}:\d{2}$/.test(x.ini || "") ? x.ini : "09:00"), ate: agAteTarefa(ev, x.dia), texto: agTexto(ev, p, g.msg) };
@@ -12042,7 +12100,8 @@ a.ini-t{ text-decoration:none; }
             { modo: "convite", nome: "Farley", texto: textoConvite(ev, p) },
             { modo: "cobrar", nome: "Farley", texto: textoCobranca(ev, p) },
             { modo: "lembrete", nome: "Farley", texto: textoLembrete(ev, p, tl) },
-            { modo: "agradecer", nome: "Farley", texto: textoAgradecer(ev, p) }
+            { modo: "agradecer", nome: "Farley", texto: textoAgradecer(ev, p) },
+            { modo: "festa", nome: "Farley", texto: textoFesta(ev, { nome: "Farley", c: "exemplo" }) }
         ] };
     }
     function zapMandarFila() {
