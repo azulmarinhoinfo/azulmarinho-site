@@ -17,7 +17,7 @@
 import { json as jsonBase } from "../../../lib/acesso.js";
 import { CH_JCFG, CH_JEST, NOME_J, configJarvis, estadoJarvis, planoJarvis, mandadasHoje, pausa, diaDaSemana, ehFeriado } from "../../../lib/zap-jarvis.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, NOME_MODO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao,
-    numero, agoraBR, chaveConfere, idItem, chaveMarca, chaveTeste } from "../../../lib/zap.js";
+    numero, agoraBR, chaveConfere, idItem, chaveMarca, chaveTeste, limiteBob } from "../../../lib/zap.js";
 import { CH_AV, avulsaPadrao, pegarAvulsa } from "../../../lib/zap-avulsa.js";
 import { pegarCampanhas } from "../../../lib/zap-campanhas.js";
 
@@ -108,7 +108,8 @@ async function sexta(context, kv, cfg) {
     /* 📣 Campanhas da página /whatsapp/campanhas/ (lib/zap-campanhas.js): só no ✅ Ligado (teste no 🧪 Teste), horário próprio de cada campanha */
     try { saida = saida.concat(await pegarCampanhas(context.env, "sexta", { cabe: cfg.porVez - saida.length, cfg: cfg, url: context.request.url })); } catch (e) {}
 
-    /* ⏰ Fora do horário do Bob só sai o que tem horário próprio (tarefa do evento com o Bob em "Quem faz": hd/ha = começa/termina da tarefa) */
+    /* ⏰ Fora do horário do Bob só sai o que tem horário próprio (tarefa do evento com o Bob em "Quem faz": hd = começa;
+       continua até o limite do evento, lim, padrão 22:00 — lib/zap.js limiteBob) */
     var foraBob = hora < cfg.de || hora >= cfg.ate;
 
     var fila = await lerJSON(kv, CHAVE_FILA, {}) || {};
@@ -123,7 +124,8 @@ async function sexta(context, kv, cfg) {
         fila[ev].itens.forEach(function (it) {
             if (!it || !cfg.tipos[it.modo]) return;
             if (!(it.quando <= agora && agora < it.ate)) return;
-            if (it.hd ? !(it.hd <= hora && hora < (it.ha || "24:00")) : foraBob) return;
+            /* ⏰ Tarefa com horário: do começo da tarefa até o limite do evento (padrão 22:00), todo dia enquanto valer */
+            if (it.hd ? !(it.hd <= hora && hora < limiteBob(it)) : foraBob) return;
             var id = idItem(ev, it);
             if ((est.falhas[id] || 0) >= MAX_FALHAS) return;
             /* No teste vai um exemplo de cada tipo por evento (e por dia, no lembrete), não a lista inteira */

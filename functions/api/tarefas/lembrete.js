@@ -238,6 +238,11 @@ export async function onRequest(context) {
         try { await agentesDoDia(env, mandar); } catch (e) { falhas.push({ agentes: "erro", status: String(e && e.message || e) }); }
     }
 
+    /* 🔒 Convite ainda não pronto (28/dez/2026): aviso um dia antes do Bob mandar o convite */
+    if (lig.tarefasEvento) {
+        try { await conviteNaoPronto(env, mandar); } catch (e) { falhas.push({ convite: "erro", status: String(e && e.message || e) }); }
+    }
+
     /* ☀️ Resumo do dia: sai uma vez por dia, para chegar às 8h */
     if (lig.resumo) {
         try { await resumoDoDia(env, mandar); } catch (e) { falhas.push({ resumo: "erro", status: String(e && e.message || e) }); }
@@ -308,6 +313,41 @@ async function sportsNovas(env, mandar) {
      🔔 Só me lembrar (agFaz "lembrar", o padrão): no dia, avisa o Farley.
      💬 Cobrar: é o H4 no WhatsApp (lib/zap-jarvis.js), não entra aqui.
    Sai uma vez por dia (KV avisos:agentes = dia), na mesma janela do resumo, agendado para as 8h. */
+/* 🔒 Convite pronto (Farley, 28/dez/2026: "colocar também um aviso no celular se o convite ainda não estiver pronto").
+   Um dia antes do envio do convite pelo Bob (dia da tarefa "Enviar convite", ou 21 dias antes da festa), a partir das 8h,
+   se o evento ainda não tem ✅ Convite pronto (ev.convitePronto) e ninguém recebeu convite: um aviso, uma vez por evento
+   (KV zap:avisoConvite:<evento>). Se o Bob só avisa nessa tarefa (🔔), não precisa. Mesma regra do painel (admin, convitePronto). */
+async function conviteNaoPronto(env, mandar) {
+    var hoje = hojeBrasilia(), hora = new Date(Date.now() - 3 * 3600000).getUTCHours();
+    if (hora < 8) return;
+    var eventos = await lerJSON(env.DADOS, "eventos", []) || [];
+    var tarefas = await lerJSON(env.DADOS, "tarefas", {}) || {};
+    var convidados = await lerJSON(env.DADOS, "convidados", {}) || {};
+    var est = await lerJSON(env.DADOS, "zap:estado", {}) || {};
+    var marcas = est.marcas || {};
+    for (var i = 0; i < eventos.length; i++) {
+        var ev = eventos[i];
+        if (!ev || !ev.id || ev.rascunho || ev.convitePronto || !/^\d{4}-\d{2}-\d{2}$/.test(ev.data || "") || ev.data < hoje) continue;
+        var lista = Array.isArray(convidados[ev.id]) ? convidados[ev.id] : [];
+        if (!lista.length || lista.some(function (p) { return p && p.enviado; })) continue;
+        var me = marcas[ev.id] || {};
+        if (Object.keys(me).some(function (c) { return me[c] && me[c].convite; })) continue;
+        var itens = (tarefas[ev.id] && Array.isArray(tarefas[ev.id].itens)) ? tarefas[ev.id].itens : [];
+        var t = itens.filter(function (x) { return x && /^\d{4}-\d{2}-\d{2}$/.test(x.dia || "") && /enviar (o )?convite/.test(chaveNome(x.t)); })[0];
+        if (t && (t.feito || t.resp === "jarvis" || (t.resp === "sexta" && t.ag && t.ag.faz === "avisar"))) continue;
+        var dia = t ? t.dia : somarDiasISO(ev.data, -21);
+        if (difDias(dia, hoje) !== 1 && dia !== hoje) continue;
+        var ch = "zap:avisoConvite:" + ev.id;
+        if (await env.DADOS.get(ch)) continue;
+        await mandar("tarefasEvento", {
+            title: "🔒 Convite ainda não está pronto",
+            message: (ev.titulo || ev.id) + "\nO Bob vai mandar o convite " + (dia === hoje ? "hoje" : "amanhã") + " (" + diaCurto(dia) + (t && t.ini ? " às " + t.ini : "") + "), mas o evento ainda não tem ✅ Convite pronto. Enquanto não marcar, o Bob não manda.",
+            tags: ["lock"], priority: 4, click: PAINEL + "?aba=convidados#" + encodeURIComponent(ev.id)
+        }, 0, [ch], hoje, { conviteNaoPronto: ev.id });
+    }
+}
+function somarDiasISO(dia, n) { var p = dia.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); }
+
 async function agentesDoDia(env, mandar) {
     var hoje = hojeBrasilia(), hora = new Date(Date.now() - 3 * 3600000).getUTCHours();
     if (hora < 7 || hora > 11) return;
