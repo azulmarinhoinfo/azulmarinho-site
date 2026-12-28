@@ -1,0 +1,94 @@
+/* =========================================================
+   /api/fin-vinculo — 🔗 vincular item em aberto ↔ movimento do banco (Farley, 28/dez/2026). Só o administrador.
+     GET ?k=<chave do item>        o item e os movimentos do banco que podem ser ele (valor e data parecidos primeiro)
+     GET ?b=<lançamento do banco>  o movimento do banco, o que já está ligado nele e os itens que podem ser ele
+     GET ?sug=1                    💡 "É isto?": movimentos do banco com um item de mesmo valor (em aberto ou pago à mão)
+     POST { acao: "vincular", k, b }    POST { acao: "desvincular", k }    POST { acao: "naoE", k, b } (✕ Não é: não sugere mais)
+   Regras e o que muda em cada lugar: lib/vinculo.js.
+   ========================================================= */
+
+import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
+import { lerCaixa, hoje } from "../../lib/caixa.js";
+import { lerDados } from "../../lib/agenda.js";
+import { lerFin } from "../../lib/fin-config.js";
+import { juntarTudo } from "../../lib/financeiro.js";
+import { lerV, gravarV, vincular, desvincular, cobertura, opcoesDoItem, opcoesDoBanco, sugestoes, resumoItem, doBanco } from "../../lib/vinculo.js";
+
+var K_OK = /^(cx|tf|ev|evf|sp|spp|spc|atc|atl):[a-z0-9:~_-]{1,200}$/;
+var ID_OK = /^[a-z0-9]{3,40}$/;
+function linha(v, max) { return String(v == null ? "" : v).replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
+
+export async function onRequest(context) {
+    var env = context.env, request = context.request, url = new URL(request.url);
+    var acesso = await conferirAcesso(request, env);
+    if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
+    if (soAdmin(acesso)) return json({ erro: "🔒 O Financeiro é só do Farley.", codigo: "operador" }, 403);
+    if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
+
+    /* todos os movimentos do site (sem tirar os vinculados: o item vinculado também precisa ser achado) */
+    async function base() {
+        var dados = await lerDados(env), cx = await lerCaixa(env), v = await lerV(env);
+        var j = await juntarTudo(env, dados, hoje().slice(0, 4));
+        return { cx: cx, v: v, todos: j.todos, cv: cobertura(v, cx.lanc) };
+    }
+    function itemDe(B, k) {
+        var m = B.todos.filter(function (x) { return x.k === k || x.vk === k; })[0];
+        if (m) return m;
+        var e = B.v.l[k];   // já vinculado (não aparece mais nos movimentos): mostra o que foi guardado
+        return e ? { k: k, desc: e.d, v: e.v, tipo: "", pago: true } : null;
+    }
+    function lancPub(l) { return { id: l.id, dia: l.dia, v: l.v, tipo: l.tipo === "saida" ? "saida" : "entrada", desc: l.desc || "", cli: l.cli || "", conta: l.conta || "" }; }
+
+    /* nome das contas (o id não diz nada para quem lê) */
+    async function comNomes(r) {
+        var nomes = {}; try { (await lerFin(env)).contas.forEach(function (c) { nomes[c.id] = c.nome + (c.final4 ? " ••" + c.final4 : ""); }); } catch (e) {}
+        (function pinta(o) {
+            if (Array.isArray(o)) o.forEach(pinta);
+            else if (o && typeof o === "object") { if (typeof o.conta === "string" && o.conta) o.contaNome = nomes[o.conta] || ""; Object.keys(o).forEach(function (x) { if (o[x] && typeof o[x] === "object") pinta(o[x]); }); }
+        })(r);
+        return json(r);
+    }
+
+    if (request.method === "GET") {
+        var B = await base(), k = String(url.searchParams.get("k") || ""), b = String(url.searchParams.get("b") || "");
+        if (url.searchParams.get("sug")) return comNomes({ ok: true, sug: sugestoes(B.cx.lanc, B.todos, B.v, B.cv.cob) });
+        if (k) {
+            if (!K_OK.test(k)) return json({ erro: "Item inválido." }, 400);
+            var it = itemDe(B, k);
+            if (!it) return json({ erro: "Não achei esse item. Atualize a página." }, 404);
+            var e = B.v.l[k], lb = e && B.cx.lanc.filter(function (l) { return l.id === e.b; })[0];
+            return comNomes({ ok: true, item: resumoItem(it), vinculo: e ? { b: lb ? lancPub(lb) : null, em: e.em } : null, opcoes: e ? [] : opcoesDoItem(Object.assign({}, it, { k: k }), B.cx.lanc, B.v) });
+        }
+        if (b) {
+            if (!ID_OK.test(b)) return json({ erro: "Movimento inválido." }, 400);
+            var lb2 = B.cx.lanc.filter(function (l) { return l.id === b; })[0];
+            if (!lb2 || !doBanco(lb2)) return json({ erro: "Esse movimento do banco não existe mais." }, 404);
+            var lig = Object.keys(B.v.l).filter(function (x) { return B.v.l[x].b === b; }).map(function (x) { return { k: x, d: B.v.l[x].d, v: B.v.l[x].v }; });
+            return comNomes({ ok: true, b: lancPub(lb2), ligados: lig, opcoes: opcoesDoBanco(lb2, B.todos, B.v, B.cv.cob) });
+        }
+        return json({ erro: "Falta dizer o item ou o movimento." }, 400);
+    }
+    if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+    var c = {};
+    try { c = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
+    var k2 = String(c.k || "");
+    if (!K_OK.test(k2)) return json({ erro: "Item inválido." }, 400);
+    try {
+        if (c.acao === "vincular") {
+            if (!ID_OK.test(String(c.b || ""))) return json({ erro: "Escolha o movimento do banco." }, 400);
+            var B2 = await base(), its2 = B2.todos.filter(function (x) { return x.k === k2; }), it2 = its2.filter(function (x) { return !x.pago; })[0] || its2[0];
+            if (!it2) return json({ erro: "Não achei esse item (já foi pago ou apagado?). Atualize a página." }, 404);
+            if (B2.cv.cob[k2]) return json({ erro: "Esse item já está vinculado." }, 400);
+            await vincular(env, k2, String(c.b), it2, linha(acesso.nome || "Farley", 40));
+            return json({ ok: true });
+        }
+        if (c.acao === "desvincular") { await desvincular(env, k2); return json({ ok: true }); }
+        if (c.acao === "naoE") {
+            if (!ID_OK.test(String(c.b || ""))) return json({ erro: "Movimento inválido." }, 400);
+            var v = await lerV(env), par = c.b + "|" + k2;
+            if (v.nao.indexOf(par) < 0) { v.nao.push(par); await gravarV(env, v); }
+            return json({ ok: true });
+        }
+    } catch (e) { return json({ erro: e.message || "Não deu certo." }, 400); }
+    return json({ erro: "Ação desconhecida." }, 400);
+}

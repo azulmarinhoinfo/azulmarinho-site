@@ -208,6 +208,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   <!-- 📊 Painel -->
   <section id="p-painel" hidden>
+    <div id="vinc-sug" hidden></div><!-- 🔗 É isto? (movimento do banco = item em aberto): /assets/js/vinculo.js -->
     <div id="dash"></div><!-- 📊 Dashboard e 👨‍👩‍👧‍👦 pessoas: /financeiro/pessoas.js -->
     <div class="bloco" id="cof-bloco" hidden><h2>🐷 Foi para um cofrinho? <small>movimentos do banco que parecem ir ou voltar de um cofrinho</small></h2><ul class="lst" id="cof-lista"></ul>
       <p class="dica" style="margin:6px 0 0">Escolha o cofrinho. <b>Só este</b> muda só este movimento; <b>Sempre igual</b> muda este e os próximos com o mesmo texto do extrato; <b>Não é</b> deixa como entrada ou saída.</p></div>
@@ -447,6 +448,20 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function card(cor, v, t, classe) { return '<div style="--cor:' + cor + '"><b' + (classe ? ' class="' + classe + '"' : "") + ">" + esc(reais(v)) + "</b><span>" + t + "</span></div>"; }
   function mesAtual() { return F.meses.filter(function (x) { return x.mes === mes; })[0] || { ent: 0, sai: 0 }; }
 
+  /* 🔗 Vincular ao banco (28/dez/2026, /assets/js/vinculo.js): item ↔ movimento que já veio do banco, para não contar duas vezes */
+  function vincFeito() { if (window.AMVinc) AMVinc.limparCache(); return carregar(mes); }
+  function botaoVinc(x) {
+    if (!window.AMVinc || x.resumoMes) return "";
+    if (x.vk) return '<button class="vk-chip ok" type="button" data-vk-item="' + esc(x.vk) + '" title="Ligado a um movimento do banco">🔗 banco</button>';
+    if (x.fonte === "caixa" && x.bco) return x.vinc && x.vinc.length ? '<button class="vk-chip ok" type="button" data-vk-banco="' + esc(x.id) + '" title="Ligado a: ' + esc(x.vinc.map(function (z) { return z.d; }).join(", ")) + '">🔗 ' + esc(x.vinc.length > 1 ? x.vinc.length + " itens" : (x.vinc[0].d || "item").slice(0, 28)) + "</button>"
+      : '<button class="btn peq" type="button" data-vk-banco="' + esc(x.id) + '" title="De qual item em aberto é este movimento do banco?" aria-label="Vincular a um item em aberto">🔗</button>';
+    if (x.k) return '<button class="btn peq" type="button" data-vk-item="' + esc(x.k) + '" title="Vincular a um movimento que já veio do banco" aria-label="Vincular ao banco">🔗</button>';
+    return "";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-vk-item],[data-vk-banco]"); if (!b || !window.AMVinc) return;
+    if (b.dataset.vkItem) AMVinc.item(b.dataset.vkItem, vincFeito); else AMVinc.banco(b.dataset.vkBanco, vincFeito);
+  });
   function linhaMov(x, aberto) {
     var sai = x.tipo === "saida", acoes = "", c = conta(x.conta) || null, e = empresa(empDe(x));
     if (x.fonte === "caixa") acoes = (window.FinPes ? FinPes.chip(x) : "") + (aberto ? '<button class="btn peq" type="button" data-pago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
@@ -454,6 +469,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button><button class="btn peq" type="button" data-apagar-lanc="' + esc(x.id) + '" aria-label="Apagar">🗑️</button>';
     else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/?seg=financeiro&tf=' + encodeURIComponent(x.tarefa) + '#tarefas">Abrir</a>';
     else if (x.link) acoes = '<a class="btn peq" href="' + esc(x.link) + '">Abrir</a>';
+    acoes = botaoVinc(x) + acoes;
     var quando = x.dia ? dm(x.dia) + (aberto && x.atrasado ? " · ⚠️ atrasado" : "") : "sem data";
     var info = [quando, x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", /^emp:/.test(x.origem || "") ? "empréstimo" : FONTES[x.fonte] || x.fonte].filter(Boolean);
     return '<li' + (aberto && x.atrasado ? ' class="atr"' : "") + '><span class="v ' + (sai ? "s" : "e") + '">' + (sai ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "") +
@@ -506,6 +522,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function dPainel() {
     dCofPend();
     if (window.FinPes) FinPes.painel();
+    if (window.AMVinc) AMVinc.sugestoes($("vinc-sug"), vincFeito);
     var m = mesAtual(), P = F.painel, res = Math.round((m.ent - m.sai) * 100) / 100;
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
@@ -1430,6 +1447,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
+<script src="/assets/js/vinculo.js?v=20261228"></script>
 <script src="/financeiro/pessoas.js?v=20261228"></script>
 <script src="/assets/js/site.js"></script>
 </body>

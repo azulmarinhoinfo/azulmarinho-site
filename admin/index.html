@@ -1270,6 +1270,7 @@ a.ini-t{ text-decoration:none; }
 
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
+<script src="/assets/js/vinculo.js?v=20261228"></script>
 <script src="/assets/js/site.js"></script>
 <script src="/assets/js/eventos-comum.js?v=20261103a"></script>
 <!-- Eventos do arquivo do site: usados só na primeira vez, para começar o painel -->
@@ -2075,6 +2076,13 @@ a.ini-t{ text-decoration:none; }
             .then(function () { location.reload(); }, function () { location.reload(); });
     }
 
+    /* 🔗 mesma chave do lib/caixa.js slug (lib/financeiro.js, fornecedor do evento) */
+    function slugVk(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); }
+    document.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-vk-ev]"); if (!b || !window.AMVinc) return;
+        e.preventDefault(); e.stopPropagation();
+        AMVinc.item(b.getAttribute("data-vk-ev"), function () { location.reload(); });
+    }, true);
     function carregar() {
     fetch("/api/admin/dados", { credentials: "same-origin", cache: "no-store" })
         .then(function (r) {
@@ -3422,8 +3430,10 @@ a.ini-t{ text-decoration:none; }
             }).join("") + '<button class="b pequeno" data-acao="copiar-caixa">📋 Copiar o resumo</button></div>';
         function passa(pago) { return filtroCaixa === "todos" || (filtroCaixa === "pago" ? pago : !pago); }
         var cnVisto = false;      /* 🥩 as duas contas da carne (família × todo mundo) aparecem uma vez, na 1ª carne */
+        /* 🔗 Vincular ao banco (28/dez/2026, /assets/js/vinculo.js): o item já foi pago e o movimento veio do banco → liga, sem contar duas vezes */
+        function vkBtn(chave) { return !op && window.AMVinc ? '<button type="button" class="b pequeno" data-vk-ev="' + esc(chave) + '" title="Já pagou e o movimento veio do banco? Liga a ele (não conta duas vezes no Financeiro)" aria-label="Vincular ao banco">🔗</button>' : ''; }
         function linhaItem(x, dentro) {
-            if (x.k && !x.e) { var cnA = /^cn-/.test(x.k) && !cnVisto; if (cnA) cnVisto = true; return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true, cnA ? carnesComparaHTML(ev) : ''); }      // 🧾 compra registrada: a mesma linha da tarefa (unidade, quantidade, preço...)
+            if (x.k && !x.e) { var cnA = /^cn-/.test(x.k) && !cnVisto; if (cnA) cnVisto = true; return rcLinhaHTML(ev, x, itemDaCompra(ev, x), true, cnA ? carnesComparaHTML(ev) : '').replace(/<\/li>\s*$/, vkBtn("ev:" + ev.id + ":" + x.id) + '</li>'); }      // 🧾 compra registrada: a mesma linha da tarefa (unidade, quantidade, preço...)
             var dis = '';     // operadora: cada campo é conferido em permitido() (14/dez: marca pago e preenche o vazio nos do Farley)
             return '<li class="cx-item' + (dentro ? ' dentro' : '') + (x.pago ? ' pago' : '') + '">' +
                 '<input type="text" data-cx="d" data-id="' + x.id + '" value="' + esc(x.d) + '" placeholder="O que foi" aria-label="Descrição"' + dis + '>' +
@@ -3433,7 +3443,7 @@ a.ini-t{ text-decoration:none; }
                     '<b class="cx-tot" title="Total do item">= ' + reais(valorReais(x.v)) + '</b>') +
                 (x.e ? '<input type="text" inputmode="decimal" class="cx-v" data-cx="v" data-id="' + x.id + '" value="' + esc(x.v) + '" placeholder="R$" aria-label="Valor"' + dis + '>' : '') +
                 '<label class="marca conf"><input type="checkbox" data-cx="pago" data-id="' + x.id + '"' + (x.pago ? ' checked' : '') + dis + '> Pago</label>' +
-                (x.e ? '' : pagHTML("cx:" + x.id, x.pg, valorReais(x.v))) +
+                (x.e ? '' : pagHTML("cx:" + x.id, x.pg, valorReais(x.v))) + vkBtn("ev:" + ev.id + ":" + x.id) +
                 (x.por ? '<small class="selo-por">lançado por ' + esc(nomePor(x.por)) + '</small>' : '') +
                 (op ? '<span class="remover vazio" aria-hidden="true"></span>' : '<button class="remover" data-acao="cx-remover" data-id="' + x.id + '" title="Apagar" aria-label="Apagar ' + esc(x.d) + '">×</button>') + '</li>';
         }
@@ -3458,7 +3468,7 @@ a.ini-t{ text-decoration:none; }
                     if (l.itens.length && !dentro.length && filtroCaixa !== "todos") return "";
                     return '<li class="cx-forn' + (l.pago ? ' pago' : '') + '"><span class="cxf-nome">🏪 <b>' + esc(f.nome) + '</b> <small>fornecedor' + (l.itens.length ? ' · ' + plural(l.itens.length, "item", "itens") + ' = <b>' + reais(l.v) + '</b>' + (l.pago ? ' · pago ✓' : '') : '') + '</small></span>' +
                         (l.itens.length ? '' : '<input type="text" inputmode="decimal" class="cx-v" data-fo="valor" data-i="' + l.i + '" value="' + esc(f.valor || "") + '" placeholder="R$" aria-label="Valor de ' + esc(f.nome) + '">' +
-                            '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + '> Pago</label>' + pagHTML("fo:" + l.i, f.pg, l.v)) +
+                            '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + '> Pago</label>' + pagHTML("fo:" + l.i, f.pg, l.v) + vkBtn("evf:" + ev.id + ":" + slugVk(f.nome) + "~" + slugVk(f.tipo))) +
                         ('<button class="b pequeno" data-acao="cx-detalhar" data-i="' + l.i + '" title="Separar o valor em itens (ex.: balão, caixinhas)">➕ ' + (l.itens.length ? 'Item' : 'Detalhar em itens') + '</button>') +
                         (l.itens.length ? '<ul>' + dentro.map(function (x) { return linhaItem(x, true); }).join("") + '</ul>' : '') + '</li>';
                 }
@@ -3554,6 +3564,7 @@ a.ini-t{ text-decoration:none; }
                     return '<li class="cx-forn' + (l.pago ? ' pago' : '') + '"><span class="cxf-nome">' + emojiTipo(f.tipo) + ' ' + esc(nomeCat(f.tipo)) + ' <small>valor combinado</small></span>' +
                         '<input type="text" inputmode="decimal" class="cx-v" data-fo="valor" data-i="' + l.i + '" value="' + esc(f.valor || "") + '" placeholder="R$ 0,00" aria-label="Valor de ' + esc(f.nome) + '">' +
                         '<label class="marca conf"><input type="checkbox" data-fo="pago" data-i="' + l.i + '"' + (f.pago ? ' checked' : '') + '> Pago</label>' +
+                        (!op && window.AMVinc ? '<button type="button" class="b pequeno" data-vk-ev="' + esc("evf:" + ev.id + ":" + slugVk(f.nome) + "~" + slugVk(f.tipo)) + '" title="Já pagou e o movimento veio do banco? Liga a ele" aria-label="Vincular ao banco">🔗</button>' : '') +
                         '<button class="b pequeno" data-acao="cx-detalhar" data-i="' + l.i + '" title="Separar o valor em itens">➕ Detalhar em itens</button></li>';
                 }
                 nItens++;

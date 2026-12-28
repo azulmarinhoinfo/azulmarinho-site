@@ -54,6 +54,7 @@ import {
 } from "../../lib/agenda.js";
 import { feriadosDe, anosPara, limparLocais, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { fluxo } from "../../lib/financeiro.js";
+import { esquecer as esquecerVinc } from "../../lib/vinculo.js";
 import { iniciarMetasDoMes, chaveMetaTarefa, metaDaTarefa } from "../../lib/metas-tarefas.js";
 import { lerFin, gravarFin } from "../../lib/fin-config.js";
 import { backupDiario, backupAntes, listarBackups, tarefasDoBackup } from "../../lib/backup.js";
@@ -526,6 +527,13 @@ export async function onRequest(context) {
         });
     }
 
+    /* 🔗 Apagou um lançamento que estava junto com um do banco (lib/vinculo.js): o do banco volta a aparecer */
+    async function soltarJunto(cx, id) {
+        var achou = false;
+        cx.lanc.forEach(function (l) { if (l.junto === id) { delete l.junto; achou = true; } });
+        if (achou) await esquecerVinc(env, function (k) { return k === "cx:" + id; });
+    }
+
     /* ---------------- 💰 Pagamentos e caixa (só o admin) ---------------- */
     if (acao === "receber" || acao === "lancar" || acao === "apagarLanc" || acao === "pagoLanc") {
         if (!ehAdmin) return json(SO_ADMIN, 403);
@@ -549,7 +557,7 @@ export async function onRequest(context) {
         if (acao === "apagarLanc") {
             var ap = cx.lanc.filter(function (l) { return l.id === corpo.id; })[0];
             if (!ap) return json({ erro: "Esse lançamento não existe mais." }, 404);
-            cx.lanc = cx.lanc.filter(function (l) { return l !== ap; }); await gravarCaixa(env, cx);
+            cx.lanc = cx.lanc.filter(function (l) { return l !== ap; }); await soltarJunto(cx, ap.id); await gravarCaixa(env, cx);
             limparLanc(ap.id); await salvar();
             return json(await resumoCaixa(String(corpo.mes || ap.dia.slice(0, 7))));
         }
@@ -568,8 +576,11 @@ export async function onRequest(context) {
                 var asD = await lerAssin(env);
                 if (asD) { desfazerAssin(asD, it.desf); await gravarAssin(env, asD); await env.DADOS.put("assinaturas:rev", String((Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1)); }
             }
-            if (it.lanc) { var idL = it.lanc; cx.lanc = cx.lanc.filter(function (l) { return l.id !== idL; }); await gravarCaixa(env, cx); limparLanc(idL); }
-            delete it.pg; delete it.lanc; delete it.desf; if (ir >= 0) it.f = false;
+            /* 🔗 vinculado a um movimento do banco (lib/vinculo.js): o lançamento é o do banco, fica; só desliga */
+            var lancB = it.lanc && cx.lanc.filter(function (l) { return l.id === it.lanc && /^banco:/.test(l.origem || ""); })[0];
+            if (it.vincB || lancB) await esquecerVinc(env, function (k) { return k === "tf:" + tr.id + ":" + ir; });
+            else if (it.lanc) { var idL = it.lanc; cx.lanc = cx.lanc.filter(function (l) { return l.id !== idL; }); await soltarJunto(cx, idL); await gravarCaixa(env, cx); limparLanc(idL); }
+            delete it.pg; delete it.lanc; delete it.desf; delete it.vincB; if (ir >= 0) it.f = false;
             await salvar();
             return resposta({ recebido: false });
         }
