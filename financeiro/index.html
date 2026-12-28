@@ -55,6 +55,7 @@ dialog h3{margin:0 0 12px;font-size:20px}
 .duas{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
 .toast.on{opacity:1}
+.lst li.sep{display:block;background:var(--surface-2,#F1F5F9);padding:6px 10px;border-radius:8px;margin-top:6px}
 header.hero h1{margin:0 0 4px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
 header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
 .mesnav{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
@@ -581,13 +582,20 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       '<div style="display:flex;gap:6px;flex-wrap:wrap">' + d.meses.map(function (m) { return '<button type="button" class="btn peq' + (m.mes === fatMes ? " prim" : "") + '" data-fat-mes="' + m.mes + '"' + (m.mes === fatMes ? ' aria-pressed="true"' : "") + ">" + MESES[+m.mes.slice(5) - 1] + "/" + m.mes.slice(2, 4) + " " + esc(reais(m.total)) + "</button>"; }).join("") + "</div></div>";
     var html = d.meses.filter(function (m) { return m.mes === fatMes; }).map(function (m) {
       var nome = MESES_L[+m.mes.slice(5) - 1] + " " + m.mes.slice(0, 4), est = m.fechada ? (m.venc < hj ? "fechada · venceu " : "fechada · vence ") + dm(m.venc) : (m.mes === aberta ? "aberta · vence perto de " : "próxima · vence perto de ") + dm(m.venc);
-      var lin = m.itens.map(function (t) {
+      var item = function (t) {
         var x = t.mov, e = x ? empresa(x.empresa || empDe(x)) : null, ent = t.v < 0 || t.pag;
         var info = [t.dia ? dm(t.dia) : "", t.de > 1 ? "parcela " + t.parc + " de " + t.de + (t.vCompra ? " · compra de " + reais(t.vCompra) : t.v > 0 ? " · compra de cerca de " + reais(t.v * t.de) : "") + (t.compra ? " em " + dm(t.compra) + "/" + t.compra.slice(2, 4) : "") : "", t.futura ? "ainda vai cair" : "", t.pend ? "ainda não caiu" : "", t.pag ? "pagamento" : "",
           x ? nomeCat(x) : "", e ? e.ic + " " + e.nome : ""].filter(Boolean).join(" · ");
         var acoes = x ? botaoVinc(x) + (window.FinPes ? FinPes.chip(x) : "") + '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button>' : "";
         return '<li><span class="v ' + (ent ? "e" : "s") + '">' + (ent ? "+ " : "− ") + esc(reais(Math.abs(t.v))) + '</span><span class="d">' + esc((x && x.desc) || t.desc || "Compra") + "<small>" + esc(info) + "</small></span>" + (acoes ? '<span class="acoes">' + acoes + "</span>" : "") + "</li>";
-      }).join("");
+      };
+      /* Farley, 28/dez/2026: como nos apps de cartão — primeiro as compras novas (mais novas em cima), depois as parcelas de compras antigas (pela data da compra), por último pagamentos e estornos */
+      var dt = function (t) { return t.compra || t.dia || ""; }, desc = function (a, z) { return dt(a) < dt(z) ? 1 : dt(a) > dt(z) ? -1 : 0; };
+      var pags = m.itens.filter(function (t) { return t.pag || t.v < 0; }), resto = m.itens.filter(function (t) { return !(t.pag || t.v < 0); });
+      var parc = resto.filter(function (t) { return t.de > 1 && t.parc > 1; }).sort(desc), novas = resto.filter(function (t) { return !(t.de > 1 && t.parc > 1); }).sort(desc);
+      var soma = function (l) { return l.reduce(function (a, t) { return a + Math.abs(t.v); }, 0); };
+      var grupo = function (tit, l) { return l.length ? '<li class="sep"><b>' + esc(tit) + " · " + esc(reais(soma(l))) + "</b><small> " + l.length + " item(ns)</small></li>" + l.map(item).join("") : ""; };
+      var lin = grupo("🛍️ Compras deste mês", novas) + grupo("🔁 Parcelas de compras anteriores", parc) + grupo("↩️ Pagamentos e estornos", pags);
       return '<div class="bloco" id="fm-' + m.mes + '"><h2>' + esc(nome) + " · " + esc(reais(m.total)) + (m.estimado ? ' <small>estimativa</small>' : "") +
         '<small style="display:block;font-weight:500">' + esc(est + (m.min != null ? " · mínimo " + reais(m.min) : "") + " · " + m.itens.length + " movimento(s)") + '</small></h2><ul class="lst">' + (lin || '<li><span class="vazio">Nada nesta fatura.</span></li>') + "</ul></div>";
     }).join("");
