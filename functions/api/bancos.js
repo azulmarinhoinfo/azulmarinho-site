@@ -7,6 +7,7 @@
      POST { acao: "ligar", conta, liga }   conta do Pluggy → conta do Financeiro ("-" = não puxar)
      POST { acao: "puxar" }                puxa agora (lê o que já está no Pluggy)
      POST { acao: "atualizar" }            pede ao Pluggy que busque nos bancos agora (no máximo 1 vez a cada 15 min)
+     POST { acao: "fatura", conta }        🧾 faturas do cartão mês a mês (conta = id da conta do Financeiro ou do Pluggy)
      POST { acao: "conferir" }             { atualizando: quantos bancos o Pluggy ainda está atualizando }
      POST { acao: "ignorar", id }          tira um lançamento que veio do banco e não puxa mais
    Regras em lib/bancos.js.
@@ -15,7 +16,7 @@
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerCaixa } from "../../lib/caixa.js";
 import { lerFin } from "../../lib/fin-config.js";
-import { lerB, gravarB, publico, puxar, ignorar, idValido, pedirAtualizacao, itensAtualizando } from "../../lib/bancos.js";
+import { lerB, gravarB, publico, puxar, ignorar, idValido, pedirAtualizacao, itensAtualizando, faturasDoCartao } from "../../lib/bancos.js";
 
 async function situacao(env) {
     var b = await lerB(env), cfg = await lerFin(env), cx = await lerCaixa(env);
@@ -79,6 +80,10 @@ export async function onRequest(context) {
     if (c.acao === "puxar") { await puxar(env); return situacao(env); }
     if (c.acao === "atualizar") {
         try { var r = await pedirAtualizacao(env, true); return json({ ok: true, pulou: r.pulou, falhas: r.falhas }); }
+        catch (e) { return json({ erro: e.message }, 400); }
+    }
+    if (c.acao === "fatura") {
+        try { return json(Object.assign({ ok: true }, await faturasDoCartao(env, String(c.conta || "")))); }
         catch (e) { return json({ erro: e.message }, 400); }
     }
     if (c.acao === "conferir") {
