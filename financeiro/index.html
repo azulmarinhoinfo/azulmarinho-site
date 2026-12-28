@@ -289,6 +289,12 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     <p class="dica">🔒 Guardo só o nome e os <b>4 últimos números</b> de cada conta e cartão, nunca o número inteiro. O saldo é o saldo inicial (no dia que você escolher) mais tudo o que entrou e saiu por ela depois. O que vem das outras partes do site sem conta escolhida entra na primeira conta da empresa. Mais para frente dá para ligar os bancos e puxar o extrato sozinho.</p>
   </section>
 
+  <!-- 🧾 Fatura do cartão (tela própria, 28/dez/2026) -->
+  <section id="p-fatura" hidden>
+    <div class="barra"><button class="btn" type="button" data-ir="contas">← Voltar para Contas</button></div>
+    <div id="fat-corpo"><div class="vazio">Carregando…</div></div>
+  </section>
+
   <!-- 🏢 Empresas -->
   <section id="p-empresas" hidden>
     <div class="barra"><button class="btn prim" type="button" id="b-nova-emp">＋ Empresa</button></div>
@@ -364,13 +370,13 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   var FONTES = { caixa: "lançado à mão", emprestimo: "empréstimo", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", volt: "Volt", vigia: "Vigia", eventos: "Eventos", assinaturas: "Assinaturas" };
   var TIPOS_CT = { banco: "🏦 Banco", cartao: "💳 Cartão", dinheiro: "💵 Dinheiro" };
   var F = null, mes = "", aba = "painel", lTipo = "saida", abF = "todos";
-  var verInativas = false;
+  var verInativas = false, fatId = "", fatDados = null, fatMovs = [];
   try { var pf = JSON.parse(localStorage.getItem("fin:pref") || "{}"); if (pf.aba) aba = pf.aba; } catch (e) {}
   var toastT;
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
 
   /* ---------- Dados ---------- */
-  function receber(d) { if (d.erro) throw new Error(d.erro); F = d; mes = d.mes; if (window.FinPes) FinPes.atualizou(); desenhar(); return d; }
+  function receber(d) { if (d.erro) throw new Error(d.erro); F = d; mes = d.mes; fatDados = null; if (window.FinPes) FinPes.atualizou(); desenhar(); return d; }
   function carregar(m) {
     mes = m || mes || hojeISO().slice(0, 7);
     return fetch("/api/financeiro?mes=" + mes, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber)
@@ -385,7 +391,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     return fetch("/api/financeiro", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) })
       .then(function (r) { return r.json(); }).then(function (d) {
         if (d.erro) throw new Error(d.erro);
-        if (d.leve) { F.cfg = d.cfg; desenhar(); recarregarPorTras(); return d; }
+        if (d.leve) { F.cfg = d.cfg; fatDados = null; desenhar(); recarregarPorTras(); return d; }
         return receber(d);
       });
   }
@@ -457,9 +463,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("tit-mes").textContent = nomeMes(mes);
     [].forEach.call(document.querySelectorAll(".abas button"), function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
     if (!$("p-" + aba)) aba = "painel";
-    ["painel", "lanc", "contas", "empresas", "metas", "emprest", "cats"].forEach(function (a) { $("p-" + a).hidden = a !== aba; });
-    try { localStorage.setItem("fin:pref", JSON.stringify({ aba: aba })); } catch (e) {}
-    ({ painel: dPainel, lanc: dLanc, contas: dContas, empresas: dEmpresas, metas: dMetas, emprest: dEmprest, cats: dCats })[aba]();
+    ["painel", "lanc", "contas", "empresas", "metas", "emprest", "cats", "fatura"].forEach(function (a) { $("p-" + a).hidden = a !== aba; });
+    try { if (aba !== "fatura") localStorage.setItem("fin:pref", JSON.stringify({ aba: aba })); } catch (e) {}
+    ({ fatura: dFatura, painel: dPainel, lanc: dLanc, contas: dContas, empresas: dEmpresas, metas: dMetas, emprest: dEmprest, cats: dCats })[aba]();
   }
   function card(cor, v, t, classe) { return '<div style="--cor:' + cor + '"><b' + (classe ? ' class="' + classe + '"' : "") + ">" + esc(reais(v)) + "</b><span>" + t + "</span></div>"; }
   function mesAtual() { return F.meses.filter(function (x) { return x.mes === mes; })[0] || { ent: 0, sai: 0 }; }
@@ -525,6 +531,40 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
         $("dlg-corpo").innerHTML = topo + (html || '<div class="vazio">O banco ainda não mandou faturas deste cartão.</div>');
       }).catch(function (e) { $("dlg-corpo").innerHTML = '<div class="aviso erro">' + esc(e.message) + "</div>"; });
   }
+  /* 🧾 Tela da fatura (Farley, 28/dez/2026: "abrir uma nova página... e fazer as mesmas coisas dos lançamentos"):
+     cada compra que já virou lançamento tem ✏️ (para quem, categoria, subcategoria, o que foi; valor, data e cartão vêm do banco)
+     e 🔗 vincular a um item em aberto. Fechadas = valor do banco; aberta e próximas = estimativa. */
+  function dFatura() {
+    var c = conta(fatId);
+    if (!fatId || !c) { aba = "contas"; desenhar(); return; }
+    if (!fatDados) {
+      $("fat-corpo").innerHTML = '<div class="vazio">Carregando as faturas do banco…</div>';
+      fetch("/api/bancos", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "fatura", conta: fatId }) })
+        .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); fatDados = d; if (aba === "fatura") dFatura(); })
+        .catch(function (e) { $("fat-corpo").innerHTML = '<div class="aviso erro">' + esc(e.message) + "</div>"; });
+      return;
+    }
+    var d = fatDados, hj = hojeISO(), aberta = (d.meses.filter(function (m) { return !m.fechada; })[0] || {}).mes;
+    fatMovs = [];
+    d.meses.forEach(function (m) { m.itens.forEach(function (t) { if (t.mov) fatMovs.push(t.mov); }); });
+    var topo = '<div class="bloco"><h2>🧾 ' + esc(c.nome) + "</h2>" + '<div class="cards" style="display:flex;gap:8px;flex-wrap:wrap">' +
+      (d.usado != null ? card("#7C3AED", d.usado, "Total usado no cartão") : "") + (d.limite != null ? card("#0EA5E9", d.limite, "Limite") : "") + (d.disponivel != null ? card("#16A34A", d.disponivel, "Disponível") : "") + "</div>" +
+      '<p class="dica">Fechada = valor que o banco mandou. Aberta e próximas = soma das compras e das parcelas que faltam (estimativa até o banco fechar). ✏️ muda para quem, categoria e o que foi; valor, data e cartão vêm do banco.' + (d.semMetadados ? " O banco não mandou as parcelas, então as próximas podem faltar." : "") + "</p>" +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' + d.meses.map(function (m) { return '<a class="btn peq" href="#fm-' + m.mes + '"' + (m.mes === aberta ? ' style="font-weight:700"' : "") + ">" + MESES[+m.mes.slice(5) - 1] + "/" + m.mes.slice(2, 4) + " " + esc(reais(m.total)) + "</a>"; }).join("") + "</div></div>";
+    var html = d.meses.map(function (m) {
+      var nome = MESES_L[+m.mes.slice(5) - 1] + " " + m.mes.slice(0, 4), est = m.fechada ? (m.venc < hj ? "fechada · venceu " : "fechada · vence ") + dm(m.venc) : (m.mes === aberta ? "aberta · vence perto de " : "próxima · vence perto de ") + dm(m.venc);
+      var lin = m.itens.map(function (t) {
+        var x = t.mov, e = x ? empresa(x.empresa || empDe(x)) : null, ent = t.v < 0 || t.pag;
+        var info = [t.dia ? dm(t.dia) : "", t.de > 1 ? "parcela " + t.parc + " de " + t.de : "", t.futura ? "ainda vai cair" : "", t.pend ? "ainda não caiu" : "", t.pag ? "pagamento" : "",
+          x ? nomeCat(x) : "", e ? e.ic + " " + e.nome : ""].filter(Boolean).join(" · ");
+        var acoes = x ? botaoVinc(x) + (window.FinPes ? FinPes.chip(x) : "") + '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button>' : "";
+        return '<li><span class="v ' + (ent ? "e" : "s") + '">' + (ent ? "+ " : "− ") + esc(reais(Math.abs(t.v))) + '</span><span class="d">' + esc((x && x.desc) || t.desc || "Compra") + "<small>" + esc(info) + "</small></span>" + (acoes ? '<span class="acoes">' + acoes + "</span>" : "") + "</li>";
+      }).join("");
+      return '<div class="bloco" id="fm-' + m.mes + '"><h2>' + esc(nome) + " · " + esc(reais(m.total)) + (m.estimado ? ' <small>estimativa</small>' : "") +
+        '<small style="display:block;font-weight:500">' + esc(est + (m.min != null ? " · mínimo " + reais(m.min) : "") + " · " + m.itens.length + " movimento(s)") + '</small></h2><ul class="lst">' + (lin || '<li><span class="vazio">Nada nesta fatura.</span></li>') + "</ul></div>";
+    }).join("");
+    $("fat-corpo").innerHTML = topo + (html || '<div class="vazio">O banco ainda não mandou faturas deste cartão.</div>');
+  }
   function txtBanco(c) {
     var k = F && F.cartBco && F.cartBco[c.id]; if (!k) return "";
     var l = [];
@@ -544,15 +584,19 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     if (c.limite) l.push("disponível " + reais(p.disponivel));
     return l.join(" · ");
   }
+  /* o que é para pagar de fatura agora: a fatura do banco quando o cartão está ligado; senão a fatura do site */
+  function valorFatura(f) { var k = F.cartBco && F.cartBco[f.id]; return k && k.prox ? k.prox.v : f.v; }
+  function somaFaturas() { return (F.painel.faturas || []).reduce(function (t, f) { return t + (valorFatura(f) || 0); }, 0); }
   function linhasFatura() {
     return (F.painel.faturas || []).map(function (f) {
       var c = conta(f.id); if (!c) return "";
-      var k = F.cartBco && F.cartBco[c.id], uf = k && (k.faturas || [])[0];
-      /* Farley, 28/dez/2026: com o banco ligado, o valor é o total usado no cartão (não a fatura); junto, a última fatura e o limite */
-      var tit = k ? "Total usado no cartão " : "Fatura ";
-      var det = k ? [uf ? "última fatura " + reais(uf.v) + (uf.venc < hojeISO() ? " (venceu " : " (vence ") + dm(uf.venc) + ")" : "", k.limite != null ? "limite " + reais(k.limite) : "", k.disponivel != null ? "disponível " + reais(k.disponivel) : ""].filter(Boolean).join(" · ")
+      var k = F.cartBco && F.cartBco[c.id], pr = k && k.prox;
+      /* Farley, 28/dez/2026: em destaque o que tem que pagar (a fatura a vencer; a aberta é estimativa); embaixo o total usado, limite e disponível */
+      var tit = pr ? "Fatura de " + MESES_L[+pr.venc.slice(5, 7) - 1].toLowerCase() + " · " : k ? "Total usado no cartão · " : "Fatura ";
+      var det = k ? [pr ? (pr.estimado ? "aberta, vence perto de " : "vence ") + dm(pr.venc) + (pr.estimado ? " (estimativa)" : "") + (pr.min != null ? " · mínimo " + reais(pr.min) : "") : "",
+          "total usado no cartão " + reais(f.v), k.limite != null ? "limite " + reais(k.limite) : "", k.disponivel != null ? "disponível " + reais(k.disponivel) : ""].filter(Boolean).join(" · ")
         : (f.vence ? "vence " + dm(f.vence) : "sem dia de vencimento") + (f.atrasada ? " · ⚠️ atrasada" : "") + " · cartão";
-      return '<li' + (f.atrasada && !k ? ' class="atr"' : "") + '><span class="v s">− ' + esc(reais(f.v)) + '</span><span class="d">' + tit + esc(nomeConta(c)) + "<small>" + esc(det) +
+      return '<li' + (f.atrasada && !k ? ' class="atr"' : "") + '><span class="v s">− ' + esc(reais(pr ? pr.v : f.v)) + '</span><span class="d">' + tit + esc(nomeConta(c)) + "<small>" + esc(det) +
         '</small></span><span class="acoes">' + (k ? '<button class="btn peq" type="button" data-faturas="' + esc(c.id) + '">🧾 Faturas</button>' : "") + '<button class="btn peq" type="button" data-transf="' + esc(c.id) + '">💳 Pagar fatura</button></span></li>';
     }).join("");
   }
@@ -574,7 +618,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
       card(res < 0 ? "#dc2626" : "#16a34a", res, "📊 Resultado do mês", res < 0 ? "s" : "e") + card("#0b7fb0", F.aReceber, "⏳ A receber até o fim do mês") + card("#f59e0b", F.aPagar, "⏳ A pagar até o fim do mês") +
-      (P.aPagarFaturas ? card("#7C3AED", P.aPagarFaturas, "💳 Faturas a pagar") : P.dividaCartoes ? card("#7C3AED", P.dividaCartoes, "💳 Devo nos cartões") : "") +
+      (P.aPagarFaturas ? card("#7C3AED", somaFaturas(), "💳 Faturas a pagar") : P.dividaCartoes ? card("#7C3AED", P.dividaCartoes, "💳 Devo nos cartões") : "") +
       (F.emprestimos && F.emprestimos.devo ? card("#b91c1c", F.emprestimos.devo, "🏦 Falta pagar de empréstimos") : "") +
       (F.emprestimos && F.emprestimos.aReceber ? card("#16a34a", F.emprestimos.aReceber, "💵 Falta receber de empréstimos") : "");
     var mx = Math.max.apply(null, F.meses.map(function (x) { return Math.max(x.ent, x.sai); }).concat([1]));
@@ -628,7 +672,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("l-conta").innerHTML = opsConta($("l-conta").value, quem.emp);
     dQuem();
     var ab = F.abertos.filter(function (x) { return abF === "todos" || x.tipo === abF; });
-    $("ab-tot").textContent = "receber " + reais(F.aReceber) + " · pagar " + reais(F.aPagar);
+    $("ab-tot").textContent = "receber " + reais(F.aReceber) + " · pagar " + reais(F.aPagar + somaFaturas()) + (somaFaturas() ? " (com as faturas)" : "");
     [].forEach.call($("ab-f").children, function (b) { b.setAttribute("aria-pressed", b.dataset.f === abF); });
     var fat = abF === "entrada" ? "" : linhasFatura();
     $("ab-lista").innerHTML = fat + (ab.length ? ab.map(function (x) { return linhaMov(x, true); }).join("") : fat ? "" : '<li><span class="vazio">Nada em aberto até o fim de ' + esc(nomeMes(mes).toLowerCase()) + ".</span></li>");
@@ -1217,10 +1261,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   function dlgLanc(x) {
     var sai = x.tipo === "saida", emp = x.empresa || empDe(x);
-    var corpo = '<div class="duas">' + campo("Valor (R$)", inp("x-v", String(x.v).replace(".", ","), ' inputmode="decimal"' + (x.origem ? " disabled" : ""))) + campo("Dia", inp("x-dia", x.dia, ' type="date"')) + "</div>" +
-      (x.origem ? '<p class="dica" style="margin-top:-6px">O valor veio de uma tarefa: mude por ela.</p>' : "") +
+    var corpo = '<div class="duas">' + campo("Valor (R$)", inp("x-v", String(x.v).replace(".", ","), ' inputmode="decimal"' + (x.origem ? " disabled" : ""))) + campo("Dia", inp("x-dia", x.dia, ' type="date"' + (x.bco ? " disabled" : ""))) + "</div>" +
+      (x.bco ? '<p class="dica" style="margin-top:-6px">Valor, data e onde está o dinheiro vieram do banco.</p>' : x.origem ? '<p class="dica" style="margin-top:-6px">O valor veio de uma tarefa: mude por ela.</p>' : "") +
       campo("O que foi", inp("x-desc", x.desc, ' maxlength="120"')) + campo(sai ? "A quem paguei" : "Quem pagou", inp("x-cli", x.quem, ' maxlength="60"')) +
-      '<div class="duas">' + campo("Onde está o dinheiro", '<select id="x-conta">' + opsConta(x.conta, emp) + "</select>") + campo("Para quem", '<select id="x-emp">' + opsQuem(emp, "—") + "</select>") + "</div>" +
+      '<div class="duas">' + campo("Onde está o dinheiro", '<select id="x-conta"' + (x.bco ? " disabled" : "") + ">" + opsConta(x.conta, emp) + "</select>") + campo("Para quem", '<select id="x-emp">' + opsQuem(emp, "—") + "</select>") + "</div>" +
       '<div class="duas">' + campo("Categoria", '<select id="x-cat">' + opsCat(x.tipo, x.cat) + "</select>") + campo("Subcategoria", '<select id="x-sub">' + opsSub(x.cat, x.subcat) + "</select>") + "</div>";
     abrirDlg("✏️ " + (sai ? "Saída" : "Entrada"), corpo, function () {
       var e = val("x-emp");
@@ -1372,7 +1416,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   document.querySelector(".abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenhar(); } });
   document.querySelector(".mesnav").addEventListener("click", function (e) { var b = e.target.closest("[data-m]"); if (!b || !F) return; carregar(+b.dataset.m === 0 ? hojeISO().slice(0, 7) : maisMes(mes, +b.dataset.m)); });
   function acharCompra(id) { return (cfg().compras || []).filter(function (c) { return c.id === id; })[0]; }
-  function acharMov(id) { return F.movs.concat(F.abertos).concat(window.FinPes && FinPes.todosMovs ? FinPes.todosMovs() || [] : []).filter(function (l) { return l.fonte === "caixa" && l.id === id; })[0]; }
+  function acharMov(id) { return F.movs.concat(F.abertos).concat(fatMovs).concat(window.FinPes && FinPes.todosMovs ? FinPes.todosMovs() || [] : []).filter(function (l) { return l.fonte === "caixa" && l.id === id; })[0]; }
   /* 🔎 filtros e pesquisa das metas */
   $("mt-busca").addEventListener("input", function () { mtF.busca = this.value.trim(); dMetas(); });
   $("mt-fp").addEventListener("change", function () { mtF.p = this.value; dMetas(); });
@@ -1407,7 +1451,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (d.apagarTransf) { if (confirm("Apagar esta transferência?")) post({ acao: "apagarTransf", id: d.apagarTransf }).then(function () { toast("Transferência apagada"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
     else if (d.edConta) dlgConta(conta(d.edConta));
     else if (d.verInat) { verInativas = !verInativas; desenhar(); }
-    else if (d.faturas) verFaturas(d.faturas);
+    else if (d.faturas) { fatId = d.faturas; fatDados = null; aba = "fatura"; desenhar(); window.scrollTo(0, 0); }
     else if (d.inativar || d.ativar) {
       var ci = conta(d.inativar || d.ativar); if (!ci) return;
       if (d.inativar) { var bq = bloqueioInativar(ci); if (bq) { alert(bq); return; } }
