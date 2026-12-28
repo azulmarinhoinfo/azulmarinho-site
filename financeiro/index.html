@@ -349,6 +349,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   var FONTES = { caixa: "lançado à mão", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", volt: "Volt", vigia: "Vigia", eventos: "Eventos", assinaturas: "Assinaturas" };
   var TIPOS_CT = { banco: "🏦 Banco", cartao: "💳 Cartão", dinheiro: "💵 Dinheiro" };
   var F = null, mes = "", aba = "painel", lTipo = "saida", abF = "todos";
+  var verInativas = false;
   try { var pf = JSON.parse(localStorage.getItem("fin:pref") || "{}"); if (pf.aba) aba = pf.aba; } catch (e) {}
   var toastT;
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
@@ -556,21 +557,24 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
 
   function dContas() {
-    var g = { banco: [], cofre: [], cartao: [], dinheiro: [] };
-    cfg().contas.forEach(function (c) { g[c.cofre ? "cofre" : c.tipo].push(c); });
+    /* ⏸️ Inativar (Farley, 28/dez/2026: "não quero excluir... mas também não quero ver ele aqui agora"): inativa some da lista e dos totais; 👁 mostra de novo */
+    var g = { banco: [], cofre: [], cartao: [], dinheiro: [] }, nInat = 0;
+    cfg().contas.forEach(function (c) { if (c.ativa === false) { nInat++; if (!verInativas) return; } g[c.cofre ? "cofre" : c.tipo].push(c); });
     $("ct-lista").innerHTML = ["banco", "cofre", "cartao", "dinheiro"].map(function (t) {
       if (!g[t].length) return "";
       return '<h2 class="grupo-t" style="font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px">' + ({ banco: "🏦 Bancos", cofre: "🐷 Cofrinhos", cartao: "💳 Cartões", dinheiro: "💵 Dinheiro" })[t] + "</h2>" + g[t].map(function (c) {
         var p = pn("contas", c.id), emps = cfg().empresas.filter(function (e) { return (e.contas || []).concat(e.cartoes || []).indexOf(c.id) >= 0; }).map(function (e) { return e.ic + " " + e.nome; });
-        var info = [c.banco, c.final4 ? "final " + c.final4 : "", c.cofre && conta(c.mae) ? "dentro de " + conta(c.mae).nome : c.cofre ? "⚠️ escolha a conta do banco" : "", emps.length ? emps.join(", ") : "sem empresa", c.ativa === false ? "desativada" : ""].filter(Boolean).join(" · ");
+        var info = [c.banco, c.final4 ? "final " + c.final4 : "", c.cofre && conta(c.mae) ? "dentro de " + conta(c.mae).nome : c.cofre ? "⚠️ escolha a conta do banco" : "", emps.length ? emps.join(", ") : "sem empresa", c.ativa === false ? "inativa" : ""].filter(Boolean).join(" · ");
         var cart = c.tipo === "cartao";
         var sub = cart ? "gasto em " + MESES[+mes.slice(5) - 1] + " " + reais(p.saldo) + (c.limite ? " · limite " + reais(c.limite) : "") + (c.diaFecha ? " · fecha dia " + c.diaFecha : "") + (c.diaVence ? " · vence dia " + c.diaVence : "")
           : "entrou " + reais(p.entMes) + " · saiu " + reais(p.saiMes) + " no mês" + (p.trMes ? " · transferências " + reais(p.trMes) : "") + (p.reservado ? " · reservado " + reais(p.reservado) : "") + (c.dataIni ? " · desde " + dm(c.dataIni) + "/" + c.dataIni.slice(0, 4) : "");
-        return '<div class="conta-c" style="--cor:' + esc(c.cor) + '"><div><b>' + esc(c.nome) + "</b><small>" + esc(info) + "</small><small>" + esc(sub) + "</small>" + (cart ? "<small><b>" + esc(txtFatura(c, p)) + "</b></small>" + txtBanco(c) : "") +
+        return '<div class="conta-c" style="--cor:' + esc(c.cor) + (c.ativa === false ? ';opacity:.55' : "") + '"><div><b>' + esc(c.nome) + (c.ativa === false ? " ⏸️" : "") + "</b><small>" + esc(info) + "</small><small>" + esc(sub) + "</small>" + (cart ? "<small><b>" + esc(txtFatura(c, p)) + "</b></small>" + txtBanco(c) : "") +
           '</div><div><div class="sd' + (!cart && p.saldo < 0 ? " s" : "") + '"' + (cart ? ' title="Quanto deve no cartão"' : "") + ">" + esc(reais(cart ? p.divida : p.saldo)) + (cart ? '<small style="font-size:12px;font-weight:500">devo</small>' : "") +
-          '</div><span style="display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap">' + (cart && p.divida > 0.009 ? '<button class="btn peq" type="button" data-transf="' + esc(c.id) + '">💳 Pagar</button>' : "") + '<button class="btn peq" type="button" data-ed-conta="' + esc(c.id) + '">✏️ Mudar</button></span></div></div>';
+          '</div><span style="display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap">' + (cart && p.divida > 0.009 ? '<button class="btn peq" type="button" data-transf="' + esc(c.id) + '">💳 Pagar</button>' : "") + '<button class="btn peq" type="button" data-ed-conta="' + esc(c.id) + '">✏️ Mudar</button>' +
+          (c.ativa === false ? '<button class="btn peq" type="button" data-ativar="' + esc(c.id) + '">▶️ Reativar</button>' : '<button class="btn peq" type="button" data-inativar="' + esc(c.id) + '" title="Some da lista e dos totais, sem apagar">⏸️ Inativar</button>') + "</span></div></div>";
       }).join("");
-    }).join("") || '<div class="vazio">Nenhuma conta ainda.</div>';
+    }).join("") || '<div class="vazio">Nenhuma conta ' + (nInat ? "em uso." : "ainda.") + "</div>";
+    if (nInat) $("ct-lista").innerHTML += '<p style="margin-top:12px"><button class="btn peq" type="button" data-ver-inat="1">' + (verInativas ? "🙈 Esconder as inativas" : "👁 Mostrar as inativas (" + nInat + ")") + "</button></p>";
     var tr = (cfg().transf || []).filter(function (t) { return t.dia.slice(0, 7) === mes; }).sort(function (a, b) { return a.dia < b.dia ? 1 : -1; });
     $("tr-lista").innerHTML = tr.length ? tr.map(function (t) {
       var de = conta(t.de), pa = conta(t.para), fat = pa && pa.tipo === "cartao";
@@ -1268,6 +1272,13 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (d.transf !== undefined) dlgTransf(d.transf);
     else if (d.apagarTransf) { if (confirm("Apagar esta transferência?")) post({ acao: "apagarTransf", id: d.apagarTransf }).then(function () { toast("Transferência apagada"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
     else if (d.edConta) dlgConta(conta(d.edConta));
+    else if (d.verInat) { verInativas = !verInativas; desenhar(); }
+    else if (d.inativar || d.ativar) {
+      var ci = conta(d.inativar || d.ativar); if (!ci) return;
+      if (d.inativar && !confirm("Inativar " + ci.nome + "? Ela some da lista e dos totais, mas não é apagada. Dá para reativar depois.")) return;
+      b.disabled = true;
+      post({ acao: "salvar", tipo: "conta", item: Object.assign({}, ci, { ativa: !!d.ativar }) }).then(function () { toast(d.ativar ? "▶️ " + ci.nome + " voltou" : "⏸️ " + ci.nome + " inativa"); }).catch(function (er) { b.disabled = false; toast("⚠️ " + er.message); });
+    }
     else if (d.cofOk) {
       var sel = document.querySelector('[data-cof-sel="' + d.cofOk + '"]'), cof = sel ? sel.value : "";
       if (!cof) { toast("Escolha o cofrinho"); return; }
