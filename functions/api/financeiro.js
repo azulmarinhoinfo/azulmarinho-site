@@ -38,7 +38,7 @@ import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.j
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -93,6 +93,12 @@ export async function onRequest(context) {
         if (!cfg.caixasV1 || !cfg.cofresV1) try {
             if (!(await env.DADOS.get("backup:fin:config:antes-caixas"))) await env.DADOS.put("backup:fin:config:antes-caixas", JSON.stringify(cfg));
             if (semearCaixas(cfg, hoje)) await gravarFin(env, cfg);
+        } catch (e) {}
+        /* 🐷 2ª parte: os cofrinhos com os nomes que ele criou no Mercado Pago (caixas, reservas da família e metas) */
+        if (!cfg.cofresV2) try {
+            if (!(await env.DADOS.get("backup:fin:config:antes-cofresmp"))) await env.DADOS.put("backup:fin:config:antes-cofresmp", JSON.stringify(cfg));
+            var sv2 = semearCofresMP(cfg, hoje);
+            if (sv2) { await gravarFin(env, cfg); if (sv2 === "metas") await tarefasMetas(); }
         } catch (e) {}
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
         /* 26/dez/2026: uma vez, as tarefas de empréstimo que já existiam ganham a subcategoria 💰 Financeiro › Empréstimos */
@@ -201,6 +207,7 @@ export async function onRequest(context) {
         var t = limparTransf(c.item, cfg);
         if (t.erro) return json({ erro: t.erro }, 400);
         cfg.transf.push(t); cfg.transf = cfg.transf.slice(-3000);
+        histDaTransf(cfg, t);   // 🎯 para o cofrinho de uma meta = depósito na meta
         await gravarFin(env, cfg);
         return fimPost();
     }
@@ -208,6 +215,7 @@ export async function onRequest(context) {
         var tA = cfg.transf.filter(function (x) { return x.id === c.id; })[0];
         if (!tA) return json({ erro: "Essa transferência não existe mais." }, 404);
         cfg.transf = cfg.transf.filter(function (x) { return x !== tA; });
+        tirarHistDaTransf(cfg, tA.id);
         /* 🐷 era um lançamento do banco que virou cofrinho: o lançamento volta (e aparece de novo para decidir) */
         if (tA.lanc && tA.lanc.id) {
             var cxT = await lerCaixa(env);
@@ -230,7 +238,7 @@ export async function onRequest(context) {
         if (modo === "sempre") cxC.lanc.forEach(function (l) {
             if (l !== lC && /^banco:/.test(l.origem || "") && l.conta === lC.conta && l.pago !== false && txtCofre(l.desc + " " + (l.cli || "")) === txt && (!cofreC.dataIni || l.dia >= cofreC.dataIni)) levar.push(l);
         });
-        levar.forEach(function (l) { cfg.transf.push(lancParaCofre(cfg, l, cofreC)); });
+        levar.forEach(function (l) { var tl = lancParaCofre(cfg, l, cofreC); cfg.transf.push(tl); histDaTransf(cfg, tl); });
         cxC.lanc = cxC.lanc.filter(function (l) { return levar.indexOf(l) < 0; });
         cfg.transf = cfg.transf.slice(-3000);
         if (modo !== "so" && txt) {
