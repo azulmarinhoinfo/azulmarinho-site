@@ -673,14 +673,26 @@ export async function onRequest(context) {
         var agP = limparAg({ faz: "retorno", instr: corpo.instr, seg: corpo.seg }, rbP, false);
         if (!agP.seg.nome || !agP.seg.whats) return json({ erro: "Ponha o nome e o WhatsApp (com DDD) da pessoa primeiro." }, 400);
         var tP = { t: String(corpo.t || "").replace(/\s+/g, " ").trim().slice(0, 200), sub: (Array.isArray(corpo.pend) ? corpo.pend : []).slice(0, 30).map(function (x) { return { t: String(x || "").slice(0, 300) }; }) };
-        var rP;
-        try {
-            rP = await fetch(env.N8N_PREVIA_URL || URL_PREVIA, { method: "POST", headers: { "Content-Type": "application/json", "x-zap-chave": zcP.chave },
-                body: JSON.stringify({ agente: rbP, nome: agP.seg.nome, contexto: contextoR(tP, agP, rbP).slice(0, 8000) }), signal: AbortSignal.timeout(25000) });
-        } catch (eP) { return json({ erro: "O robô não respondeu agora. Toque em Gerar outra para tentar de novo." }, 502); }
-        var dP = {}; try { dP = await rP.json(); } catch (eJ) { dP = {}; }
-        var txP = String((dP && dP.texto) || "").replace(/\r/g, "").trim().slice(0, 2000);
-        if (!rP.ok || !txP) return json({ erro: rP.status === 403 ? "O n8n recusou a chave do robô." : "Não consegui gerar a prévia agora. Toque em Gerar outra para tentar de novo." }, 502);
+        /* Chama o n8n (até 2 tentativas: 502 ou sem resposta = tenta de novo, como o n8n pede). O erro volta com o motivo, para aparecer na prévia. */
+        var corpoP = JSON.stringify({ agente: rbP, nome: agP.seg.nome, contexto: contextoR(tP, agP, rbP).slice(0, 8000) });
+        var txP = "", erroP = "";
+        for (var tent = 0; tent < 2 && !txP; tent++) {
+            var ctlP = new AbortController(), tmP = setTimeout(function () { ctlP.abort(); }, 25000), rP = null, dP = {};
+            try {
+                rP = await fetch(env.N8N_PREVIA_URL || URL_PREVIA, { method: "POST", headers: { "Content-Type": "application/json", "x-zap-chave": zcP.chave }, body: corpoP, signal: ctlP.signal });
+                var brutoP = await rP.text();
+                try { dP = JSON.parse(brutoP); } catch (eJ) { dP = { erro: brutoP.slice(0, 160) }; }
+            } catch (eP) { erroP = "o robô não respondeu (" + String(eP && eP.name === "AbortError" ? "demorou mais de 25 s" : (eP && eP.message) || eP).slice(0, 120) + ")"; }
+            clearTimeout(tmP);
+            if (!rP) continue;
+            if (Array.isArray(dP)) dP = dP[0] || {};
+            txP = rP.ok ? String((dP && (dP.texto || dP.text || dP.mensagem)) || "").replace(/\r/g, "").trim().slice(0, 2000) : "";
+            if (txP) break;
+            erroP = rP.status === 403 ? "o n8n recusou a chave do robô (403)" : rP.status === 404 ? "o fluxo da prévia no n8n não está ativo (404)"
+                : "o n8n respondeu " + rP.status + (dP && dP.erro ? ": " + String(dP.erro).slice(0, 160) : rP.ok ? " sem o texto" : "");
+            if (rP.status !== 502 && rP.status !== 504 && rP.status !== 500) break;
+        }
+        if (!txP) return json({ erro: "Não consegui gerar a prévia: " + erroP + "." }, 502);
         var sgP = assinAprov(rbP, agP);
         return json({ ok: true, texto: txP, aprov: { texto: txP, sig: sgP, tk: await tokenAprov(zcP.chave, sgP, txP), em: agora } });
     }

@@ -241,7 +241,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .seg-cfg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.seg-cfg input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;width:150px}
 .seg-conv{font-size:13px;margin-top:6px}.seg-conv p{margin:3px 0;padding:5px 8px;border-radius:8px;background:var(--bg)}.seg-conv p.robo{background:rgba(0,173,239,.12)}.seg-conv p.contato{background:rgba(34,197,94,.14)}
 .seg-conv small{color:var(--muted)}
-.seg-previa{font-size:13px;margin:6px 0}.seg-previa .pv-txt{margin:4px 0;padding:8px 10px;border-radius:8px;background:rgba(0,173,239,.12);white-space:pre-wrap}.seg-previa .pv-txt.aprov{background:rgba(34,197,94,.14)}.seg-previa small{color:var(--muted)}
+.seg-previa{font-size:13px;margin:6px 0}.seg-previa .pv-txt{margin:4px 0;padding:8px 10px;border-radius:8px;background:rgba(0,173,239,.12);white-space:pre-wrap}.seg-previa .pv-txt.aprov{background:rgba(34,197,94,.14)}.seg-previa small{color:var(--muted)}.seg-previa .pv-erro{margin:4px 0;padding:7px 10px;border-radius:8px;background:#fde8e8;color:#9b1c1c}
 .lin-ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
 @media (min-width:900px){.lin-filtros{flex-wrap:nowrap;gap:6px}.lin-filtros>*{flex:0 0 auto}}
 #grupos-ac{margin-bottom:2px}
@@ -1276,7 +1276,10 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* Com "desfazer": mostra o botão ↩ Desfazer por 8 segundos */
   var tt; function toast(t, desfazer) {
     if (AQUI) try { parent.postMessage({ agendaAqui: "aviso", t: String(t) }, location.origin); } catch (e) {}
-    var el = $("toast"); el.textContent = t; el.classList.toggle("com-desf", !!desfazer);
+    var el = $("toast");
+    /* aviso por cima da janela aberta (a janela modal cobria o aviso: ninguém via o erro) */
+    var dlA = document.querySelector("dialog[open]"); if (dlA && el.parentNode !== dlA) dlA.appendChild(el); else if (!dlA && el.parentNode !== document.body) document.body.appendChild(el);
+    el.textContent = t; el.classList.toggle("com-desf", !!desfazer);
     if (desfazer) { var b = document.createElement("button"); b.type = "button"; b.className = "desf"; b.textContent = "↩ Desfazer"; b.onclick = function () { el.classList.remove("on", "com-desf"); clearTimeout(tt); desfazer(); }; el.appendChild(b); }
     el.classList.add("on"); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove("on", "com-desf"); }, desfazer ? 8000 : 2600);
   }
@@ -2663,11 +2666,12 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var h = "<b>✉️ 1ª mensagem do " + esc(nomeRobo(rb)) + "</b>";
     if (!ehAdmin()) return h + "<small> " + (ap ? "✅ aprovada pelo Farley." : "⏳ falta o Farley aprovar. Até lá, nada é enviado.") + "</small>";
     if (p.carregando) return h + '<p class="pv-txt"><small>Gerando a mensagem… (uns 8 segundos)</small></p>';
+    var erroH = p.erro ? '<p class="pv-erro">⚠️ ' + esc(p.erro) + "</p>" : "";
     if (p.texto) return h + '<p class="pv-txt">' + esc(p.texto) + "</p>" +
       '<p style="background:none;padding:0"><button type="button" class="btn peq prim" data-pvok="1">✅ Aprovar</button> <button type="button" class="btn peq" data-pvgera="1">🔄 Gerar outra</button></p>';
-    if (ap) return h + '<p class="pv-txt aprov">' + esc(ap.texto) + "</p>" +
+    if (ap) return h + erroH + '<p class="pv-txt aprov">' + esc(ap.texto) + "</p>" +
       '<p style="background:none;padding:0"><small>✅ Aprovada: o robô manda este texto. Mudou a pessoa ou as instruções, pede de novo.</small> <button type="button" class="btn peq" data-pvgera="1">🔄 Gerar outra</button></p>';
-    return h + '<p style="background:none;padding:0"><small>' + (sg.nome && String(sg.whats || "").replace(/\D/g, "").length >= 10 ? "Veja e aprove antes: sem aprovação, nada é enviado." : "Ponha o nome e o WhatsApp da pessoa (e as instruções) para ver.") +
+    return h + erroH + '<p style="background:none;padding:0"><small>' + (sg.nome && String(sg.whats || "").replace(/\D/g, "").length >= 10 ? "Veja e aprove antes: sem aprovação, nada é enviado." : "Ponha o nome e o WhatsApp da pessoa (e as instruções) para ver.") +
       '</small> <button type="button" class="btn peq prim" data-pvgera="1">👀 Ver a 1ª mensagem</button></p>';
   }
   function previaVis(rb) {
@@ -2727,13 +2731,13 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     }
     if (e.target.closest("[data-pvgera]")) {
       var sgV = g.seg || {};
-      if (!String(sgV.nome || "").trim() || String(sgV.whats || "").replace(/\D/g, "").length < 10) { toast("📞 Ponha o nome e o WhatsApp (com DDD) da pessoa primeiro."); return; }
+      if (!String(sgV.nome || "").trim() || String(sgV.whats || "").replace(/\D/g, "").length < 10) { segPrev[rb] = { erro: "Ponha o nome e o WhatsApp (com DDD) da pessoa primeiro." }; previaVis(rb); return; }
       if ((segPrev[rb] || {}).carregando) return;
       segPrev[rb] = { carregando: true }; previaVis(rb);
       api({ acao: "retornoPrevia", robo: rb, instr: String(g.instr || "").trim(), seg: { nome: String(sgV.nome || "").trim(), whats: String(sgV.whats || "").replace(/\D/g, "") },
         t: $("tf-t").value, pend: passos.filter(function (s) { return s.t.trim() && !s.f; }).map(function (s) { return s.t.trim(); }) })
         .then(function (d) { segPrev[rb] = { texto: d.texto, aprov: d.aprov }; previaVis(rb); })
-        .catch(function (er) { segPrev[rb] = {}; previaVis(rb); if (er.message !== "login") toast("⚠️ " + er.message); });
+        .catch(function (er) { segPrev[rb] = er.message === "login" ? {} : { erro: er.message }; previaVis(rb); });
       return;
     }
     if (e.target.closest("[data-pvok]")) {
