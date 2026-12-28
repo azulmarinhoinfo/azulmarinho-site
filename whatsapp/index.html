@@ -553,6 +553,18 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <div class="dlg-bts"><button class="btn" type="button" id="b-cancel">Cancelar</button><button class="btn prim" type="button" id="b-ok">💾 Salvar o ponto</button></div>
   </form>
 </dialog>
+<!-- ➕ Nova conversa (28/dez/2026: a fila é escolhida numa lista, não digitada) -->
+<dialog id="dlg-nova">
+  <form method="dialog" id="nv-form">
+    <h3>➕ Nova conversa</h3>
+    <label class="campo">WhatsApp do cliente <small>com DDD</small><input id="nv-num" type="tel" inputmode="tel" autocomplete="off" placeholder="ex.: 31 99999-8888" required></label>
+    <label class="campo">Nome <small>opcional</small><input id="nv-nome" maxlength="80" autocomplete="off"></label>
+    <label class="campo">Fila<select id="nv-fila" required></select></label>
+    <label class="campo">Mensagem<textarea id="nv-txt" rows="4" required></textarea></label>
+    <p id="nv-msg" style="font-size:13.5px;min-height:1em;color:var(--muted)"></p>
+    <div class="dlg-bts"><button class="btn" type="button" id="nv-cancel">Cancelar</button><button class="btn prim" type="submit" id="nv-ok">📤 Enviar</button></div>
+  </form>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>(function () {
@@ -1366,11 +1378,20 @@ details.bloco>summary::-webkit-details-marker{display:none}
   $("at-c").addEventListener("keydown", function (e) { if (e.target.id === "ch-txt" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviar(); } });
   $("at-nova").addEventListener("click", function () {
     if (!L || !L.filas.length) return;
-    var num = prompt("WhatsApp do cliente (com DDD):"); if (!num) return;
-    var nm = prompt("Nome (opcional):") || "";
-    var fl = L.filas.length === 1 ? L.filas[0].id : (prompt("Fila: " + L.filas.map(function (f) { return f.id; }).join(", "), (fFila || L.filas[0].id)) || "").trim();
-    var tx = prompt("Mensagem:"); if (!tx) return;
-    api("", { acao: "nova", numero: num, nome: nm, fila: fl, texto: tx }).then(function (d) { toast("✓ Mensagem enviada"); return carregarLista().then(function () { abrir(d.id); }); }).catch(function (er) { toast("⚠️ " + er.message); });
+    var sel = $("nv-fila"), pref = fFila && L.filas.some(function (f) { return f.id === fFila; }) ? fFila : L.filas[0].id;
+    sel.innerHTML = L.filas.map(function (f) { return '<option value="' + esc(f.id) + '"' + (f.id === pref ? " selected" : "") + ">" + esc(f.ic + " " + f.nome) + "</option>"; }).join("");
+    $("nv-num").value = ""; $("nv-nome").value = ""; $("nv-txt").value = ""; $("nv-msg").textContent = ""; $("nv-ok").disabled = false;
+    $("dlg-nova").showModal(); setTimeout(function () { $("nv-num").focus(); }, 50);
+  });
+  $("nv-cancel").addEventListener("click", function () { $("dlg-nova").close(); });
+  $("nv-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var num = $("nv-num").value.trim(), tx = $("nv-txt").value.trim(), fl = $("nv-fila").value;
+    if (!num || !tx || !fl) { $("nv-msg").textContent = "Preencha o WhatsApp, a fila e a mensagem."; return; }
+    $("nv-ok").disabled = true; $("nv-msg").textContent = "Enviando…";
+    api("", { acao: "nova", numero: num, nome: $("nv-nome").value.trim(), fila: fl, texto: tx })
+      .then(function (d) { $("dlg-nova").close(); toast("✓ Mensagem enviada na fila " + fila(fl).nome); return carregarLista().then(function () { abrir(d.id); }); })
+      .catch(function (er) { $("nv-ok").disabled = false; $("nv-msg").textContent = "⚠️ " + er.message; });
   });
 
   /* ---------- 📊 Monitoramento ---------- */
