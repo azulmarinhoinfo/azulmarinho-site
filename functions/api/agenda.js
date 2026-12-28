@@ -48,7 +48,7 @@ import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.j
 import { responsavel } from "../../lib/operador.js";
 import {
     CH_DADOS, CH_CONFIG, CH_PISCINA, ID_OK, semearAssinaturas, migrarManutencao, MAX_TAREFAS, novoId, novoCodigo, ler, gravar, lerDados,
-    limparLista, limparTarefa, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
+    limparLista, limparTarefa, semearVendas, limparPasso, proximaVez, serie, hojeBrasilia, itensExternos, esconderPrivada, ehParticular, CAMPOS_PG, acertarPiscinaEventos,
     tempoLimpo, tempoMudar, statusDe, piscinaNoEvento, tarefaParaEvento, eventoPorNome, RESERVAS_PADRAO, limparReservas, semearMissa, semearPiscina, proximaForaDoMes, sincronizarVencAssin, tarefasDosEventos,
     dia15Renovacao, adiarSenhasAssin, usarFeriados, ajustarUtil, chaveHora, usarStatus, statusAtuais, listaStatus, setFundo, CH_EXT_AJ, CH_SPORTS, lerDatasSports, limparAg
 } from "../../lib/agenda.js";
@@ -266,6 +266,12 @@ export async function onRequest(context) {
             }
         }
         dados.feitos = Object.assign({}, dados.feitos, { tiaEv: Date.now(), tiaEvN: nMov });
+        await salvar();
+    }
+    /* Uma vez só (Farley, 28/dez/2026): grupo 🛒 Vendas com os canais (lib/agenda.js semearVendas) */
+    if (ehAdmin && !(dados.feitos || {}).vendasV1) {
+        semearVendas(dados);
+        dados.feitos = Object.assign({}, dados.feitos, { vendasV1: Date.now() });
         await salvar();
     }
     /* Uma vez só (Farley, 17/dez/2026): a missa de domingo vira tarefa que repete toda semana */
@@ -1008,6 +1014,8 @@ export async function onRequest(context) {
         if (!ehAdmin || !Object.prototype.hasOwnProperty.call(corpo.tarefa, "cliId")) { if (antes.cliId) e.cliId = antes.cliId; else delete e.cliId; }
         /* 🗺️ Endereço: página antiga (sem o campo) não tira o endereço da tarefa */
         if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "end")) { if (antes.end) e.end = antes.end; if (antes.rota === false) e.rota = false; }
+        /* 🛒 Empresa da venda: página antiga (sem o campo) não tira a empresa */
+        if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "emp") && antes.emp) e.emp = antes.emp;
         /* 🔁 horários "só esta vez" das vezes futuras: o formulário não manda, então ficam */
         if (!Object.prototype.hasOwnProperty.call(corpo.tarefa, "repExc") && antes.repExc && e.repete) e.repExc = antes.repExc;
         manterPagos(antes, e);

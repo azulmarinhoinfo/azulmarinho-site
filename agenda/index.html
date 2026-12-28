@@ -576,6 +576,9 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     <div class="add-rapido">
       <input type="search" id="busca-tf" placeholder="🔎 Pesquisar nas tarefas (nome, passos, anotações)…" aria-label="Pesquisar nas tarefas" autocomplete="off">
       <button class="btn prim" type="button" id="b-nova-tf">➕ Nova tarefa</button>
+      <!-- 🛒 28/dez/2026: na página de cada empresa, venda já ligada a ela e o filtro das vendas dela -->
+      <button class="btn" type="button" id="b-nova-venda" hidden>🛒 Nova venda</button>
+      <button class="btn" type="button" id="b-so-vendas" aria-pressed="false" hidden>🛒 Vendas</button>
     </div>
     <!-- 🔀 26/dez/2026 (Farley): filtros que somam. Linha 1 = o que (Hoje, Importantes, Particulares...; marca mais de um, valem todos juntos);
          linha 2 = grupos (marca um ou mais). Ex.: Hoje + Particulares + 🙋 Pessoal. -->
@@ -711,6 +714,11 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       <label class="campo" data-opc="grupo">Grupo<select id="tf-lista"></select></label>
       <label class="campo" data-opc="subcat" id="tf-subcat-l">Subcategoria<select id="tf-subcat"></select></label>
     </div>
+    <!-- 🛒 Venda (Farley, 28/dez/2026): no grupo Vendas, a subcategoria é o canal (Mercado Livre, Shopee...) e aqui a empresa -->
+    <label class="campo" id="tf-emp-l" hidden>🏢 Empresa da venda<select id="tf-emp">
+      <option value="">— nenhuma (pessoal) —</option><option value="informatica">💻 Informática</option><option value="automacao">⚡ Volt</option>
+      <option value="seguranca">🛡️ Vigia</option><option value="eventos">🎉 Eventos</option><option value="sports">👕 Sports</option><option value="assinaturas">📺 Assinaturas</option>
+    </select></label>
     <div class="novo-in" id="tf-novo" hidden>
       <b id="tf-novo-tit"></b>
       <input id="tf-novo-nome" maxlength="40" autocomplete="off">
@@ -1157,6 +1165,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     if (!SEG) return true;
     if (!t) return false;
     if (SEG.gid && emGrupo(t, SEG.gid)) return true;
+    if (t.emp && t.emp === SEG.id) return true;   /* 🛒 venda ligada a esta empresa */
     /* 💰 da tarefa (t.pag) e dos passos: a área conta para o segmento; no 💰 Financeiro (dinheiro: true) toda tarefa com valor entra */
     var areas = [(t.pag && t.pag.area) || ""].concat((t.sub || []).map(function (s) { return s.area || ""; }));
     if (areas.some(function (a) { return a && (SEG.areas || []).indexOf(a) >= 0; })) return true;
@@ -1591,7 +1600,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function nomeSub(t) { var l = lista(t.lista), x = (l.subs || []).filter(function (s) { return s.id === t.subcat; })[0]; return x ? x.nome : ""; }
   function tarefasVisiveis() {
     var p = pessoaReal(pessoaTf);
-    return D.tarefas.filter(function (t) { return !t.oculta && (p === "todos" || daTf(t, p)) && (!escondido(t.lista) || grpSel.indexOf(t.lista) >= 0 || (SEG && t.lista === SEG.gid)) && naSeg(t); });
+    return D.tarefas.filter(function (t) { return !t.oculta && (p === "todos" || daTf(t, p)) && (!escondido(t.lista) || grpSel.indexOf(t.lista) >= 0 || (SEG && t.lista === SEG.gid) || (SEG && t.emp === SEG.id)) && naSeg(t) && (!soVendas || ehVenda(t)); });
   }
   /* 🎉 Lista geral de Eventos: as tarefas de dentro de cada evento entram junto com as soltas
      (Farley, 22/dez/2026). São as mesmas do evento: concluir ou mudar aqui grava lá (ação "ext"). */
@@ -1619,7 +1628,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function semAc(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
   $("busca-tf").addEventListener("input", function () { desenharTarefas(); });
   function desenharTarefas() {
-    $("b-fotos").hidden = !ehAdmin();
+    $("b-fotos").hidden = !ehAdmin(); botoesVenda();
     if (D.listas.length && grpSel.some(function (id) { return !D.listas.some(function (l) { return l.id === id; }); })) { grpSel = grpSel.filter(function (id) { return D.listas.some(function (l) { return l.id === id; }); }); acertaG(); }
     var base = tarefasVisiveis().concat(evTarefas());
     /* números: quantas sobram se marcar aquele botão junto com o que já está marcado */
@@ -1832,6 +1841,29 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     return pre;
   }
   $("b-nova-tf").addEventListener("click", function () { abrirTf(null, preNova()); });
+  /* 🛒 Vendas (Farley, 28/dez/2026): grupo 🛒 Vendas (canais = subcategorias) e a empresa na tarefa (t.emp = id do segmento).
+     Na página de uma empresa (/agenda/?seg=<id>): 🛒 Nova venda já ligada a ela e 🛒 Vendas mostra só as vendas dela. */
+  var EMP_VENDA = ["informatica", "automacao", "seguranca", "eventos", "sports", "assinaturas"], soVendas = new URLSearchParams(location.search).get("vendas") === "1";
+  function grupoVendas() { return D.listas.filter(function (l) { return l.id === "vendas"; })[0] || D.listas.filter(function (l) { return normSeg(l.nome) === "vendas"; })[0] || null; }
+  function ehVenda(t) { var g = grupoVendas(); return !!g && emGrupo(t, g.id); }
+  function botoesVenda() {
+    var ok = !!(SEG && EMP_VENDA.indexOf(SEG.id) >= 0 && grupoVendas());
+    $("b-nova-venda").hidden = $("b-so-vendas").hidden = !ok;
+    if (!ok) { soVendas = false; return; }
+    var n = D.tarefas.filter(function (t) { return t.emp === SEG.id && ehVenda(t) && !t.feito && !t.naoFez; }).length;
+    $("b-so-vendas").textContent = "🛒 Vendas" + (n ? " (" + n + ")" : "");
+    $("b-so-vendas").setAttribute("aria-pressed", String(soVendas));
+  }
+  $("b-nova-venda").addEventListener("click", function () {
+    var g = grupoVendas(); if (!g || !SEG) return;
+    abrirTf(null, Object.assign(preNova(), { lista: g.id, subcat: "", emp: SEG.id }));
+  });
+  $("b-so-vendas").addEventListener("click", function () { soVendas = !soVendas; botoesVenda(); desenharTarefas(); });
+  function empVis() {
+    var g = grupoVendas(), naVenda = !!g && ($("tf-lista").value === g.id || outras.some(function (o) { return o.lista === g.id; }));
+    $("tf-emp-l").hidden = !naVenda && !$("tf-emp").value;
+  }
+  $("tf-lista").addEventListener("change", empVis);
 
   /* Cliques na lista (e no painel) */
   document.addEventListener("click", function (e) {
@@ -2029,6 +2061,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     else if (x.utilAj && x.prazoBase && x.prazoBase.prazo && x.prazo) utilInfo = "O prazo desta vez foi para " + diaLongo(x.prazo) + ", porque " + diaLongo(x.prazoBase.prazo) + (ferDe(x.prazoBase.prazo) ? " é feriado (" + ferDe(x.prazoBase.prazo).n + ")." : " é fim de semana.");
     desenharRepDias();
     outras = (x.outras || []).map(function (o) { return { lista: o.lista, subcat: o.subcat || "" }; }); desenharOutras();
+    $("tf-emp").value = EMP_VENDA.indexOf(x.emp) >= 0 ? x.emp : ""; empVis();
     $("tf-min").value = x.min || "";
     cliSel = ehAdmin() && x.cliId ? x.cliId : ""; $("tf-cli-in").hidden = true; desenharCli();
     stSel = stAntes = x.st || ""; desenharSt(); desenharEnc();
@@ -2939,7 +2972,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     desenharOutras();
   });
   $("tf-outras").addEventListener("click", function (e) { var b = e.target.closest("[data-outx]"); if (b) { outras.splice(+b.dataset.outx, 1); desenharOutras(); } });
-  $("tf-lista").addEventListener("change", function () { desenharOutras(); });
+  $("tf-lista").addEventListener("change", function () { desenharOutras(); empVis(); });
   $("tf-subcat").addEventListener("change", function () { desenharOutras(); });
 
   /* Passos: texto, feito e (no 📅) dia, hora e tempo */
@@ -3058,7 +3091,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   /* Lê o formulário. Devolve a tarefa, ou null (e mostra o motivo) */
   function lerTf() {
     var rp = $("tf-repete").value;
-    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
+    var t = { t: $("tf-t").value, nota: $("tf-nota").value, lista: $("tf-lista").value, subcat: $("tf-subcat").value, emp: $("tf-emp").value, local: $("tf-local").value.trim(), end: $("tf-end").value.trim(), rota: $("tf-rota").checked, repete: rp, repPassos: rp ? $("tf-rep-passos").value : "", repDias: /^(semana|mes)$/.test(rp) ? repDias.slice() : [], resp: respSel, prio: prioSel,
       flag: $("tf-flag").checked, tags: $("tf-tags").value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
       prazo: $("tf-prazo").value, prazoHora: $("tf-prazo-h").value, privada: $("tf-priv").checked && respSel !== "ambos" && !grpPartic($("tf-lista").value), publica: ehAdmin() && respSel !== "ambos" && grpPartic($("tf-lista").value) && !$("tf-priv").checked,
       sub: passos.filter(function (s) { return s.t.trim(); }).map(function (s) { var p = { t: s.t, f: s.f }; if (s.dia) { p.dia = s.dia; if (s.ini) p.ini = s.ini; } if (s.min > 0) p.min = +s.min; if (!ehAdmin() || $("tf-fin").checked) ["v", "tel", "cli", "area", "ref"].forEach(function (k) { if (s[k]) p[k] = s[k]; }); if (p.v && !p.area) p.area = $("tf-pag-area").value; return p; }),
