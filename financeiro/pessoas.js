@@ -45,8 +45,8 @@
     ".tz{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}.tz>div{background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--cor,var(--line));border-radius:14px;padding:12px 14px}" +
     ".tz b{display:block;font-size:22px;line-height:1.2}.tz span{color:var(--muted);font-size:13.5px}.tz .proj{grid-column:1/-1;border-left-width:8px;padding:14px 16px}.tz .proj b{font-size:32px}" +
     ".tz .pos{color:#15803d}.tz .neg{color:#b91c1c}.tz small{display:block;color:var(--muted);font-size:12.5px;margin-top:4px}" +
-    ".cz{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:14px 0}.cz .bloco{margin:0;border-top:5px solid var(--cor)}" +
-    ".cz .tot{font-size:26px;font-weight:800;margin:2px 0 8px}.cz p{margin:3px 0;font-size:14.5px;display:flex;justify-content:space-between;gap:8px}.cz p span{color:var(--muted)}" +
+    ".cz{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin:14px 0}.cz .bloco{margin:0;border-top:5px solid var(--cor)}" +
+    ".cz .tot{font-size:26px;font-weight:800;margin:2px 0 8px}.cz p{margin:4px 0;font-size:14.5px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}.cz p span{color:var(--muted);flex:1;min-width:0}.cz p b{white-space:nowrap;flex-shrink:0}.cz p small{display:block;font-size:12.5px}" +
     "@media (prefers-color-scheme: dark){:root:not([data-theme=\"light\"]) .tz .pos{color:#86efac}:root:not([data-theme=\"light\"]) .tz .neg{color:#fca5a5}}";
   document.head.appendChild(css);
 
@@ -358,8 +358,16 @@
       '<div class="bloco" style="--cor:#7C3AED"><h2>💳 Cartões</h2><div class="tot">' + esc(reais(usado)) + ' <small style="font-size:13px;font-weight:500;color:var(--muted)">usado</small></div>' +
       (lim ? "<p><span>Limite somado</span><b>" + esc(reais(lim)) + "</b></p><p><span>Disponível</span><b>" + esc(reais(disp)) + "</b></p>" : "") +
       "<p><span>Fatura a pagar este mês</span><b>" + esc(reais(fatT)) + "</b></p>" +
-      fsm.itens.concat(fsm.prox).map(function (x) { return "<p><span>🧾 " + esc(x.nome) + (x.venc ? " · vence " + esc(A.dm(x.venc)) : "") + (x.estimado ? " (estimativa)" : "") + "</span><b>" + esc(reais(x.v)) + "</b></p>"; }).join("") +
-      carts.map(function (x) { var p = pc[x.id] || {}; return "<p><span>" + esc(x.nome) + " · total usado</span><b>" + esc(reais(p.divida || 0)) + "</b></p>"; }).join("") + "</div>" +
+      /* Farley, 28/dez/2026 ("ficou espremido"): uma linha por cartão com a fatura; vencimento e total usado embaixo, menor */
+      (function () {
+        var fs = fsm.itens.concat(fsm.prox), usadas = [];
+        var lin = carts.map(function (x) {
+          var p = pc[x.id] || {}, f = fs.filter(function (k) { return k.nome === x.nome; })[0]; if (f) usadas.push(f);
+          var det = [f && f.venc ? "fatura vence " + A.dm(f.venc) + (f.estimado ? " (estimativa)" : "") : "", "total usado " + reais(p.divida || 0)].filter(Boolean).join(" · ");
+          return "<p><span>" + esc(x.nome) + "<small>" + esc(det) + "</small></span><b>" + esc(reais(f ? f.v : p.divida || 0)) + "</b></p>";
+        }).join("");
+        return lin + fs.filter(function (k) { return usadas.indexOf(k) < 0; }).map(function (k) { return "<p><span>🧾 " + esc(k.nome) + "<small>" + (k.venc ? "vence " + esc(A.dm(k.venc)) : "") + (k.estimado ? " (estimativa)" : "") + "</small></span><b>" + esc(reais(k.v)) + "</b></p>"; }).join("");
+      })() + "</div>" +
       "</div>";
   }
   function painel() {
