@@ -35,6 +35,11 @@
     ".vk-dica{font-size:13px;color:var(--muted,#64748b);margin:0}.vk-msg{font-size:14px;color:#b91c1c;margin:0}" +
     ".vk-sug{border:1px solid #f59e0b;background:rgba(245,158,11,.08);border-radius:14px;padding:12px 14px;margin:0 0 14px}" +
     ".vk-sug h2{font-size:16px;margin:0 0 4px}.vk-sug .vk-li{background:var(--card,#fff);flex-wrap:wrap}.vk-sug .vk-ac{display:flex;gap:6px;flex-wrap:wrap}" +
+    ".vk-dia{position:sticky;top:0;z-index:1;background:var(--card,#fff);font-size:12.5px;font-weight:700;color:var(--muted,#64748b);padding:6px 2px 2px;text-transform:capitalize}" +
+    ".vk-top-h{color:var(--ink,#0f172a);font-size:13px;text-transform:none;position:static}.vk-pisca{background:rgba(245,158,11,.25)}" +
+    ".vk-barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.vk-barra .vk-busca{flex:1 1 200px;width:auto}" +
+    ".vk-ir{font-size:13px;display:flex;gap:6px;align-items:center;white-space:nowrap}.vk-ir input{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:10px;background:var(--card,#fff);color:inherit}" +
+    ".vk-rodape{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line,#e2e8f0);padding-top:10px}" +
     ".vk-chip{font:inherit;font-size:12.5px;font-weight:600;border:1px dashed var(--line,#cbd5e1);background:transparent;color:inherit;padding:3px 8px;border-radius:999px;cursor:pointer;white-space:nowrap}" +
     ".vk-chip.ok{border-style:solid;border-color:#16a34a;background:rgba(22,163,74,.1)}";
   document.head.appendChild(css);
@@ -56,10 +61,31 @@
 
   function filtrar(inp, lista) {
     inp.addEventListener("input", function () {
-      var q = sem(inp.value.trim());
-      [].forEach.call(lista.children, function (li) { li.hidden = !!q && sem(li.getAttribute("data-txt")).indexOf(q) < 0; });
+      var q = sem(inp.value.trim()).replace(/^r\$\s*/, "");
+      [].forEach.call(lista.querySelectorAll(".vk-li"), function (li) { li.hidden = !!q && sem(li.getAttribute("data-txt")).indexOf(q) < 0; });
+      [].forEach.call(lista.querySelectorAll(".vk-dia"), function (h) { var n = h.nextElementSibling, vis = false; while (n && !n.classList.contains("vk-dia")) { if (!n.hidden) vis = true; n = n.nextElementSibling; } h.hidden = !vis; });
     });
   }
+  /* 📅 Por data (Farley, 28/dez/2026: "vou lá na data que eu fiz o pagamento"): grupos por dia, mais novo primeiro, e ⭐ os mais parecidos no topo */
+  var SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  function nomeDia(d) { if (!d) return "Sem data"; var x = new Date(d + "T12:00:00"); return dm(d) + "/" + d.slice(0, 4) + " · " + SEM[x.getDay()]; }
+  function txtValor(v) { var n = Number(v || 0); return [reais(n), n.toFixed(2).replace(".", ","), n.toFixed(2), String(n)].join(" "); }
+  function listaPorDia(ops, linha) {
+    var top = ops.filter(function (o) { return o.top; }), h = "", dia = null;
+    if (top.length) h += '<div class="vk-dia vk-top-h">⭐ Mais parecidos</div>' + top.map(linha).join("");
+    h += '<div class="vk-dia vk-top-h">📅 Todos, por data</div>';
+    ops.forEach(function (o) { var d = o.dia || ""; if (d !== dia) { dia = d; h += '<div class="vk-dia" data-dia="' + esc(d) + '">' + esc(nomeDia(d)) + "</div>"; } h += linha(o); });
+    return h;
+  }
+  function irData(inp, lista) {
+    inp.addEventListener("change", function () {
+      var d = inp.value; if (!d) return;
+      var hs = [].filter.call(lista.querySelectorAll(".vk-dia[data-dia]"), function (x) { return x.getAttribute("data-dia") && x.getAttribute("data-dia") <= d; });
+      var alvo = hs[0] || lista.querySelector(".vk-dia[data-dia]:last-of-type");
+      if (alvo) { lista.scrollTop = alvo.offsetTop - lista.offsetTop; alvo.classList.add("vk-pisca"); setTimeout(function () { alvo.classList.remove("vk-pisca"); }, 1500); }
+    });
+  }
+  function barra(ph) { return '<div class="vk-barra"><input class="vk-busca" type="search" placeholder="' + esc(ph) + '" aria-label="Procurar"><label class="vk-ir">📅 Ir para o dia <input type="date" class="vk-data"></label></div>'; }
 
   /* ---------- item → movimento do banco ---------- */
   function item(k, feito) {
@@ -67,6 +93,11 @@
     carregando("🔗 Vincular ao banco");
     get("k=" + encodeURIComponent(k)).then(function (d) {
       var it = d.item, ref = '<div class="vk-ref">' + valor(it) + " <b>" + esc(it.desc || it.quem || "Item") + "</b><small>" + esc(linhaItem(it)) + "</small></div>";
+      if (d.antigo) {
+        mostrar("✓ Já pago antes", ref + '<p class="vk-dica">Está marcado como já pago antes: não aparece em aberto e não conta no caixa.</p><div><button type="button" class="vk-b cl" id="vk-desv">↩️ Desfazer</button></div>');
+        dlg.querySelector("#vk-desv").onclick = function () { desv(k, this, true); };
+        return;
+      }
       if (d.vinculo) {
         var b = d.vinculo.b;
         mostrar("🔗 Vinculado ao banco", ref + '<p class="vk-dica">Está ligado a este movimento do banco (conta uma vez só):</p>' +
@@ -78,12 +109,19 @@
       var ops = d.opcoes || [];
       mostrar("🔗 Vincular ao banco", ref +
         '<p class="vk-dica">Escolha o movimento que já veio do banco. O item fica ' + (it.tipo === "saida" ? "pago" : "recebido") + " usando ele, sem lançar outro.</p>" +
-        '<input class="vk-busca" type="search" placeholder="🔎 Procurar (loja, valor, dia)" aria-label="Procurar movimento do banco">' +
-        '<div class="vk-lista">' + (ops.length ? ops.map(function (b) {
-          return '<div class="vk-li' + (b.igual ? " ig" : "") + '" data-txt="' + esc([b.desc, b.cli, b.contaNome, reais(b.v), dm(b.dia)].join(" ")) + '"><div>' + valor(b) + (b.igual ? '<span class="vk-tag">mesmo valor</span>' : "") +
+        barra("🔎 Procurar (loja, valor, ex.: 45,90)") +
+        '<div class="vk-lista">' + (ops.length ? listaPorDia(ops, function (b) {
+          return '<div class="vk-li' + (b.igual ? " ig" : "") + '" data-txt="' + esc([b.desc, b.cli, b.contaNome, txtValor(b.v), dm(b.dia)].join(" ")) + '"><div>' + valor(b) + (b.igual ? '<span class="vk-tag">mesmo valor</span>' : "") +
             " <b>" + esc(b.desc || "Movimento do banco") + "</b><small>" + esc(linhaBanco(b)) + (b.ligados.length ? " · já ligado a: " + esc(b.ligados.join(", ")) : "") + '</small></div><button type="button" class="vk-b" data-vk-b="' + esc(b.id) + '">Vincular</button></div>';
-        }).join("") : '<p class="vk-dica">Nenhum movimento do banco ' + (it.tipo === "saida" ? "de saída" : "de entrada") + " ainda. Se pagou em dinheiro ou num banco que não está ligado, use o ✓ de sempre.</p>") + "</div>");
+        }) : '<p class="vk-dica">Nenhum movimento do banco ' + (it.tipo === "saida" ? "de saída" : "de entrada") + " ainda. Se pagou em dinheiro ou num banco que não está ligado, use o ✓ de sempre.</p>") + "</div>" +
+        '<div class="vk-rodape"><button type="button" class="vk-b cl" id="vk-antigo">✓ Já pago antes (não lançar)</button><span class="vk-dica">Pago em conta antiga ou fora do site: sai do em aberto sem entrar no caixa.</span></div>');
       filtrar(dlg.querySelector(".vk-busca"), dlg.querySelector(".vk-lista"));
+      irData(dlg.querySelector(".vk-data"), dlg.querySelector(".vk-lista"));
+      dlg.querySelector("#vk-antigo").onclick = function () {
+        if (!confirm("Marcar como já pago antes?\n\nSai do em aberto e não lança nada no caixa. Dá para desfazer.")) return;
+        var bt = this; bt.disabled = true;
+        post({ acao: "antigo", k: k }).then(function () { terminou("✓ Marcado como pago antes"); }).catch(function (e) { bt.disabled = false; erro(e.message); });
+      };
       dlg.querySelector(".vk-lista").onclick = function (e) {
         var bt = e.target.closest("[data-vk-b]"); if (!bt) return;
         vinc(k, bt.getAttribute("data-vk-b"), bt);
@@ -103,12 +141,13 @@
       var ops = d.opcoes || [];
       mostrar("🔗 De qual item é?", ref + lig +
         '<p class="vk-dica">Escolha o item em aberto (ou já marcado pago à mão) que é este movimento. Ele fica ' + (b.tipo === "saida" ? "pago" : "recebido") + " e conta uma vez só.</p>" +
-        '<input class="vk-busca" type="search" placeholder="🔎 Procurar (evento, tarefa, cliente, valor)" aria-label="Procurar item">' +
-        '<div class="vk-lista">' + (ops.length ? ops.map(function (m) {
-          return '<div class="vk-li' + (m.igual ? " ig" : "") + '" data-txt="' + esc([m.desc, m.quem, FONTES[m.fonte], reais(m.v), dm(m.dia)].join(" ")) + '"><div>' + valor(m) + (m.igual ? '<span class="vk-tag">mesmo valor</span>' : "") +
+        barra("🔎 Procurar (evento, tarefa, cliente, valor)") +
+        '<div class="vk-lista">' + (ops.length ? listaPorDia(ops, function (m) {
+          return '<div class="vk-li' + (m.igual ? " ig" : "") + '" data-txt="' + esc([m.desc, m.quem, FONTES[m.fonte], txtValor(m.v), dm(m.dia)].join(" ")) + '"><div>' + valor(m) + (m.igual ? '<span class="vk-tag">mesmo valor</span>' : "") +
             " <b>" + esc(m.desc || m.quem || "Item") + "</b><small>" + esc(linhaItem(m)) + '</small></div><button type="button" class="vk-b" data-vk-k="' + esc(m.k) + '">É este</button></div>';
-        }).join("") : '<p class="vk-dica">Nenhum item ' + (b.tipo === "saida" ? "a pagar" : "a receber") + " parecido.</p>") + "</div>");
+        }) : '<p class="vk-dica">Nenhum item ' + (b.tipo === "saida" ? "a pagar" : "a receber") + " parecido.</p>") + "</div>");
       filtrar(dlg.querySelector(".vk-busca"), dlg.querySelector(".vk-lista"));
+      irData(dlg.querySelector(".vk-data"), dlg.querySelector(".vk-lista"));
       dlg.querySelector("#vk-corpo").onclick = function (e) {
         var bt = e.target.closest("[data-vk-k]"); if (bt) return vinc(bt.getAttribute("data-vk-k"), id, bt);
         var bd = e.target.closest("[data-vk-desv]"); if (bd) return desv(bd.getAttribute("data-vk-desv"), bd);
@@ -121,10 +160,10 @@
     return post({ acao: "vincular", k: k, b: b }).then(function () { terminou("🔗 Vinculado ao banco"); })
       .catch(function (e) { if (bt) { bt.disabled = false; bt.textContent = "Vincular"; } erro(e.message); });
   }
-  function desv(k, bt) {
-    if (!confirm("Desvincular?\n\nO item volta como estava antes (em aberto, se estava em aberto) e o movimento do banco fica sozinho.")) return;
+  function desv(k, bt, antigo) {
+    if (!confirm(antigo ? "Desfazer o \"já pago antes\"?\n\nO item volta como estava (em aberto, se estava em aberto)." : "Desvincular?\n\nO item volta como estava antes (em aberto, se estava em aberto) e o movimento do banco fica sozinho.")) return;
     if (bt) bt.disabled = true;
-    post({ acao: "desvincular", k: k }).then(function () { terminou("↩️ Desvinculado"); }).catch(function (e) { if (bt) bt.disabled = false; erro(e.message); });
+    post({ acao: "desvincular", k: k }).then(function () { terminou(antigo ? "↩️ Voltou para o em aberto" : "↩️ Desvinculado"); }).catch(function (e) { if (bt) bt.disabled = false; erro(e.message); });
   }
 
   /* ---------- 💡 É isto? ---------- */
@@ -156,5 +195,18 @@
     if (sugCache && !recarregar) desenha(); else carregar();
   }
 
-  window.AMVinc = { item: item, banco: banco, sugestoes: sugestoes, limparCache: function () { sugCache = null; } };
+  /* ↩️ Os marcados "Já pago antes" (para desfazer) */
+  function antigos(feito) {
+    feitoAtual = feito || null;
+    carregando("✓ Já pagos antes");
+    get("antigos=1").then(function (d) {
+      var l = d.antigos || [];
+      mostrar("✓ Já pagos antes", '<p class="vk-dica">Itens tirados do em aberto sem lançar no caixa.</p><div class="vk-lista">' + (l.length ? l.map(function (x) {
+        return '<div class="vk-li"><div><b>' + esc(x.d || "Item") + "</b><small>" + esc(reais(x.v)) + '</small></div><button type="button" class="vk-b cl" data-vk-volta="' + esc(x.k) + '">↩️ Desfazer</button></div>';
+      }).join("") : '<p class="vk-dica">Nenhum.</p>') + "</div>");
+      dlg.querySelector(".vk-lista").onclick = function (e) { var b = e.target.closest("[data-vk-volta]"); if (b) desv(b.getAttribute("data-vk-volta"), b, true); };
+    }).catch(function (e) { mostrar("✓ Já pagos antes", ""); erro(e.message); });
+  }
+
+  window.AMVinc = { item: item, banco: banco, sugestoes: sugestoes, antigos: antigos, limparCache: function () { sugCache = null; } };
 })();

@@ -3,7 +3,9 @@
      GET ?k=<chave do item>        o item e os movimentos do banco que podem ser ele (valor e data parecidos primeiro)
      GET ?b=<lançamento do banco>  o movimento do banco, o que já está ligado nele e os itens que podem ser ele
      GET ?sug=1                    💡 "É isto?": movimentos do banco com um item de mesmo valor (em aberto ou pago à mão)
-     POST { acao: "vincular", k, b }    POST { acao: "desvincular", k }    POST { acao: "naoE", k, b } (✕ Não é: não sugere mais)
+     GET ?antigos=1                os itens marcados "✓ Já pago antes" (para desfazer)
+     POST { acao: "vincular", k, b }    POST { acao: "desvincular", k } (também desfaz o "Já pago antes")
+     POST { acao: "antigo", k }    ✓ Já pago antes (não lançar): sai do em aberto, sem lançar nada    POST { acao: "naoE", k, b } (✕ Não é: não sugere mais)
    Regras e o que muda em cada lugar: lib/vinculo.js.
    ========================================================= */
 
@@ -12,7 +14,7 @@ import { lerCaixa, hoje } from "../../lib/caixa.js";
 import { lerDados } from "../../lib/agenda.js";
 import { lerFin } from "../../lib/fin-config.js";
 import { juntarTudo } from "../../lib/financeiro.js";
-import { lerV, gravarV, vincular, desvincular, cobertura, opcoesDoItem, opcoesDoBanco, sugestoes, resumoItem, doBanco } from "../../lib/vinculo.js";
+import { lerV, gravarV, vincular, desvincular, cobertura, opcoesDoItem, opcoesDoBanco, sugestoes, resumoItem, doBanco, marcarAntigo, listaAntigos } from "../../lib/vinculo.js";
 
 var K_OK = /^(cx|tf|ev|evf|sp|spp|spc|atc|atl):[a-z0-9:~_-]{1,200}$/;
 var ID_OK = /^[a-z0-9]{3,40}$/;
@@ -51,13 +53,14 @@ export async function onRequest(context) {
 
     if (request.method === "GET") {
         var B = await base(), k = String(url.searchParams.get("k") || ""), b = String(url.searchParams.get("b") || "");
+        if (url.searchParams.get("antigos")) return json({ ok: true, antigos: listaAntigos(B.v) });
         if (url.searchParams.get("sug")) return comNomes({ ok: true, sug: sugestoes(B.cx.lanc, B.todos, B.v, B.cv.cob) });
         if (k) {
             if (!K_OK.test(k)) return json({ erro: "Item inválido." }, 400);
             var it = itemDe(B, k);
             if (!it) return json({ erro: "Não achei esse item. Atualize a página." }, 404);
             var e = B.v.l[k], lb = e && B.cx.lanc.filter(function (l) { return l.id === e.b; })[0];
-            return comNomes({ ok: true, item: resumoItem(it), vinculo: e ? { b: lb ? lancPub(lb) : null, em: e.em } : null, opcoes: e ? [] : opcoesDoItem(Object.assign({}, it, { k: k }), B.cx.lanc, B.v) });
+            return comNomes({ ok: true, item: resumoItem(it), antigo: !!(e && e.antigo), vinculo: e && !e.antigo ? { b: lb ? lancPub(lb) : null, em: e.em } : null, opcoes: e ? [] : opcoesDoItem(Object.assign({}, it, { k: k }), B.cx.lanc, B.v) });
         }
         if (b) {
             if (!ID_OK.test(b)) return json({ erro: "Movimento inválido." }, 400);
@@ -80,6 +83,12 @@ export async function onRequest(context) {
             if (!it2) return json({ erro: "Não achei esse item (já foi pago ou apagado?). Atualize a página." }, 404);
             if (B2.cv.cob[k2]) return json({ erro: "Esse item já está vinculado." }, 400);
             await vincular(env, k2, String(c.b), it2, linha(acesso.nome || "Farley", 40));
+            return json({ ok: true });
+        }
+        if (c.acao === "antigo") {
+            var B3 = await base(), its3 = B3.todos.filter(function (x) { return x.k === k2; }), it3 = its3.filter(function (x) { return !x.pago; })[0] || its3[0];
+            if (!it3) return json({ erro: "Não achei esse item. Atualize a página." }, 404);
+            await marcarAntigo(env, k2, it3, linha(acesso.nome || "Farley", 40));
             return json({ ok: true });
         }
         if (c.acao === "desvincular") { await desvincular(env, k2); return json({ ok: true }); }

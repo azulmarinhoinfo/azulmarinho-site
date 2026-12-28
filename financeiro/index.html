@@ -475,6 +475,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     return "";
   }
   document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-vk-antigos]") && window.AMVinc) { AMVinc.antigos(vincFeito); return; }
     var b = e.target.closest("[data-vk-item],[data-vk-banco]"); if (!b || !window.AMVinc) return;
     if (b.dataset.vkItem) AMVinc.item(b.dataset.vkItem, vincFeito); else AMVinc.banco(b.dataset.vkBanco, vincFeito);
   });
@@ -601,6 +602,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     [].forEach.call($("ab-f").children, function (b) { b.setAttribute("aria-pressed", b.dataset.f === abF); });
     var fat = abF === "entrada" ? "" : linhasFatura();
     $("ab-lista").innerHTML = fat + (ab.length ? ab.map(function (x) { return linhaMov(x, true); }).join("") : fat ? "" : '<li><span class="vazio">Nada em aberto até o fim de ' + esc(nomeMes(mes).toLowerCase()) + ".</span></li>");
+    if (window.AMVinc) $("ab-lista").insertAdjacentHTML("beforeend", '<li><span class="vazio"><button class="btn peq" type="button" data-vk-antigos="1">↩️ Já pagos antes (tirados da lista)</button></span></li>');
     dFiltroMov();
   }
   /* 🔎 Movimentos e filtros (28/dez/2026): período (mês do topo, ano, de/até, tudo), gastos/entradas, categoria ou subcategoria,
@@ -1496,7 +1498,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
-<script src="/assets/js/vinculo.js?v=20261228b"></script>
+<script src="/assets/js/vinculo.js?v=20261228c"></script>
 <script src="/financeiro/pessoas.js?v=20261228"></script>
 <script src="/assets/js/site.js"></script>
 </body>

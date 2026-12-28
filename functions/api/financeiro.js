@@ -37,6 +37,7 @@ import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "
 import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
+import { semearHeitor3 } from "../../lib/vinculo.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
 import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, caixasSemPiscina, caixaCasa, semearParaCats, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
@@ -145,6 +146,8 @@ export async function onRequest(context) {
         /* 🎨 uma vez (28/dez/2026): cores dos bancos e dos cofrinhos */
         if (cfg.cofresV2 && !cfg.coresV1) try { aplicarCores(cfg); await gravarFin(env, cfg); } catch (e) {}
         if (cfg.coresV1 && !cfg.coresV2) try { aplicarCoresAM(cfg); await gravarFin(env, cfg); } catch (e) {}
+        /* ✓ uma vez (28/dez/2026): os itens em aberto do evento Heitor 3 meses já foram pagos antes (lib/vinculo.js semearHeitor3) */
+        try { await semearHeitor3(env); } catch (e) {}
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
         /* 26/dez/2026: uma vez, as tarefas de empréstimo que já existiam ganham a subcategoria 💰 Financeiro › Empréstimos */
         var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && (!e.tarefa || !cfg.subEmp) && !temParcelas(e); });

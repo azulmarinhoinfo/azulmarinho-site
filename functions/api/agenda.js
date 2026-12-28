@@ -578,9 +578,9 @@ export async function onRequest(context) {
             }
             /* 🔗 vinculado a um movimento do banco (lib/vinculo.js): o lançamento é o do banco, fica; só desliga */
             var lancB = it.lanc && cx.lanc.filter(function (l) { return l.id === it.lanc && /^banco:/.test(l.origem || ""); })[0];
-            if (it.vincB || lancB) await esquecerVinc(env, function (k) { return k === "tf:" + tr.id + ":" + ir; });
+            if (it.vincB || lancB || it.antigo) await esquecerVinc(env, function (k) { return k === "tf:" + tr.id + ":" + ir; });
             else if (it.lanc) { var idL = it.lanc; cx.lanc = cx.lanc.filter(function (l) { return l.id !== idL; }); await soltarJunto(cx, idL); await gravarCaixa(env, cx); limparLanc(idL); }
-            delete it.pg; delete it.lanc; delete it.desf; delete it.vincB; if (ir >= 0) it.f = false;
+            delete it.pg; delete it.lanc; delete it.desf; delete it.vincB; delete it.antigo; if (ir >= 0) it.f = false;
             await salvar();
             return resposta({ recebido: false });
         }
