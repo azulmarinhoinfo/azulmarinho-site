@@ -394,7 +394,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   var FONTES = { caixa: "lançado à mão", emprestimo: "empréstimo", tarefa: "tarefa", sports: "loja Sports", informatica: "Informática", volt: "Volt", vigia: "Vigia", eventos: "Eventos", assinaturas: "Assinaturas" };
   var TIPOS_CT = { banco: "🏦 Banco", cartao: "💳 Cartão", dinheiro: "💵 Dinheiro" };
   var F = null, mes = "", aba = "painel", lTipo = "saida", abF = "todos";
-  var verInativas = false, fatId = "", fatDados = null, fatMovs = [];
+  var verInativas = false, fatId = "", fatDados = null, fatMovs = [], fatMes = "";
   try { var pf = JSON.parse(localStorage.getItem("fin:pref") || "{}"); if (pf.aba) aba = pf.aba; } catch (e) {}
   var toastT;
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
@@ -572,11 +572,14 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     var d = fatDados, hj = hojeISO(), aberta = (d.meses.filter(function (m) { return !m.fechada; })[0] || {}).mes;
     fatMovs = [];
     d.meses.forEach(function (m) { m.itens.forEach(function (t) { if (t.mov) fatMovs.push(t.mov); }); });
+    /* Farley, 28/dez/2026: um mês por vez (clicou em dezembro, só dezembro); abre na fatura que tem que pagar */
+    var tem = function (k) { return d.meses.some(function (m) { return m.mes === k; }); };
+    if (!fatMes || !tem(fatMes)) fatMes = d.prox && d.prox.venc && tem(d.prox.venc.slice(0, 7)) ? d.prox.venc.slice(0, 7) : aberta && tem(aberta) ? aberta : (d.meses[d.meses.length - 1] || {}).mes || "";
     var topo = '<div class="bloco"><h2>🧾 ' + esc(c.nome) + "</h2>" + '<div class="cards" style="display:flex;gap:8px;flex-wrap:wrap">' +
       (d.usado != null ? card("#7C3AED", d.usado, "Total usado no cartão") : "") + (d.limite != null ? card("#0EA5E9", d.limite, "Limite") : "") + (d.disponivel != null ? card("#16A34A", d.disponivel, "Disponível") : "") + "</div>" +
       '<p class="dica">Fechada = valor que o banco mandou. Aberta e próximas = soma das compras e das parcelas que faltam (estimativa até o banco fechar). ✏️ muda para quem, categoria e o que foi; valor, data e cartão vêm do banco.' + (d.semMetadados ? " O banco não mandou as parcelas, então as próximas podem faltar." : "") + "</p>" +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap">' + d.meses.map(function (m) { return '<a class="btn peq" href="#fm-' + m.mes + '"' + (m.mes === aberta ? ' style="font-weight:700"' : "") + ">" + MESES[+m.mes.slice(5) - 1] + "/" + m.mes.slice(2, 4) + " " + esc(reais(m.total)) + "</a>"; }).join("") + "</div></div>";
-    var html = d.meses.map(function (m) {
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' + d.meses.map(function (m) { return '<button type="button" class="btn peq' + (m.mes === fatMes ? " prim" : "") + '" data-fat-mes="' + m.mes + '"' + (m.mes === fatMes ? ' aria-pressed="true"' : "") + ">" + MESES[+m.mes.slice(5) - 1] + "/" + m.mes.slice(2, 4) + " " + esc(reais(m.total)) + "</button>"; }).join("") + "</div></div>";
+    var html = d.meses.filter(function (m) { return m.mes === fatMes; }).map(function (m) {
       var nome = MESES_L[+m.mes.slice(5) - 1] + " " + m.mes.slice(0, 4), est = m.fechada ? (m.venc < hj ? "fechada · venceu " : "fechada · vence ") + dm(m.venc) : (m.mes === aberta ? "aberta · vence perto de " : "próxima · vence perto de ") + dm(m.venc);
       var lin = m.itens.map(function (t) {
         var x = t.mov, e = x ? empresa(x.empresa || empDe(x)) : null, ent = t.v < 0 || t.pag;
@@ -1492,8 +1495,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (d.transf !== undefined) dlgTransf(d.transf);
     else if (d.apagarTransf) { if (confirm("Apagar esta transferência?")) post({ acao: "apagarTransf", id: d.apagarTransf }).then(function () { toast("Transferência apagada"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
     else if (d.edConta) dlgConta(conta(d.edConta));
+    else if (d.fatMes) { fatMes = d.fatMes; dFatura(); }
     else if (d.verInat) { verInativas = !verInativas; desenhar(); }
-    else if (d.faturas) { fatId = d.faturas; fatDados = null; aba = "fatura"; desenhar(); window.scrollTo(0, 0); }
+    else if (d.faturas) { fatId = d.faturas; fatDados = null; fatMes = ""; aba = "fatura"; desenhar(); window.scrollTo(0, 0); }
     else if (d.inativar || d.ativar) {
       var ci = conta(d.inativar || d.ativar); if (!ci) return;
       if (d.inativar) { var bq = bloqueioInativar(ci); if (bq) { alert(bq); return; } }
