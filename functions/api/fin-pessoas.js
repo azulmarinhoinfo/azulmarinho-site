@@ -15,6 +15,28 @@ import { lerDados } from "../../lib/agenda.js";
 import { juntarTudo, movsAssinaturas } from "../../lib/financeiro.js";
 import { backupAntes } from "../../lib/backup.js";
 import { PESSOAS, GRUPOS, limparPes, chaveMov, lerP, gravarP, sugestoes } from "../../lib/fin-pessoas.js";
+import { lerFin, gravarFin, slugF } from "../../lib/fin-config.js";
+
+/* 📂 Uma vez (28/dez/2026: "quanto gastei nos produtos da casa, quanto gastei para estudo"): Casa › Produtos da casa e a categoria 🎓 Estudo.
+   Só acrescenta o que falta (pelo nome); nunca apaga nem renomeia. */
+function semAcento(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
+async function semearCatsCasaEstudo(env) {
+    var cfg = await lerFin(env); if (cfg.catsCasaEstudoV1) return false;
+    function catNome(n) { return cfg.cats.filter(function (c) { return c.tipo === "saida" && semAcento(c.nome) === semAcento(n); })[0]; }
+    function novoId(base, l) { var b = slugF(base), id = b, i = 2; while (l.some(function (x) { return x.id === id; })) id = b + "-" + i++; return id; }
+    function sub(c, n) { if (!c.subs.some(function (s) { return semAcento(s.nome) === semAcento(n); })) c.subs.push({ id: novoId(n, c.subs), nome: n }); }
+    var casa = catNome("Casa");
+    if (!casa) { casa = { id: novoId("Casa", cfg.cats), tipo: "saida", ic: "🏠", nome: "Casa", subs: [] }; cfg.cats.push(casa); }
+    if (!Array.isArray(casa.subs)) casa.subs = [];
+    ["Luz", "Água", "Produtos da casa"].forEach(function (n) { sub(casa, n); });
+    var est = catNome("Estudo");
+    if (!est) { est = { id: novoId("Estudo", cfg.cats), tipo: "saida", ic: "🎓", nome: "Estudo", subs: [] }; cfg.cats.push(est); }
+    if (!Array.isArray(est.subs)) est.subs = [];
+    ["Cursos e faculdade", "Livros e material"].forEach(function (n) { sub(est, n); });
+    cfg.catsCasaEstudoV1 = Date.now();
+    await gravarFin(env, cfg);
+    return true;
+}
 
 function linha(v, max) { return String(v == null ? "" : v).replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
 
@@ -29,10 +51,10 @@ async function movsDash(env) {
     }
     var cx = await lerCaixa(env), pesDe = {};
     cx.lanc.forEach(function (l) { if (l.pes && l.pes.length) pesDe[l.id] = l.pes.join(","); });
-    /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id] */
+    /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id, subcategoria, quem, origem, forma] */
     return todos.filter(function (x) { return x.pago && x.dia && x.dia <= hj && x.v > 0; }).map(function (x) {
         return [x.dia, x.tipo === "saida" ? 1 : 0, x.v, x.conta || "", x.fonte === "caixa" ? (pesDe[x.id] || "") : "", x.cat || "", x.empresa || "", x.area || "",
-            x.fonte || "", linha(x.desc || x.quem || "", 70), x.fonte === "caixa" ? x.id : ""];
+            x.fonte || "", linha(x.desc || x.quem || "", 70), x.fonte === "caixa" ? x.id : "", x.subcat || "", linha(x.quem || "", 50), x.origem || "", x.forma || ""];
     });
 }
 
@@ -51,6 +73,7 @@ export async function onRequest(context) {
 
     if (request.method === "GET") {
         var extra = {};
+        try { if (await semearCatsCasaEstudo(env)) extra.catsMudou = true; } catch (e) {}
         if (url.searchParams.get("dash")) { try { extra.movs = await movsDash(env); } catch (e) { extra.movs = []; extra.erroDash = "Não consegui juntar os movimentos agora."; } }
         return resposta(extra);
     }

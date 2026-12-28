@@ -63,7 +63,9 @@
     if (carregandoD) return Promise.resolve(D);
     carregandoD = true;
     return fetch("/api/fin-pessoas" + (dash ? "?dash=1" : ""), { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
-      receber(d); if (dash) velho = false; carregandoD = false; A.desenhar(); return d;
+      receber(d); if (dash) velho = false; carregandoD = false;
+      if (d.catsMudou && A.recarregar) A.recarregar(); else A.desenhar();   // categorias novas: puxa o Financeiro de novo
+      return d;
     }).catch(function (e) { carregandoD = false; if (!D) D = { erroCarga: e.message, sug: {}, regras: [] }; A.desenhar(); });
   }
   function post(corpo) {
@@ -372,7 +374,15 @@
     painel: painel, lanc: lanc, chip: chip, passa: passa, form: form,
     escolhidos: function () { return formPes.slice(); },
     limparForm: function () { formPes = []; form(); },
-    atualizou: function () { velho = true; }
+    atualizou: function () { velho = true; },
+    /* 🔎 todos os movimentos já feitos (para o filtro dos Lançamentos fora do mês do topo); null enquanto carrega */
+    todosMovs: function () {
+      if (!D || !D.movs) { if (!carregandoD) carregar(true); return null; }
+      return D.movs.map(function (m) {
+        return { dia: m[0], tipo: m[1] ? "saida" : "entrada", v: m[2], conta: m[3], pes: lista(m[4]), cat: m[5], empresa: m[6], area: m[7], fonte: m[8], desc: m[9], id: m[10] || undefined,
+          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", pago: true };
+      });
+    }
   };
   carregar(true);
 })();
