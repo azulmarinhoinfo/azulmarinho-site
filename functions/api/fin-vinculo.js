@@ -3,6 +3,7 @@
      GET ?k=<chave do item>        o item e os movimentos do banco que podem ser ele (valor e data parecidos primeiro)
      GET ?b=<lançamento do banco>  o movimento do banco, o que já está ligado nele e os itens que podem ser ele
      GET ?sug=1                    💡 "É isto?": movimentos do banco com um item de mesmo valor (em aberto ou pago à mão)
+     GET ?pend=1                   🔗 Pendentes de vínculo: tudo do site com valor (em aberto ou pago à mão) ainda sem movimento do banco
      GET ?antigos=1                os itens marcados "✓ Já pago antes" (para desfazer)
      POST { acao: "vincular", k, b }    POST { acao: "desvincular", k } (também desfaz o "Já pago antes")
      POST { acao: "antigo", k }    ✓ Já pago antes (não lançar): sai do em aberto, sem lançar nada    POST { acao: "naoE", k, b } (✕ Não é: não sugere mais)
@@ -53,6 +54,14 @@ export async function onRequest(context) {
 
     if (request.method === "GET") {
         var B = await base(), k = String(url.searchParams.get("k") || ""), b = String(url.searchParams.get("b") || "");
+        /* 🔗 Pendentes de vínculo (página /financeiro/vincular.html): tudo do site com valor que não está ligado a um movimento do banco */
+        if (url.searchParams.get("pend")) {
+            var pend = B.todos.filter(function (x) { return x.k && !x.bco && !x.resumoMes && x.v > 0; }).map(function (x) {
+                var r = resumoItem(x); r.link = x.fonte === "tarefa" && x.tarefa ? "/agenda/?seg=financeiro&tf=" + encodeURIComponent(x.tarefa) + "#tarefas" : x.link || ""; return r;
+            }).sort(function (a, z) { var da = a.dia || "0", dz = z.dia || "0"; return da < dz ? 1 : da > dz ? -1 : 0; });
+            var semBanco = B.cx.lanc.filter(function (l) { return doBanco(l) && !l.junto && !B.cv.porB[l.id]; }).length;
+            return json({ ok: true, pend: pend, bancoSemItem: semBanco });
+        }
         if (url.searchParams.get("antigos")) return json({ ok: true, antigos: listaAntigos(B.v), evAntigos: B.v.evAntigos || null });
         if (url.searchParams.get("sug")) return comNomes({ ok: true, sug: sugestoes(B.cx.lanc, B.todos, B.v, B.cv.cob) });
         if (k) {

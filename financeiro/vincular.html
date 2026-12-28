@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Pendentes de vínculo | Financeiro | Azul Marinho</title>
+<!-- 🔗 Pendentes de vínculo (Farley, 28/dez/2026): "uma página tudo pendente de vinculação... eu vou fazendo essas vinculações por lá".
+     Tudo do site com valor (vendas e parcelas da Sports, tarefas, eventos, oficina, lançamentos à mão), em aberto ou pago à mão,
+     que ainda não está ligado a um movimento de conta ou cartão. API /api/fin-vinculo?pend=1 (lib/vinculo.js). -->
+<style>
+:root{--bg:#F4F7FC;--card:#fff;--ink:#0F1F47;--muted:#5b6b82;--line:#dbe4ee;--ciano:#00ADEF;--brand:#0B5FA5;--brand-soft:#E6F7FE}
+@media (prefers-color-scheme: dark){:root{color-scheme:dark;--bg:#08122E;--card:#0F1F47;--ink:#e7eef7;--muted:#9aabc0;--line:#24376B;--brand-soft:#1A2C5A}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px 64px}
+header{background:linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding:24px 0 30px}
+header h1{margin:0 0 4px;font-size:26px}header p{margin:0;opacity:.9;font-size:15px}header a{color:#9fe3ff}
+.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filtros select,.filtros input{font:inherit;font-size:14.5px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.filtros input[type=search]{flex:1 1 200px}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.cards div{flex:1 1 140px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.cards b{display:block;font-size:18px}.cards small{color:var(--muted)}
+.btn{font:inherit;font-weight:600;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 10px;border-radius:10px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:disabled{opacity:.6;cursor:wait}
+ul.lst{list-style:none;margin:0;padding:0}
+ul.lst li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;color:var(--muted);text-transform:capitalize}
+.v{font-weight:700;white-space:nowrap;min-width:110px}.v.s{color:#dc2626}.v.e{color:#16a34a}
+.d{flex:1 1 220px;min-width:0}.d small{display:block;color:var(--muted);font-size:13px}
+.ac{display:flex;gap:6px;flex-wrap:wrap}
+.vazio{color:var(--muted);font-size:14.5px}.aviso{background:#fde3e3;color:#9b1c1c;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.dica{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>🔗 Pendentes de vínculo</h1>
+  <p>O que tem valor no site (vendas, parcelas, tarefas, eventos, oficina, lançamentos à mão) e ainda não está ligado a um movimento da sua conta ou cartão. <a href="/financeiro/">← 💰 Financeiro</a></p>
+</div></header>
+<main class="wrap">
+  <div id="erro" class="aviso" hidden></div>
+  <section class="bloco">
+    <div class="filtros">
+      <select id="f-fonte" aria-label="De onde vem"><option value="">📂 De todo lugar</option></select>
+      <select id="f-sit" aria-label="Situação"><option value="">Em aberto e pagos à mão</option><option value="pago">✓ Pagos à mão (só falta vincular)</option><option value="aberto">⏳ Em aberto</option></select>
+      <select id="f-tipo" aria-label="Tipo"><option value="">Entradas e saídas</option><option value="entrada">💵 Entradas</option><option value="saida">💸 Saídas</option></select>
+      <label class="vazio">De <input type="date" id="f-de"></label><label class="vazio">até <input type="date" id="f-ate"></label>
+      <input type="search" id="f-q" placeholder="🔎 Procurar (nome, cliente, valor)" aria-label="Procurar">
+    </div>
+    <div class="cards" id="cards"></div>
+    <p class="dica">🔗 Vincular liga ao movimento que já veio do banco (o valor do banco passa a valer). ✓ Já pago antes tira da lista sem lançar nada. 📺 Assinaturas não aparecem aqui: elas entram somadas por mês.</p>
+  </section>
+  <section class="bloco"><ul class="lst" id="lista"><li class="vazio">Carregando…</li></ul></section>
+</main>
+<script src="/assets/js/vinculo.js?v=20261228f"></script>
+<script>
+(function () {
+  var FONTES = { caixa: "💰 Lançado à mão", tarefa: "📋 Tarefas", eventos: "🎉 Eventos", sports: "👕 Sports", informatica: "💻 Informática", volt: "⚡ Volt", vigia: "🛡️ Vigia" };
+  var SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  var P = [], $ = function (id) { return document.getElementById(id); };
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function sem(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function nomeDia(d) { if (!d) return "Sem data"; var x = new Date(d + "T12:00:00"); return d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) + " · " + SEM[x.getDay()]; }
+  function carregar() {
+    return fetch("/api/fin-vinculo?pend=1", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json().then(function (d) { if (!r.ok || d.erro) throw new Error(d.erro || "Não carregou (" + r.status + ")."); return d; }); })
+      .then(function (d) {
+        P = d.pend || []; $("erro").hidden = true;
+        var fs = {}; P.forEach(function (x) { fs[x.fonte] = 1; });
+        var sel = $("f-fonte").value;
+        $("f-fonte").innerHTML = '<option value="">📂 De todo lugar</option>' + Object.keys(fs).map(function (f) { return '<option value="' + esc(f) + '"' + (f === sel ? " selected" : "") + ">" + esc(FONTES[f] || f) + "</option>"; }).join("");
+        desenhar();
+      }).catch(function (e) { $("erro").textContent = "⚠️ " + e.message; $("erro").hidden = false; $("lista").innerHTML = ""; });
+  }
+  function desenhar() {
+    var f = $("f-fonte").value, s = $("f-sit").value, t = $("f-tipo").value, de = $("f-de").value, ate = $("f-ate").value, q = sem($("f-q").value.trim()).replace(/^r\$\s*/, "");
+    var l = P.filter(function (x) {
+      if (f && x.fonte !== f) return false;
+      if (s === "pago" && !x.pago) return false; if (s === "aberto" && x.pago) return false;
+      if (t && x.tipo !== t) return false;
+      if (de && (!x.dia || x.dia < de)) return false; if (ate && (!x.dia || x.dia > ate)) return false;
+      if (q) { var n = Number(x.v || 0); if (sem([x.desc, x.quem, FONTES[x.fonte], reais(n), n.toFixed(2).replace(".", ","), n.toFixed(2)].join(" ")).indexOf(q) < 0) return false; }
+      return true;
+    });
+    var ent = 0, sai = 0, pg = 0; l.forEach(function (x) { if (x.tipo === "saida") sai += x.v; else ent += x.v; if (x.pago) pg++; });
+    $("cards").innerHTML = "<div><b>" + l.length + "</b><small>pendentes" + (pg ? " · " + pg + " pagos à mão" : "") + "</small></div><div><b>" + esc(reais(ent)) + "</b><small>💵 entradas</small></div><div><b>" + esc(reais(sai)) + "</b><small>💸 saídas</small></div>";
+    var h = "", dia = null;
+    l.slice(0, 500).forEach(function (x) {
+      if ((x.dia || "") !== dia) { dia = x.dia || ""; h += '<li class="dia">' + esc(nomeDia(dia)) + "</li>"; }
+      var sa = x.tipo === "saida";
+      h += '<li><span class="v ' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "Item") + "<small>" +
+        esc([FONTES[x.fonte] || x.fonte, x.pago ? "✓ pago à mão" : "⏳ em aberto", x.quem && x.quem !== x.desc ? x.quem : ""].filter(Boolean).join(" · ")) + '</small></span><span class="ac">' +
+        '<button class="btn" type="button" data-vk="' + esc(x.k) + '">🔗 Vincular</button>' +
+        '<button class="btn" type="button" data-ant="' + esc(x.k) + '" data-desc="' + esc((x.desc || x.quem || "") + " · " + reais(x.v)) + '">✓ Já pago antes</button>' +
+        (x.link ? '<a class="btn" href="' + esc(x.link) + '">Abrir</a>' : "") + "</span></li>";
+    });
+    $("lista").innerHTML = h || '<li class="vazio">Nada pendente nesse filtro. 🎉</li>';
+    if (l.length > 500) $("lista").insertAdjacentHTML("beforeend", '<li class="vazio">Mostrando 500 de ' + l.length + ". Use os filtros.</li>");
+  }
+  ["f-fonte", "f-sit", "f-tipo", "f-de", "f-ate"].forEach(function (id) { $(id).addEventListener("change", desenhar); });
+  $("f-q").addEventListener("input", desenhar);
+  $("lista").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-vk]"); if (b) { AMVinc.item(b.getAttribute("data-vk"), carregar); return; }
+    var a = e.target.closest("[data-ant]"); if (a) { a.disabled = true; AMVinc.antigo(a.getAttribute("data-ant"), a.getAttribute("data-desc"), carregar).then(function (ok) { if (!ok) a.disabled = false; }); }
+  });
+  carregar();
+})();
+</script>
+</body>
+</html>

@@ -219,7 +219,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     <div class="bloco" data-recolhe="fechado" data-recolhe-id="empresas"><h2>🏢 Caixa de cada empresa <small id="pn-emp-mes"></small></h2><div class="emp" id="pn-emp"></div></div>
     <div class="duasc">
       <div class="bloco" data-recolhe="fechado" data-recolhe-id="cats"><h2>📂 Para onde foi o dinheiro <small>saídas do mês</small></h2><div id="pn-cats"></div></div>
-      <div class="bloco" data-recolhe="aberto" data-recolhe-id="prox"><h2>⏳ Próximas contas <button class="btn peq" type="button" data-ir="lanc">Ver todas</button></h2><ul class="lst" id="pn-prox"></ul></div>
+      <div class="bloco" data-recolhe="aberto" data-recolhe-id="prox"><h2>⏳ Próximas contas <button class="btn peq" type="button" data-ir="lanc">Ver todas</button> <a class="btn peq" href="/financeiro/vincular.html">🔗 Pendentes de vínculo</a></h2><ul class="lst" id="pn-prox"></ul></div>
     </div>
     <div class="duasc">
       <div class="bloco" data-recolhe="fechado" data-recolhe-id="contas"><h2>🏦 Contas e cartões <button class="btn peq" type="button" data-ir="contas">Abrir</button></h2><div id="pn-contas"></div></div>
@@ -283,7 +283,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   <!-- 🏦 Contas -->
   <section id="p-contas" hidden>
-    <div class="barra"><button class="btn prim" type="button" data-nova-conta="banco">＋ Banco</button><button class="btn" type="button" data-nova-conta="cartao">＋ Cartão</button><button class="btn" type="button" data-nova-conta="dinheiro">＋ Dinheiro ou caixinha</button><a class="btn" href="/financeiro/bancos.html">🔄 Puxar dos bancos (Open Finance)</a><button class="btn" type="button" data-transf="">⇄ Transferir ou pagar fatura</button></div>
+    <div class="barra"><button class="btn prim" type="button" data-nova-conta="banco">＋ Banco</button><button class="btn" type="button" data-nova-conta="cartao">＋ Cartão</button><button class="btn" type="button" data-nova-conta="dinheiro">＋ Dinheiro ou caixinha</button><a class="btn" href="/financeiro/bancos.html">🔄 Puxar dos bancos (Open Finance)</a><a class="btn" href="/financeiro/vincular.html">🔗 Pendentes de vínculo</a><button class="btn" type="button" data-transf="">⇄ Transferir ou pagar fatura</button></div>
     <div id="ct-lista"></div>
     <div class="bloco" style="margin-top:14px" data-recolhe="fechado" data-recolhe-id="transf"><h2>⇄ Transferências do mês <small>dinheiro que só mudou de conta · não conta como entrada nem saída</small></h2><ul class="lst" id="tr-lista"></ul></div>
     <p class="dica">🔒 Guardo só o nome e os <b>4 últimos números</b> de cada conta e cartão, nunca o número inteiro. O saldo é o saldo inicial (no dia que você escolher) mais tudo o que entrou e saiu por ela depois. O que vem das outras partes do site sem conta escolhida entra na primeira conta da empresa. Mais para frente dá para ligar os bancos e puxar o extrato sozinho.</p>
@@ -676,7 +676,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     [].forEach.call($("ab-f").children, function (b) { b.setAttribute("aria-pressed", b.dataset.f === abF); });
     var fat = abF === "entrada" ? "" : linhasFatura();
     $("ab-lista").innerHTML = fat + (ab.length ? ab.map(function (x) { return linhaMov(x, true); }).join("") : fat ? "" : '<li><span class="vazio">Nada em aberto até o fim de ' + esc(nomeMes(mes).toLowerCase()) + ".</span></li>");
-    if (window.AMVinc) $("ab-lista").insertAdjacentHTML("beforeend", '<li><span class="vazio"><button class="btn peq" type="button" data-vk-antigos="1">↩️ Já pagos antes (tirados da lista)</button></span></li>');
+    if (window.AMVinc) $("ab-lista").insertAdjacentHTML("beforeend", '<li><span class="vazio"><a class="btn peq" href="/financeiro/vincular.html">🔗 Pendentes de vínculo</a> <button class="btn peq" type="button" data-vk-antigos="1">↩️ Já pagos antes (tirados da lista)</button></span></li>');
     dFiltroMov();
   }
   /* 🔎 Movimentos e filtros (28/dez/2026): período (mês do topo, ano, de/até, tudo), gastos/entradas, categoria ou subcategoria,
@@ -1574,7 +1574,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
-<script src="/assets/js/vinculo.js?v=20261228e"></script>
+<script src="/assets/js/vinculo.js?v=20261228f"></script>
 <script src="/financeiro/pessoas.js?v=20261228"></script>
 <script src="/assets/js/site.js"></script>
 </body>

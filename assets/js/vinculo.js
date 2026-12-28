@@ -174,7 +174,7 @@
       var l = sugCache || [];
       if (!l.length) { el.innerHTML = ""; el.hidden = true; return; }
       el.hidden = false;
-      el.innerHTML = '<div class="vk-sug"><h2>🔗 É isto? (' + l.length + ")</h2>" +
+      el.innerHTML = '<div class="vk-sug"><h2>🔗 É isto? (' + l.length + ') <a href="/financeiro/vincular.html" style="font-size:13px;font-weight:600;margin-left:6px">Ver todos os pendentes</a></h2>' +
         '<p class="vk-dica" style="margin-bottom:8px">Movimentos do banco com o mesmo valor de um item em aberto ou marcado pago à mão. Confirme para não contar duas vezes.</p>' +
         '<div class="vk-lista">' + l.slice(0, sugMostrar).map(function (s, i) {
           var b = s.b, m = s.item;
