@@ -39,7 +39,7 @@ import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { semearHeitor3, semearEventosAntigos } from "../../lib/vinculo.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, caixasSemPiscina, caixaCasa, semearParaCats, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, padronizarNomes, caixasSemPiscina, caixaCasa, semearParaCats, reconhecerCofrinhos, metaDoCofre, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -137,6 +137,14 @@ export async function onRequest(context) {
         if (cfg.casaV1 && !cfg.paraV1) try {
             if (!(await env.DADOS.get("backup:fin:config:antes-para"))) await env.DADOS.put("backup:fin:config:antes-para", JSON.stringify(cfg));
             if (semearParaCats(cfg)) await gravarFin(env, cfg);
+        } catch (e) {}
+        /* 🐷 uma vez (28/dez/2026): "Dinheiro retirado <cofrinho>" que já tinha entrado como entrada vira transferência (cópia do caixa antes) */
+        if (!cfg.retiradoV1) try {
+            var cxR = await lerCaixa(env);
+            if (!(await env.DADOS.get("backup:caixa:geral:antes-retirado"))) await env.DADOS.put("backup:caixa:geral:antes-retirado", JSON.stringify(cxR));
+            var fR = reconhecerCofrinhos(cfg, cxR);
+            if (fR.length) await gravarCaixa(env, cxR);
+            cfg.retiradoV1 = Date.now(); await gravarFin(env, cfg);
         } catch (e) {}
         /* 🛒 3ª parte: Cofrinho Mercado Livre = meta Compras mensais */
         if (!cfg.cofresV3) try {
@@ -316,6 +324,26 @@ export async function onRequest(context) {
             cfg.cofreRegras = cfg.cofreRegras.slice(-200);
         }
         await gravarCaixa(env, cxC); await gravarFin(env, cfg);
+        return fimPost();
+    }
+    /* 🎯 Saldo de hoje (28/dez/2026: "eu posso te falar como estão eles agora e você deixa corrigido"): acerta o saldo inicial
+       da conta para o saldo do site ficar igual ao que o banco ou o app mostra hoje. */
+    if (c.acao === "ajustarSaldo") {
+        var cA = cfg.contas.filter(function (x) { return x.id === c.id; })[0];
+        if (!cA) return json({ erro: "Essa conta não existe mais." }, 404);
+        if (cA.tipo === "cartao") return json({ erro: "No cartão, mude a dívida inicial." }, 400);
+        var alvo = valorF(c.saldo, true);
+        var dadosA = await lerDados(env), jA = await juntarTudo(env, dadosA, hoje.slice(0, 4)), pA = painel(cfg, jA.todos, hoje.slice(0, 7), hoje);
+        var atualA = (pA.contas.filter(function (x) { return x.id === cA.id; })[0] || {}).saldo || 0;
+        cA.saldoIni = Math.round(((cA.saldoIni || 0) + alvo - atualA) * 100) / 100;
+        if (!cA.dataIni) cA.dataIni = hoje;
+        /* 🎯 cofrinho de uma meta: o guardado da meta também fica igual ao saldo de hoje */
+        var mA = cA.cofre ? metaDoCofre(cfg, cA.id) : null;
+        if (mA) {
+            var gA = (mA.hist || []).reduce(function (t, h) { return t + (h.v || 0); }, 0), dif = Math.round((alvo - gA) * 100) / 100;
+            if (Math.abs(dif) > 0.004) mA.hist = (mA.hist || []).concat([{ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), dia: hoje, v: dif, obs: "🎯 Acerto: saldo de hoje no cofrinho" }]);
+        }
+        await gravarFin(env, cfg);
         return fimPost();
     }
     if (c.acao === "naoCofre") {
