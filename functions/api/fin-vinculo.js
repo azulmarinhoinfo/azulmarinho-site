@@ -37,7 +37,7 @@ export async function onRequest(context) {
         var e = B.v.l[k];   // já vinculado (não aparece mais nos movimentos): mostra o que foi guardado
         return e ? { k: k, desc: e.d, v: e.v, tipo: "", pago: true } : null;
     }
-    function lancPub(l) { return { id: l.id, dia: l.dia, v: l.v, tipo: l.tipo === "saida" ? "saida" : "entrada", desc: l.desc || "", cli: l.cli || "", conta: l.conta || "" }; }
+    function lancPub(l) { return { id: l.id, dia: l.dia, v: l.v, tipo: l.tipo === "saida" ? "saida" : "entrada", desc: l.desc || "", cli: l.cli || "", conta: l.conta || "", forma: l.forma || "" }; }
 
     /* nome das contas (o id não diz nada para quem lê) */
     async function comNomes(r) {

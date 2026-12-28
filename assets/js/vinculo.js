@@ -45,7 +45,7 @@
   dlg.querySelector(".vk-x").addEventListener("click", function () { dlg.close(); });
   var feitoAtual = null, aberto = null;
 
-  function linhaBanco(b) { return "🏦 " + [dm(b.dia), b.contaNome || "", b.cli && b.cli !== b.desc ? b.cli : ""].filter(Boolean).join(" · "); }
+  function linhaBanco(b) { return (/cart/.test(b.forma || "") ? "💳 " : "🏦 ") + [dm(b.dia), b.contaNome || "", b.cli && b.cli !== b.desc ? b.cli : ""].filter(Boolean).join(" · "); }
   function linhaItem(m) { return [FONTES[m.fonte] || "", m.pago ? "✓ marcado pago à mão" : "⏳ em aberto", m.dia ? dm(m.dia) : "", m.quem && m.quem !== m.desc ? m.quem : ""].filter(Boolean).join(" · "); }
   function valor(x) { var s = x.tipo === "saida"; return '<span class="vk-v ' + (s ? "s" : "e") + '">' + (s ? "− " : "+ ") + esc(reais(x.v)) + "</span>"; }
 
