@@ -2,7 +2,7 @@
    /api/bancos-agendado — 🏦 atualiza os bancos sozinho 4 vezes por dia (Farley, 28/dez/2026)
 
      POST   chamado pelo agendamento do GitHub (.github/workflows/bancos-atualizar.yml)
-            às 7h, 12h, 18h e 22h de Brasília, duas vezes em cada horário:
+            às 10h, 12h, 18h e 22h de Brasília (Farley, 28/dez: 10h porque o Meu Pluggy atualiza por volta de 9h30), várias vezes em cada horário:
               1ª chamada: pede ao Pluggy que busque nos bancos agora (lib/bancos.js pedirAtualizacao)
               2ª chamada (uns 3 minutos depois): puxa os movimentos para o Financeiro (puxar)
             Não precisa de login, mas só age dentro de 2 horas depois de cada horário e uma vez
@@ -12,7 +12,7 @@
 import { json } from "../../lib/acesso.js";
 import { lerB, gravarB, publico, puxar, pedirAtualizacao } from "../../lib/bancos.js";
 
-var HORAS = [7, 12, 18, 22];   // horário de Brasília
+var HORAS = [10, 12, 18, 22];   // horário de Brasília
 var JANELA_MIN = 120;          // o GitHub pode atrasar: vale até 2 horas depois do horário
 var ESPERA_MS = 90000;         // entre pedir e puxar
 
