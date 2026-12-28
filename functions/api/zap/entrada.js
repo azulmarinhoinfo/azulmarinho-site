@@ -13,6 +13,7 @@
    Número com ou sem o 9 cai na mesma conversa (lib/zap-central.js variantes).
    📎 Foto, vídeo, áudio, documento e figurinha (26/dez/2026): depois de responder, baixa o arquivo do Evolution e guarda
    no R2 FOTOS (lib/zap-midia.js). Se o corpo já trouxer a mídia (message.base64), usa direto.
+   📝 Áudio (28/dez/2026): logo depois de guardar, transcreve com o Gemini grátis (lib/zap-midia.js transcreverAudio).
    🎉 Bob (28/dez/2026, lib/zap-eventos.js): mensagem que chega na instância do Bob (azulmarinho-eventos; o n8n do Bob manda
    "instance" no corpo ou ?inst= no endereço) só entra se o número recebeu disparo do Bob de um evento ainda valendo;
    entra na fila 🎉 Eventos aguardando uma pessoa. O resto do Bob não é guardado.
@@ -21,7 +22,7 @@
 import { json } from "../../../lib/acesso.js";
 import { avisar } from "../../../lib/avisos.js";
 import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere, evento } from "../../../lib/zap-central.js";
-import { midiaInicial, baixarMidia } from "../../../lib/zap-midia.js";
+import { midiaInicial, baixarMidia, transcreverAudio } from "../../../lib/zap-midia.js";
 import { ehInstBob, numerosDoBob, resumoEvento, FILA_EVENTOS } from "../../../lib/zap-eventos.js";
 
 export async function onRequestPost(context) {
@@ -99,7 +100,11 @@ export async function onRequestPost(context) {
     }
     if (baixar.length) {
         var pm = Promise.resolve().then(async function () {
-            for (var b = 0; b < baixar.length; b++) { try { await baixarMidia(env, db, cfg, baixar[b].id, baixar[b].conv, baixar[b].b64 || null); } catch (e) {} }
+            for (var b = 0; b < baixar.length; b++) { try {
+                var mb = await baixarMidia(env, db, cfg, baixar[b].id, baixar[b].conv, baixar[b].b64 || null);
+                /* 📝 áudio: já transcreve (lib/zap-midia.js transcreverAudio); se não der tempo, a tela pede ao abrir */
+                if (mb && mb.st === "ok" && mb.tipo === "audio") await transcreverAudio(env, db, cfg, baixar[b].id, false);
+            } catch (e) {} }
         }).catch(function () {});
         if (context.waitUntil) context.waitUntil(pm);
     }

@@ -273,6 +273,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
 .bl .md audio{display:block;width:260px;max-width:100%}
 .bl .md a.doc{display:inline-block;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;text-decoration:none;font-weight:600}
 .bl .md .aviso-md{font-size:13px;opacity:.8}
+.bl .md .tr{display:block;margin-top:6px;padding:6px 9px;border-radius:10px;background:rgba(0,0,0,.05);border-left:3px solid #0B3D91;font-size:14px;white-space:pre-wrap}
+.bl .md .tr b{display:block;font-size:11.5px;opacity:.75;margin-bottom:1px}
 .ch-resumo{margin:8px 12px 0;padding:8px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid #CA8A04;font-size:14px;white-space:pre-wrap}.ch-resumo b{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
 .evl{align-self:center;font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:1px 10px}
 .ch-env{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
@@ -1292,7 +1294,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   var MD_TIPOS = { foto: 1, video: 1, audio: 1, doc: 1, figurinha: 1 }, MD_PEDIDO = {}, MD_REPINTAR = false;
   function tocando() { var box = $("at-c"); return !!box && [].some.call(box.querySelectorAll("audio,video"), function (x) { return !x.paused && !x.ended; }); }
   ["pause", "ended"].forEach(function (n) { document.addEventListener(n, function () { if (MD_REPINTAR && CONV && !tocando()) { MD_REPINTAR = false; pintarConv(false); } }, true); });
-  function sinalMd(l) { return (l || []).map(function (m) { return m.midia ? m.midia.st : ""; }).join(","); }
+  function sinalMd(l) { return (l || []).map(function (m) { return m.midia ? m.midia.st + (m.midia.tr ? ":" + m.midia.tr.st : "") : ""; }).join(","); }
   function tamTx(b) { return b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : b > 1024 ? Math.round(b / 1024) + " KB" : ""; }
   function midiaHtml(m) {
     if (!MD_TIPOS[m.tipo]) return "";
@@ -1301,7 +1303,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
       if (m.tipo === "foto") return '<span class="md"><a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="Foto do cliente" loading="lazy"></a></span>';
       if (m.tipo === "figurinha") return '<span class="md"><img class="fig" src="' + src + '" alt="Figurinha" loading="lazy"></span>';
       if (m.tipo === "video") return '<span class="md"><video controls playsinline preload="metadata" src="' + src + '"></video></span>';
-      if (m.tipo === "audio") return '<span class="md"><audio controls preload="metadata" src="' + src + '"></audio></span>';
+      if (m.tipo === "audio") return '<span class="md"><audio controls preload="metadata" src="' + src + '"></audio>' + trHtml(m) + "</span>";
       return '<span class="md"><a class="doc" href="' + src + '" target="_blank" rel="noopener">📄 Abrir ' + esc(md.nome || "documento") + (md.tam ? " (" + tamTx(md.tam) + ")" : "") + "</a></span>";
     }
     if (md.st === "grande") return '<span class="md"><span class="aviso-md">⚠️ Arquivo grande demais para guardar no site (mais de 25 MB). Veja no celular.</span></span>';
@@ -1311,6 +1313,34 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (MD_PEDIDO[m.id] === "erro") return '<span class="md"><span class="aviso-md">⚠️ Não consegui baixar esta mídia do WhatsApp.</span> <button class="btn peq" type="button" data-md="' + esc(m.id) + '">Tentar de novo</button></span>';
     return '<span class="md"><span class="aviso-md">⏳ Baixando a mídia…</span></span>';
   }
+  /* 📝 Transcrição do áudio (28/dez/2026): o player fica em cima e o texto embaixo. Feita pelo Gemini grátis no site
+     (lib/zap-midia.js transcreverAudio); se ainda não tem, a tela pede uma vez; "Transcrever de novo" refaz. */
+  var TR_PEDIDO = {};
+  function trHtml(m) {
+    var tr = (m.midia && m.midia.tr) || null, bt = function (rot) { return ' <button class="btn peq" type="button" data-tr="' + esc(m.id) + '">' + rot + "</button>"; };
+    if (tr && tr.st === "ok") return '<span class="tr"><b>📝 Transcrição</b>' + esc(tr.t) + "</span>";
+    if (tr && tr.st === "vazio") return '<span class="tr"><b>📝 Transcrição</b>(sem fala no áudio)</span>';
+    if (tr && tr.st === "erro") return '<span class="tr"><b>📝 Transcrição</b>⚠️ Não consegui transcrever' + (tr.erro ? ": " + esc(tr.erro) : ".") + bt("Transcrever de novo") + "</span>";
+    if (!TR_PEDIDO[m.id]) transcrever(m.id, false);
+    return '<span class="tr"><b>📝 Transcrição</b>⏳ Transcrevendo…</span>';
+  }
+  function transcrever(id, deNovo) {
+    TR_PEDIDO[id] = (TR_PEDIDO[id] || 0) + 1;
+    fetch("/api/zap/midia?transcrever=1&id=" + encodeURIComponent(id) + (deNovo ? "&de_novo=1" : ""), { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); }).catch(function () { return null; })
+      .then(function (d) {
+        var em = CONV && CONV.msgs.some(function (m) { return String(m.id) === String(id); });
+        if (!em) return;
+        /* ainda fazendo (outro pedido está transcrevendo): olha de novo daqui a pouco, no máximo 6 vezes */
+        if (d && d.tr && d.tr.st === "fazendo" && TR_PEDIDO[id] < 6) { setTimeout(function () { transcrever(id, false); }, 10000); return; }
+        carregarConv(false);
+      });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest("[data-tr]");
+    if (!b) return;
+    ev.preventDefault(); var id = b.getAttribute("data-tr"); TR_PEDIDO[id] = 0; b.disabled = true; b.textContent = "⏳ Transcrevendo…"; transcrever(id, true);
+  });
   function prepararMd(id) {
     MD_PEDIDO[id] = "pedindo";
     fetch("/api/zap/midia?preparar=1&id=" + encodeURIComponent(id), { credentials: "same-origin", cache: "no-store" })

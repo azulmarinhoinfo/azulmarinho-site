@@ -4,12 +4,14 @@
                                                  Aceita "Range" (o iPhone precisa disso para tocar áudio e vídeo).
    GET /api/zap/midia?id=<mensagem>&preparar=1 — se ainda não baixou (ou falhou), pede de novo ao Evolution; responde
                                                  { st } em JSON. A tela chama isso sozinha.
+   GET /api/zap/midia?id=<mensagem>&transcrever=1 — 📝 transcreve o áudio com o Gemini grátis (uma vez; &de_novo=1 refaz);
+                                                 responde { st, tr: { st, t, erro } }.
    Só com login do site, e só para quem vê aquela conversa (o Farley, ou quem está na fila dela).
    ========================================================= */
 
 import { conferirAcesso, json } from "../../../lib/acesso.js";
 import { lerCfg, banco } from "../../../lib/zap-central.js";
-import { baixarMidia } from "../../../lib/zap-midia.js";
+import { baixarMidia, transcreverAudio } from "../../../lib/zap-midia.js";
 
 /* Só estes tipos abrem dentro do site; qualquer outro arquivo (ex.: .html) vem como download, por segurança */
 var SEGURO = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|3gpp|quicktime|webm)|audio\/(mp4|mpeg|ogg|aac|amr|webm|wav|x-m4a)(;.*)?|application\/pdf)$/i;
@@ -35,6 +37,13 @@ async function tratar(context) {
         if (!f || f.quem.indexOf(eu) < 0) return json({ erro: "Essa conversa não é de uma fila sua." }, 403);
     }
     var m = null; try { m = JSON.parse(row.midia || "null"); } catch (e) {}
+
+    /* 📝 Transcrição do áudio (28/dez/2026): faz se ainda não tem; &de_novo=1 refaz */
+    if (url.searchParams.get("transcrever")) {
+        if (!m || m.st !== "ok") return json({ tr: null, st: m ? m.st : "sem" });
+        var mt = await transcreverAudio(env, db, cfg, row.id, !!url.searchParams.get("de_novo"));
+        return json({ st: mt ? mt.st : "sem", tr: mt && mt.tr ? { st: mt.tr.st, t: mt.tr.t || "", erro: mt.tr.erro || "" } : null });
+    }
 
     if (url.searchParams.get("preparar")) {
         if (!m || m.st === "pendente" || m.st === "erro") m = await baixarMidia(env, db, cfg, row.id, row.conv, null);
