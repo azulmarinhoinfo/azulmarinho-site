@@ -195,6 +195,12 @@
     if (sugCache && !recarregar) desenha(); else carregar();
   }
 
+  /* ✓ Já pago antes direto da linha do ⏳ Em aberto (sem abrir a janela) */
+  function antigo(k, desc, feito) {
+    if (!confirm("Já pago antes?" + (desc ? "\n\n" + desc : "") + "\n\nSai do em aberto e não lança nada no caixa. Dá para desfazer em ↩️ Já pagos antes.")) return Promise.resolve(false);
+    return post({ acao: "antigo", k: k }).then(function () { try { if (window.FinApp && FinApp.toast) FinApp.toast("✓ Tirado da lista (já pago antes)"); } catch (e) {} if (feito) feito(); return true; })
+      .catch(function (e) { alert(e.message); return false; });
+  }
   /* ↩️ Os marcados "Já pago antes" (para desfazer) */
   function antigos(feito) {
     feitoAtual = feito || null;
@@ -208,5 +214,5 @@
     }).catch(function (e) { mostrar("✓ Já pagos antes", ""); erro(e.message); });
   }
 
-  window.AMVinc = { item: item, banco: banco, sugestoes: sugestoes, antigos: antigos, limparCache: function () { sugCache = null; } };
+  window.AMVinc = { item: item, banco: banco, sugestoes: sugestoes, antigos: antigos, antigo: antigo, limparCache: function () { sugCache = null; } };
 })();
