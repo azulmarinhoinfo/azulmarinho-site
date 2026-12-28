@@ -207,6 +207,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   <!-- 📊 Painel -->
   <section id="p-painel" hidden>
+    <div id="dash"></div><!-- 📊 Dashboard e 👨‍👩‍👧‍👦 pessoas: /financeiro/pessoas.js -->
     <div class="bloco" id="cof-bloco" hidden><h2>🐷 Foi para um cofrinho? <small>movimentos do banco que parecem ir ou voltar de um cofrinho</small></h2><ul class="lst" id="cof-lista"></ul>
       <p class="dica" style="margin:6px 0 0">Escolha o cofrinho. <b>Só este</b> muda só este movimento; <b>Sempre igual</b> muda este e os próximos com o mesmo texto do extrato; <b>Não é</b> deixa como entrada ou saída.</p></div>
     <div class="cards" id="pn-cards"></div>
@@ -247,6 +248,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
         <label class="campo">Forma<select id="l-forma"><option value="">—</option><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Boleto</option><option>Transferência</option></select></label>
         <label class="campo">Em quantas vezes<select id="l-parc"><option value="1">À vista (1 vez)</option></select></label>
       </div>
+      <div class="campo" id="l-pes"></div>
       <label class="campo"><span style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="l-aberto" style="width:auto"> Ainda vai acontecer (conta a pagar ou a receber nesse dia)</span></label>
       <p class="dica" id="l-parc-d" hidden style="margin-top:-6px"></p>
       <div class="dlg-bts"><span id="l-msg" style="color:var(--bad-ink);font-size:14px;margin-right:auto"></span><button class="btn prim" type="button" id="l-ok">Lançar</button></div>
@@ -256,9 +258,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       <div class="filtros" id="ab-f"><button type="button" data-f="todos" aria-pressed="true">Tudo</button><button type="button" data-f="entrada" aria-pressed="false">A receber</button><button type="button" data-f="saida" aria-pressed="false">A pagar</button></div>
       <ul class="lst" id="ab-lista"></ul>
     </div>
+    <div id="pz-marcar"></div>
     <div class="bloco" data-recolhe="aberto" data-recolhe-id="movs">
       <h2>📒 Movimentos do mês <small id="mv-tot"></small></h2>
-      <div class="filtros"><select id="mv-emp" aria-label="Empresa"></select><select id="mv-cat" aria-label="Categoria"></select><select id="mv-conta" aria-label="Conta"></select><input id="mv-busca" type="search" placeholder="Buscar" aria-label="Buscar"></div>
+      <div class="filtros"><select id="mv-emp" aria-label="Empresa"></select><select id="mv-cat" aria-label="Categoria"></select><select id="mv-conta" aria-label="Conta"></select><select id="mv-pes" aria-label="Pessoa"></select><input id="mv-busca" type="search" placeholder="Buscar" aria-label="Buscar"></div>
       <ul class="lst" id="mv-lista"></ul>
     </div>
   </section>
@@ -351,7 +354,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
 
   /* ---------- Dados ---------- */
-  function receber(d) { if (d.erro) throw new Error(d.erro); F = d; mes = d.mes; desenhar(); return d; }
+  function receber(d) { if (d.erro) throw new Error(d.erro); F = d; mes = d.mes; if (window.FinPes) FinPes.atualizou(); desenhar(); return d; }
   function carregar(m) {
     mes = m || mes || hojeISO().slice(0, 7);
     return fetch("/api/financeiro?mes=" + mes, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber)
@@ -401,6 +404,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
   function opsCat(tipo, sel) { return '<option value="">— sem categoria —</option>' + cfg().cats.filter(function (c) { return c.tipo === tipo || c.id === sel; }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.ic + " " + c.nome) + "</option>"; }).join(""); }
   function opsSub(cid, sel) { var c = cat(cid); return '<option value="">—</option>' + (c ? c.subs : []).map(function (s) { return '<option value="' + esc(s.id) + '"' + (s.id === sel ? " selected" : "") + ">" + esc(s.nome) + "</option>"; }).join(""); }
+  /* 👨‍👩‍👧‍👦 e 📊 (/financeiro/pessoas.js, 28/dez/2026) usam estas partes daqui */
+  window.FinApp = { F: function () { return F; }, desenhar: function () { if (F) desenhar(); }, esc: esc, reais: reais, dm: dm, toast: function (t) { toast(t); },
+    cat: function (id) { return cat(id); }, conta: function (id) { return conta(id); }, empresa: function (id) { return empresa(id); }, nomeConta: function (c) { return nomeConta(c); },
+    empDe: function (m) { return empDe(m); }, card: function (a, b, c, d) { return card(a, b, c, d); } };
   function areaDaEmp(id) { var e = empresa(id); return e && e.areas && e.areas[0] || "outro"; }
 
   /* ---------- Desenhar ---------- */
@@ -418,7 +425,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   function linhaMov(x, aberto) {
     var sai = x.tipo === "saida", acoes = "", c = conta(x.conta) || null, e = empresa(empDe(x));
-    if (x.fonte === "caixa") acoes = (aberto ? '<button class="btn peq" type="button" data-pago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
+    if (x.fonte === "caixa") acoes = (window.FinPes ? FinPes.chip(x) : "") + (aberto ? '<button class="btn peq" type="button" data-pago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
       (!aberto && /^banco:/.test(x.origem || "") && x.conta && cofres(x.conta).length ? '<button class="btn peq" type="button" data-cofre-lanc="' + esc(x.id) + '" aria-label="Foi para um cofrinho" title="Foi para um cofrinho">🐷</button>' : "") +
       '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button><button class="btn peq" type="button" data-apagar-lanc="' + esc(x.id) + '" aria-label="Apagar">🗑️</button>';
     else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/?seg=financeiro&tf=' + encodeURIComponent(x.tarefa) + '#tarefas">Abrir</a>';
@@ -467,6 +474,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
   function dPainel() {
     dCofPend();
+    if (window.FinPes) FinPes.painel();
     var m = mesAtual(), P = F.painel, res = Math.round((m.ent - m.sai) * 100) / 100;
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
@@ -520,6 +528,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   function dLanc() {
     if (!$("l-dia").value) $("l-dia").value = hojeISO();
+    if (window.FinPes) { FinPes.form(); FinPes.lanc(); }
     var eSel = $("l-emp").value || "pessoal";
     $("l-emp").innerHTML = opsEmp(eSel);
     $("l-conta").innerHTML = opsConta($("l-conta").value, $("l-emp").value);
@@ -538,6 +547,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       if (fe && empDe(x) !== fe) return false;
       if (fc && (fc === "-" ? !!cat(x.cat) : x.cat !== fc)) return false;
       if (fk && x.conta !== fk) return false;
+      if (window.FinPes && !FinPes.passa(x)) return false;
       return !q || Busca.bate([x.desc, x.quem, nomeCat(x), x.forma, x.obs, x.v].join(" "), q);      // 🔎 pesquisa inteligente (busca.js)
     });
     var ent = 0, sai = 0; l.forEach(function (x) { if (x.tipo === "saida") sai += x.v; else ent += x.v; });
@@ -1327,10 +1337,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     var dia = $("l-dia").value || hojeISO();
     $("l-ok").disabled = true;
     var lanc = { tipo: lTipo, v: v, desc: $("l-desc").value, cli: $("l-cli").value, dia: dia, area: areaDaEmp(emp), empresa: emp,
-      conta: $("l-conta").value, cat: $("l-cat").value, subcat: $("l-sub").value, forma: forma, pago: !$("l-aberto").checked }, np = +$("l-parc").value;
+      conta: $("l-conta").value, cat: $("l-cat").value, subcat: $("l-sub").value, forma: forma, pago: !$("l-aberto").checked, pes: window.FinPes ? FinPes.escolhidos() : [] }, np = +$("l-parc").value;
     (np >= 2 ? post({ acao: "lancarParcelas", lanc: lanc, n: np }) : postCaixa({ acao: "lancar", lanc: lanc }))
       .then(function () {
-        ["l-v", "l-desc", "l-cli"].forEach(function (id) { $(id).value = ""; }); $("l-aberto").checked = false; $("l-parc").value = "1"; dicaParc();
+        ["l-v", "l-desc", "l-cli"].forEach(function (id) { $(id).value = ""; }); $("l-aberto").checked = false; if (window.FinPes) FinPes.limparForm(); $("l-parc").value = "1"; dicaParc();
         toast(np >= 2 ? "✓ Lançado em " + np + " vezes" : lTipo === "saida" ? "💸 Saída lançada" : "💵 Entrada lançada");
         if (dia.slice(0, 7) !== mes) carregar(dia.slice(0, 7));
       })
@@ -1344,6 +1354,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
+<script src="/financeiro/pessoas.js?v=20261228"></script>
 <script src="/assets/js/site.js"></script>
 </body>
 </html>
