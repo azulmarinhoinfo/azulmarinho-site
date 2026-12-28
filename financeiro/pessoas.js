@@ -307,7 +307,7 @@
     var top = saidas.slice().sort(function (a, b) { return b[2] - a[2]; }).slice(0, 8);
     var htmlT = top.length ? '<ul class="lst">' + top.map(function (m) {
       var c = A.conta(m[3]), x = { fonte: m[8], id: m[10], pes: lista(m[4]) };
-      return '<li><span class="v s">− ' + esc(reais(m[2])) + '</span><span class="d">' + esc(m[9] || "—") + "<small>" + esc([A.dm(m[0]) + "/" + m[0].slice(2, 4), c ? A.nomeConta(c) : "", rotulo(m[4])].filter(Boolean).join(" · ")) + "</small></span>" +
+      return '<li><span class="v s">− ' + esc(reais(m[2])) + '</span><span class="d">' + esc(m[9] || "—") + "<small>" + esc([A.dm(m[0]) + "/" + m[0].slice(2, 4), m[15] || "", c ? A.nomeConta(c) : "", rotulo(m[4])].filter(Boolean).join(" · ")) + "</small></span>" +
         (m[8] === "caixa" && m[10] ? '<span class="acoes">' + chip(x) + "</span>" : "") + "</li>";
     }).join("") + "</ul>" : '<div class="vazio">Nenhum gasto nesse filtro.</div>';
 
@@ -380,7 +380,7 @@
       if (!D || !D.movs) { if (!carregandoD) carregar(true); return null; }
       return D.movs.map(function (m) {
         return { dia: m[0], tipo: m[1] ? "saida" : "entrada", v: m[2], conta: m[3], pes: lista(m[4]), cat: m[5], empresa: m[6], area: m[7], fonte: m[8], desc: m[9], id: m[10] || undefined,
-          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", pago: true };
+          subcat: m[11] || "", quem: m[12] || "", origem: m[13] || "", forma: m[14] || "", parcela: m[15] || "", bco: /^banco:/.test(m[13] || ""), pago: true };
       });
     }
   };

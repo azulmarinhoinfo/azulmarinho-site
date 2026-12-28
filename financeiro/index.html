@@ -495,7 +495,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (x.link) acoes = '<a class="btn peq" href="' + esc(x.link) + '">Abrir</a>';
     acoes = botaoVinc(x) + (aberto && x.k && window.AMVinc ? '<button class="btn peq" type="button" data-vk-antigo="' + esc(x.k) + '" data-vk-desc="' + esc((x.desc || x.quem || "") + " · " + reais(x.v)) + '" title="Já pago antes: tira da lista sem lançar no caixa">✓ Já pago</button>' : "") + acoes;
     var quando = x.dia ? dm(x.dia) + (aberto && x.atrasado ? " · ⚠️ atrasado" : "") : "sem data";
-    var info = [quando, x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome + (x.evt ? " · " + ((F.eventosLista || []).filter(function (v) { return v.id === x.evt; })[0] || { t: "evento" }).t : "") : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", /^emp:/.test(x.origem || "") ? "empréstimo" : FONTES[x.fonte] || x.fonte].filter(Boolean);
+    var info = [quando, x.parcela || "", x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome + (x.evt ? " · " + ((F.eventosLista || []).filter(function (v) { return v.id === x.evt; })[0] || { t: "evento" }).t : "") : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", /^emp:/.test(x.origem || "") ? "empréstimo" : FONTES[x.fonte] || x.fonte].filter(Boolean);
     return '<li' + (aberto && x.atrasado ? ' class="atr"' : "") + '><span class="v ' + (sai ? "s" : "e") + '">' + (sai ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "") +
       "<small>" + esc(info.join(" · ")) + "</small></span>" + (acoes ? '<span class="acoes">' + acoes + "</span>" : "") + "</li>";
   }
@@ -555,7 +555,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       var nome = MESES_L[+m.mes.slice(5) - 1] + " " + m.mes.slice(0, 4), est = m.fechada ? (m.venc < hj ? "fechada · venceu " : "fechada · vence ") + dm(m.venc) : (m.mes === aberta ? "aberta · vence perto de " : "próxima · vence perto de ") + dm(m.venc);
       var lin = m.itens.map(function (t) {
         var x = t.mov, e = x ? empresa(x.empresa || empDe(x)) : null, ent = t.v < 0 || t.pag;
-        var info = [t.dia ? dm(t.dia) : "", t.de > 1 ? "parcela " + t.parc + " de " + t.de : "", t.futura ? "ainda vai cair" : "", t.pend ? "ainda não caiu" : "", t.pag ? "pagamento" : "",
+        var info = [t.dia ? dm(t.dia) : "", t.de > 1 ? "parcela " + t.parc + " de " + t.de + (t.vCompra ? " · compra de " + reais(t.vCompra) : "") + (t.compra ? " em " + dm(t.compra) + "/" + t.compra.slice(2, 4) : "") : "", t.futura ? "ainda vai cair" : "", t.pend ? "ainda não caiu" : "", t.pag ? "pagamento" : "",
           x ? nomeCat(x) : "", e ? e.ic + " " + e.nome : ""].filter(Boolean).join(" · ");
         var acoes = x ? botaoVinc(x) + (window.FinPes ? FinPes.chip(x) : "") + '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button>' : "";
         return '<li><span class="v ' + (ent ? "e" : "s") + '">' + (ent ? "+ " : "− ") + esc(reais(Math.abs(t.v))) + '</span><span class="d">' + esc((x && x.desc) || t.desc || "Compra") + "<small>" + esc(info) + "</small></span>" + (acoes ? '<span class="acoes">' + acoes + "</span>" : "") + "</li>";
