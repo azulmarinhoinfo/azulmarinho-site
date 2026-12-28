@@ -22,7 +22,7 @@ async function situacao(env) {
     var recentes = cx.lanc.filter(function (l) { return /^banco:/.test(l.origem || "") || l.bco; })
         .sort(function (a, z) { return a.dia < z.dia ? 1 : a.dia > z.dia ? -1 : 0; }).slice(0, 60)
         .map(function (l) { return { id: l.id, dia: l.dia, v: l.v, tipo: l.tipo === "saida" ? "saida" : "entrada", desc: l.desc, cli: l.cli, conta: l.conta || "", ligado: !/^banco:/.test(l.origem || "") }; });
-    return json({ b: publico(env, b), contasSite: cfg.contas.map(function (c) { return { id: c.id, nome: c.nome, tipo: c.tipo, final4: c.final4 }; }), recentes: recentes });
+    return json({ b: publico(env, b), contasSite: cfg.contas.filter(function (c) { return !c.cofre; }).map(function (c) { return { id: c.id, nome: c.nome, tipo: c.tipo, final4: c.final4 }; }), recentes: recentes });
 }
 
 export async function onRequest(context) {

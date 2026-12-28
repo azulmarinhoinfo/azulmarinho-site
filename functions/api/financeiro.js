@@ -22,6 +22,10 @@
      POST { acao: "quitarEmp", id, quitado: true|false }
      Empréstimo sem parcelas ganha uma tarefa no grupo Financeiro da agenda (sem data ou com o prazo); quitado → feita.
    O GET também manda "emprestimos": o resumo de cada um (pagas, faltam, próxima parcela, juros...).
+   🐷 Cofrinhos e caixa de cada empresa (28/dez/2026, lib/fin-config.js):
+     POST { acao: "paraCofre", id, cofre, modo: "so"|"sempre"|"sugerir" }   lançamento do banco → ⇄ transferência com o cofrinho
+     POST { acao: "naoCofre", id }      "não é cofrinho": sai da lista "🐷 Foi para um cofrinho?"
+     O GET manda "cofrPend" (essa lista). Apagar a transferência de cofrinho devolve o lançamento.
    O GET também manda "sobra": o que sobrou nos 3 meses antes e o limite para metas e compras (lib/fin-config.js sobraMetas).
    Lançar, marcar pago e apagar lançamentos continuam em /api/agenda (lancar, pagoLanc, apagarLanc),
    que também cuida das tarefas ligadas a eles. Responde sempre o mês inteiro de novo.
@@ -34,7 +38,7 @@ import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.j
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -79,9 +83,17 @@ export async function onRequest(context) {
         /* 📂 grupos da agenda (para escolher para onde vai cada meta) */
         var listasAg = (dados.listas || []).map(function (l) { return { id: l.id, nome: l.nome, icone: l.icone, cor: l.cor, subs: (l.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) }; });
         var cartBco = {}; try { cartBco = await cartoesDoBanco(env); } catch (e) {}
-        return json(Object.assign(r, { listasAg: listasAg, cartBco: cartBco, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
+        var cofrPend = [];
+        try { cofrPend = pendentesCofre(cfg, (await lerCaixa(env)).lanc); } catch (e) {}
+        return json(Object.assign(r, { cofrPend: cofrPend, listasAg: listasAg, cartBco: cartBco, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {
+        /* 🐷 uma vez (28/dez/2026): caixa de cada empresa com cofrinho no Mercado Pago e as classificações (lib/fin-config.js semearCaixas).
+           Antes, guarda uma cópia do cadastro como estava (KV "backup:fin:config:antes-caixas"). */
+        if (!cfg.caixasV1 || !cfg.cofresV1) try {
+            if (!(await env.DADOS.get("backup:fin:config:antes-caixas"))) await env.DADOS.put("backup:fin:config:antes-caixas", JSON.stringify(cfg));
+            if (semearCaixas(cfg, hoje)) await gravarFin(env, cfg);
+        } catch (e) {}
         /* empréstimo sem parcelas que ainda não ganhou a tarefa (ex.: lançado antes de 23/dez) */
         /* 26/dez/2026: uma vez, as tarefas de empréstimo que já existiam ganham a subcategoria 💰 Financeiro › Empréstimos */
         var semT = emListaFin(cfg).filter(function (e) { return !e.quitado && (!e.tarefa || !cfg.subEmp) && !temParcelas(e); });
@@ -193,9 +205,46 @@ export async function onRequest(context) {
         return fimPost();
     }
     if (c.acao === "apagarTransf") {
-        var nt = cfg.transf.length;
-        cfg.transf = cfg.transf.filter(function (x) { return x.id !== c.id; });
-        if (cfg.transf.length === nt) return json({ erro: "Essa transferência não existe mais." }, 404);
+        var tA = cfg.transf.filter(function (x) { return x.id === c.id; })[0];
+        if (!tA) return json({ erro: "Essa transferência não existe mais." }, 404);
+        cfg.transf = cfg.transf.filter(function (x) { return x !== tA; });
+        /* 🐷 era um lançamento do banco que virou cofrinho: o lançamento volta (e aparece de novo para decidir) */
+        if (tA.lanc && tA.lanc.id) {
+            var cxT = await lerCaixa(env);
+            if (!cxT.lanc.some(function (l) { return l.id === tA.lanc.id; })) { cxT.lanc.push(tA.lanc); await gravarCaixa(env, cxT); }
+        }
+        await gravarFin(env, cfg);
+        return fimPost();
+    }
+    /* 🐷 Lançamento do banco que foi para um cofrinho (ou voltou dele) → ⇄ transferência com o cofrinho.
+       modo "so" = só este; "sempre" = este, os outros iguais já puxados e os próximos viram sozinhos; "sugerir" = só sugere nas próximas. */
+    if (c.acao === "paraCofre") {
+        var cofreC = cfg.contas.filter(function (x) { return x.id === c.cofre && x.cofre; })[0];
+        if (!cofreC) return json({ erro: "Escolha o cofrinho." }, 400);
+        var cxC = await lerCaixa(env), lC = cxC.lanc.filter(function (l) { return l.id === c.id; })[0];
+        if (!lC) return json({ erro: "Esse lançamento não existe mais." }, 404);
+        if (!/^banco:/.test(lC.origem || "") || !lC.conta) return json({ erro: "Só dá para mandar para o cofrinho o que veio do banco." }, 400);
+        if (lC.pago === false) return json({ erro: "Esse lançamento ainda está em aberto." }, 400);
+        var modo = ["so", "sempre", "sugerir"].indexOf(c.modo) >= 0 ? c.modo : "so", txt = txtCofre(lC.desc + " " + (lC.cli || ""));
+        var levar = [lC];
+        if (modo === "sempre") cxC.lanc.forEach(function (l) {
+            if (l !== lC && /^banco:/.test(l.origem || "") && l.conta === lC.conta && l.pago !== false && txtCofre(l.desc + " " + (l.cli || "")) === txt && (!cofreC.dataIni || l.dia >= cofreC.dataIni)) levar.push(l);
+        });
+        levar.forEach(function (l) { cfg.transf.push(lancParaCofre(cfg, l, cofreC)); });
+        cxC.lanc = cxC.lanc.filter(function (l) { return levar.indexOf(l) < 0; });
+        cfg.transf = cfg.transf.slice(-3000);
+        if (modo !== "so" && txt) {
+            cfg.cofreRegras = (cfg.cofreRegras || []).filter(function (r) { return r.txt !== txt; });
+            cfg.cofreRegras.push({ txt: txt, cofre: cofreC.id, modo: modo });
+            cfg.cofreRegras = cfg.cofreRegras.slice(-200);
+        }
+        await gravarCaixa(env, cxC); await gravarFin(env, cfg);
+        return fimPost();
+    }
+    if (c.acao === "naoCofre") {
+        var cxN = await lerCaixa(env), lN = cxN.lanc.filter(function (l) { return l.id === c.id; })[0];
+        if (!lN || !lN.origem) return json({ erro: "Esse lançamento não existe mais." }, 404);
+        if ((cfg.naoCofre || []).indexOf(lN.origem) < 0) cfg.naoCofre = (cfg.naoCofre || []).concat([lN.origem]).slice(-2000);
         await gravarFin(env, cfg);
         return fimPost();
     }

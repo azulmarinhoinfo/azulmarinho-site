@@ -207,6 +207,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 
   <!-- 📊 Painel -->
   <section id="p-painel" hidden>
+    <div class="bloco" id="cof-bloco" hidden><h2>🐷 Foi para um cofrinho? <small>movimentos do banco que parecem ir ou voltar de um cofrinho</small></h2><ul class="lst" id="cof-lista"></ul>
+      <p class="dica" style="margin:6px 0 0">Escolha o cofrinho. <b>Só este</b> muda só este movimento; <b>Sempre igual</b> muda este e os próximos com o mesmo texto do extrato; <b>Não é</b> deixa como entrada ou saída.</p></div>
     <div class="cards" id="pn-cards"></div>
     <div class="bloco" data-recolhe="aberto" data-recolhe-id="ano"><h2>📈 Entrou e saiu no ano <small>verde entrou · vermelho saiu · toque no mês</small></h2><div class="barras" id="pn-barras"></div><div class="meses" id="pn-meses"></div></div>
     <div class="bloco" data-recolhe="fechado" data-recolhe-id="empresas"><h2>🏢 Caixa de cada empresa <small id="pn-emp-mes"></small></h2><div class="emp" id="pn-emp"></div></div>
@@ -386,7 +388,10 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     if (m.empresa && empresa(m.empresa)) return m.empresa;
     var e = cfg().empresas.filter(function (x) { return (x.areas || []).indexOf(m.area) >= 0; })[0]; return e ? e.id : "";
   }
-  function nomeConta(c) { return c ? (c.tipo === "cartao" ? "💳 " : c.tipo === "dinheiro" ? "💵 " : "🏦 ") + c.nome + (c.final4 ? " ••" + c.final4 : "") : ""; }
+  function nomeConta(c) { return c ? (c.tipo === "cartao" ? "💳 " : c.tipo === "dinheiro" ? "💵 " : c.cofre ? "🐷 " : "🏦 ") + c.nome + (c.final4 ? " ••" + c.final4 : "") : ""; }
+  /* 🐷 cofrinhos (28/dez/2026): contas que o banco não mostra, dentro de uma conta mãe */
+  function cofres(mae) { return cfg().contas.filter(function (c) { return c.cofre && c.ativa !== false && (!mae || c.mae === mae); }); }
+  function opsCofre(mae, sel) { return '<option value="">— escolha o cofrinho —</option>' + cofres(mae).map(function (c) { var e = cfg().empresas.filter(function (x) { return (x.contas || []).indexOf(c.id) >= 0; })[0]; return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc("🐷 " + c.nome + (e ? " (" + e.ic + " " + e.nome + ")" : "")) + "</option>"; }).join(""); }
   function nomeCat(m) { var c = cat(m.cat); if (!c) return ""; var s = (c.subs || []).filter(function (x) { return x.id === m.subcat; })[0]; return c.ic + " " + c.nome + (s ? " › " + s.nome : ""); }
   function opsEmp(sel, vazio) { return (vazio ? '<option value="">' + vazio + "</option>" : "") + cfg().empresas.map(function (e) { return '<option value="' + esc(e.id) + '"' + (e.id === sel ? " selected" : "") + ">" + esc(e.ic + " " + e.nome) + "</option>"; }).join(""); }
   function opsConta(sel, emp, vazio) {
@@ -414,6 +419,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function linhaMov(x, aberto) {
     var sai = x.tipo === "saida", acoes = "", c = conta(x.conta) || null, e = empresa(empDe(x));
     if (x.fonte === "caixa") acoes = (aberto ? '<button class="btn peq" type="button" data-pago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
+      (!aberto && /^banco:/.test(x.origem || "") && x.conta && cofres(x.conta).length ? '<button class="btn peq" type="button" data-cofre-lanc="' + esc(x.id) + '" aria-label="Foi para um cofrinho" title="Foi para um cofrinho">🐷</button>' : "") +
       '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button><button class="btn peq" type="button" data-apagar-lanc="' + esc(x.id) + '" aria-label="Apagar">🗑️</button>';
     else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/?seg=financeiro&tf=' + encodeURIComponent(x.tarefa) + '#tarefas">Abrir</a>';
     else if (x.link) acoes = '<a class="btn peq" href="' + esc(x.link) + '">Abrir</a>';
@@ -449,7 +455,18 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
         '</small></span><span class="acoes"><button class="btn peq" type="button" data-transf="' + esc(c.id) + '">💳 Pagar fatura</button></span></li>';
     }).join("");
   }
+  function dCofPend() {
+    var l = F.cofrPend || [];
+    $("cof-bloco").hidden = !l.length;
+    $("cof-lista").innerHTML = l.map(function (x) {
+      var sai = x.tipo === "saida", c = conta(x.conta);
+      return '<li><span class="v ' + (sai ? "s" : "e") + '">' + (sai ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.cli) + "<small>" + esc([dm(x.dia), c ? nomeConta(c) : "", sai ? "saiu: foi para o cofrinho?" : "entrou: voltou do cofrinho?"].filter(Boolean).join(" · ")) +
+        '</small><select data-cof-sel="' + esc(x.id) + '" style="margin-top:6px;max-width:100%">' + opsCofre(x.conta, x.sug) + '</select></span><span class="acoes"><button class="btn peq" type="button" data-cof-ok="' + esc(x.id) + '" data-modo="so">Só este</button>' +
+        '<button class="btn peq" type="button" data-cof-ok="' + esc(x.id) + '" data-modo="sempre">Sempre igual</button><button class="btn peq" type="button" data-cof-nao="' + esc(x.id) + '">Não é</button></span></li>';
+    }).join("");
+  }
   function dPainel() {
+    dCofPend();
     var m = mesAtual(), P = F.painel, res = Math.round((m.ent - m.sai) * 100) / 100;
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
@@ -467,7 +484,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("pn-emp").innerHTML = cfg().empresas.map(function (e) {
       var p = pn("empresas", e.id), r = Math.round((p.entMes - p.saiMes) * 100) / 100;
       return '<div style="--cor:' + esc(e.cor) + '"><h3>' + esc(e.ic + " " + e.nome) + "</h3>" +
-        "<p><span>🏦 Nos bancos</span><b>" + ((e.contas || []).length ? esc(reais(p.saldo)) : '<button class="btn peq" type="button" data-ir="empresas">Escolher banco</button>') + "</b></p>" +
+        "<p><span>💰 No caixa</span><b>" + ((e.contas || []).length ? esc(reais(p.saldo)) : '<button class="btn peq" type="button" data-ir="empresas">Escolher banco</button>') + "</b></p>" +
+        ((e.contas || []).some(function (id) { var k = conta(id); return k && k.cofre; }) ? "<p><span>🐷 No cofrinho</span><b>" + esc(reais(p.cofre || 0)) + "</b></p>" : "") +
         '<p><span>Entrou / saiu no mês</span><span><b class="e">' + esc(reais(p.entMes)) + '</b> / <b class="s">' + esc(reais(p.saiMes)) + "</b></span></p>" +
         "<p><span>Resultado do mês</span><b class=\"" + (r < 0 ? "s" : "e") + '">' + esc(reais(r)) + "</b></p>" +
         (p.aReceber || p.aPagar ? "<p><span>⏳ Receber / pagar</span><span>" + esc(reais(p.aReceber)) + " / " + esc(reais(p.aPagar)) + "</span></p>" : "") +
@@ -528,13 +546,13 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   }
 
   function dContas() {
-    var g = { banco: [], cartao: [], dinheiro: [] };
-    cfg().contas.forEach(function (c) { g[c.tipo].push(c); });
-    $("ct-lista").innerHTML = ["banco", "cartao", "dinheiro"].map(function (t) {
+    var g = { banco: [], cofre: [], cartao: [], dinheiro: [] };
+    cfg().contas.forEach(function (c) { g[c.cofre ? "cofre" : c.tipo].push(c); });
+    $("ct-lista").innerHTML = ["banco", "cofre", "cartao", "dinheiro"].map(function (t) {
       if (!g[t].length) return "";
-      return '<h2 class="grupo-t" style="font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px">' + ({ banco: "🏦 Bancos", cartao: "💳 Cartões", dinheiro: "💵 Dinheiro" })[t] + "</h2>" + g[t].map(function (c) {
+      return '<h2 class="grupo-t" style="font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:18px 0 8px">' + ({ banco: "🏦 Bancos", cofre: "🐷 Cofrinhos", cartao: "💳 Cartões", dinheiro: "💵 Dinheiro" })[t] + "</h2>" + g[t].map(function (c) {
         var p = pn("contas", c.id), emps = cfg().empresas.filter(function (e) { return (e.contas || []).concat(e.cartoes || []).indexOf(c.id) >= 0; }).map(function (e) { return e.ic + " " + e.nome; });
-        var info = [c.banco, c.final4 ? "final " + c.final4 : "", emps.length ? emps.join(", ") : "sem empresa", c.ativa === false ? "desativada" : ""].filter(Boolean).join(" · ");
+        var info = [c.banco, c.final4 ? "final " + c.final4 : "", c.cofre && conta(c.mae) ? "dentro de " + conta(c.mae).nome : c.cofre ? "⚠️ escolha a conta do banco" : "", emps.length ? emps.join(", ") : "sem empresa", c.ativa === false ? "desativada" : ""].filter(Boolean).join(" · ");
         var cart = c.tipo === "cartao";
         var sub = cart ? "gasto em " + MESES[+mes.slice(5) - 1] + " " + reais(p.saldo) + (c.limite ? " · limite " + reais(c.limite) : "") + (c.diaFecha ? " · fecha dia " + c.diaFecha : "") + (c.diaVence ? " · vence dia " + c.diaVence : "")
           : "entrou " + reais(p.entMes) + " · saiu " + reais(p.saiMes) + " no mês" + (p.trMes ? " · transferências " + reais(p.trMes) : "") + (p.reservado ? " · reservado " + reais(p.reservado) : "") + (c.dataIni ? " · desde " + dm(c.dataIni) + "/" + c.dataIni.slice(0, 4) : "");
@@ -596,6 +614,18 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function val(id) { var el = $(id); return el ? el.value : ""; }
   function marcados(nome) { return [].map.call(document.querySelectorAll('#dlg-corpo input[name="' + nome + '"]:checked'), function (x) { return x.value; }); }
 
+  /* 🐷 Este movimento do banco foi para um cofrinho (ou voltou dele) */
+  function dlgCofre(x) {
+    var sai = x.tipo === "saida";
+    var corpo = '<p style="margin:0 0 10px">' + esc((sai ? "− " : "+ ") + reais(x.v) + " · " + dm(x.dia) + " · " + (x.desc || x.quem || "")) + "</p>" +
+      campo(sai ? "Foi para qual cofrinho" : "Voltou de qual cofrinho", '<select id="cf-sel">' + opsCofre(x.conta, "") + "</select>") +
+      campo("Os próximos com o mesmo texto do extrato", '<select id="cf-modo"><option value="so">Só este</option><option value="sempre">Mudar sozinho sempre</option><option value="sugerir">Só sugerir</option></select>') +
+      '<p class="dica">Vira ⇄ transferência para o cofrinho: deixa de ser ' + (sai ? "saída" : "entrada") + ". Para desfazer, apague a transferência na aba 🏦 Contas.</p>";
+    abrirDlg("🐷 Cofrinho", corpo, function () {
+      if (!val("cf-sel")) throw new Error("Escolha o cofrinho.");
+      return post({ acao: "paraCofre", id: x.id, cofre: val("cf-sel"), modo: val("cf-modo") }).then(function () { return "🐷 Foi para o cofrinho"; });
+    }, null);
+  }
   var DICA_BANCO = "O saldo daqui para frente soma o que entrar e sair por esta conta.";
   var DICA_CART = "Quanto já estava gasto no cartão e ainda não foi pago nesse dia. Daqui para frente soma as compras com este cartão e desconta quando você pagar a fatura (⇄ Transferir).";
   function dlgConta(c, tipo) {
@@ -607,13 +637,19 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       '<div id="c-cart"' + (cart ? "" : " hidden") + '><div class="duas">' + campo("Limite (R$)", inp("c-lim", c.limite ? String(c.limite).replace(".", ",") : "", ' inputmode="decimal"')) + campo("Fecha no dia", inp("c-fecha", c.diaFecha || "", ' inputmode="numeric" maxlength="2"')) + "</div>" + campo("Vence no dia", inp("c-vence", c.diaVence || "", ' inputmode="numeric" maxlength="2"')) + "</div>" +
       '<div id="c-sal"><div class="duas">' + campo('<span id="c-sal-t">' + (cart ? "Quanto já devia nesse dia (R$)" : "Saldo nesse dia (R$)") + "</span>", inp("c-saldo", c.saldoIni ? String(c.saldoIni).replace(".", ",") : "", ' inputmode="decimal" placeholder="Ex.: 1.500,00"')) + campo("Dia do saldo", inp("c-dini", c.dataIni || hojeISO(), ' type="date"')) + "</div>" +
       '<p class="dica" style="margin-top:-6px" id="c-sal-d">' + (cart ? DICA_CART : DICA_BANCO) + "</p></div>" +
+      '<div id="c-cof-b"' + (c.tipo === "banco" ? "" : " hidden") + '><label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:4px 0 8px"><input type="checkbox" id="c-cofre" style="width:auto"' + (c.cofre ? " checked" : "") + "> 🐷 É um cofrinho (o banco não mostra)</label>" +
+      '<div id="c-cof"' + (c.cofre ? "" : " hidden") + '><div class="duas">' + campo("Fica dentro de qual conta", '<select id="c-mae"><option value="">—</option>' + cfg().contas.filter(function (x) { return x.tipo === "banco" && !x.cofre && x.id !== c.id; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === c.mae ? " selected" : "") + ">" + esc(nomeConta(x)) + "</option>"; }).join("") + "</select>") +
+      campo("Palavras do extrato", inp("c-pal", c.palavras, ' maxlength="120" placeholder="Ex.: informatica"')) + "</div>" +
+      '<p class="dica" style="margin-top:-6px">O que vai da conta para este cofrinho (ou volta) vira transferência. Para o caixa da empresa, marque o cofrinho na aba 🏢 Empresas.</p></div></div>' +
       '<div class="duas">' + campo("Cor", inp("c-cor", c.cor, ' type="color"')) + campo("&nbsp;", '<span style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="c-ativa" style="width:auto"' + (c.ativa !== false ? " checked" : "") + "> Em uso</span>") + "</div>";
     abrirDlg(c.id ? "✏️ " + c.nome : "＋ " + TIPOS_CT[c.tipo], corpo, function () {
       if (/\d{5,}/.test(val("c-nome") + val("c-banco"))) throw new Error("Não escreva o número da conta ou do cartão: só os 4 últimos, no campo deles.");
       return post({ acao: "salvar", tipo: "conta", item: { id: c.id, tipo: val("c-tipo"), nome: val("c-nome"), banco: val("c-banco"), final4: val("c-f4"), limite: numBR(val("c-lim")), diaFecha: val("c-fecha"), diaVence: val("c-vence"),
-        saldoIni: numBR(val("c-saldo"), true), dataIni: val("c-dini"), cor: val("c-cor"), ativa: $("c-ativa").checked } }).then(function () { return "✓ Conta salva"; });
+        saldoIni: numBR(val("c-saldo"), true), dataIni: val("c-dini"), cor: val("c-cor"), ativa: $("c-ativa").checked,
+        cofre: val("c-tipo") === "banco" && $("c-cofre").checked, mae: val("c-mae"), palavras: val("c-pal") } }).then(function () { return "✓ Conta salva"; });
     }, c.id ? function () { return post({ acao: "apagar", tipo: "conta", id: c.id }); } : null);
-    $("c-tipo").addEventListener("change", function () { var k = this.value === "cartao"; $("c-cart").hidden = !k; $("c-sal-t").textContent = k ? "Quanto já devia nesse dia (R$)" : "Saldo nesse dia (R$)"; $("c-sal-d").textContent = k ? DICA_CART : DICA_BANCO; });
+    $("c-cofre").addEventListener("change", function () { $("c-cof").hidden = !this.checked; });
+    $("c-tipo").addEventListener("change", function () { var k = this.value === "cartao"; $("c-cart").hidden = !k; $("c-cof-b").hidden = this.value !== "banco"; $("c-sal-t").textContent = k ? "Quanto já devia nesse dia (R$)" : "Saldo nesse dia (R$)"; $("c-sal-d").textContent = k ? DICA_CART : DICA_BANCO; });
   }
 
   function dlgEmp(e) {
@@ -1222,6 +1258,14 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     else if (d.transf !== undefined) dlgTransf(d.transf);
     else if (d.apagarTransf) { if (confirm("Apagar esta transferência?")) post({ acao: "apagarTransf", id: d.apagarTransf }).then(function () { toast("Transferência apagada"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
     else if (d.edConta) dlgConta(conta(d.edConta));
+    else if (d.cofOk) {
+      var sel = document.querySelector('[data-cof-sel="' + d.cofOk + '"]'), cof = sel ? sel.value : "";
+      if (!cof) { toast("Escolha o cofrinho"); return; }
+      b.disabled = true;
+      post({ acao: "paraCofre", id: d.cofOk, cofre: cof, modo: d.modo }).then(function () { toast(d.modo === "sempre" ? "🐷 Feito. Os próximos iguais vão sozinhos" : "🐷 Foi para o cofrinho"); }).catch(function (er) { b.disabled = false; toast("⚠️ " + er.message); });
+    }
+    else if (d.cofNao) { b.disabled = true; post({ acao: "naoCofre", id: d.cofNao }).then(function () { toast("Fica como está"); }).catch(function (er) { b.disabled = false; toast("⚠️ " + er.message); }); }
+    else if (d.cofreLanc) { var z = acharMov(d.cofreLanc); if (z) dlgCofre(z); }
     else if (d.edEmp) dlgEmp(empresa(d.edEmp));
     else if (b.id === "b-nova-emp") dlgEmp(null);
     else if (d.novaMeta) dlgMeta(null, d.novaMeta);
