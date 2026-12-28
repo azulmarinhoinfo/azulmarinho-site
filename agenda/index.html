@@ -4816,6 +4816,8 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   }).then(function () { if (AQUI && !document.querySelector("dialog[open]")) setTimeout(aquiFim, 2600); }, function () { if (AQUI) setTimeout(aquiFim, 2600); });
   /* Volta para a página depois de um tempo: atualiza (a Nayane pode ter mudado algo) */
   document.addEventListener("visibilitychange", function () { if (!document.hidden && !document.querySelector("dialog[open]")) carregar(); });
+  /* 🤖 28/dez/2026: com a página aberta, atualiza a cada 5 min (o que os robôs já mandaram sai sem precisar recarregar) */
+  setInterval(function () { if (!document.hidden && !document.querySelector("dialog[open]") && !arr) carregar(); }, 300000);
 })();
 </script>
 </body>
