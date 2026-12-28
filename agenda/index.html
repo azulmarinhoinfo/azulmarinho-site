@@ -241,6 +241,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .seg-cfg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.seg-cfg input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;width:150px}
 .seg-conv{font-size:13px;margin-top:6px}.seg-conv p{margin:3px 0;padding:5px 8px;border-radius:8px;background:var(--bg)}.seg-conv p.robo{background:rgba(0,173,239,.12)}.seg-conv p.contato{background:rgba(34,197,94,.14)}
 .seg-conv small{color:var(--muted)}
+.seg-conv p.seg-sit{background:#fff7e0;color:#5c4100;font-weight:600}
 .seg-previa{font-size:13px;margin:6px 0}.seg-previa .pv-txt{margin:4px 0;padding:8px 10px;border-radius:8px;background:rgba(0,173,239,.12);white-space:pre-wrap}.seg-previa .pv-txt.aprov{background:rgba(34,197,94,.14)}.seg-previa small{color:var(--muted)}.seg-previa .pv-erro{margin:4px 0;padding:7px 10px;border-radius:8px;background:#fde8e8;color:#9b1c1c}
 .lin-ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
 @media (min-width:900px){.lin-filtros{flex-wrap:nowrap;gap:6px}.lin-filtros>*{flex:0 0 auto}}
@@ -2623,7 +2624,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   });
   /* 🤖 Cada robô da tarefa com a sua ação e a sua configuração (Farley, 27/dez/2026: "o Bob pode fazer uma confirmação e o H4 cobrar um retorno").
      agsSel = { sexta: {faz, instr, seg}, jarvis: {...} }. Tarefa antiga sem "ags": a configuração que tinha fica com o robô dela. */
-  var agsSel = {}, segTid = "", segCfgs = null, segEsts = {}, segCfgAb = "";
+  var agsSel = {}, segTid = "", segCfgs = null, segEsts = {}, segCfgAb = "", segSit = {};
   /* ✅ Prévia da 1ª mensagem (Farley, 27/dez/2026): segPrev[robô] = { texto, aprov } (a que acabou de vir) ou { carregando } */
   var segPrev = {};
   var NOME_MODO_R = { desligado: "⏸️ Desligado: nada é enviado", teste: "🧪 Teste: vai só para o número de teste", ligado: "✅ Ligado: manda de verdade" };
@@ -2646,7 +2647,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var e = segEsts[rb], l = (e && e.log) || [], seg = g.seg || {};
     var nomes = { robo: "🤖 " + nomeRobo(rb), contato: "👤 " + (seg.nome || "Contato"), passar: "🙋 Passou para você", resolvido: "✅ Resolvido", erro: "⚠️ Falhou", farley: "👤 Você" };
     if (!segTid) return "";
-    return (l.length ? "<b>📞 Conversa</b>" + l.slice(-30).map(function (x) {
+    return (segSit[rb] ? '<p class="seg-sit">🔎 ' + esc(segSit[rb]) + "</p>" : "") + (l.length ? "<b>📞 Conversa</b>" + l.slice(-30).map(function (x) {
       var dt = new Date(x.em); return '<p class="' + esc(x.de) + '"><small>' + esc(nomes[x.de] || x.de) + " · " + dt.toLocaleDateString("pt-BR") + " " + dt.toTimeString().slice(0, 5) + (x.teste ? " · teste" : "") + "</small><br>" + esc(x.txt) + "</p>";
     }).join("") : "<small>Ainda não mandou nada.</small>") +
       (e && (e.parado || e.respondeu) && ehAdmin() ? '<p style="background:none;padding:0"><button type="button" class="btn peq" data-agzerar="1">↺ Recomeçar a cobrar</button> <small>' + (e.comoParou === "passar" ? "Parou: passou para você." : e.comoParou === "resolvido" ? "Parou: retorno conseguido." : e.respondeu ? "A pessoa respondeu." : "") + "</small></p>" : "");
@@ -2712,7 +2713,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     agFazSel = agsSel[respSel] ? agsSel[respSel].faz : "lembrar";
     if (rb.some(function (q) { return agDe(q).faz === "retorno"; }) && !segCfgs && ehAdmin()) {
       segCfgs = {};
-      api(segTid ? { acao: "retornoVer", id: segTid } : { acao: "retornoVer" }).then(function (d) { segCfgs = d.cfgs || {}; segEsts = d.estados || {}; agenteVis(); }).catch(function () {});
+      api(segTid ? { acao: "retornoVer", id: segTid } : { acao: "retornoVer" }).then(function (d) { segCfgs = d.cfgs || {}; segEsts = d.estados || {}; segSit = d.situacoes || {}; agenteVis(); }).catch(function () {});
     }
   }
   $("tf-agente").addEventListener("click", function (e) {
@@ -2747,7 +2748,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       api({ acao: "retornoAprovar", id: segTid, robo: rb, aprov: g.aprov }).then(function (d) { toast(d.salvo ? "✅ Aprovada" : "✅ Aprovada. Salve a tarefa."); }).catch(function (er) { toast("⚠️ " + er.message + " Salve a tarefa."); });
       return;
     }
-    if (e.target.closest("[data-agzerar]")) { api({ acao: "retornoZerar", id: segTid, robo: rb }).then(function (d) { delete g.aprov; segPrev[rb] = {}; segCfgs = d.cfgs; segEsts = d.estados || {}; agenteVis(); toast("↺ Aprove a 1ª mensagem de novo para voltar a cobrar"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
+    if (e.target.closest("[data-agzerar]")) { api({ acao: "retornoZerar", id: segTid, robo: rb }).then(function (d) { delete g.aprov; segPrev[rb] = {}; segCfgs = d.cfgs; segEsts = d.estados || {}; segSit = d.situacoes || {}; agenteVis(); toast("↺ Aprove a 1ª mensagem de novo para voltar a cobrar"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
   });
   function agCampo(e) {
     var bl = e.target.closest("[data-ag]"); if (!bl) return;

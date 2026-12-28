@@ -63,10 +63,10 @@ import { lerLista as lerListaManut, lerCompras as lerComprasManut } from "../../
 import { lerCaixa, gravarCaixa, novoLanc, valor as valorR, AREAS, pagarAssin, desfazerAssin, recebidoAssinMeses, passosPendentes, devedoresAssin, combinarAssin, slug as slugCx, receberSports, desfazerSports, receberCamisa, receberEncomenda, desfazerCamisa, recebidoSports } from "../../lib/caixa.js";
 import { lerDados as lerAssin, gravarDados as gravarAssin } from "../../lib/assinaturas.js";
 import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
-import { AGENTES, itensAgentes } from "../../lib/zap-jarvis.js";
+import { AGENTES, itensAgentes, CH_JCFG as CH_JCFG_R, configJarvis as configJarvisR } from "../../lib/zap-jarvis.js";
 import { robosNaAgenda } from "../../lib/retorno-agenda.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
-import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR, URL_PREVIA, assinAprov, tokenAprov, contexto as contextoR } from "../../lib/zap-retorno.js";
+import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR, URL_PREVIA, assinAprov, tokenAprov, contexto as contextoR, situacao as situacaoR, aprovValida as aprovValidaR, retornosDe as retornosDeR, regraH4 as regraH4R, agoraBRT as agoraBRTR } from "../../lib/zap-retorno.js";
 import { CHAVE_CONFIG as ZAP_CFG, lerJSON as lerJSONZ, configPadrao as zapPadrao } from "../../lib/zap.js";
 
 function fotoMetas(tarefas) { var f = {}; (tarefas || []).forEach(function (t) { var k = chaveMetaTarefa(t); if (k) f[t.id] = k; }); return f; }
@@ -730,7 +730,20 @@ export async function onRequest(context) {
             if (agZ && agZ.aprov) { delete agZ.aprov; await salvar(); }
         }
         var estsR = {}; ROBOS_R.forEach(function (rb) { if (estR[corpo.id + "~" + rb]) estsR[rb] = estR[corpo.id + "~" + rb]; });
-        return json({ ok: true, cfgs: cfgsV(), estados: estsR });
+        /* 🔎 por que saiu ou não saiu (só para o Farley) */
+        var sitR = {};
+        if (ehAdmin) {
+            try {
+                var zcS = zapPadrao(await lerJSONZ(env.DADOS, ZAP_CFG, null)), cfgAgS = (await lerJR(env.DADOS, "agenda:config", null)) || {};
+                var h4S = regraH4R(configJarvisR(await lerJR(env.DADOS, CH_JCFG_R, null)), Array.isArray(cfgAgS.feriados) ? cfgAgS.feriados : null, +agoraBRTR().dia.slice(0, 4));
+                var xsS = retornosDeR(dados.tarefas[kR]);
+                for (var iS = 0; iS < xsS.length; iS++) {
+                    var xS = xsS[iS];
+                    sitR[xS.robo] = situacaoR(xS, estR[xS.id], configRetorno(cfgsR, xS.robo), h4S, await aprovValidaR(xS.robo, xS.ag, zcS.chave), !!dados.tarefas[kR].feito);
+                }
+            } catch (eS) { }
+        }
+        return json({ ok: true, cfgs: cfgsV(), estados: estsR, situacoes: sitR });
     }
     if (acao === "ext") {
         var item = String(corpo.item || ""), op = String(corpo.op || "");
