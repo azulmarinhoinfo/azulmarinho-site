@@ -883,7 +883,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function dCompras() {
     var s = S(), R = cfg().regra || {}, L = cfg().compras || [], mn = MESES_L[+mes.slice(5) - 1].toLowerCase(), pr = promoDoMes(mes), px = proxPromo();
     $("mt-compras-t").textContent = "🛒 " + nomeCompras();
-    $("mt-promo").textContent = "Shopee " + pr.dd + " · próxima promoção " + px.dd + (px.dias ? " (em " + px.dias + (px.dias > 1 ? " dias)" : " dia)") : " (hoje)") + " · aviso na agenda " + (R.avisoDias || 0) + " dias antes";
+    $("mt-promo").textContent = "Shopee " + pr.dd + " · próxima promoção " + px.dd + (px.dias ? " (em " + px.dias + (px.dias > 1 ? " dias)" : " dia)") : " (hoje)") + " · aviso na agenda " + (R.avisoDias || 0) + " dias antes" +
+      (function () { var cm = (cfg().metas || []).filter(function (x) { return x.comprasMes && !x.feita; })[0]; return cm ? " · 🐷 no cofrinho " + reais(pn("metas", cm.id).guardado || 0) : ""; })();
     var doMes = L.filter(function (c) { return c.mes === mes && !c.comprado; }), compr = L.filter(function (c) { return c.comprado && c.comprado.dia.slice(0, 7) === mes; });
     var lista = L.filter(function (c) { return !c.comprado && c.mes !== mes; }).sort(function (a, b) { return a.prio - b.prio || (a.criado < b.criado ? -1 : 1); });
     var escolheu = (cfg().escolhas || {})[mes], tot = doMes.reduce(function (t, c) { return t + (c.v || 0); }, 0);

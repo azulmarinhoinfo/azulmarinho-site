@@ -38,7 +38,7 @@ import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.j
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { limparEmp, garantirCatEmp, sincronizarEmp, tirarAbertasEmp, lancAvulsoEmp, resumoEmp, emListaFin, tarefaEmp, temParcelas } from "../../lib/emprestimos.js";
-import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
+import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, limparTransf, limparCompra, limparRegra, painel, sobraMetas, maisMesF, valorF, semearCaixas, semearCofresMP, semearComprasMensais, aplicarCores, aplicarCoresAM, histDaTransf, tirarHistDaTransf, pendentesCofre, lancParaCofre, txtCofre } from "../../lib/fin-config.js";
 
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
@@ -99,6 +99,11 @@ export async function onRequest(context) {
             if (!(await env.DADOS.get("backup:fin:config:antes-cofresmp"))) await env.DADOS.put("backup:fin:config:antes-cofresmp", JSON.stringify(cfg));
             var sv2 = semearCofresMP(cfg, hoje);
             if (sv2) { await gravarFin(env, cfg); if (sv2 === "metas") await tarefasMetas(); }
+        } catch (e) {}
+        /* 🛒 3ª parte: Cofrinho Mercado Livre = meta Compras mensais */
+        if (!cfg.cofresV3) try {
+            if (!(await env.DADOS.get("backup:fin:config:antes-compras"))) await env.DADOS.put("backup:fin:config:antes-compras", JSON.stringify(cfg));
+            if (semearComprasMensais(cfg, hoje)) { await gravarFin(env, cfg); await tarefasMetas(); }
         } catch (e) {}
         /* 🎨 uma vez (28/dez/2026): cores dos bancos e dos cofrinhos */
         if (cfg.cofresV2 && !cfg.coresV1) try { aplicarCores(cfg); await gravarFin(env, cfg); } catch (e) {}
