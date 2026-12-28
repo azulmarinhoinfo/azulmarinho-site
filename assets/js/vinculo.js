@@ -207,7 +207,8 @@
     carregando("✓ Já pagos antes");
     get("antigos=1").then(function (d) {
       var l = d.antigos || [];
-      mostrar("✓ Já pagos antes", '<p class="vk-dica">Itens tirados do em aberto sem lançar no caixa.</p><div class="vk-lista">' + (l.length ? l.map(function (x) {
+      var ea = d.evAntigos && d.evAntigos.n ? '<p class="vk-dica">🎉 Eventos até ' + esc(dm(d.evAntigos.ate)) + " tirados do Financeiro: " + esc(d.evAntigos.n) + " itens · " + esc((d.evAntigos.eventos || []).join(", ")) + "</p>" : "";
+      mostrar("✓ Já pagos antes", '<p class="vk-dica">Itens tirados do Financeiro sem lançar no caixa (continuam no lugar deles).</p>' + ea + '<div class="vk-lista">' + (l.length ? l.map(function (x) {
         return '<div class="vk-li"><div><b>' + esc(x.d || "Item") + "</b><small>" + esc(reais(x.v)) + '</small></div><button type="button" class="vk-b cl" data-vk-volta="' + esc(x.k) + '">↩️ Desfazer</button></div>';
       }).join("") : '<p class="vk-dica">Nenhum.</p>') + "</div>");
       dlg.querySelector(".vk-lista").onclick = function (e) { var b = e.target.closest("[data-vk-volta]"); if (b) desv(b.getAttribute("data-vk-volta"), b, true); };

@@ -53,7 +53,7 @@ export async function onRequest(context) {
 
     if (request.method === "GET") {
         var B = await base(), k = String(url.searchParams.get("k") || ""), b = String(url.searchParams.get("b") || "");
-        if (url.searchParams.get("antigos")) return json({ ok: true, antigos: listaAntigos(B.v) });
+        if (url.searchParams.get("antigos")) return json({ ok: true, antigos: listaAntigos(B.v), evAntigos: B.v.evAntigos || null });
         if (url.searchParams.get("sug")) return comNomes({ ok: true, sug: sugestoes(B.cx.lanc, B.todos, B.v, B.cv.cob) });
         if (k) {
             if (!K_OK.test(k)) return json({ erro: "Item inválido." }, 400);
