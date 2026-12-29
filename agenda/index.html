@@ -241,6 +241,7 @@ body[data-pagina="agenda"] main.wrap,body[data-pagina="agenda"] header.hero .wra
 .seg-cfg{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}.seg-cfg input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;width:150px}
 .seg-conv{font-size:13px;margin-top:6px}.seg-conv p{margin:3px 0;padding:5px 8px;border-radius:8px;background:var(--bg)}.seg-conv p.robo{background:rgba(0,173,239,.12)}.seg-conv p.contato{background:rgba(34,197,94,.14)}
 .seg-conv small{color:var(--muted)}
+.seg-cad{margin:-2px 0 8px}.seg-cad small{color:var(--muted)}.seg-cad .chips button small{color:var(--muted);font-weight:400}
 .seg-conv p.seg-sit{background:#fff7e0;color:#5c4100;font-weight:600}
 .seg-previa{font-size:13px;margin:6px 0}.seg-previa .pv-txt{margin:4px 0;padding:8px 10px;border-radius:8px;background:rgba(0,173,239,.12);white-space:pre-wrap}.seg-previa .pv-txt.aprov{background:rgba(34,197,94,.14)}.seg-previa small{color:var(--muted)}.seg-previa .pv-erro{margin:4px 0;padding:7px 10px;border-radius:8px;background:#fde8e8;color:#9b1c1c}
 .lin-ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0}
@@ -2321,7 +2322,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
   function carregarCli() {
     if (!ehAdmin()) return Promise.resolve();
     return fetch("/api/clientes", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); })
-      .then(function (d) { if (d && d.clientes) { CLI = d.clientes; cliCarregado = true; if ($("dlg-tf").open) { desenharCli(); pagCliSt(); } } }).catch(function () {});
+      .then(function (d) { if (d && d.clientes) { CLI = d.clientes; cliCarregado = true; if ($("dlg-tf").open) { desenharCli(); pagCliSt(); robosTf().forEach(cadVis); } } }).catch(function () {});
   }
   function cliNome(id) { var c = CLI.filter(function (x) { return x.id === id; })[0]; return c ? c.nome : ""; }
   function cliSugere() {
@@ -2675,6 +2676,48 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     return h + erroH + '<p style="background:none;padding:0"><small>' + (sg.nome && String(sg.whats || "").replace(/\D/g, "").length >= 10 ? "Veja e aprove antes: sem aprovação, nada é enviado." : "Ponha o nome e o WhatsApp da pessoa (e as instruções) para ver.") +
       '</small> <button type="button" class="btn peq prim" data-pvgera="1">👀 Ver a 1ª mensagem</button></p>';
   }
+  /* 📇 Pessoa do cadastro (Farley, 28/dez/2026: "deveria já ter a opção de eu buscar no cadastro... Se eu não tiver cadastrado, eu digito um novo").
+     Procura no cadastro único (CLI, /api/clientes) pelo nome ou pelo número; tocar preenche nome e WhatsApp.
+     Empresa entra pelos responsáveis. Não achou: digita como antes e pode 💾 salvar no cadastro. */
+  var cadAb = {};
+  function telBonito(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d; }
+  function soTel(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d; }
+  function pessoasCad() {
+    var r = [];
+    CLI.forEach(function (c) {
+      if (c.tel) r.push({ nome: c.nome, tel: c.tel, ic: c.tipo === "pj" ? "🏢" : "👤", de: "" });
+      if (c.tipo === "pj") (c.resp || []).forEach(function (x) { if (x && x.nome && x.tel) r.push({ nome: x.nome, tel: x.tel, ic: "🏢", de: c.nome }); });
+    });
+    return r;
+  }
+  function noCadastro(sg) {
+    var tl = soTel(sg.whats), nm = normal(sg.nome);
+    if (!nm || tl.length < 10) return false;
+    return pessoasCad().some(function (p) { var pt = soTel(p.tel); return normal(p.nome) === nm && (pt === tl || pt.slice(-8) === tl.slice(-8)); });
+  }
+  function cadHtml(rb, sg) {
+    if (!cliCarregado) return "<small>📇 Carregando o cadastro…</small>";
+    var q = normal(sg.nome), qd = soTel(sg.whats), tem = noCadastro(sg);
+    if (tem) return "<small>📇 ✓ No cadastro</small>";
+    var procura = cadAb[rb] || q.length >= 2 || qd.length >= 4;
+    var h = "";
+    if (procura) {
+      var l = pessoasCad().filter(function (p) {
+        var txt = normal(p.nome + " " + p.de), pt = soTel(p.tel);
+        return (!q || txt.indexOf(q) >= 0 || q.split(/\s+/).every(function (w) { return txt.indexOf(w) >= 0; })) && (qd.length < 4 || pt.indexOf(qd) >= 0 || (!q && pt.indexOf(qd) >= 0));
+      }).sort(function (a, b) { return normal(a.nome).localeCompare(normal(b.nome)); });
+      h += l.length ? '<div class="chips" style="max-height:170px;overflow:auto">' + l.slice(0, 20).map(function (p, i) {
+        return '<button type="button" data-cadesc="' + esc(p.nome) + '" data-cadtel="' + esc(p.tel) + '">' + p.ic + " " + esc(p.nome) + (p.de ? " · " + esc(p.de) : "") + " <small>" + esc(telBonito(p.tel)) + "</small></button>";
+      }).join("") + (l.length > 20 ? "<small>…digite mais para achar</small>" : "") + "</div>"
+        : "<small>📇 " + (CLI.length ? "Ninguém com isso no cadastro. Digite o nome e o WhatsApp de um novo." : "Ninguém no cadastro ainda.") + "</small>";
+    } else h += '<button type="button" class="btn peq" data-cadab="1">📇 Buscar no cadastro</button>';
+    if (q && qd.length >= 10) h += ' <button type="button" class="btn peq" data-cadsalva="1">💾 Salvar no cadastro</button>';
+    return h;
+  }
+  function cadVis(rb) {
+    var bl = $("tf-agente").querySelector('[data-ag="' + rb + '"] .seg-cad');
+    if (bl) bl.innerHTML = cadHtml(rb, agDe(rb).seg || {});
+  }
   function previaVis(rb) {
     var bl = $("tf-agente").querySelector('[data-ag="' + rb + '"] .seg-previa');
     if (bl) bl.innerHTML = previaHtml(rb, agDe(rb));
@@ -2691,6 +2734,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
       h += modoHtml(rb) +
         '<div class="duas"><label class="campo">Nome da pessoa<input data-sf="nome" maxlength="60" placeholder="ex.: Naldo" value="' + esc(sg.nome || "") + '"></label>' +
         '<label class="campo">WhatsApp dela<input data-sf="whats" inputmode="tel" maxlength="20" placeholder="(31) 99999-9999" value="' + esc(sg.whats || "") + '"></label></div>' +
+        (ehAdmin() ? '<div class="seg-cad">' + cadHtml(rb, sg) + "</div>" : "") +
         '<div class="duas"><label class="campo">Frequência<select data-sf="freq">' + [["1", "Todo dia"], ["2", "A cada 2 dias"], ["7", "1 vez por semana"], ["dias", "Dias marcados"]].map(function (o) { return '<option value="' + o[0] + '"' + (String(sg.freq || "1") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
         '<label class="campo">A partir das<input type="time" data-sf="hora" value="' + esc(sg.hora || "10:00") + '"></label></div>' +
         (sg.freq === "dias" ? '<div class="chips">' + SEMANA.map(function (n, i) { return '<button type="button" class="chip" data-segdia="' + i + '" aria-pressed="' + (dias.indexOf(i) >= 0) + '">' + esc(n) + "</button>"; }).join("") + "</div>" : "") +
@@ -2721,6 +2765,28 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     var rb = bl.dataset.ag, g = agDe(rb), b;
     if ((b = e.target.closest("[data-agf]"))) { g.faz = b.dataset.agf; agenteVis(); pagVis(); return; }
     if ((b = e.target.closest("[data-segdia]"))) { var d = +b.dataset.segdia, ds = (g.seg.dias || [1, 2, 3, 4, 5]).slice(), k = ds.indexOf(d); if (k >= 0) ds.splice(k, 1); else ds.push(d); g.seg.dias = ds.sort(); agenteVis(); return; }
+    if (e.target.closest("[data-cadab]")) { cadAb[rb] = true; cadVis(rb); var inN = bl.querySelector('[data-sf="nome"]'); if (inN) inN.focus(); return; }
+    if ((b = e.target.closest("[data-cadesc]"))) {
+      g.seg = g.seg || {};
+      var nN = b.dataset.cadesc, tN = telBonito(b.dataset.cadtel);
+      if (g.seg.nome !== nN || soTel(g.seg.whats) !== soTel(tN)) { delete g.aprov; segPrev[rb] = {}; }
+      g.seg.nome = nN; g.seg.whats = tN; cadAb[rb] = false;
+      bl.querySelector('[data-sf="nome"]').value = nN; bl.querySelector('[data-sf="whats"]').value = tN;
+      cadVis(rb); previaVis(rb); return;
+    }
+    if ((b = e.target.closest("[data-cadsalva]"))) {
+      var sgN = g.seg || {}, lN = lista($("tf-lista").value), segN = rb === "sexta" ? { id: "eventos" } : (window.SEGMENTOS || []).filter(function (s) { return lN && (s.id === lN.id || normal(s.nome) === normal(lN.nome)); })[0];
+      var nc = { nome: String(sgN.nome || "").trim(), tel: soTel(sgN.whats), seg: segN ? segN.id : "informatica" };
+      b.disabled = true;
+      fetch("/api/clientes", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "novo", cliente: nc }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (!d || !d.id) throw new Error((d && d.erro) || "Não consegui salvar no cadastro.");
+          if (!CLI.some(function (x) { return x.id === d.id; })) CLI.push(d.cliente);
+          cadVis(rb);
+          toast(d.ja ? "📇 Já tem alguém com esse nome no cadastro (" + telBonito((d.cliente || {}).tel) + "). Nada mudou lá." : "📇 Salvo no cadastro");
+        }).catch(function (er) { b.disabled = false; toast("⚠️ " + er.message); });
+      return;
+    }
     if (e.target.closest("[data-cfab]")) { segCfgAb = rb; agenteVis(); return; }
     if (e.target.closest("[data-cfx]")) { segCfgAb = ""; agenteVis(); return; }
     if (e.target.closest("[data-cfok]")) {
@@ -2761,6 +2827,7 @@ html.aqui body > :not(dialog):not(.toast):not(script) { display: none !important
     g.seg = g.seg || {};
     g.seg[f] = f === "pararResp" ? e.target.checked : e.target.value;
     if ((f === "nome" || f === "whats") && !g.aprov && !(segPrev[bl.dataset.ag] || {}).carregando) previaVis(bl.dataset.ag);
+    if ((f === "nome" || f === "whats") && e.type === "input") cadVis(bl.dataset.ag);
     if (f === "freq" && e.type === "change") agenteVis();
   }
   $("tf-agente").addEventListener("input", agCampo);
