@@ -18,12 +18,14 @@
                    WhatsApp do site vêm para cá). Já tem conversa aberta: devolve ela. Não tem: cria uma, com você atendendo,
                    na fila do segmento de onde veio (seg = id do segmento ou área: informatica, sports, seguranca, automacao...)
        "config"    (só admin) {filas?, evo?:{url, chave?, insts}}   "entrada" (só admin) cria/troca a chave do webhook
+     🚫 Exceções (29/dez/2026, só admin; lib/zap-excecoes.js): GET ?v=excecoes { lista }   POST { acao: "excecoes", lista }
    ========================================================= */
 
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { lerCfg, gravarCfg, limparFilas, filaDe, variantes, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
 import { novaChave } from "../../lib/pedidos.js";
 import { midiaPublica } from "../../lib/zap-midia.js";
+import { lerExcecoes, gravarExcecoes, limparExcecoes } from "../../lib/zap-excecoes.js";
 
 function inicioHoje() { var b = new Date(Date.now() - 3 * 3600000); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), 3); }
 
@@ -52,6 +54,10 @@ async function tratar(context) {
             if (!ehAdmin) return json({ erro: "🔒 Só o administrador." }, 403);
             return json({ filas: cfg.filas, evo: { url: cfg.evo.url || "", insts: cfg.evo.insts, nums: cfg.evo.nums || {}, temChave: !!cfg.evo.chave }, entrada: cfg.entrada || "", ligado: !!db,
                 usuarios: [{ id: "admin", nome: nomeAdmin(env) }].concat((await lerUsuarios(env)).map(function (u) { return { id: u.id, nome: u.nome || u.id }; })) });
+        }
+        if (v === "excecoes") {
+            if (!ehAdmin) return json({ erro: "🔒 Só o administrador." }, 403);
+            return json({ lista: await lerExcecoes(env) });
         }
         if (!db) return json({ ligado: false, eu: eu, nome: nome, papel: ehAdmin ? "admin" : "operador", filas: cfg.filas.filter(function (f) { return minhas.indexOf(f.id) >= 0; }), conversas: [] });
         if (v === "conv") {
@@ -110,6 +116,12 @@ async function tratar(context) {
     if (request.method !== "POST") return json({ erro: "Método não aceito." }, 405);
     var corpo; try { corpo = await request.json(); } catch (e) { return json({ erro: "Pedido inválido." }, 400); }
     var acao = String(corpo.acao || "");
+    if (acao === "excecoes") {
+        if (!ehAdmin) return json({ erro: "🔒 Só o administrador." }, 403);
+        var lx = limparExcecoes(corpo.lista);
+        await gravarExcecoes(env, lx);
+        return json({ ok: true, lista: lx });
+    }
     if (acao === "config" || acao === "entrada") {
         if (!ehAdmin) return json({ erro: "🔒 Só o administrador." }, 403);
         if (acao === "entrada") cfg.entrada = novaChave();

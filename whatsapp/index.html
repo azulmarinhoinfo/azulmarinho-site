@@ -388,6 +388,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <button type="button" data-aba="ajustes" aria-selected="false">⚙️ Ajustes</button>
     <button type="button" data-aba="filas" aria-selected="false">🧭 Filas</button>
     <button type="button" data-aba="conexao" aria-selected="false">🔌 Conexão</button>
+    <button type="button" data-aba="excecoes" aria-selected="false">🚫 Exceções</button>
   </div>
   <div id="carregando" class="vazio">Carregando…</div>
   <div id="erro" class="aviso erro" hidden></div>
@@ -501,6 +502,21 @@ details.bloco>summary::-webkit-details-marker{display:none}
     </div>
   </section>
   </div>
+
+  <!-- 🚫 Exceções (29/dez/2026): números em que o H4 e o Bob não respondem sozinhos. lib/zap-excecoes.js -->
+  <section id="a-excecoes" hidden>
+    <div class="bloco">
+      <h2>🚫 Exceções <small>números em que o H4 e o Bob não respondem sozinhos (quem não é cliente nem amigo, outros robôs)</small></h2>
+      <div class="filtros"><input id="ex-q" type="search" placeholder="🔎 Nome ou número" autocomplete="off" style="flex:1;min-width:140px"><button class="btn peq" type="button" id="ex-mais">➕ Número</button></div>
+      <div id="ex-l"></div>
+      <div class="barra"><button class="btn prim" type="button" id="ex-salvar">💾 Salvar</button></div>
+      <p class="vazio" style="font-size:13.5px">Com ou sem o 9 dá no mesmo. 🔔 <b>Só me avisar</b>: os robôs ficam quietos e você recebe um aviso no celular (no máximo 1 a cada 10 min por número; liga e desliga em 🔔 Avisos). 🔕 <b>Nem avisar</b>: os robôs ficam quietos e ninguém avisa. 💬 <b>Responder com prompt</b>: o robô escolhido responde seguindo o que você escrever; o outro fica quieto. As mensagens continuam chegando no seu WhatsApp normalmente.</p>
+    </div>
+    <div class="bloco">
+      <h2>🤖 O que o n8n consulta</h2>
+      <p style="font-size:14px">O repasse de sempre (<code>POST /api/zap/entrada</code>) já responde <code>nao_responder</code> levando as exceções em conta, e traz <code>excecao: { modo, nome, prompt }</code>. Para perguntar direto: <code>GET https://azulmarinhoinfo.com.br/api/zap/excecao?numero=5531999998888&amp;agente=h4</code> (ou <code>agente=bob</code>), cabeçalho <code>x-zap-chave</code> = a chave de entrada da 🔌 Conexão. Responde <code>{ excecao, nao_responder, modo, nome, prompt }</code>.</p>
+    </div>
+  </section>
 
   <!-- 🤖 Robôs (27/dez/2026): o que era a página /admin/whatsapp/ (Bob dos eventos e H4 das empresas). Código em /whatsapp/robos.js -->
   <section id="p-robos" hidden><div id="rb-app"><p class="ajuda">Carregando…</p></div></section>
@@ -625,12 +641,12 @@ details.bloco>summary::-webkit-details-marker{display:none}
   })();
 
   /* ---------- Abas ---------- */
-  var GEST = ["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao"];
+  var GEST = ["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"];
   function trocarAba(a) {
     if (a && GEST.indexOf(a) < 0) return;   // 📊 / 💬 são do outro script
     aba = GEST.indexOf(a) >= 0 ? a : aba;
     [].forEach.call($("abas").children, function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
-    GEST.forEach(function (x) { $("a-" + x).hidden = x !== aba || (!D && x !== "filas" && x !== "conexao"); });
+    GEST.forEach(function (x) { $("a-" + x).hidden = x !== aba || (!D && x !== "filas" && x !== "conexao" && x !== "excecoes"); });
     if (window.__abaGestao) window.__abaGestao(aba);
     if (D && GEST.indexOf(aba) < 4) pintar();
   }
@@ -1197,7 +1213,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (p === "monitor") { carregarMon(); tmM = setInterval(carregarMon, 15000); }
     if (p === "gestao") {
       if (!iniG && window.__gestaoIniciar) { iniG = true; window.__gestaoIniciar(); }
-      var h = location.hash.slice(1); if (window.__trocarAba) window.__trocarAba(["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao"].indexOf(h) >= 0 ? h : "pedidos");
+      var h = location.hash.slice(1); if (window.__trocarAba) window.__trocarAba(["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"].indexOf(h) >= 0 ? h : "pedidos");
     }
     if (p === "atendimento") pintarLista();
   }
@@ -1205,7 +1221,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     var h = location.hash.slice(1);
     if (h === "monitor") return trocarPainel("monitor");
     if ((h === "robos" || h === "jarvis") && L && L.papel === "admin") return trocarPainel("robos");
-    if (["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao"].indexOf(h) >= 0 && L && L.papel === "admin") return trocarPainel("gestao");
+    if (["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"].indexOf(h) >= 0 && L && L.papel === "admin") return trocarPainel("gestao");
     trocarPainel("atendimento");
   }
   $("paineis").addEventListener("click", function (e) {
@@ -1370,7 +1386,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
       (c.status !== "finalizada" && !meu ? '<button class="btn peq prim" type="button" data-x="assumir">🙋 ' + (c.status === "humano" ? "Puxar para mim" : "Assumir") + "</button>" : "") +
       (c.status !== "finalizada" ? '<select data-x="fila" aria-label="Passar para outra fila"><option value="">↪ Passar para fila…</option>' + L.todasFilas.filter(function (x) { return x.id !== (c.fila || "geral"); }).map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.ic + " " + x.nome) + "</option>"; }).join("") + "</select>" : "") +
       (c.status === "humano" ? '<button class="btn peq" type="button" data-x="devolver">🤖 Devolver à IA</button>' : "") +
-      (c.status !== "finalizada" ? '<button class="btn peq" type="button" data-x="finalizar">✓ Finalizar</button>' : "") + "</div></div>";
+      (c.status !== "finalizada" ? '<button class="btn peq" type="button" data-x="finalizar">✓ Finalizar</button>' : "") +
+      (L.papel === "admin" ? '<button class="btn peq" type="button" data-x="excecao" title="Pôr este número nas exceções (os robôs não respondem)">🚫 Exceção</button>' : "") + "</div></div>";
     /* 🤖 Resumo do robô (27/dez/2026): o que a pessoa quer, mandado pelo H4 ao encaminhar para a fila */
     if (c.resumo) o += '<div class="ch-resumo"><b>🤖 O que a pessoa quer</b>' + esc(c.resumo) + "</div>";
     o += '<div class="ch-msgs" id="ch-msgs">' + (CONV.antes && CONV.antes.length ? '<div class="evl">' + CONV.antes.length + " conversa(s) anterior(es) com este número</div>" : "") +
@@ -1409,6 +1426,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (x === "assumir") return acao({ acao: "assumir" }, "🙋 Conversa com você. A IA não responde mais aqui.");
     if (x === "devolver") return acao({ acao: "devolver" }, "🤖 A IA volta a responder");
     if (x === "finalizar") { if (confirm("Finalizar esta conversa?")) acao({ acao: "finalizar" }, "✓ Finalizada"); }
+    if (x === "excecao") { EXN = { numero: CONV.conv.numero, nome: CONV.conv.nome || "" }; history.replaceState(null, "", location.pathname + "#excecoes"); trocarPainel("gestao"); return; }
   });
   $("at-c").addEventListener("change", function (e) { var s = e.target.closest('select[data-x="fila"]'); if (s && s.value) acao({ acao: "fila", fila: s.value }, "↪ Passou para a fila " + fila(s.value).nome); });
   $("at-c").addEventListener("keydown", function (e) { if (e.target.id === "ch-txt" && e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); enviar(); } });
@@ -1453,6 +1471,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   $("cx-nums").addEventListener("click", function (e) { var b = e.target.closest("[data-tira]"); if (b) { NUMS.splice(+b.closest("tr").dataset.i, 1); pintarCx(); } });
   $("cx-num-mais").addEventListener("click", function () { NUMS.push({ inst: "", num: "", apelido: "" }); pintarCx(); });
   window.__abaGestao = function (a) {
+    if (a === "excecoes") return abrirExc();
     if (a !== "filas" && a !== "conexao") return;
     (CFG ? Promise.resolve(CFG) : api("?v=config").then(function (d) { CFG = d; return d; })).then(function () { if (a === "filas") pintarFilas(); else pintarCx(); }).catch(function (er) { toast("⚠️ " + er.message); });
   };
@@ -1498,6 +1517,54 @@ details.bloco>summary::-webkit-details-marker{display:none}
   $("cx-ent-nova").addEventListener("click", function () {
     if (CFG.entrada && !confirm("Trocar a chave? O Evolution para de entregar até receber o endereço novo.")) return;
     api("", { acao: "entrada" }).then(function (d) { CFG.entrada = d.entrada; verEnt = true; pintarCx(); toast("🔑 Chave criada"); }).catch(function (er) { toast("⚠️ " + er.message); });
+  });
+
+  /* ---------- 🚫 Exceções (29/dez/2026) ---------- */
+  var EXL = null, EXN = null, EXMUD = false;
+  var EXMODO = { avisar: "🔔 Só me avisar", silencio: "🔕 Nem avisar", prompt: "💬 Responder com prompt" };
+  var EXAG = { ambos: "🤖 H4 e Bob", h4: "💼 H4", bob: "🎉 Bob" };
+  function soDig(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length === 10 || d.length === 11) d = "55" + d; return d; }
+  function varN(n) { n = soDig(n); if (/^55\d{11}$/.test(n) && n.charAt(4) === "9") return [n, n.slice(0, 4) + n.slice(5)]; if (/^55\d{10}$/.test(n)) return [n, n.slice(0, 4) + "9" + n.slice(4)]; return [n]; }
+  function abrirExc() {
+    (EXL ? Promise.resolve() : api("?v=excecoes").then(function (d) { EXL = d.lista || []; })).then(function () {
+      if (EXN) {
+        var v = varN(EXN.numero), ja = EXL.filter(function (x) { return varN(x.numero).some(function (y) { return v.indexOf(y) >= 0; }); })[0];
+        if (ja) toast("Este número já está nas exceções");
+        else { EXL.unshift({ id: "", numero: soDig(EXN.numero), nome: EXN.nome, obs: "", modo: "avisar", agente: "ambos", prompt: "" }); EXMUD = true; toast("🚫 Número posto na lista. Confira e toque em 💾 Salvar."); }
+        EXN = null;
+      }
+      pintarExc();
+    }).catch(function (er) { $("ex-l").innerHTML = '<div class="aviso erro">' + esc(er.message) + "</div>"; });
+  }
+  function pintarExc() {
+    var qn = normal($("ex-q").value).trim(), q = qn.replace(/\D/g, "");
+    var o = EXL.map(function (x, i) {
+      if (qn && !(normal(x.nome).indexOf(qn) >= 0 || normal(x.obs).indexOf(qn) >= 0 || (q && String(x.numero).indexOf(q) >= 0))) return "";
+      return '<div class="bloco" data-i="' + i + '" style="margin:8px 0;padding:10px">' +
+        '<div class="filtros" style="align-items:flex-end">' +
+        '<label class="campo" style="flex:1;min-width:150px;margin:0">Número<input data-k="numero" inputmode="tel" value="' + esc(x.numero) + '" placeholder="31 98888-0000"></label>' +
+        '<label class="campo" style="flex:1;min-width:150px;margin:0">Nome<input data-k="nome" maxlength="60" value="' + esc(x.nome) + '" placeholder="Ex.: robô do banco"></label>' +
+        '<label class="campo" style="flex:1;min-width:170px;margin:0">O que fazer<select data-k="modo">' + Object.keys(EXMODO).map(function (m) { return '<option value="' + m + '"' + (x.modo === m ? " selected" : "") + ">" + EXMODO[m] + "</option>"; }).join("") + "</select></label>" +
+        '<button class="btn peq" type="button" data-tira title="Tirar da lista">✖</button></div>' +
+        '<label class="campo" style="margin:8px 0 0">Observação <small>só para você</small><input data-k="obs" maxlength="200" value="' + esc(x.obs) + '"></label>' +
+        (x.modo === "prompt" ? '<label class="campo" style="margin:8px 0 0">Qual robô responde<select data-k="agente">' + Object.keys(EXAG).map(function (m) { return '<option value="' + m + '"' + (x.agente === m ? " selected" : "") + ">" + EXAG[m] + "</option>"; }).join("") + "</select></label>" +
+          '<label class="campo" style="margin:8px 0 0">Prompt <small>como o robô deve responder a este número</small><textarea data-k="prompt" maxlength="2000" placeholder="Ex.: Responda só: Recebido, obrigado. Não mande o menu.">' + esc(x.prompt) + "</textarea></label>" : "") +
+        "</div>";
+    }).join("");
+    $("ex-l").innerHTML = o || '<p class="vazio">' + (EXL.length ? "Nenhum número com essa busca." : "Nenhum número ainda. Toque em ➕ Número, ou em 🚫 Exceção dentro de uma conversa.") + "</p>";
+    $("ex-salvar").textContent = EXMUD ? "💾 Salvar (há mudanças)" : "💾 Salvar";
+  }
+  $("ex-l").addEventListener("input", function (e) { var b = e.target.closest("[data-i]"); if (b && e.target.dataset.k) { EXL[+b.dataset.i][e.target.dataset.k] = e.target.value; if (!EXMUD) { EXMUD = true; $("ex-salvar").textContent = "💾 Salvar (há mudanças)"; } } });
+  $("ex-l").addEventListener("change", function (e) { var b = e.target.closest("[data-i]"); if (b && e.target.dataset.k === "modo") pintarExc(); });
+  $("ex-l").addEventListener("click", function (e) { var t = e.target.closest("[data-tira]"); if (!t) return; var i = +t.closest("[data-i]").dataset.i, x = EXL[i]; if ((x.numero || x.nome) && !confirm("Tirar " + (x.nome || x.numero) + " das exceções?")) return; EXL.splice(i, 1); EXMUD = true; pintarExc(); });
+  $("ex-q").addEventListener("input", function () { if (EXL) pintarExc(); });
+  $("ex-mais").addEventListener("click", function () { if (!EXL) return; $("ex-q").value = ""; EXL.unshift({ id: "", numero: "", nome: "", obs: "", modo: "avisar", agente: "ambos", prompt: "" }); EXMUD = true; pintarExc(); var c = $("ex-l").querySelector('input[data-k="numero"]'); if (c) c.focus(); });
+  $("ex-salvar").addEventListener("click", function () {
+    var vazios = EXL.filter(function (x) { return soDig(x.numero).length < 12; }).length;
+    if (vazios && !confirm(vazios + " linha(s) sem número completo (DDD + número) vão sair da lista. Salvar assim?")) return;
+    var semP = EXL.filter(function (x) { return x.modo === "prompt" && !String(x.prompt || "").trim() && soDig(x.numero).length >= 12; }).length;
+    if (semP && !confirm(semP + " número(s) em 💬 Responder com prompt estão sem prompt: os robôs ficam quietos neles até você escrever. Salvar assim?")) return;
+    api("", { acao: "excecoes", lista: EXL }).then(function (d) { EXL = d.lista; EXMUD = false; pintarExc(); toast("💾 Exceções salvas (" + EXL.length + ")"); }).catch(function (er) { toast("⚠️ " + er.message); });
   });
 
   /* ---------- Começo ---------- */

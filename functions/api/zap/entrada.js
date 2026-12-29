@@ -17,6 +17,9 @@
    🎉 Bob (28/dez/2026, lib/zap-eventos.js): mensagem que chega na instância do Bob (azulmarinho-eventos; o n8n do Bob manda
    "instance" no corpo ou ?inst= no endereço) só entra se o número recebeu disparo do Bob de um evento ainda valendo;
    entra na fila 🎉 Eventos aguardando uma pessoa. O resto do Bob não é guardado.
+   🚫 Exceções (29/dez/2026, lib/zap-excecoes.js): se a última mensagem do cliente veio de um número da lista de exceções,
+   a resposta traz excecao { modo, nome, prompt } e nao_responder = true (salvo o modo "prompt" para este robô).
+   No modo "avisar" o Farley recebe o aviso no celular daqui (no máximo 1 a cada 10 min por número).
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
@@ -24,6 +27,7 @@ import { avisar } from "../../../lib/avisos.js";
 import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere, evento } from "../../../lib/zap-central.js";
 import { midiaInicial, baixarMidia, transcreverAudio } from "../../../lib/zap-midia.js";
 import { ehInstBob, numerosDoBob, resumoEvento, FILA_EVENTOS } from "../../../lib/zap-eventos.js";
+import { lerExcecoes, acharExcecao, decisao } from "../../../lib/zap-excecoes.js";
 
 export async function onRequestPost(context) {
     var env = context.env;
@@ -44,13 +48,19 @@ export async function onRequestPost(context) {
     var inst = String(corpo.instance || corpo.instanceName || url.searchParams.get("inst") || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var bob = ehInstBob(cfg, inst), doBob = null, ignoradasBob = 0;
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
-    var n = 0, avisos = [], baixar = [], ultCli = null;
+    var n = 0, avisos = [], baixar = [], ultCli = null, EXC = null, ultExc = null;
     for (var i = 0; i < lista.length && i < 20; i++) {
         var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
         if (!jid || /@g\.us$|@broadcast$|^status@/.test(jid)) continue;
         var tx = textoEvo(d.message); if (!tx) continue;
         var numero = soNumero(jid); if (!numero) continue;
         var meu = !!key.fromMe, em = d.messageTimestamp ? +d.messageTimestamp * (String(d.messageTimestamp).length > 11 ? 1 : 1000) : Date.now();
+        /* 🚫 Exceção: vale a da última mensagem do cliente (antes do filtro do Bob, para avisar mesmo sem disparo) */
+        if (!meu) {
+            if (!EXC) { try { EXC = await lerExcecoes(env); } catch (e) { EXC = []; } }
+            var exc = acharExcecao(EXC, numero);
+            ultExc = exc ? { ex: exc, numero: numero, nome: String(d.pushName || "").slice(0, 60), t: tx.t } : null;
+        }
         var conv = await convAberta(db, numero, inst);
         if (bob && !conv) {
             /* 🎉 Bob: só entra quem recebeu disparo de evento; a mensagem que o próprio Bob mandou só fica se a conversa já existe */
@@ -98,6 +108,16 @@ export async function onRequestPost(context) {
         }).catch(function () {});
         if (context.waitUntil) context.waitUntil(pz);
     }
+    if (ultExc && ultExc.ex.modo === "avisar") {
+        var pe = Promise.resolve().then(async function () {
+            var ch = "avisos:zapexc:" + ultExc.ex.numero;
+            if (await env.DADOS.get(ch)) return;
+            var r = await avisar(env, "whatsExcecao", { title: "🚫 " + (ultExc.ex.nome || ultExc.nome || ultExc.numero) + " mandou mensagem" + (bob ? " (Bob)" : " (H4)"),
+                message: String(ultExc.t || "").slice(0, 100), tags: ["no_entry_sign"], priority: 3 });
+            if (r && r.ok) await env.DADOS.put(ch, "1", { expirationTtl: 600 });
+        }).catch(function () {});
+        if (context.waitUntil) context.waitUntil(pe);
+    }
     if (baixar.length) {
         var pm = Promise.resolve().then(async function () {
             for (var b = 0; b < baixar.length; b++) { try {
@@ -109,5 +129,7 @@ export async function onRequestPost(context) {
         if (context.waitUntil) context.waitUntil(pm);
     }
     var hum = !!(ultCli && (ultCli.status === "humano" || ultCli.status === "aguardando"));
-    return json({ ok: true, guardadas: n, humano: hum, bob: bob || undefined, ignoradas: ignoradasBob || undefined, nao_responder: hum, status: ultCli ? ultCli.status : "" });
+    var dx = ultExc ? decisao(ultExc.ex, bob ? "bob" : "h4") : null;
+    return json({ ok: true, guardadas: n, humano: hum, bob: bob || undefined, ignoradas: ignoradasBob || undefined, nao_responder: hum || !!(dx && dx.nao_responder), status: ultCli ? ultCli.status : "",
+        excecao: dx ? { modo: dx.modo, nome: dx.nome, prompt: dx.prompt, nao_responder: dx.nao_responder } : undefined });
 }
