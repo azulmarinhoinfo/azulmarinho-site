@@ -416,6 +416,10 @@ details.ag-como li{margin:4px 0}
 .form-g label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600}
 .form-g input,.form-g select,.form-g textarea{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .form-g .tudo{grid-column:1/-1}
+.robo-l{display:flex;flex-wrap:wrap;align-items:center;gap:8px;border:1px dashed var(--line);border-radius:12px;padding:8px 10px;margin:0 0 10px;font-size:14px}
+.robo-l .rt{flex:1;min-width:220px}
+.gz-res{margin-top:8px;font-size:14px;border-radius:10px;padding:8px 10px;border:1px solid var(--line)}
+.gz-res.ok{background:var(--ok-bg,#e9f9ef)}.gz-res.bad{background:var(--bad-bg,#fdecec)}
 .gz-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:8px}
 .gz-l>div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .gz-l h4{margin:0 0 6px;font-size:14.5px}
@@ -664,6 +668,8 @@ details.ag-como li{margin:4px 0}
 <script>
 (function () {
   var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [];
+  /* 🤖 Robôs das assinaturas (29/dez/2026): as duas chaves de liga/desliga, vêm do servidor (lib/assinaturas-robos.js) */
+  var ROBOS = { cob: { ligado: false, em: "", h4: "desligado" }, grupo: { ligado: false, em: "" } }, marcaH4Atual = null;
   var custosA = {}, finContas = [];   /* 💳 contas a pagar de cada assinatura e bancos/cartões do 💰 Financeiro (vêm do /api/assinaturas) */
   function usarCustos(d) { if (d && d.custos) custosA = d.custos; if (d && d.fin && Array.isArray(d.fin.contas)) finContas = d.fin.contas; }
   function diaBr(d) { d = String(d || ""); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "/" + d.slice(5, 7) : d; }   /* contatosG: cadastro único (convidados + assinaturas), só nome e telefone */
@@ -768,7 +774,7 @@ details.ag-como li{margin:4px 0}
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.erro || "Não deu para abrir.");
       $("carregando").hidden = true;
-      rev = d.rev || 0; usarCustos(d);
+      rev = d.rev || 0; usarCustos(d); if (d.robos) ROBOS = d.robos;
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
@@ -994,6 +1000,7 @@ details.ag-como li{margin:4px 0}
       h += '<h2 class="grupo-t">' + esc(g) + '</h2><div class="dash-g">' + grupos[g].join("") + "</div>";
     });
     if (!servs.length) h = '<p class="vazio">Nenhuma assinatura em ' + ano + '. Clique em <b>➕ Nova assinatura</b>.</p>';
+    h += painelRobos();
     var fora = dados.servicos.filter(function (s) { return !doAno()[s.id]; });
     if (fora.length) h += '<details class="fora"><summary>Fora de ' + ano + " (" + fora.length + ")</summary><div class=\"in\">" + fora.map(function (s) {
       return '<div class="pend"><div class="q">' + esc((s.icone || "📺") + " " + s.nome) + "<small>" + (s.ativo === false ? "Cancelada / desativada" : "Não está neste ano") + "</small></div>" +
@@ -1148,6 +1155,61 @@ details.ag-como li{margin:4px 0}
     return h;
   }
 
+  /* ---------- 🤖 Chaves dos robôs (liga/desliga; ligar pede LIGAR) ---------- */
+  function quandoBR(iso) { return iso ? String(iso).slice(8, 10) + "/" + String(iso).slice(5, 7) + " às " + String(iso).slice(11, 16) : ""; }
+  function linhaRobo(qual) {
+    var r = ROBOS[qual] || {}, on = !!r.ligado, t;
+    if (qual === "cob") {
+      t = "💰 <b>Cobrança das assinaturas pelo H4</b>: " + (on ? "✅ ligada" + (r.em ? " desde " + esc(quandoBR(r.em)) : "") + ". O H4 cobra só quem está marcado com 🤖 H4 cobra (5 dias antes, no dia e 5 dias depois)."
+        : "⏸️ desligada. O H4 não cobra ninguém das assinaturas, mesmo quem está marcado.");
+      if (on && r.h4 === "desligado") t += " ⚠️ O H4 está ⏸️ desligado na página WhatsApp › Robôs: nada sai até pôr em 🧪 Teste ou ✅ Ligado.";
+      if (on && r.h4 === "teste") t += " 🧪 O H4 está em teste: as cobranças vão só para o seu número.";
+    } else {
+      t = "💬 <b>Robô manda no grupo</b>: " + (on ? "✅ ligado" + (r.em ? " desde " + esc(quandoBR(r.em)) : "") + ". O botão 🤖 manda de verdade (pergunta antes)."
+        : "⏸️ desligado. O botão só 🧪 simula: o robô confere o grupo e não manda nada.");
+    }
+    return '<div class="robo-l"><span class="rt">' + t + '</span><button type="button" class="btn peq' + (on ? "" : " prim") + '" data-roboliga="' + qual + '">' + (on ? "⏸️ Desligar" : "▶️ Ligar") + "</button></div>";
+  }
+  function painelRobos() {
+    return '<details class="fora"' + (ROBOS.cob.ligado || ROBOS.grupo.ligado ? " open" : "") + '><summary>🤖 Robôs das assinaturas (' + ((ROBOS.cob.ligado ? 1 : 0) + (ROBOS.grupo.ligado ? 1 : 0)) + ' de 2 ligados)</summary><div class="in">' +
+      linhaRobo("cob") + linhaRobo("grupo") + "</div></details>";
+  }
+  async function mudarRobo(qual) {
+    var on = !!(ROBOS[qual] || {}).ligado, nome = qual === "cob" ? "a cobrança das assinaturas pelo H4" : "o robô mandar mensagem nos grupos das assinaturas", conf = "";
+    if (!on) {
+      conf = prompt("Ligar " + nome + "?\n\n" + (qual === "cob" ? "O H4 passa a cobrar sozinho quem está marcado com 🤖 H4 cobra." : "O botão 🤖 passa a mandar a mensagem de verdade no grupo (pergunta antes de cada envio).") + "\n\nPara ligar, escreva LIGAR:");
+      if (conf === null) return;
+      if (conf.trim().toUpperCase() !== "LIGAR") { toast("Não liguei: era para escrever LIGAR"); return; }
+    } else if (!confirm("Desligar " + nome + "?")) return;
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "robos", qual: qual, ligar: !on, confirma: conf }) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok || !d.robos) throw new Error(d.erro || "Não deu certo.");
+      ROBOS = d.robos; desenhar(); if (marcaH4Atual && $("d-cob").open) marcaH4Atual();
+      toast(ROBOS[qual].ligado ? "✅ Ligado" : "⏸️ Desligado");
+    } catch (e) { toast("⚠️ " + e.message); }
+  }
+  /* 🤖 O robô (H4 ou Bob) manda a mensagem no grupo pelo n8n; desligado ou "Simular" = só confere, não manda */
+  async function roboNoGrupo(sid, simular) {
+    var s = servico(sid), tx = (($("gz-msg") || {}).value || "").trim(), res = $("gz-res");
+    if (!s) return;
+    if (!tx) { toast("Escreva a mensagem primeiro"); return; }
+    var z = s.zap || {}, rn = z.robo === "bob" ? "Bob" : "H4";
+    if (!z.link) { toast("Coloque o link do grupo em ⚙️ Dados do grupo"); return; }
+    if (!simular && !confirm("Mandar de verdade no grupo" + (z.nome ? " " + z.nome : "") + " pelo " + rn + "?\n\n" + tx.slice(0, 400))) return;
+    if (res) { res.hidden = false; res.className = "gz-res"; res.textContent = "⏳ " + (simular ? "Simulando" : "Mandando") + " pelo " + rn + "…"; }
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "grupoRobo", sid: sid, texto: tx, simular: !!simular }) });
+      var d = await r.json().catch(function () { return { erro: "O site respondeu " + r.status + "." }; });
+      if (!r.ok || !d.ok) throw new Error(d.erro || "Não deu certo (" + r.status + ").");
+      var g = d.grupo ? "“" + d.grupo + "”" : "do link";
+      var t = d.simulado ? "🧪 Simulação ok: o " + rn + " achou o grupo " + g + " e mandaria a mensagem. Nada foi enviado." + (ROBOS.grupo.ligado ? "" : " (O robô no grupo está desligado: ligue para mandar de verdade.)")
+        : d.enviado ? "✅ O " + rn + " mandou a mensagem no grupo " + g + "." : "⚠️ O n8n respondeu sem confirmar o envio no grupo " + g + ". Confira no WhatsApp antes de mandar de novo.";
+      if (res) { res.className = "gz-res " + (d.simulado || d.enviado ? "ok" : "bad"); res.textContent = t; }
+      if (d.enviado) toast("✅ Mandado no grupo");
+    } catch (e) { if (res) { res.className = "gz-res bad"; res.textContent = "⚠️ " + e.message; } else toast("⚠️ " + e.message); }
+  }
+
   /* ---------- 💬 Grupo do WhatsApp da assinatura ---------- */
   function blocoGrupo(s, c) {
     var z = s.zap || {}, robo = z.robo === "bob" ? "🎉 Bob" : "💼 H4";
@@ -1163,10 +1225,13 @@ details.ag-como li{margin:4px 0}
     h += '<p class="dica" style="margin:0 0 8px">🔐 ' + esc(perms.join(" · ")) + (z.obs ? " · 📝 " + esc(z.obs) : "") + "</p>";
     h += '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
       (z.link ? '<a class="btn prim" href="' + esc(z.link) + '" target="_blank" rel="noopener">📱 Abrir o grupo no meu WhatsApp</a>' : '<span class="btn" aria-disabled="true" title="Coloque o link do grupo em ⚙️ Dados do grupo">📱 Abrir o grupo (falta o link)</span>') +
-      '<button type="button" class="btn" data-gzpainel="1">💬 Grupo no painel</button>' +
-      '<button type="button" class="btn" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button></div>";
+      '<button type="button" class="btn" data-gzpainel="1">💬 Grupo no painel</button></div>';
+    h += linhaRobo("grupo");
     h += '<label class="campo" style="margin:0">✉️ Mensagem para o grupo<textarea id="gz-msg" rows="3" placeholder="Escreva a mensagem. Copiar e abrir: o texto vai para a área de transferência e o grupo abre no seu WhatsApp, é só colar."></textarea></label>' +
-      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-gzcopiar="' + esc(s.id) + '">📋 Copiar e abrir o grupo</button></div>';
+      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-gzcopiar="' + esc(s.id) + '">📋 Copiar e abrir o grupo</button>' +
+      '<button type="button" class="btn peq" data-gzsim="' + esc(s.id) + '">🧪 Simular com o ' + robo.replace(/^\S+\s/, "") + "</button>" +
+      (ROBOS.grupo.ligado ? '<button type="button" class="btn peq" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button>" : '<button type="button" class="btn peq" disabled title="Ligue o robô no grupo acima">🤖 ' + robo + " manda no grupo (desligado)</button>") +
+      '</div><div class="gz-res" id="gz-res" hidden></div>';
     function li(m, bts) { return "<li><span>" + esc(m.nome) + "</span><span>" + bts + "</span></li>"; }
     function bt(m, v, t) { return '<button type="button" class="btn peq" data-nogrupo="' + s.id + "|" + m.id + "|" + v + '">' + t + "</button>"; }
     h += '<div class="gz-l">' +
@@ -1866,8 +1931,10 @@ details.ag-como li{margin:4px 0}
       if (sz && sz.zap && sz.zap.link) window.open(sz.zap.link, "_blank", "noopener"); else toast("📋 Copiada. Coloque o link do grupo em ⚙️ Dados do grupo para abrir direto.");
       return;
     }
-    if (d.gzpainel) { alert("💬 A Central do WhatsApp ainda não abre conversas de grupo (só de uma pessoa).\n\nPor enquanto use 📱 Abrir o grupo no meu WhatsApp. Quando a Central passar a mostrar grupos, este botão abre o grupo lá."); return; }
-    if (d.gzrobo) { alert("🤖 O robô mandar mensagem no grupo está montado, mas DESLIGADO: nada sai para os clientes até você mandar ligar.\n\nPara ligar, falta o fluxo no n8n (servidor) que manda no grupo pelo número do H4 ou do Bob."); return; }
+    if (d.gzpainel) { window.open("/whatsapp/#grupos", "_blank", "noopener"); return; }
+    if (d.roboliga) { mudarRobo(d.roboliga); return; }
+    if (d.gzsim) { roboNoGrupo(d.gzsim, true); return; }
+    if (d.gzrobo) { roboNoGrupo(d.gzrobo, false); return; }
     if (d.novofam) { abrirServ(null); $("s-fam").value = d.novofam; return; }
     if ("novatf" in d) { novaTarefa(d.novatf); return; }
     if (d.recarregaag) { AG = null; agErro = ""; desenhar(); carregarAgenda(); return; }
@@ -3414,8 +3481,9 @@ details.ag-como li{margin:4px 0}
       $("c-h4").classList.toggle("prim", on);
       $("c-h4-s").textContent = on ? "✓ marcado · toque para tirar" : "mensagens que variam";
       $("c-h4-aviso").hidden = !on;
-      $("c-h4-aviso").innerHTML = on ? "🤖 " + esc(primeiroNome(p.nome)) + " está na lista do H4 (lembrete 5 dias antes, no dia e 5 dias depois, com mensagens que variam). <b>A cobrança automática do H4 está desligada</b>: nada sai até você mandar ligar." : "";
+      $("c-h4-aviso").innerHTML = on ? "🤖 " + esc(primeiroNome(p.nome)) + " está na lista do H4 (lembrete 5 dias antes, no dia e 5 dias depois, com mensagens que variam)." + linhaRobo("cob") : "";
     }
+    marcaH4Atual = marcaH4;
     $("c-h4").onclick = function () {
       dados.h4cob = dados.h4cob || {}; var k = slugN(p.nome);
       if (dados.h4cob[k]) delete dados.h4cob[k]; else dados.h4cob[k] = true;

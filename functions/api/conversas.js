@@ -18,11 +18,13 @@
                    WhatsApp do site vêm para cá). Já tem conversa aberta: devolve ela. Não tem: cria uma, com você atendendo,
                    na fila do segmento de onde veio (seg = id do segmento ou área: informatica, sports, seguranca, automacao...)
        "config"    (só admin) {filas?, evo?:{url, chave?, insts}}   "entrada" (só admin) cria/troca a chave do webhook
+     👥 Grupos (29/dez/2026, lib/zap-central.js ehGrupo): conversas de grupo (status "grupo") só o Farley vê, e são só para ler:
+        assumir, responder, finalizar, devolver e passar de fila não valem nelas (nada sai para o grupo pela Central).
      🚫 Exceções (29/dez/2026, só admin; lib/zap-excecoes.js): GET ?v=excecoes { lista }   POST { acao: "excecoes", lista }
    ========================================================= */
 
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
-import { lerCfg, gravarCfg, limparFilas, filaDe, variantes, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C } from "../../lib/zap-central.js";
+import { lerCfg, gravarCfg, limparFilas, filaDe, variantes, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C, ehGrupo } from "../../lib/zap-central.js";
 import { novaChave } from "../../lib/pedidos.js";
 import { midiaPublica } from "../../lib/zap-midia.js";
 import { lerExcecoes, gravarExcecoes, limparExcecoes } from "../../lib/zap-excecoes.js";
@@ -46,7 +48,7 @@ async function tratar(context) {
     var minhas = cfg.filas.filter(function (f) { return ehAdmin || f.quem.indexOf(eu) >= 0; }).map(function (f) { return f.id; });
     if (!ehAdmin && !minhas.length) return json({ erro: "🔒 Você ainda não está em nenhuma fila de atendimento. O Farley põe você em ⚙ Gestão › Filas." }, 403);
     var url = new URL(request.url), db = await banco(env);
-    function vejo(c) { return ehAdmin || minhas.indexOf(c.fila || "geral") >= 0; }
+    function vejo(c) { return ehAdmin || (!ehGrupo(c) && minhas.indexOf(c.fila || "geral") >= 0); }
 
     if (request.method === "GET") {
         var v = url.searchParams.get("v") || "lista";
@@ -80,7 +82,7 @@ async function tratar(context) {
         var pres = (await db.prepare("SELECT * FROM presenca").all()).results;
         if (v === "monitor") {
             var h0 = inicioHoje();
-            var rs = (await db.prepare("SELECT fila, status, agente, aguardando_desde, assumida_em, primeira_resp, finalizada_em, criada FROM conversas WHERE status != 'finalizada' OR finalizada_em >= ?1 OR criada >= ?1").bind(h0).all()).results.filter(vejo);
+            var rs = (await db.prepare("SELECT fila, status, agente, aguardando_desde, assumida_em, primeira_resp, finalizada_em, criada FROM conversas WHERE (status != 'finalizada' OR finalizada_em >= ?1 OR criada >= ?1) AND status != 'grupo'").bind(h0).all()).results.filter(vejo);
             function media(l) { return l.length ? Math.round(l.reduce(function (a, b) { return a + b; }, 0) / l.length / 1000) : null; }
             var on = function (p) { return p.status !== "offline" && t - (p.visto || 0) < 120000; };
             var filas = cfg.filas.filter(function (f) { return minhas.indexOf(f.id) >= 0; }).map(function (f) {
@@ -106,8 +108,10 @@ async function tratar(context) {
             });
             return json({ filas: filas, agentes: agentes, hoje: h0, agora: t });
         }
-        var conv = (await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE status != 'finalizada' OR finalizada_em >= ?1 ORDER BY atualizada DESC LIMIT 300")
+        var conv = (await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE (status != 'finalizada' OR finalizada_em >= ?1) AND status != 'grupo' ORDER BY atualizada DESC LIMIT 300")
             .bind(t - 24 * 3600000).all()).results.filter(vejo);
+        /* 👥 Grupos à parte (não tiram lugar das conversas de clientes); só o Farley */
+        if (ehAdmin) conv = conv.concat((await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE status = 'grupo' ORDER BY atualizada DESC LIMIT 80").all()).results);
         var usu = [{ id: "admin", nome: nomeAdmin(env) }].concat((await lerUsuarios(env)).map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
         return json({ ligado: true, evoOk: !!(cfg.evo.url && cfg.evo.chave), eu: eu, nome: nome, papel: ehAdmin ? "admin" : "operador", filas: cfg.filas.filter(function (f) { return minhas.indexOf(f.id) >= 0; }),
             todasFilas: cfg.filas.map(function (f) { return { id: f.id, nome: f.nome, ic: f.ic }; }), usuarios: usu, presenca: pres.filter(function (p) { return p.usuario === eu; })[0] || null, conversas: conv, agora: t });
@@ -187,6 +191,7 @@ async function tratar(context) {
     }
     var c2 = await db.prepare("SELECT * FROM conversas WHERE id = ?1").bind(String(corpo.id || "")).first();
     if (!c2 || !vejo(c2)) return json({ erro: "Essa conversa não existe ou não é de uma fila sua." }, 404);
+    if (ehGrupo(c2)) return json({ erro: "👥 Conversa de grupo: na Central é só para ler. Para escrever no grupo, use o seu WhatsApp (ou o 🤖 da página Assinaturas)." }, 400);
     if (c2.status === "finalizada" && acao !== "responder") return json({ erro: "Essa conversa já foi finalizada." }, 400);
     var outro = c2.status === "humano" && c2.agente && c2.agente !== eu;
     if (acao === "assumir") {

@@ -12,6 +12,9 @@
    💳 29/dez/2026: o GET e o salvar também refazem as contas a pagar de cada assinatura (o que EU pago ao serviço,
    lib/assinaturas-custo.js) e devolvem { custos, fin: { contas } }.
      POST { acao: "custoPago", id, pago (true/false), dia }   ✓ Paguei / ↩ desfazer de uma dessas contas
+   🤖 29/dez/2026 (lib/assinaturas-robos.js): o GET devolve robos { cob, grupo } (as duas chaves, começam desligadas)
+     POST { acao: "robos", qual: "cob"|"grupo", ligar, confirma: "LIGAR" }   liga/desliga
+     POST { acao: "grupoRobo", sid, texto, simular }   o H4/Bob manda (ou só simula) no grupo da assinatura, pelo n8n
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
@@ -21,6 +24,7 @@ import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina, editarCon
 import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
 import { lerFin } from "../../lib/fin-config.js";
 import { sincronizarCusto, custosParaPagina } from "../../lib/assinaturas-custo.js";
+import { estadoRobos, mudarRobo, mandarNoGrupo } from "../../lib/assinaturas-robos.js";
 
 /* 💳 Contas a pagar das assinaturas no caixa geral + o que a página mostra (contas e cartões do 💰 Financeiro) */
 async function custos(env, d, por, extra) {
@@ -65,13 +69,24 @@ export async function onRequest(context) {
     if (request.method === "GET") {
         /* Cadastro único de contatos (só nome e telefone): a página usa para completar o telefone */
         var cts = await atualizarContatos(env.DADOS, dados ? dasAssinaturas(dados) : [], function () { return tudoQueExiste(env.DADOS); });
-        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts) }, await custos(env, dados, acesso.email || "admin")));
+        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts), robos: await estadoRobos(env) }, await custos(env, dados, acesso.email || "admin")));
     }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
 
     var corpo = {};
     try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var acao = String(corpo.acao || "");
+    /* 🤖 Robôs: liga/desliga (pede LIGAR) e o envio no grupo (desligado = só simula) */
+    if (acao === "robos") {
+        var rr = await mudarRobo(env, String(corpo.qual || ""), corpo.ligar === true, corpo.confirma);
+        return json(rr, rr.erro ? 400 : 200);
+    }
+    if (acao === "grupoRobo") {
+        var sg = dados && (dados.servicos || []).filter(function (x) { return x.id === String(corpo.sid || ""); })[0];
+        if (!sg) return json({ erro: "Assinatura não encontrada." }, 404);
+        var rg = await mandarNoGrupo(env, sg, corpo.texto, corpo.simular);
+        return json(rg.corpo, rg.status);
+    }
     /* 💳 ✓ Paguei (ou ↩ desfazer) uma conta a pagar de assinatura */
     if (acao === "custoPago") {
         var achou = false;

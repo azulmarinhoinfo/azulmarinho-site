@@ -156,7 +156,7 @@
         var c = J.config, tem = D.temChave;
         h += '<div class="cartao"><p class="ajuda" style="margin:0">💼 O <b>H4</b> cuida dos clientes da Informática, Vigia, Volt, Sports e Assinaturas. Sai pelo número da empresa (31 98883-6857). ' +
             'Ele manda sozinho (28/dez/2026): 👕 cada etapa da encomenda da Sports (pedido recebido, feito no fornecedor, em transporte, chegou, entregue, cancelada) e o pós-venda; 🎫 cada etapa da ordem de serviço da Informática, Vigia e Volt; e a 🗓️ confirmação da visita na véspera. Só o que muda depois de ligado, uma vez por etapa, sem Pix. ' +
-            (J.cobrancas ? 'E as cobranças (dia 5 lembrete, dia 10 vencimento, dia 15 atraso). ' : '💰 As cobranças de pagamento estão <b>desligadas</b>: não entram na fila do H4. ') +
+            (J.cobrancas ? 'E as cobranças (dia 5 lembrete, dia 10 vencimento, dia 15 atraso). ' : J.cobAssin ? '💰 Das cobranças, só as das 📺 Assinaturas estão ligadas (só quem tem 🤖 H4 cobra, na página Assinaturas); as outras estão desligadas. ' : '💰 As cobranças de pagamento estão <b>desligadas</b>: não entram na fila do H4 (as das 📺 Assinaturas ligam na página Assinaturas). ') +
             'Os botões de mandar à mão continuam todos onde estão.</p></div>';
         h += '<div class="cartao"><h2>Como está</h2><div class="modos">' +
             ['desligado', 'teste', 'ligado'].map(function (m) {
@@ -183,8 +183,8 @@
             '<div class="linha"><div style="flex:1"><label for="rb-jvez">Por vez (a cada 10 min)</label><input id="rb-jvez" type="number" min="1" max="5" value="' + c.porVez + '"></div>' +
             '<div style="flex:1"><label for="rb-jdia">No máximo por dia</label><input id="rb-jdia" type="number" min="1" max="80" value="' + c.porDia + '"></div></div>' +
             '<div class="tipos">' + Object.keys(NOMES_J).map(function (m) {
-                var off = !J.cobrancas && COB_J.indexOf(m) >= 0;
-                return '<label' + (off ? ' style="opacity:.5"' : '') + '><input type="checkbox" data-jtipo="' + m + '"' + (c.tipos[m] ? " checked" : "") + (off ? " disabled" : "") + '> ' + NOMES_J[m] + (off ? ' (💰 desligada)' : '') + '</label>';
+                var off = !J.cobrancas && COB_J.indexOf(m) >= 0;   /* com as das assinaturas ligadas, os 3 tipos valem só para elas */
+                return '<label' + (off ? ' style="opacity:.5"' : '') + '><input type="checkbox" data-jtipo="' + m + '"' + (c.tipos[m] ? " checked" : "") + (off ? " disabled" : "") + '> ' + NOMES_J[m] + (off ? (J.cobAssin ? ' (💰 só assinaturas)' : ' (💰 desligada)') : '') + '</label>';
             }).join("") + '</div>' +
             '<p class="ajuda">Entre uma mensagem e outra, o n8n espera de 1 a 3 minutos (cada vez um tempo diferente), para o WhatsApp não bloquear o número. A mesma pessoa recebe no máximo uma cobrança por dia.</p>' +
             '<button class="bt" type="button" data-acao="j-cfg">Gravar</button></div>';

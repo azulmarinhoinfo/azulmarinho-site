@@ -121,7 +121,7 @@ export async function onRequestGet(context) {
             return { id: x.id, tipo: x.tipo, quando: x.quando, ate: x.ate, nome: x.nome, num: x.num, v: x.v, oque: x.oque, venc: x.venc, empresa: x.empresa,
                 texto: x.texto, semNumero: !!x.semNumero, feito: ej.marcas[x.id] || "" };
         });
-        resp.jarvis = { cobrancas: COBRANCAS_H4, config: cj, plano: plano.slice(0, 300), total: plano.length, log: ej.log.slice(-150).reverse(), exemplos: ej.extra.length,
+        resp.jarvis = { cobrancas: COBRANCAS_H4, cobAssin: !!cj.cobAssin, config: cj, plano: plano.slice(0, 300), total: plano.length, log: ej.log.slice(-150).reverse(), exemplos: ej.extra.length,
             falhas: Object.keys(ej.falhas).filter(function (k) { return ej.falhas[k] >= 3; }).length,
             testou: ej.log.some(function (l) { return l.teste && l.ok; }) };
     } catch (e) { resp.jarvis = { erro: "Não consegui montar a lista do H4: " + String(e && e.message || e).slice(0, 120) }; }

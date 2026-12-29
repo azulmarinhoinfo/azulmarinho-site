@@ -258,7 +258,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 .cv .l3{display:flex;gap:5px;flex-wrap:wrap;margin-top:3px;font-size:12px}
 .nl{background:#16a34a;color:#fff;border-radius:999px;font-size:11.5px;padding:0 7px;font-weight:700}
 .st{border-radius:999px;padding:0 8px;font-weight:700;font-size:11.5px;background:var(--line);color:var(--ink)}
-.st.ia{background:#ede9fe;color:#5b21b6}.st.aguardando{background:#fff1c2;color:#7a5a00}.st.humano{background:#dcfce7;color:#14532d}.st.finalizada{background:var(--line);color:var(--muted)}
+.st.ia{background:#ede9fe;color:#5b21b6}.st.aguardando{background:#fff1c2;color:#7a5a00}.st.humano{background:#dcfce7;color:#14532d}.st.finalizada{background:var(--line);color:var(--muted)}.st.grupo{background:#e0f2fe;color:#075985}
 .ch-top{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
 .ch-top h3{margin:0;font-size:17px}
 .ch-msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--bg);max-height:62vh;min-height:300px}
@@ -1107,7 +1107,10 @@ details.bloco>summary::-webkit-details-marker{display:none}
       .then(function (r) { return r.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error("O site não respondeu direito (" + r.status + "). Tente de novo em instantes."); } if (!r.ok || d.erro) throw new Error(d.erro || "Não deu certo (" + r.status + ")"); return d; }); });
   }
   var L = null, painel = "", fAt = "abertas", fFila = "", aberta = "", CONV = null, CFG = null, tmL, tmC, tmM, iniG = false;
-  var ST = { ia: "🤖 IA", aguardando: "⏳ Aguardando", humano: "🙋 Em atendimento", finalizada: "✓ Finalizada" };
+  var ST = { ia: "🤖 IA", aguardando: "⏳ Aguardando", humano: "🙋 Em atendimento", finalizada: "✓ Finalizada", grupo: "👥 Grupo" };
+  /* 👥 Grupos (29/dez/2026): o "numero" é o id do grupo; o nome vem do WhatsApp (ou "Grupo" + final do id) */
+  function ehGrupoC(x) { return !!x && (x.status === "grupo" || /@g\.us$/.test(String(x.numero || ""))); }
+  function nomeC(x) { return x.nome || (ehGrupoC(x) ? "👥 Grupo …" + String(x.numero || "").split("@")[0].slice(-5) : fone(x.numero)); }
   var EV = { assumiu: "assumiu", puxou: "puxou para si", finalizou: "finalizou", devolveu: "devolveu para a IA", fila: "passou para a fila", iniciou: "começou a conversa", pediu_humano: "pediu uma pessoa", abriu: "abriu a conversa pelo site na fila", encaminhou: "encaminhou para a fila", resumo: "resumiu o pedido" };
   function hora(ms) { var d = new Date(ms - 3 * 3600000).toISOString(); return d.slice(11, 16); }
   function quando(ms) { var d = new Date(ms - 3 * 3600000).toISOString(), h = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); return d.slice(0, 10) === h ? d.slice(11, 16) : d.slice(8, 10) + "/" + d.slice(5, 7) + " " + d.slice(11, 16); }
@@ -1220,6 +1223,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function porHash() {
     var h = location.hash.slice(1);
     if (h === "monitor") return trocarPainel("monitor");
+    if (h === "grupos") fAt = "grupos";
     if ((h === "robos" || h === "jarvis") && L && L.papel === "admin") return trocarPainel("robos");
     if (["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"].indexOf(h) >= 0 && L && L.papel === "admin") return trocarPainel("gestao");
     trocarPainel("atendimento");
@@ -1253,33 +1257,35 @@ details.bloco>summary::-webkit-details-marker{display:none}
   function pintarLista() {
     if (!L) return;
     var c = L.conversas, eu = L.eu;
-    var cont = { minhas: 0, aguardando: 0, ia: 0, abertas: 0, finalizadas: 0 };
+    var cont = { minhas: 0, aguardando: 0, ia: 0, abertas: 0, finalizadas: 0, grupos: 0 };
     c.forEach(function (x) {
+      if (ehGrupoC(x)) { cont.grupos++; return; }
       if (fFila && (x.fila || "geral") !== fFila) return;
       if (x.status === "finalizada") cont.finalizadas++; else cont.abertas++;
       if (x.status === "humano" && x.agente === eu) cont.minhas++;
       if (x.status === "aguardando") cont.aguardando++;
       if (x.status === "ia") cont.ia++;
     });
-    $("at-f").innerHTML = [["minhas", "🙋 Minhas"], ["aguardando", "⏳ Aguardando"], ["ia", "🤖 Com a IA"], ["abertas", "Abertas"], ["finalizadas", "✓ Finalizadas"]].map(function (x) {
+    $("at-f").innerHTML = [["minhas", "🙋 Minhas"], ["aguardando", "⏳ Aguardando"], ["ia", "🤖 Com a IA"], ["abertas", "Abertas"], ["finalizadas", "✓ Finalizadas"]].concat(L.papel === "admin" ? [["grupos", "👥 Grupos"]] : []).map(function (x) {
       return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (fAt === x[0]) + '">' + x[1] + " " + cont[x[0]] + "</button>";
     }).join("");
     var q = normal($("at-q").value.trim()), qd = q.replace(/\D/g, "");
     var l = c.filter(function (x) {
-      if (fFila && (x.fila || "geral") !== fFila) return false;
+      if (fAt === "grupos" || ehGrupoC(x)) { if (!(fAt === "grupos" && ehGrupoC(x))) return false; }
+      else if (fFila && (x.fila || "geral") !== fFila) return false;
       if (fAt === "minhas" && !(x.status === "humano" && x.agente === eu)) return false;
       if (fAt === "aguardando" && x.status !== "aguardando") return false;
       if (fAt === "ia" && x.status !== "ia") return false;
       if (fAt === "abertas" && x.status === "finalizada") return false;
       if (fAt === "finalizadas" && x.status !== "finalizada") return false;
-      return !q || normal(x.nome).indexOf(q) >= 0 || (qd.length >= 3 && x.numero.indexOf(qd) >= 0);
+      return !q || normal(x.nome).indexOf(q) >= 0 || (qd.length >= 3 && x.numero.indexOf(qd) >= 0 && !ehGrupoC(x));
     });
     $("cv-l").innerHTML = l.length ? l.map(function (x) {
-      var f = fila(x.fila);
-      return '<button type="button" class="cv" data-c="' + esc(x.id) + '" aria-current="' + (x.id === aberta) + '"><div class="l1"><span>' + esc(x.nome || fone(x.numero)) + "</span><small>" + (x.ult_em ? esc(quando(x.ult_em)) : "") + (x.nao_lidas ? ' <span class="nl">' + x.nao_lidas + "</span>" : "") + "</small></div>" +
+      var f = ehGrupoC(x) ? { ic: "👥", nome: "Grupo" } : fila(x.fila);
+      return '<button type="button" class="cv" data-c="' + esc(x.id) + '" aria-current="' + (x.id === aberta) + '"><div class="l1"><span>' + esc(nomeC(x)) + "</span><small>" + (x.ult_em ? esc(quando(x.ult_em)) : "") + (x.nao_lidas ? ' <span class="nl">' + x.nao_lidas + "</span>" : "") + "</small></div>" +
         '<div class="l2">' + (x.status === "aguardando" && x.resumo ? "📝 " + esc(x.resumo) : (x.ult_de === "agente" ? "Você: " : x.ult_de === "ia" ? "🤖 " : "") + esc(x.ult_msg || "")) + '</div><div class="l3"><span>' + esc(f.ic + " " + f.nome) + '</span><span class="st ' + x.status + '">' + ST[x.status] + "</span>" +
         (x.agente ? "<span>" + esc(pessoa(x.agente).nome) + "</span>" : "") + (x.status === "aguardando" && x.aguardando_desde ? "<span>há " + dur(Math.round((L.agora - x.aguardando_desde) / 1000)) + "</span>" : "") + "</div></button>";
-    }).join("") : '<div class="vazio" style="padding:14px">Nenhuma conversa aqui.</div>';
+    }).join("") : '<div class="vazio" style="padding:14px">' + (fAt === "grupos" ? "Nenhuma mensagem de grupo ainda. Elas aparecem aqui quando o robô (n8n) passar a repassar as mensagens dos grupos." : "Nenhuma conversa aqui.") + "</div>";
   }
   $("at-f").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (b) { fAt = b.dataset.f; pintarLista(); } });
   $("at-fila").addEventListener("change", function () { fFila = this.value; pintarLista(); });
@@ -1377,6 +1383,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     ev.preventDefault(); delete MD_PEDIDO[b.getAttribute("data-md")]; b.disabled = true; b.textContent = "⏳ Baixando…"; prepararMd(b.getAttribute("data-md"));
   });
   function pintarConv(rolar) {
+    if (ehGrupoC(CONV.conv)) return pintarGrupo(rolar);
     var c = CONV.conv, eu = L.eu, f = fila(c.fila), meu = c.status === "humano" && c.agente === eu;
     var rascunho = $("ch-txt") ? $("ch-txt").value : "";
     var itens = CONV.msgs.map(function (m) { return { em: m.em, m: m }; }).concat(CONV.eventos.map(function (e) { return { em: e.em, e: e }; })).sort(function (a, b) { return a.em - b.em; });
@@ -1402,6 +1409,20 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("at-c").innerHTML = o;
     if (rascunho) $("ch-txt").value = rascunho;
     if (PRE && PRE.id === c.id) { if (PRE.t) $("ch-txt").value = PRE.t; PRE = null; setTimeout(function () { var x = $("ch-txt"); if (x) x.focus(); }, 50); }
+    box = $("ch-msgs"); if (rolar || noFim) box.scrollTop = box.scrollHeight;
+  }
+  /* 👥 Grupo: só para ler (nada sai para o grupo pela Central; o robô não responde automático nos grupos) */
+  function pintarGrupo(rolar) {
+    var c = CONV.conv;
+    var o = '<div class="ch-top"><div><button class="btn peq" type="button" data-x="voltar" style="margin-right:6px">←</button><h3 style="display:inline">' + esc(nomeC(c)) + "</h3>" +
+      '<div style="font-size:13px;color:var(--muted)"><span class="st grupo">👥 Grupo</span>' + (c.inst ? " · número " + esc(c.inst) : "") + "</div></div></div>";
+    o += '<div class="ch-msgs" id="ch-msgs">' + CONV.msgs.map(function (m) {
+      var cls = m.de === "agente" ? "eu" : m.de === "ia" ? "ia" : "";
+      return '<div class="bl ' + cls + '">' + midiaHtml(m) + esc(m.texto) + "<small>" + esc(m.de === "cliente" ? (m.autor || "Participante") : m.de === "ia" ? "🤖 Robô / celular" : (m.autor || "Equipe")) + " · " + esc(quando(m.em)) + "</small></div>";
+    }).join("") + "</div>";
+    o += '<div class="ch-env"><span class="vazio" style="flex:1">👥 Conversa de grupo: aqui é só para ler. Para escrever no grupo, use o seu WhatsApp (ou o 🤖 na página da assinatura).</span></div>';
+    var box = $("ch-msgs"), noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+    $("at-c").innerHTML = o;
     box = $("ch-msgs"); if (rolar || noFim) box.scrollTop = box.scrollHeight;
   }
   function acao(corpo, ok) {

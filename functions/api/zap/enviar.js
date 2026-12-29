@@ -36,6 +36,7 @@ async function tratar(context) {
 
     var c = await db.prepare("SELECT * FROM conversas WHERE id = ?1").bind(String(fd.get("id") || "")).first();
     if (!c) return json({ erro: "Conversa não encontrada." }, 404);
+    if (c.status === "grupo" || /@g\.us$/.test(String(c.numero || ""))) return json({ erro: "👥 Conversa de grupo: na Central é só para ler." }, 400);
     if (!ehAdmin) {
         var f = cfg.filas.filter(function (x) { return x.id === (c.fila || "geral"); })[0];
         if (!f || f.quem.indexOf(eu) < 0) return json({ erro: "Essa conversa não é de uma fila sua." }, 403);
