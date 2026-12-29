@@ -66,6 +66,7 @@ import { fotoCli, registrar as registrarCli } from "../../lib/clientes.js";
 import { AGENTES, itensAgentes, CH_JCFG as CH_JCFG_R, configJarvis as configJarvisR } from "../../lib/zap-jarvis.js";
 import { robosNaAgenda } from "../../lib/retorno-agenda.js";
 import { sincronizarTudo as sincronizarSports } from "../../lib/sports.js";
+import { horariosAuto } from "../../lib/horario-auto.js";
 import { CH_RCFG, ROBOS as ROBOS_R, configRetorno, lerJ as lerJR, lerEstado as lerEstadoR, gravarEstado as gravarEstadoR, URL_PREVIA, assinAprov, tokenAprov, contexto as contextoR, situacao as situacaoR, aprovValida as aprovValidaR, retornosDe as retornosDeR, regraH4 as regraH4R, agoraBRT as agoraBRTR } from "../../lib/zap-retorno.js";
 import { CHAVE_CONFIG as ZAP_CFG, lerJSON as lerJSONZ, configPadrao as zapPadrao } from "../../lib/zap.js";
 
@@ -382,6 +383,12 @@ export async function onRequest(context) {
             if (asV && sincronizarVencAssin(dados, asV, autor, hojeBrasilia())) await salvar();
             if (!config.vencTarefas) { config.vencTarefas = Date.now(); await gravar(env, CH_CONFIG, config); }
         } catch (e) {}
+    }
+    /* 🕒 29/dez/2026 (Farley: "esses itens reservados na agenda não ficariam como o dia todo, e sim pegariam horários da agenda";
+       "Já corrige para qualquer outro item que tiver registrado assim"): o que é dele e está sem horário ganha o primeiro horário
+       vago (seg a sex 20h ou 21h; sem vaga, dia seguinte), uma vez só. Regras em lib/horario-auto.js. */
+    if (ehAdmin && request.method === "GET") {
+        try { if (await horariosAuto(env, dados)) await salvar(); } catch (e) {}
     }
     /* 🔄 Pagou pela página das assinaturas (💰 Pagou)? A pessoa sai da tarefa e da agenda (passo marcado "pago lá").
        Se voltar a dever lá (desmarcou), o passo volta. Não lança no caixa: o caixa das assinaturas soma de lá. */
