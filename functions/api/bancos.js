@@ -16,7 +16,7 @@
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerCaixa } from "../../lib/caixa.js";
 import { lerFin } from "../../lib/fin-config.js";
-import { lerB, gravarB, publico, puxar, ignorar, idValido, pedirAtualizacao, itensAtualizando, faturasDoCartao } from "../../lib/bancos.js";
+import { lerB, gravarB, publico, puxar, ignorar, idValido, pedirAtualizacao, itensAtualizando, faturasDoCartao, revisarNomes } from "../../lib/bancos.js";
 
 async function situacao(env) {
     var b = await lerB(env), cfg = await lerFin(env), cx = await lerCaixa(env);
@@ -78,6 +78,7 @@ export async function onRequest(context) {
         return situacao(env);
     }
     if (c.acao === "puxar") { await puxar(env); return situacao(env); }
+    if (c.acao === "nomes") return json({ ok: true, contas: await revisarNomes(env, !!c.aplicar) });
     if (c.acao === "historico") { var rh = await puxar(env, { hist: true, simular: !!c.simular }); if (c.simular) return json({ ok: true, sim: rh }); var bh = await lerB(env); return json({ ok: !bh.erro, erro: bh.erro, res: bh.res }); }
     if (c.acao === "atualizar") {
         try { var r = await pedirAtualizacao(env, true); return json({ ok: true, pulou: r.pulou, falhas: r.falhas }); }
