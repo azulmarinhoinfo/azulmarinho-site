@@ -9,12 +9,35 @@
    Fica no KV "DADOS", chave "assinaturas" (+ "assinaturas:rev").
    Nomes e telefones também vão para o cadastro único "contatos" (lib/contatos.js),
    sem dizer de qual assinatura a pessoa é.
+   💳 29/dez/2026: o GET e o salvar também refazem as contas a pagar de cada assinatura (o que EU pago ao serviço,
+   lib/assinaturas-custo.js) e devolvem { custos, fin: { contas } }.
+     POST { acao: "custoPago", id, pago (true/false), dia }   ✓ Paguei / ↩ desfazer de uma dessas contas
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, gravarDados, limparDados } from "../../lib/assinaturas.js";
 import { lerAcessos, gravarAcessos, limparSegredo, novoCodigo, codigoDe, chaveNome } from "../../lib/assinaturas-acessos.js";
 import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina, editarContato } from "../../lib/contatos.js";
+import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
+import { lerFin } from "../../lib/fin-config.js";
+import { sincronizarCusto, custosParaPagina } from "../../lib/assinaturas-custo.js";
+
+/* 💳 Contas a pagar das assinaturas no caixa geral + o que a página mostra (contas e cartões do 💰 Financeiro) */
+async function custos(env, d, por, extra) {
+    try {
+        var cx = await lerCaixa(env), cfg = await lerFin(env), hj = hoje(), mudou = false;
+        if (extra) mudou = extra(cx) || mudou;
+        if (d) {
+            var anos = Object.keys(d.anos || {}).sort(), a = d.anos && d.anos[hj.slice(0, 4)] ? hj.slice(0, 4) : anos.filter(function (x) { return x <= hj.slice(0, 4); }).pop() || anos[anos.length - 1];
+            (d.servicos || []).forEach(function (s) {
+                var c = a && d.anos[a] && d.anos[a][s.id], custo = c ? c.custo || 0 : 0;
+                if (s.pg || cx.lanc.some(function (l) { return (l.origem || "").indexOf("ass:" + s.id + ":") === 0; })) mudou = sincronizarCusto(cx, s, custo, cfg, hj, por) || mudou;
+            });
+        }
+        if (mudou) await gravarCaixa(env, cx);
+        return { custos: d ? custosParaPagina(cx, d.servicos) : {}, fin: { contas: (cfg.contas || []).filter(function (c) { return c.ativa !== false; }).map(function (c) { return { id: c.id, nome: c.nome, tipo: c.tipo, cofre: !!c.cofre, final4: c.final4 || "" }; }) } };
+    } catch (e) { return { custos: {}, fin: { contas: [] }, erroCustos: String(e && e.message || e).slice(0, 120) }; }
+}
 
 /* Quem está em cada assinatura agora (ano atual + próximo): para o lembrete de trocar a senha */
 function ultimoAno(d) { var a = Object.keys((d && d.anos) || {}).sort(); return a[a.length - 1] || ""; }
@@ -42,13 +65,27 @@ export async function onRequest(context) {
     if (request.method === "GET") {
         /* Cadastro único de contatos (só nome e telefone): a página usa para completar o telefone */
         var cts = await atualizarContatos(env.DADOS, dados ? dasAssinaturas(dados) : [], function () { return tudoQueExiste(env.DADOS); });
-        return json({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts) });
+        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts) }, await custos(env, dados, acesso.email || "admin")));
     }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
 
     var corpo = {};
     try { corpo = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
     var acao = String(corpo.acao || "");
+    /* 💳 ✓ Paguei (ou ↩ desfazer) uma conta a pagar de assinatura */
+    if (acao === "custoPago") {
+        var achou = false;
+        var r0 = await custos(env, dados, acesso.email || "admin", function (cx) {
+            var l = cx.lanc.filter(function (x) { return x.id === corpo.id && /^ass:/.test(x.origem || ""); })[0];
+            if (!l || l.bco) return false;
+            achou = true;
+            if (corpo.pago === false) l.pago = false;
+            else { delete l.pago; if (/^\d{4}-\d{2}-\d{2}$/.test(corpo.dia || "")) l.dia = corpo.dia; }
+            return true;
+        });
+        if (!achou) return json({ erro: "Essa conta não existe mais (ou já está ligada ao banco). Atualize a página." }, 404);
+        return json(Object.assign({ ok: true }, r0));
+    }
     /* Senhas e links pessoais (ficam numa chave separada; ver lib/assinaturas-acessos.js) */
     if (acao === "acessos" || acao === "senhas" || acao === "link") {
         var ac = await lerAcessos(env);
@@ -117,5 +154,5 @@ export async function onRequest(context) {
             if (mud) await gravarAcessos(env, acx);
         }
     }
-    return json({ ok: true, dados: novo, rev: rev + 1, contatos: paraPagina(lista) });
+    return json(Object.assign({ ok: true, dados: novo, rev: rev + 1, contatos: paraPagina(lista) }, await custos(env, novo, acesso.email || "admin")));
 }

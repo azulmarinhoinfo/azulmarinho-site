@@ -354,6 +354,76 @@ details.ag-como li{margin:4px 0}
 /* Quem entrou tem 🔧 e 📺 a mais no menu: aperta um pouco para caber (logado = site.js) */
 @media (min-width:901px){html.logado .topo .menu{gap:16px}}
 @media (max-width:1320px) and (min-width:901px){html.logado .topo .menu{gap:10px}html.logado .logo-grupo{font-size:24px}html.logado .menu .selo-marca{padding:6px 10px 5px}html.logado .ls-palavra{font-size:13px}html.logado .ls-sub{font-size:7.5px}html.logado .menu .menu-entrar{padding:6px 12px}}
+
+/* ===== 29/dez/2026 (Farley): dashboard inicial, página de cada assinatura, Office em grupo, pagar em partes ===== */
+.dash-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin-bottom:10px}
+.tile{font:inherit;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start;box-shadow:0 2px 8px rgba(15,40,80,.05)}
+.tile:hover{border-color:var(--ciano);box-shadow:0 0 0 2px rgba(0,173,239,.15)}
+.tile .t-ico{font-size:30px;line-height:1;grid-row:span 2}
+.tile .t-nome{font-size:18px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tile .t-linha{display:block;color:var(--muted);font-size:13.5px}
+.tile .t-linha b{color:var(--ink)}
+.tile .t-num{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.tile .t-num span{background:var(--bg);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--muted);line-height:1.25}
+.tile .t-num b{display:block;font-size:15px;color:var(--ink)}
+.tile .t-num .bad b{color:var(--bad-ink)} .tile .t-num .ok b{color:var(--ok-ink)}
+.tile .t-barra{grid-column:1/-1;height:7px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:6px}
+.tile .t-barra i{display:block;height:100%;background:linear-gradient(90deg,#00ADEF,#1e9b4a)}
+.tile .t-ir{grid-column:1/-1;font-weight:700;color:var(--ciano);font-size:14px;margin-top:4px}
+.tile.fam{border-width:2px;border-color:#7c9cd6}
+.volta{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}
+.pg-cab{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:10px 0 12px}
+.pg-cab .pg-ico{font-size:42px;line-height:1}
+.pg-cab h2{margin:0;font-size:clamp(22px,4vw,28px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pg-cab p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.pg-cab .bts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+@media (max-width:640px){.pg-cab{grid-template-columns:auto 1fr}.pg-cab .bts{grid-column:1/-1;justify-content:flex-start}}
+.dest{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:14px}
+.dest>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.dest .dl{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:none}
+.dest .dv{display:block;font-size:24px;font-weight:800;line-height:1.2;margin:2px 0}
+.dest .ds{display:block;font-size:13px;color:var(--muted)}
+.dest .ok .dv{color:var(--ok-ink)} .dest .bad .dv{color:var(--bad-ink)}
+.dest .vg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px;text-align:center}
+.dest .vg b{display:block;font-size:22px;line-height:1.1}
+.dest .vg small{font-size:12px;color:var(--muted)}
+.dest .larga{grid-column:span 2}
+@media (max-width:460px){.dest .larga{grid-column:auto}}
+.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:14px;overflow:hidden}
+.bloco>h3{margin:0;padding:12px 16px;font-size:17px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.bloco .in{padding:12px 16px}
+.bloco .membros{border-top:0}
+.contas-m{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted);grid-column:1/-1}
+.contas-m b{color:var(--ink)} .contas-m .ok b{color:var(--ok-ink)} .contas-m .bad b{color:var(--bad-ink)}
+.btn.pagar{background:#1e9b4a;border-color:#1e9b4a;color:#fff}
+.pg-contas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px;text-align:center}
+.pg-contas div{background:var(--bg);border-radius:12px;padding:8px}
+.pg-contas b{display:block;font-size:19px}
+.pg-contas small{color:var(--muted);font-size:12.5px}
+.pg-mes{display:inline-flex;align-items:center;gap:4px;margin:3px 8px 3px 0;font-size:14px}
+.hist-l{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
+.hist-l li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)}
+.cob-op{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cob-op .btn{flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.cob-op small{font-weight:500;font-size:12px;opacity:.85}
+@media (max-width:560px){.cob-op{grid-template-columns:1fr}}
+.mp-st{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--bg);margin-bottom:10px}
+.mp-meses{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.mp-meses span{font-size:12.5px;font-weight:700;border:2px solid var(--line);border-radius:99px;padding:2px 9px;color:var(--muted)}
+.mp-meses span.sim{background:var(--ok);border-color:#1e9b4a;color:var(--ok-ink)}
+.mp-meses span.atr{background:var(--bad);border-color:#d77;color:var(--bad-ink)}
+.form-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.form-g label{display:flex;flex-direction:column;gap:4px;font-size:13.5px;font-weight:600}
+.form-g input,.form-g select,.form-g textarea{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.form-g .tudo{grid-column:1/-1}
+.gz-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:8px}
+.gz-l>div{border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.gz-l h4{margin:0 0 6px;font-size:14.5px}
+.gz-l li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;font-size:14px}
+.gz-l ul{list-style:none;margin:0;padding:0}
+.det-g{margin-top:10px}
+.det-g>summary{cursor:pointer;font-weight:700}
+.btn[aria-disabled="true"]{opacity:.55}
 </style>
 </head>
 <body data-pagina="assinaturas" data-sem-whats>
@@ -463,6 +533,7 @@ details.ag-como li{margin:4px 0}
       <div class="campo">Tipo de cobrança<span class="cobseg" role="group" aria-label="Tipo de cobrança"><button type="button" class="btn peq" data-scob="anual">📅 Anual</button><button type="button" class="btn peq" data-scob="mensal">🗓️ Mensal</button></span><select id="s-cob" hidden><option value="anual">Anual</option><option value="mensal">Mensal</option></select><small id="s-cob-aviso"></small></div>
       <label class="campo">Grupo<select id="s-grupo"><option>Entretenimento</option><option>Profissional</option><option>Casa</option><option>Outros</option></select></label>
     </div>
+    <label class="campo">📁 Faz parte de (várias contas numa página só)<small>Ex.: Office 365. Assinaturas com o mesmo nome aqui aparecem juntas, cada conta com a sua página. Vazio = sozinha.</small><input id="s-fam" maxlength="40" list="lista-fam" placeholder="ex.: Office 365"><datalist id="lista-fam"></datalist></label>
     <label class="campo">Plano<input id="s-plano" maxlength="120" placeholder="ex.: Premium 4K"></label>
     <p class="dica" style="margin:0 0 6px"><b>Quanto você paga para a empresa</b> (preencha um, o outro calcula sozinho)</p>
     <div class="duas">
@@ -531,10 +602,16 @@ details.ag-como li{margin:4px 0}
     <textarea id="cob-texto"></textarea>
     <p class="dica" id="c-dica"></p>
     <div class="seq-bar" id="c-seq" hidden><span id="c-seq-n"></span><button class="btn peq" type="button" id="c-pular">Pular</button><button class="btn peq" type="button" id="c-prox">Próximo ▶</button></div>
+    <p class="dica" style="margin:8px 0 4px"><b>Como cobrar?</b></p>
+    <div class="cob-op">
+      <a class="btn prim" id="c-whats" target="_blank" rel="noopener">💬 Pelo painel<small>Central do WhatsApp, fila Assinaturas</small></a>
+      <a class="btn" id="c-meu" target="_blank" rel="noopener">📱 No meu WhatsApp<small>abre a conversa com o texto</small></a>
+      <button class="btn" type="button" id="c-h4">🤖 O H4 cobra sozinho<small id="c-h4-s">mensagens que variam</small></button>
+    </div>
+    <p class="dica" id="c-h4-aviso" hidden></p>
     <div class="acoes">
       <button class="btn" type="button" data-fechar>Fechar</button>
       <button class="btn" type="button" id="c-copiar">📋 Copiar</button>
-      <a class="btn prim" id="c-whats" target="_blank" rel="noopener">📲 Abrir o WhatsApp</a>
     </div>
   </form>
 </dialog>
@@ -559,6 +636,26 @@ details.ag-como li{margin:4px 0}
   </form>
 </dialog>
 
+<!-- 💵 Pagar agora (29/dez/2026): valor total já preenchido, dá para pagar uma parte -->
+<dialog id="d-pagar">
+  <form method="dialog" id="f-pagar">
+    <h3 id="pg-titulo">💵 Pagamento</h3>
+    <div class="pg-contas" id="pg-contas"></div>
+    <div id="pg-meses"></div>
+    <div class="duas">
+      <label class="campo" id="pg-valor-c">Quanto pagou (R$)<small>Já vem o que falta. Pagou uma parte? Mude o valor.</small><input id="pg-valor" inputmode="decimal"></label>
+      <label class="campo">Dia do pagamento<input id="pg-dia" type="date"></label>
+    </div>
+    <label class="campo">Como pagou<select id="pg-forma"><option>Pix</option><option>Dinheiro</option><option>Transferência</option><option>Cartão</option></select></label>
+    <div id="pg-hist"></div>
+    <p class="msg" id="pg-msg"></p>
+    <div class="acoes">
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="pg-ok">✓ Registrar pagamento</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" role="status"></div>
 <script src="/assets/js/busca.js?v=20261219"></script>
 <script src="/assets/js/resumir.js?v=20261219"></script>
@@ -566,22 +663,39 @@ details.ag-como li{margin:4px 0}
 <script src="/assets/js/agenda-aqui.js?v=20261224"></script>
 <script>
 (function () {
-  var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [];   /* contatosG: cadastro único (convidados + assinaturas), só nome e telefone */
+  var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [];
+  var custosA = {}, finContas = [];   /* 💳 contas a pagar de cada assinatura e bancos/cartões do 💰 Financeiro (vêm do /api/assinaturas) */
+  function usarCustos(d) { if (d && d.custos) custosA = d.custos; if (d && d.fin && Array.isArray(d.fin.contas)) finContas = d.fin.contas; }
+  function diaBr(d) { d = String(d || ""); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "/" + d.slice(5, 7) : d; }   /* contatosG: cadastro único (convidados + assinaturas), só nome e telefone */
   var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   var $ = function (id) { return document.getElementById(id); };
   var abas = ["servicos", "pessoas", "falta", "acessos", "caixa", "agenda"];
   if (abas.indexOf(location.hash.slice(1)) >= 0) aba = location.hash.slice(1);
   /* Atalhos da 🔐 e da Minha conta (/entrar/) abrem a aba certa mesmo com a página já aberta */
-  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (abas.indexOf(h) >= 0 && h !== aba) { aba = h; desenhar(); window.scrollTo(0, 0); } });
+  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (abas.indexOf(h) >= 0) { var mud = h !== aba || (h === "servicos" && sel); aba = h; if (h === "servicos") sel = ""; if (mud && dados) { desenhar(); window.scrollTo(0, 0); } } });
   /* 📺 Uma assinatura só (lista suspensa "Ver:"): vale para todas as guias. O aparelho lembra.
      Endereço #<guia>/<assinatura> (ex.: #agenda/netflix) já abre nela. */
   var sel = "";
-  try { sel = localStorage.getItem("ass-sel") || ""; } catch (e) {}
+  /* 29/dez/2026 (Farley: "na página de assinaturas inicial como uma forma de dashboard"): abrir a página começa sempre no
+     painel de todas; uma assinatura só abre pelo endereço #servicos/<id> (o botão Abrir de cada uma, ou a lista "Ver:"). */
   (function () { var h = location.hash.slice(1).split("/"); if (h.length === 2 && abas.indexOf(h[0]) >= 0) { aba = h[0]; sel = h[1]; } })();
   window.addEventListener("hashchange", function () { var h = location.hash.slice(1).split("/"); if (h.length === 2 && abas.indexOf(h[0]) >= 0) { aba = h[0]; escolher(h[1]); window.scrollTo(0, 0); } });
-  function escolher(sid) { sel = sid || ""; try { localStorage.setItem("ass-sel", sel); } catch (e) {} if (dados) desenhar(); }
-  /* As assinaturas que aparecem agora (todas, ou só a escolhida) */
-  function servsVistos() { return servicosDoAno().filter(function (s) { return !sel || s.id === sel; }); }
+  function escolher(sid) { sel = sid || ""; if (dados) desenhar(); }
+  /* Abre a página de uma assinatura (ou de uma família, "g-…"); vazio = volta ao painel de todas. Fica no histórico (o ← do celular volta). */
+  function irPara(id) { var h = "#" + aba + (id ? "/" + id : ""); if (location.hash === h) { escolher(id); return; } location.hash = h; if (!id) { sel = ""; desenhar(); } window.scrollTo(0, 0); }
+  /* 📁 Famílias (Farley: "Office 365 você junta tudo isso numa página só... um grupo do grupo"): assinaturas com o mesmo
+     "Faz parte de" (servico.familia) aparecem num cartão só; cada conta continua com a sua página. Office sem nada = "Office 365". */
+  function slugN(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); }
+  function famDe(s) { return (s && s.familia) || (/^office/.test((s && s.id) || "") ? "Office 365" : ""); }
+  function famId(n) { return n ? "g-" + slugN(n).slice(0, 30) : ""; }
+  function familias() {
+    var r = [], v = {};
+    servicosDoAno().forEach(function (s) { var f = famDe(s); if (!f) return; var id = famId(f); if (!v[id]) { v[id] = { id: id, nome: f, servs: [] }; r.push(v[id]); } v[id].servs.push(s); });
+    return r;
+  }
+  function familia(id) { return familias().filter(function (f) { return f.id === id; })[0] || null; }
+  /* As assinaturas que aparecem agora (todas, a escolhida, ou as contas da família escolhida) */
+  function servsVistos() { return servicosDoAno().filter(function (s) { return !sel || s.id === sel || (/^g-/.test(sel) && famId(famDe(s)) === sel); }); }
 
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2600); }
@@ -654,7 +768,7 @@ details.ag-como li{margin:4px 0}
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(d.erro || "Não deu para abrir.");
       $("carregando").hidden = true;
-      rev = d.rev || 0;
+      rev = d.rev || 0; usarCustos(d);
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
@@ -680,7 +794,7 @@ details.ag-como li{margin:4px 0}
         if (d.dados) { rev = d.rev; usar(d.dados); }
         aviso(d.erro || "Não deu para salvar. Tente de novo.", true); return false;
       }
-      rev = d.rev; dados = d.dados; aviso("");
+      rev = d.rev; dados = d.dados; aviso(""); usarCustos(d);
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
       if (ok) toast(ok);
       desenhar();
@@ -720,12 +834,21 @@ details.ag-como li{margin:4px 0}
     $("ano-chip").textContent = "📅 " + ano + (ano !== ultimo ? " (ano anterior)" : "");
     $("ano-velho").innerHTML = ano !== ultimo ? '<div class="ano-velho"><span>📁 Você está vendo <b>' + ano + '</b>, um ano anterior.</span><button type="button" class="btn peq prim" data-ano="' + ultimo + '">← Voltar para ' + ultimo + "</button></div>" : "";
     /* Lista suspensa: todas as assinaturas do ano, com as pendências de cada uma */
-    var lsServ = servicosDoAno();
-    if (sel && !lsServ.some(function (s) { return s.id === sel; })) sel = "";
-    $("sel-assin").innerHTML = '<option value="">Todas as assinaturas (' + lsServ.length + ")</option>" + lsServ.map(function (s) {
+    var lsServ = servicosDoAno(), fams = familias(), famVista = {};
+    if (sel && !lsServ.some(function (s) { return s.id === sel; }) && !fams.some(function (f) { return f.id === sel; })) sel = "";
+    function opS(s, sub) {
       var pd = doAno()[s.id].membros.filter(function (m) { return emAtraso(m) || !m.confirmado; }).length;
-      return '<option value="' + esc(s.id) + '"' + (s.id === sel ? " selected" : "") + ">" + esc((s.icone || "📺") + " " + s.nome + (pd ? "  ·  ⚠️ " + pd : "")) + "</option>";
+      return '<option value="' + esc(s.id) + '"' + (s.id === sel ? " selected" : "") + ">" + esc((sub ? "\u00a0\u00a0\u00a0↳ " : "") + (s.icone || "📺") + " " + s.nome + (pd ? "  ·  ⚠️ " + pd : "")) + "</option>";
+    }
+    $("sel-assin").innerHTML = '<option value="">Todas as assinaturas (' + lsServ.length + ")</option>" + lsServ.map(function (s) {
+      var f = famDe(s), fid = famId(f);
+      if (!f) return opS(s);
+      if (famVista[fid]) return "";
+      famVista[fid] = 1;
+      var fm = fams.filter(function (x) { return x.id === fid; })[0];
+      return '<option value="' + esc(fid) + '"' + (fid === sel ? " selected" : "") + ">" + esc("📁 " + f + " (" + fm.servs.length + (fm.servs.length > 1 ? " contas" : " conta") + ")") + "</option>" + fm.servs.map(function (x) { return opS(x, true); }).join("");
     }).join("");
+    $("lista-fam").innerHTML = fams.map(function (f) { return '<option value="' + esc(f.nome) + '">'; }).join("");
     $("ver-assin").classList.toggle("on", !!sel); $("sel-todas").hidden = !sel;
     var temRas = !!(dados.rascunhos || {})[prox];
     $("b-renovar").textContent = temRas ? "📝 Continuar a renovação " + prox : "🔄 Renovação anual " + prox;
@@ -751,8 +874,9 @@ details.ag-como li{margin:4px 0}
     $("lista-nomes").innerHTML = pessoas().map(function (p) { vistos[chaveNome(p.nome)] = 1; return '<option value="' + esc(p.nome) + '">'; }).join("") +
       contatosG.filter(function (c) { return !vistos[chaveNome(c.nome)]; }).map(function (c) { return '<option value="' + esc(c.nome) + '">' + (c.tel ? esc("📱 " + c.tel) : "") + "</option>"; }).join("");
 
-    document.querySelector(".resumo").hidden = aba === "caixa" || aba === "agenda";
-    document.querySelector("#tudo > .barra").hidden = aba === "agenda";
+    var naPagina = aba === "servicos" && !!sel;   /* página de uma assinatura (ou família): sem o painel de todas */
+    document.querySelector(".resumo").hidden = aba === "caixa" || aba === "agenda" || naPagina;
+    document.querySelector("#tudo > .barra").hidden = aba === "agenda" || naPagina;
     var h = "";
     if (aba === "servicos") h = verServicos();
     else if (aba === "pessoas") h = verPessoas();
@@ -764,26 +888,29 @@ details.ag-como li{margin:4px 0}
   }
 
   function linhaMembro(s, m) {
-    var conf = m.confirmado, rec = recebido(m), atras = emAtraso(m);
+    var conf = m.confirmado, rec = recebido(m), atras = emAtraso(m), tot = esperado(m), falta = Math.max(0, r2(tot - rec)), id = s.id + "|" + m.id;
     var valor = (m.cobranca === "mensal" ? reais(valorCob(m)) + " <small>/mês</small>" : reais(valorCob(m)) + " <small>/ano</small>") + (m.desconto > 0 ? '<br><small>' + esc(textoDesc(m)) + " · normal " + reais(m.valor) + "</small>" : "") +
       (m.acerto ? '<br><small>' + esc(textoAcerto(m)) + "</small>" : "");
-    var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + s.id + "|" + m.id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>";
+    /* 💵 na mesma linha: total do ano, quanto pagou e quanto falta (Farley, 29/dez/2026) */
+    var contas = '<div class="contas-m"><span>Ano <b>' + reais(tot) + '</b></span><span class="ok">Pago <b>' + reais(rec) + '</b></span><span class="' + (falta > 0 ? "bad" : "ok") + '">Falta <b>' + reais(falta) + "</b></span>" +
+      (m.cobranca === "mensal" && faltaValor(m) > 0 ? '<span class="bad">em atraso <b>' + reais(faltaValor(m)) + "</b></span>" : "") + "</div>";
+    var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>";
     if (m.cobranca === "mensal") {
       var vencidos = mesesVencidos();
       bt += '<span class="meses">' + MESES.map(function (n, i) {
         var ok = (m.meses || [])[i];
-        return '<button type="button" class="' + (ok ? "sim" : (i < vencidos ? "atrasado" : "")) + '" data-mes="' + s.id + "|" + m.id + "|" + i + '" title="' + n + (ok ? " pago" : " não pago") + '" aria-pressed="' + !!ok + '">' + n + "</button>";
+        return '<button type="button" class="' + (ok ? "sim" : (i < vencidos ? "atrasado" : "")) + '" data-mes="' + id + "|" + i + '" title="' + n + (ok ? " pago" : " não pago") + '" aria-pressed="' + !!ok + '">' + n + "</button>";
       }).join("") + "</span>";
-    } else {
-      var cls = pago(m) ? "sim" : rec > 0 ? "meio" : "nao";
-      var tx = pago(m) ? "💰 Pagou" : rec > 0 ? "💰 Pagou " + reais(rec) + " (falta " + reais(valorCob(m) - rec) + ")" : "💰 Não pagou";
-      bt += '<button type="button" class="chip ' + cls + '" data-pago="' + s.id + "|" + m.id + '" aria-pressed="' + pago(m) + '">' + tx + "</button>";
-    }
-    if (!conf) bt += '<button type="button" class="chip" data-desist="' + s.id + "|" + m.id + '" title="Respondeu que não vai continuar">❌ Desistiu</button>';
-    if (atras || !conf) bt += '<button type="button" class="ed" data-cobrar="' + esc(m.nome) + '" title="Cobrar no WhatsApp" aria-label="Cobrar ' + esc(m.nome) + ' no WhatsApp">📲</button>';
-    bt += '<button type="button" class="ed" data-membro="' + s.id + "|" + m.id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
+      if (falta > 0) bt += '<button type="button" class="btn peq pagar" data-pagar="' + id + '">💵 Pagar agora</button>';
+    } else if (pago(m)) bt += '<button type="button" class="chip sim" data-pagar="' + id + '" title="Ver os pagamentos">✅ Pago</button>';
+    else bt += '<button type="button" class="btn peq pagar" data-pagar="' + id + '">💵 ' + (rec > 0 ? "Pagar o resto" : "Pagar agora") + "</button>" + (rec > 0 ? ' <span class="tag t-warn" style="background:var(--warn);color:var(--warn-ink)">pagou parte</span>' : "");
+    if (!conf) bt += '<button type="button" class="chip" data-desist="' + id + '" title="Respondeu que não vai continuar">❌ Desistiu</button>';
+    if (atras || !conf) bt += '<button type="button" class="btn peq" data-cobrar="' + esc(m.nome) + '" title="Cobrar: pelo painel, no seu WhatsApp ou o H4 sozinho">📲 Cobrar</button>';
+    if (dados.h4cob && dados.h4cob[slugN(m.nome)]) bt += '<span class="tag t-cinza" title="Marcado para o H4 cobrar sozinho (a cobrança do H4 está desligada até você ligar)">🤖 H4 cobra</span>';
+    if (!semGrupo(s) && typeof m.noGrupo === "boolean") bt += '<span class="tag ' + (m.noGrupo ? "t-ok" : "t-bad") + '">' + (m.noGrupo ? "💬 no grupo" : "➕ pôr no grupo") + "</span>";
+    bt += '<button type="button" class="ed" data-membro="' + id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
     var sub = [m.emails > 1 && !/e-?mails?/i.test(m.obs || "") ? "📧 " + textoQtd(m.emails) : "", m.obs, m.email].filter(Boolean).map(esc).join(" · ");
-    return '<li class="membro"><div class="nome">' + esc(m.nome) + (sub ? "<small>" + sub + "</small>" : "") + '</div><div class="valor">' + valor + '</div><div class="acoes-m">' + bt + "</div></li>";
+    return '<li class="membro"><div class="nome">' + esc(m.nome) + (sub ? "<small>" + sub + "</small>" : "") + '</div><div class="valor">' + valor + "</div>" + contas + '<div class="acoes-m">' + bt + "</div></li>";
   }
 
   /* ✂️ quais assinaturas estão abertas (o aparelho lembra) */
@@ -796,8 +923,9 @@ details.ag-como li{margin:4px 0}
     var c = doAno()[s.id], ms = c.membros;
     var receber = 0, receb = 0; ms.forEach(function (m) { receber += esperado(m); receb += recebido(m); });
     var pct = receber ? Math.round(receb / receber * 100) : 0, sobra = receber - (c.custo || 0);
-    var info = [s.plano, s.vencimento ? (s.cobranca === "mensal" ? "vence todo dia " + s.vencimento : "vence " + s.vencimento) : "", (s.vagas ? ms.length + " de " + s.vagas + " vagas" : ms.length + " pessoas")].filter(Boolean).map(esc).join(" · ");
-    var vagas = s.vagas && ms.length < s.vagas ? ' <span class="tag t-ok">' + (s.vagas - ms.length) + " vaga" + (s.vagas - ms.length > 1 ? "s" : "") + "</span>" : "";
+    var oc = ocupadas(s, c);
+    var info = [s.plano, s.vencimento ? (s.cobranca === "mensal" ? "vence todo dia " + s.vencimento : "vence " + s.vencimento) : "", (s.vagas ? oc + " de " + s.vagas + (porLicenca(s) ? " e-mails" : " vagas") : ms.length + " pessoas")].filter(Boolean).map(esc).join(" · ");
+    var vagas = s.vagas && oc < s.vagas ? ' <span class="tag t-ok">' + (s.vagas - oc) + " vaga" + (s.vagas - oc > 1 ? "s" : "") + " livre" + (s.vagas - oc > 1 ? "s" : "") + "</span>" : "";
     var pend = ms.filter(function (m) { return emAtraso(m) || !m.confirmado; }).length;
     return '<details class="serv" id="s-' + s.id + '" data-sv="' + s.id + '"' + (servAb[s.id] ? " open" : "") + '><summary class="cab"><div class="ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div>" +
       "<h3>" + esc(s.nome) + ' <span class="tag t-' + s.cobranca + '">' + (s.cobranca === "mensal" ? "Mensal" : "Anual") + "</span>" + vagas + (pend ? ' <span class="falta-t">⚠️ ' + pend + " pendente" + (pend > 1 ? "s" : "") + "</span>" : "") + "</h3>" +
@@ -806,7 +934,7 @@ details.ag-como li{margin:4px 0}
       '<div class="prog"><div class="trilho"><div class="cheio" style="width:' + Math.min(100, pct) + '%"></div></div>' +
       '<div class="leg"><span>Recebido <b>' + reais(receb) + "</b> de " + reais(receber) + " (" + pct + "%)</span><span>Custo " + reais(c.custo) + ' · <b style="color:' + (sobra < 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + (sobra < 0 ? "faltam " + reais(-sobra) : "sobra " + reais(sobra)) + "</b></span></div></div>" +
       "</summary>" +
-      '<div class="bts"><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div>' +
+      '<div class="bts"><button class="btn peq prim" type="button" data-abrirs="' + s.id + '">🔎 Detalhar</button><button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div>' +
       (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:0 16px 14px">Ninguém nesta assinatura ainda.</p>') + "</details>";
   }
 
@@ -852,18 +980,18 @@ details.ag-como li{margin:4px 0}
     if (await salvar("↩️ " + a + " voltou para rascunho")) abrirRenova();
   }
   function verServicos() {
-    if (sel && servico(sel)) {
-      /* 📺 Uma assinatura só: o cartão dela aberto + as tarefas e datas dela */
-      var s1 = servico(sel), ab = servAb[sel]; servAb[sel] = 1;
-      var c1 = cartaoServico(s1); if (!ab) delete servAb[sel];
-      return c1 + miniAgenda(s1);
-    }
-    var servs = servicosDoAno(), grupos = {};
-    servs.forEach(function (s) { (grupos[s.grupo || "Outros"] = grupos[s.grupo || "Outros"] || []).push(s); });
+    if (sel && /^g-/.test(sel) && familia(sel)) return paginaFam(familia(sel));
+    if (sel && servico(sel)) return paginaServ(servico(sel));
+    /* 📊 Painel de todas (29/dez/2026): um cartão por assinatura (Office e outras famílias num cartão só); Abrir = a página dela */
+    var servs = servicosDoAno(), grupos = {}, famFeita = {};
+    servs.forEach(function (s) {
+      var f = famDe(s), g = s.grupo || "Outros";
+      if (f) { var fid = famId(f); if (famFeita[fid]) return; famFeita[fid] = 1; (grupos[g] = grupos[g] || []).push(tileFam(familia(fid))); return; }
+      (grupos[g] = grupos[g] || []).push(tileServ(s));
+    });
     var h = painelPendencias() + bannerRascunho() + bannerDesfazer();
-    if (servs.length > 1) { var todas = servs.every(function (s) { return servAb[s.id]; }); h += '<div class="abre-todas"><button class="btn peq" type="button" data-todas="' + (todas ? "fechar" : "abrir") + '">' + (todas ? "▴ Fechar todas" : "▾ Abrir todas") + "</button></div>"; }
     Object.keys(grupos).forEach(function (g) {
-      h += '<h2 class="grupo-t">' + esc(g) + "</h2>" + grupos[g].map(cartaoServico).join("");
+      h += '<h2 class="grupo-t">' + esc(g) + '</h2><div class="dash-g">' + grupos[g].join("") + "</div>";
     });
     if (!servs.length) h = '<p class="vazio">Nenhuma assinatura em ' + ano + '. Clique em <b>➕ Nova assinatura</b>.</p>';
     var fora = dados.servicos.filter(function (s) { return !doAno()[s.id]; });
@@ -872,6 +1000,208 @@ details.ag-como li{margin:4px 0}
         '<div><button class="btn peq" type="button" data-incluir="' + s.id + '">➕ Colocar em ' + ano + '</button> <button class="btn peq" type="button" data-serv="' + s.id + '">✏️</button></div></div>';
     }).join("") + "</div></details>";
     return h;
+  }
+
+  /* ---------- 📊 contas de uma ou várias assinaturas ---------- */
+  function totais(servs) {
+    var t = { receber: 0, receb: 0, custo: 0, atraso: 0, pend: 0, n: 0, vagas: 0, ocup: 0, custoMes: 0 };
+    servs.forEach(function (s) {
+      var c = doAno()[s.id]; if (!c) return;
+      t.custo += c.custo || 0; t.custoMes += valorCustoS(s);
+      var oc = ocupadas(s, c); t.ocup += oc; t.vagas += s.vagas || oc;
+      c.membros.forEach(function (m) { t.n++; t.receber += esperado(m); t.receb += recebido(m); t.atraso += faltaValor(m); if (emAtraso(m) || !m.confirmado) t.pend++; });
+    });
+    t.falta = Math.max(0, r2(t.receber - t.receb)); t.sobra = r2(t.receber - t.custo);
+    t.pct = t.receber ? Math.min(100, Math.round(t.receb / t.receber * 100)) : 0;
+    return t;
+  }
+  /* Vagas ocupadas: pessoas (Office por licença: quantos e-mails) */
+  function ocupadas(s, c) { c = c || doAno()[s.id]; if (!c) return 0; return porLicenca(s) ? c.membros.reduce(function (a, m) { return a + qtdDe(m, c, s); }, 0) : c.membros.length; }
+  /* 💳 Quanto EU pago ao serviço (mesma conta de lib/assinaturas-custo.js valorCusto): mensal = por mês; anual = o ano */
+  function custoAnoS(s) { var c = doAno()[s.id]; return c ? c.custo || 0 : 0; }
+  /* Netflix, YouTube, Apple... não têm plano anual (assinaturas/precos.js): eu pago por mês, mesmo que as pessoas paguem por ano */
+  function freqPg(s) {
+    if (s.pg && s.pg.freq) return s.pg.freq;
+    var p = precoDe(s);
+    if (p && p.ano === null && p.mes) return "mensal";
+    if (p && p.ano) return "anual";
+    return s.cobranca === "mensal" ? "mensal" : "anual";
+  }
+  function valorCustoS(s, freq) { freq = freq || freqPg(s); return freq === "anual" ? r2(custoAnoS(s) || (s.custoMensal || 0) * 12) : r2(s.custoMensal || custoAnoS(s) / 12); }
+  function textoVagas(s, c) {
+    var oc = ocupadas(s, c), un = porLicenca(s) ? "e-mails" : "vagas";
+    if (!s.vagas) return oc + (porLicenca(s) ? " e-mails" : oc === 1 ? " pessoa" : " pessoas");
+    var sob = s.vagas - oc;
+    return s.vagas + " " + un + " · " + oc + " preenchidas · " + (sob >= 0 ? sob + " sobrando" : (-sob) + " a mais");
+  }
+  function tileNums(t) {
+    return '<span class="t-num"><span>Recebido<b>' + reais(t.receb) + '</b></span><span class="' + (t.falta > 0 ? "bad" : "ok") + '">Falta<b>' + reais(t.falta) + '</b></span><span class="' + (t.sobra < 0 ? "bad" : "ok") + '">Sobra no ano<b>' + reais(t.sobra) + "</b></span></span>" +
+      '<span class="t-barra" title="' + t.pct + '% recebido"><i style="width:' + t.pct + '%"></i></span>';
+  }
+  function tileServ(s) {
+    var c = doAno()[s.id], t = totais([s]), vc = valorCustoS(s), fq = freqPg(s);
+    return '<button type="button" class="tile" data-abrirs="' + esc(s.id) + '"><span class="t-ico" aria-hidden="true">' + esc(s.icone || "📺") + "</span>" +
+      '<span><b class="t-nome">' + esc(s.nome) + ' <span class="tag t-' + s.cobranca + '">' + (s.cobranca === "mensal" ? "Mensal" : "Anual") + "</span>" + (t.pend ? ' <span class="tag t-bad">⚠️ ' + t.pend + "</span>" : "") + "</b>" +
+      '<span class="t-linha">' + (s.vencimento ? "⏰ Vence <b>" + esc(s.vencimento) + "</b> · " : "") + "💳 Eu pago <b>" + reais(vc) + (fq === "anual" ? "/ano" : "/mês") + "</b></span>" +
+      '<span class="t-linha">🪑 ' + esc(textoVagas(s, c)) + "</span></span>" + tileNums(t) +
+      '<span class="t-ir">Abrir ›</span></button>';
+  }
+  function tileFam(f) {
+    var t = totais(f.servs), ic = (f.servs[0] && f.servs[0].icone) || "📁";
+    return '<button type="button" class="tile fam" data-abrirs="' + esc(f.id) + '"><span class="t-ico" aria-hidden="true">' + esc(ic) + "</span>" +
+      '<span><b class="t-nome">' + esc(f.nome) + ' <span class="tag t-cinza">📁 ' + f.servs.length + (f.servs.length > 1 ? " contas" : " conta") + "</span>" + (t.pend ? ' <span class="tag t-bad">⚠️ ' + t.pend + "</span>" : "") + "</b>" +
+      '<span class="t-linha">' + esc(f.servs.map(function (s) { return s.nome; }).join(" · ")) + "</span>" +
+      '<span class="t-linha">🪑 ' + t.vagas + " vagas · " + t.ocup + " preenchidas · " + Math.max(0, t.vagas - t.ocup) + " sobrando</span></span>" + tileNums(t) +
+      '<span class="t-ir">Abrir as contas ›</span></button>';
+  }
+
+  /* ---------- 📁 Página de uma família (ex.: Office 365): as contas resumidas, cada uma com 🔎 Detalhar ---------- */
+  function paginaFam(f) {
+    var t = totais(f.servs), ic = (f.servs[0] && f.servs[0].icone) || "📁";
+    var h = '<div class="volta"><button type="button" class="btn peq" data-abrirs="">← Todas as assinaturas</button></div>';
+    h += '<section class="pg-cab"><div class="pg-ico" aria-hidden="true">' + esc(ic) + "</div><div><h2>" + esc(f.nome) + ' <span class="tag t-cinza">📁 ' + f.servs.length + (f.servs.length > 1 ? " contas" : " conta") + "</span></h2><p>" + esc(f.servs.map(function (s) { return s.nome; }).join(" · ")) + "</p></div>" +
+      '<div class="bts"><button class="btn peq" type="button" data-novofam="' + esc(f.nome) + '">➕ Nova conta</button></div></section>';
+    h += '<div class="dest">' +
+      dCard("📁 Contas", String(f.servs.length), t.n + (t.n === 1 ? " pessoa" : " pessoas") + " no total") +
+      dVagas(t.vagas, t.ocup, "e-mails / vagas somando as contas") +
+      dCard("💳 Eu pago", reais(t.custo) + "/ano", "≈ " + reais(t.custo / 12) + " por mês (todas as contas)") +
+      dCard("💵 As pessoas pagam", reais(t.receber), "no ano, somando as contas") +
+      dCard("✅ Recebido", reais(t.receb), t.pct + "% do ano", "ok") +
+      dCard("⚠️ Falta receber", reais(t.falta), t.atraso > 0 ? "em atraso agora: " + reais(t.atraso) : "nada em atraso", t.falta > 0 ? "bad" : "ok") +
+      dCard("💰 Sobra para mim", reais(t.sobra), "no ano (recebe − custo)", t.sobra < 0 ? "bad" : "ok") + "</div>";
+    h += '<p class="dica">Cada conta abaixo aparece resumida. Toque no nome para ver quem está nela, ou em <b>🔎 Detalhar</b> para abrir a página só dela.</p>';
+    f.servs.forEach(function (s) { h += cartaoServico(s); });
+    return h;
+  }
+
+  /* ---------- 📺 Página de UMA assinatura (sem o painel de todas) ---------- */
+  function dCard(rot, val, sub, cls, larga) { return '<div class="' + (cls || "") + (larga ? " larga" : "") + '"><span class="dl">' + rot + '</span><span class="dv">' + val + "</span>" + (sub ? '<span class="ds">' + sub + "</span>" : "") + "</div>"; }
+  function dVagas(total, oc, sub) {
+    var sob = total - oc;
+    return '<div class="larga"><span class="dl">🪑 Vagas</span><div class="vg"><div><b>' + (total || "–") + "</b><small>vagas no total</small></div><div><b>" + oc + "</b><small>preenchidas</small></div><div><b" + (sob < 0 ? ' style="color:var(--bad-ink)"' : sob > 0 ? ' style="color:var(--ok-ink)"' : "") + ">" + (total ? sob : "–") + "</b><small>" + (sob < 0 ? "a mais" : "sobrando") + "</small></div></div>" + (sub ? '<span class="ds">' + sub + "</span>" : "") + "</div>";
+  }
+  function paginaServ(s) {
+    var c = doAno()[s.id], ms = c.membros, t = totais([s]), f = famDe(s), fm = f ? familia(famId(f)) : null;
+    var h = '<div class="volta"><button type="button" class="btn peq" data-abrirs="">← Todas as assinaturas</button>' + (fm ? ' <button type="button" class="btn peq" data-abrirs="' + esc(fm.id) + '">← ' + esc(f) + "</button>" : "") + "</div>";
+    h += '<section class="pg-cab"><div class="pg-ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div><h2>" + esc(s.nome) + (s.ativo === false ? ' <span class="tag t-bad">cancelada</span>' : "") + (t.pend ? ' <span class="tag t-bad">⚠️ ' + t.pend + (t.pend > 1 ? " pendências" : " pendência") + "</span>" : "") + "</h2>" +
+      "<p>" + esc([s.plano, s.login ? "conta " + s.login : "", f ? "📁 " + f : ""].filter(Boolean).join(" · ")) + "</p>" + (s.obs ? "<p>📝 " + esc(s.obs) + "</p>" : "") + "</div>" +
+      '<div class="bts"><button class="btn peq prim" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div></section>';
+    /* números em destaque */
+    var fq = freqPg(s), vc = valorCustoS(s), pg = s.pg && s.pg.ativo !== false ? s.pg : null;
+    var media = ms.length ? t.receber / ms.length : 0, livres = s.vagas ? s.vagas - ocupadas(s, c) : 0;
+    h += '<div class="dest">' +
+      dCard("📅 Tipo da assinatura", s.cobranca === "mensal" ? "🗓️ Mensal" : "📅 Anual", s.cobranca === "mensal" ? "as pessoas pagam todo mês" : "as pessoas pagam uma vez por ano") +
+      dCard("💳 Eu pago " + (fq === "anual" ? "por ano" : "por mês"), reais(vc), (fq === "anual" ? "" : "= " + reais(vc * 12) + " no ano") + (pg ? " · " + esc(txtPg(pg)) : " · forma de pagamento: ver abaixo")) +
+      dCard("⏰ Vence", esc(s.vencimento ? (s.cobranca === "mensal" && /^\d{1,2}$/.test(s.vencimento) ? "Dia " + s.vencimento : s.vencimento) : "–"), s.vencimento ? (s.cobranca === "mensal" ? "todo mês" : "todo ano") : "coloque em ✏️ Editar") +
+      dVagas(s.vagas || 0, ocupadas(s, c), porLicenca(s) ? "aqui cada vaga é um e-mail" : livres > 0 && media ? "🟢 cada vaga livre vale cerca de " + reais(media) + " por ano" : "") +
+      dCard("💵 As pessoas pagam", reais(t.receber), "no ano" + (ms.length ? " · média " + reais(media) + " por pessoa" : "")) +
+      dCard("✅ Recebido", reais(t.receb), t.pct + "% do ano", "ok") +
+      dCard("⚠️ Falta receber", reais(t.falta), t.atraso > 0 ? "em atraso agora: " + reais(t.atraso) : "nada em atraso", t.falta > 0 ? "bad" : "ok") +
+      dCard("💰 Sobra para mim", reais(t.sobra), "no ano: recebe " + reais(t.receber) + " − custo " + reais(t.custo) + (s.vagas && t.custo ? " · para empatar, " + reais(t.custo / s.vagas) + " por vaga" : ""), t.sobra < 0 ? "bad" : "ok") + "</div>";
+    h += '<section class="bloco"><h3>👥 Pessoas (' + ms.length + ")<span>" + '<button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button></span></h3>' +
+      (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:12px 16px">Ninguém nesta assinatura ainda.</p>') + "</section>";
+    h += blocoMeuPg(s);
+    if (!semGrupo(s)) h += blocoGrupo(s, c);
+    h += blocoHist(s, c);
+    h += miniAgenda(s, 10);
+    return h;
+  }
+
+  /* ---------- 💳 Meu pagamento ao serviço → contas a pagar no 💰 Financeiro (lib/assinaturas-custo.js) ---------- */
+  var FORMAS = { cartao: "💳 Cartão de crédito", debito: "🏦 Débito na conta", pix: "⚡ Pix", boleto: "🧾 Boleto", dinheiro: "💵 Dinheiro" };
+  function nomeConta(id) { var c = finContas.filter(function (x) { return x.id === id; })[0]; return c ? c.nome + (c.final4 ? " ••" + c.final4 : "") : ""; }
+  function txtPg(pg) { return [FORMAS[pg.forma] ? FORMAS[pg.forma].replace(/^\S+\s/, "") : "", nomeConta(pg.conta), pg.rec ? "recorrente" : pg.freq === "anual" ? "só este ano" : "só este mês"].filter(Boolean).join(" · "); }
+  function maisUmMes(ym) { var a = +ym.slice(0, 4), m = +ym.slice(5, 7); return m === 12 ? (a + 1) + "-01" : a + "-" + String(m + 1).padStart(2, "0"); }
+  function mesHojeA() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function rotK(k) { return k.length === 4 ? k : MESES[+k.slice(5, 7) - 1] + (k.slice(0, 4) !== String(new Date().getFullYear()) ? "/" + k.slice(2, 4) : ""); }
+  function blocoMeuPg(s) {
+    var pg = s.pg || null, on = pg && pg.ativo !== false, lista = custosA[s.id] || [], fq = (pg && pg.freq) || freqPg(s);
+    var kAgora = fq === "anual" ? String(new Date().getFullYear()) : mesHojeA(), atual = lista.filter(function (x) { return x.k === kAgora; })[0];
+    var hj = isoDia(new Date());
+    var h = '<section class="bloco" id="meu-pg"><h3>💳 Meu pagamento à ' + esc(s.nome) + "<span>" + (on ? '<span class="tag t-ok">lançando no 💰 Financeiro</span>' : '<span class="tag t-cinza">ainda não lança no Financeiro</span>') + '</span></h3><div class="in">';
+    if (on) {
+      var st = !atual ? '<span>' + (pg.desde && pg.desde > mesHojeA() ? "📅 Começa a lançar em <b>" + esc(rotK(fq === "anual" ? pg.desde.slice(0, 4) : pg.desde)) + "</b> (o que já foi cobrado antes já está no banco)." : "Nada lançado para " + (fq === "anual" ? "este ano" : "este mês") + ".") + "</span>"
+        : atual.pago ? '<span>✅ <b>' + (fq === "anual" ? "Este ano" : "Este mês") + " está pago</b> (" + reais(atual.v) + (atual.banco ? ", 🏦 confirmado pelo banco" : ", dia " + diaBr(atual.dia)) + ')</span>' + (atual.banco ? "" : '<button type="button" class="btn peq" data-custodesf="' + esc(atual.id) + '">↩ Desfazer</button>')
+        : '<span>⏳ <b>' + (fq === "anual" ? "Este ano" : "Este mês") + " em aberto</b>: " + reais(atual.v) + " vence " + diaBr(atual.dia) + (atual.dia < hj ? ' <span class="tag t-bad">atrasado</span>' : "") + '</span><button type="button" class="btn peq pagar" data-custopago="' + esc(atual.id) + '">✓ Já paguei</button>';
+      h += '<div class="mp-st">' + st + "</div>";
+      h += '<p class="dica" style="margin:0 0 4px">' + esc(txtPg(pg)) + " · " + reais(valorCustoS(s, fq)) + (fq === "anual" ? "/ano" : "/mês") + ". Cada " + (fq === "anual" ? "ano" : "mês") + " vira uma conta a pagar no 💰 Financeiro (⏳ Em aberto); quando o débito cai no banco ligado, ela se marca sozinha.</p>";
+      var abertas = lista.filter(function (x) { return !x.pago && x.k !== kAgora && x.dia < hj; });
+      if (abertas.length) h += '<div class="aviso">⚠️ Em aberto de antes: ' + abertas.map(function (x) { return rotK(x.k) + " " + reais(x.v) + ' <button type="button" class="btn peq" data-custopago="' + esc(x.id) + '">✓ Já paguei</button>'; }).join(" ") + "</div>";
+      var pagos = lista.filter(function (x) { return x.pago || x.k === kAgora || x.dia >= hj; }).slice(0, 13).reverse();
+      if (pagos.length) h += '<div class="mp-meses">' + pagos.map(function (x) { return '<span class="' + (x.pago ? "sim" : x.dia < hj ? "atr" : "") + '" title="' + esc(diaBr(x.dia) + " · " + reais(x.v)) + '">' + (x.pago ? "✓ " : "") + esc(rotK(x.k)) + "</span>"; }).join("") + "</div>";
+    } else h += '<p class="dica" style="margin:0 0 8px">Escolha como você paga ' + esc(s.nome) + '. Cada cobrança vira uma conta a pagar no 💰 Financeiro, na conta ou cartão certo, e aqui você marca ✓ Já paguei.</p>';
+    var contasOp = finContas.filter(function (c) { return !c.cofre; });
+    var opC = '<option value="">escolha…</option>' + ["cartao", "banco", "dinheiro"].map(function (tp) {
+      var l = contasOp.filter(function (c) { return c.tipo === tp; }); if (!l.length) return "";
+      return '<optgroup label="' + (tp === "cartao" ? "💳 Cartões" : tp === "banco" ? "🏦 Bancos" : "💵 Dinheiro") + '">' + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (pg && pg.conta === c.id ? " selected" : "") + ">" + esc(c.nome + (c.final4 ? " ••" + c.final4 : "")) + "</option>"; }).join("") + "</optgroup>";
+    }).join("");
+    var diaV = pg && pg.dia ? pg.dia : (/^(\d{1,2})/.exec(s.vencimento || "") || [])[1] || "";
+    h += '<details class="det-g"' + (on ? "" : " open") + '><summary>⚙️ Como eu pago</summary><form class="form-g" data-fpg="' + esc(s.id) + '" style="margin-top:10px">' +
+      '<label>Pago por<select name="freq"><option value="mensal"' + (fq !== "anual" ? " selected" : "") + '>🗓️ Mês (mensal)</option><option value="anual"' + (fq === "anual" ? " selected" : "") + ">📅 Ano (anual)</option></select></label>" +
+      '<label>Forma<select name="forma"><option value="">escolha…</option>' + Object.keys(FORMAS).map(function (k) { return '<option value="' + k + '"' + (pg && pg.forma === k ? " selected" : "") + ">" + FORMAS[k] + "</option>"; }).join("") + "</select></label>" +
+      '<label>Banco ou cartão<select name="conta">' + opC + "</select></label>" +
+      '<label>Repete?<select name="rec"><option value="1"' + (!pg || pg.rec ? " selected" : "") + '>🔁 Recorrente (todo mês/ano)</option><option value="0"' + (pg && !pg.rec ? " selected" : "") + ">1️⃣ Só este mês/ano</option></select></label>" +
+      '<label>Dia do vencimento<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"></label>' +
+      '<label>Valor<input value="' + esc(reais(valorCustoS(s, fq))) + '" disabled><small style="font-weight:400;color:var(--muted)">Muda em ✏️ Editar (custo)</small></label>' +
+      '<div class="tudo mini" style="display:flex;flex-wrap:wrap;gap:8px"><button type="submit" class="btn prim">💾 Salvar e lançar no Financeiro</button>' + (on ? '<button type="button" class="btn peq perigo" data-pgparar="' + esc(s.id) + '">⏸ Parar de lançar</button>' : "") + "</div>" +
+      (finContas.length ? "" : '<p class="dica tudo">Não achei bancos e cartões do 💰 Financeiro. Cadastre em /financeiro/ › 🏦 Contas.</p>') + "</form></details></div></section>";
+    return h;
+  }
+
+  /* ---------- 💬 Grupo do WhatsApp da assinatura ---------- */
+  function blocoGrupo(s, c) {
+    var z = s.zap || {}, robo = z.robo === "bob" ? "🎉 Bob" : "💼 H4";
+    var dentro = c.membros.filter(function (m) { return m.noGrupo === true; }), falta = c.membros.filter(function (m) { return m.noGrupo === false; }), semMarca = c.membros.filter(function (m) { return typeof m.noGrupo !== "boolean"; });
+    /* quem estava no ano anterior e saiu da assinatura: se ainda está no grupo, tirar */
+    var anos = Object.keys(dados.anos).sort(), ia = anos.indexOf(ano), antes = ia > 0 && dados.anos[anos[ia - 1]][s.id] ? dados.anos[anos[ia - 1]][s.id].membros : [];
+    var agora = {}; c.membros.forEach(function (m) { agora[chaveNome(m.nome)] = 1; });
+    var extras = (z.extras || []), exK = {}; extras.forEach(function (n) { exK[chaveNome(n)] = 1; });
+    var sairam = antes.filter(function (m) { return !agora[chaveNome(m.nome)] && !exK[chaveNome(m.nome)]; });
+    var h = '<section class="bloco" id="grupo-z"><h3>💬 Grupo do WhatsApp' + (z.nome ? ": " + esc(z.nome) : "") + '<span class="tag t-cinza">🤖 ' + robo + "</span></h3><div class=\"in\">";
+    if (z.desc) h += '<p class="dica" style="margin:0 0 8px">' + esc(z.desc) + "</p>";
+    var perms = [z.soAdmMsg ? "só administradores mandam mensagem" : "todos mandam mensagem", z.soAdmEdit ? "só administradores mudam os dados" : "todos mudam os dados", z.aprovar ? "aprova quem entra" : "entra direto pelo link"];
+    h += '<p class="dica" style="margin:0 0 8px">🔐 ' + esc(perms.join(" · ")) + (z.obs ? " · 📝 " + esc(z.obs) : "") + "</p>";
+    h += '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
+      (z.link ? '<a class="btn prim" href="' + esc(z.link) + '" target="_blank" rel="noopener">📱 Abrir o grupo no meu WhatsApp</a>' : '<span class="btn" aria-disabled="true" title="Coloque o link do grupo em ⚙️ Dados do grupo">📱 Abrir o grupo (falta o link)</span>') +
+      '<button type="button" class="btn" data-gzpainel="1">💬 Grupo no painel</button>' +
+      '<button type="button" class="btn" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button></div>";
+    h += '<label class="campo" style="margin:0">✉️ Mensagem para o grupo<textarea id="gz-msg" rows="3" placeholder="Escreva a mensagem. Copiar e abrir: o texto vai para a área de transferência e o grupo abre no seu WhatsApp, é só colar."></textarea></label>' +
+      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-gzcopiar="' + esc(s.id) + '">📋 Copiar e abrir o grupo</button></div>';
+    function li(m, bts) { return "<li><span>" + esc(m.nome) + "</span><span>" + bts + "</span></li>"; }
+    function bt(m, v, t) { return '<button type="button" class="btn peq" data-nogrupo="' + s.id + "|" + m.id + "|" + v + '">' + t + "</button>"; }
+    h += '<div class="gz-l">' +
+      "<div><h4>✅ No grupo (" + dentro.length + ")</h4><ul>" + (dentro.map(function (m) { return li(m, bt(m, "0", "Não está")); }).join("") || '<li><span class="dica">Ninguém marcado</span></li>') + "</ul></div>" +
+      "<div><h4>➕ Falta pôr no grupo (" + falta.length + ")</h4><ul>" + (falta.map(function (m) { return li(m, bt(m, "1", "✓ Já pus") + (telDe(m.nome) ? ' <a class="btn peq" href="' + esc(linkZapA(telDe(m.nome), z.link ? "Oi, " + primeiroNome(m.nome) + "! Segue o link do grupo da " + s.nome + ": " + z.link : "", m.nome)) + '" target="whats-ass">📲 Mandar o link</a>' : "")); }).join("") || '<li><span class="dica">Ninguém</span></li>') + "</ul></div>" +
+      "<div><h4>➖ Tirar do grupo (" + extras.length + ")</h4><ul>" + (extras.map(function (n) { return '<li><span>' + esc(n) + '</span><span><button type="button" class="btn peq" data-gzsaiu="' + s.id + "|" + esc(n) + '">✓ Já tirei</button></span></li>'; }).join("") || '<li><span class="dica">Ninguém</span></li>') +
+      (sairam.length ? '<li><span class="dica">Saíram da assinatura: ' + sairam.map(function (m) { return esc(m.nome) + ' <button type="button" class="btn peq" data-gztirar="' + s.id + "|" + esc(m.nome) + '">➖ Ainda está</button>'; }).join(" ") + "</span></li>" : "") +
+      '<li><form data-gzadd="' + s.id + '" style="display:flex;gap:6px;width:100%"><input name="n" maxlength="60" placeholder="Outro nome para tirar" style="flex:1;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn peq">➕</button></form></li></ul></div>' +
+      (semMarca.length ? "<div><h4>❔ Ainda não marquei (" + semMarca.length + ")</h4><ul>" + semMarca.map(function (m) { return li(m, bt(m, "1", "✅ Está") + " " + bt(m, "0", "➕ Falta")); }).join("") + "</ul></div>" : "") + "</div>";
+    h += '<details class="det-g"' + (z.nome || z.link ? "" : " open") + '><summary>⚙️ Dados do grupo</summary><form class="form-g" data-fzap="' + esc(s.id) + '" style="margin-top:10px">' +
+      '<label>Nome do grupo<input name="nome" maxlength="80" value="' + esc(z.nome || "") + '" placeholder="ex.: Netflix Azul Marinho"></label>' +
+      '<label>Link do grupo<input name="link" maxlength="200" inputmode="url" value="' + esc(z.link || "") + '" placeholder="https://chat.whatsapp.com/..."></label>' +
+      '<label>Robô do grupo<select name="robo"><option value="h4"' + (z.robo !== "bob" ? " selected" : "") + '>💼 H4 (padrão)</option><option value="bob"' + (z.robo === "bob" ? " selected" : "") + ">🎉 Bob</option></select></label>" +
+      '<label class="tudo">Descrição<textarea name="desc" rows="2" maxlength="600">' + esc(z.desc || "") + "</textarea></label>" +
+      '<label><span><input type="checkbox" name="soAdmMsg"' + (z.soAdmMsg ? " checked" : "") + '> Só administradores mandam mensagem</span></label>' +
+      '<label><span><input type="checkbox" name="soAdmEdit"' + (z.soAdmEdit ? " checked" : "") + '> Só administradores mudam nome, foto e descrição</span></label>' +
+      '<label><span><input type="checkbox" name="aprovar"' + (z.aprovar ? " checked" : "") + '> Aprovar quem entra pelo link</span></label>' +
+      '<label class="tudo">Anotação do grupo<textarea name="obs" rows="2" maxlength="300">' + esc(z.obs || "") + "</textarea></label>" +
+      '<div class="tudo"><button type="submit" class="btn prim">💾 Salvar grupo</button></div></form></details></div></section>';
+    return h;
+  }
+
+  /* ---------- 🧾 Histórico de pagamentos da assinatura (os anuais com data; os mensais pelos meses marcados) ---------- */
+  function blocoHist(s, c) {
+    var l = [];
+    c.membros.forEach(function (m) {
+      if (m.cobranca === "mensal") { (m.meses || []).forEach(function (ok, i) { if (ok) l.push({ dia: ano + "-" + String(i + 1).padStart(2, "0") + "-00", t: m.nome, v: valorMes(m, i), f: "mensalidade de " + MESES[i] }); }); return; }
+      if (Array.isArray(m.pags) && m.pags.length) m.pags.forEach(function (p) { l.push({ dia: p.dia || "", t: m.nome, v: p.v, f: p.forma || "" }); });
+      else if (m.recebido > 0) l.push({ dia: m.pagoEm ? isoDia(new Date(m.pagoEm)) : "", t: m.nome, v: m.recebido, f: "" });
+    });
+    if (!l.length) return "";
+    l.sort(function (a, b) { return a.dia < b.dia ? 1 : -1; });
+    return '<section class="bloco"><h3>🧾 Pagamentos recebidos em ' + ano + " (" + l.length + ')</h3><div class="in"><ul class="hist-l">' + l.slice(0, 40).map(function (x) {
+      return "<li><span>" + (x.dia && !/-00$/.test(x.dia) ? diaBr(x.dia) + " · " : "") + "<b>" + esc(x.t) + "</b>" + (x.f ? " · " + esc(x.f) : "") + "</span><b" + (x.v < 0 ? ' style="color:var(--bad-ink)"' : "") + ">" + reais(x.v) + "</b></li>";
+    }).join("") + "</ul></div></section>";
   }
 
   function pessoas(soVistas) {
@@ -1037,7 +1367,7 @@ details.ag-como li{margin:4px 0}
     function linha(x, tipo) {
       var q = esc(x.m.nome) + "<small>" + esc((x.s.icone || "") + " " + x.s.nome) + " · " +
         (tipo === "pagar" ? (x.m.cobranca === "mensal" ? emAtraso(x.m) + " mês(es) em aberto · " + reais(faltaValor(x.m)) : "falta " + reais(faltaValor(x.m))) : reais(valorCob(x.m)) + (x.m.cobranca === "mensal" ? "/mês" : "/ano")) + "</small>" + notaHtml(x.m.nome);
-      var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="chip" data-pago="' + x.s.id + "|" + x.m.id + '">💰 Marcar pago</button>'
+      var b = tipo === "pagar" && x.m.cobranca !== "mensal" ? '<button type="button" class="btn peq pagar" data-pagar="' + x.s.id + "|" + x.m.id + '">💵 Pagar agora</button>'
         : tipo === "conf" ? '<button type="button" class="chip" data-conf="' + x.s.id + "|" + x.m.id + '">✓ Confirmou</button> <button type="button" class="chip" data-desist="' + x.s.id + "|" + x.m.id + '">❌ Desistiu</button>' : '<button type="button" class="chip" data-ir="' + x.s.id + '">Ver os meses</button>';
       if (tipo === "pagar") b += ' <button type="button" class="chip" data-combinar="' + x.s.id + "|" + x.m.id + '" title="A pessoa pediu para recalcular: muda só esta cobrança">💬 Combinar valor</button>' +
         (podeTirarAcerto(x.m) ? ' <button type="button" class="chip" data-acertofora="' + x.s.id + "|" + x.m.id + '" title="Volta ao valor de antes">↺ Valor normal</button>' : "");
@@ -1191,7 +1521,8 @@ details.ag-como li{margin:4px 0}
     return '<div class="ag-it' + cls + '">' + rotDia(dia) + '<div class="x"><b>' + esc(t.t) + "</b>" + tg +
       (cls === " atras" ? ' <span class="tag t-bad">atrasada</span>' : cls === " hoje" ? ' <span class="tag t-ok">hoje</span>' : "") +
       (info.length ? "<small>" + esc(info.join(" · ")) + "</small>" : "") + "</div>" +
-      '<button type="button" class="btn peq" data-abrirtf="' + esc(t.id) + '">' + (t.feito ? "Ver" : "Abrir") + "</button></div>";
+      '<span style="display:flex;gap:6px;flex-wrap:wrap">' + (t.feito ? "" : '<button type="button" class="btn peq" data-feitotf="' + esc(t.id) + '" title="Marcar como feita">✓ Feito</button>') +
+      '<button type="button" class="btn peq" data-abrirtf="' + esc(t.id) + '">' + (t.feito ? "Ver" : "Abrir") + "</button></span></div>";
   }
   function linhaData(x) {
     var vence = /^as-venc-/.test(x.id), s = sel && servico(sel);
@@ -1237,10 +1568,10 @@ details.ag-como li{margin:4px 0}
       '<a class="btn" href="/agenda/?seg=assinaturas#tarefas">✅ Todas na Rotina</a></div>';
   }
   /* Quadro pequeno dentro da assinatura escolhida (guia 📺 Assinaturas) */
-  function miniAgenda(s) {
+  function miniAgenda(s, n) {
     var h = '<div class="ag-mini"><h3>📅 Tarefas e datas de ' + esc((s.icone || "") + " " + s.nome) + '<span><button type="button" class="btn peq" data-novatf="' + esc(s.id) + '">➕ Nova tarefa</button> <button type="button" class="btn peq" data-verag="1">Ver tudo</button></span></h3>';
     if (!AG) return h + '<p class="dica">' + (agErro ? "⚠️ " + esc(agErro) : "Carregando…") + "</p></div>";
-    var it = senhasAg().map(linhaSenha).concat(tarefasAssin(false).slice(0, 4).map(linhaTf)).concat(datasAssin().slice(0, 3).map(linhaData));
+    var it = senhasAg().map(linhaSenha).concat(tarefasAssin(false).slice(0, n || 4).map(linhaTf)).concat(datasAssin().slice(0, 3).map(linhaData));
     return h + (it.length ? it.join("") : '<p class="dica">Nada marcado para ' + esc(s.nome) + ". Use <b>➕ Nova tarefa</b> para criar uma ligada a ela.</p>") + "</div>";
   }
   function verAgenda() {
@@ -1267,8 +1598,8 @@ details.ag-como li{margin:4px 0}
       "<li><b>Tarefa de uma assinatura</b>: escolha a assinatura em 📺 Ver e aperte ➕ Nova tarefa. Ela leva a etiqueta com o nome dela.</li></ul></details>";
     return h;
   }
-  $("sel-assin").onchange = function () { escolher(this.value); };
-  $("sel-todas").onclick = function () { escolher(""); };
+  $("sel-assin").onchange = function () { irPara(this.value); };
+  $("sel-todas").onclick = function () { irPara(""); };
 
   /* ---------- 🔑 Acessos: senhas (só no site, área trancada) + link pessoal de cada membro + lembrete de trocar a senha ---------- */
   var acessos = null, acessosCarregando = false;
@@ -1513,6 +1844,31 @@ details.ag-como li{margin:4px 0}
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     if (d.abrirtf) { window.agendaAqui("/agenda/?seg=assinaturas&tf=" + encodeURIComponent(d.abrirtf)); return; }
+    /* 29/dez/2026: painel → página da assinatura / família, e o que tem dentro dela */
+    if ("abrirs" in d) { irPara(d.abrirs); return; }
+    if (d.feitotf) { feitoTarefa(d.feitotf, b); return; }
+    if (d.pagar) { x = achar(d.pagar); if (x.m) abrirPagar(x.s, x.m); return; }
+    if (d.pgdesf) { desfazerPag(d.pgdesf); return; }
+    if (d.custopago) { custoPago(d.custopago, true); return; }
+    if (d.custodesf) { if (confirm("Voltar esta cobrança para em aberto?")) custoPago(d.custodesf, false); return; }
+    if (d.pgparar) { var sp = servico(d.pgparar); if (!sp || !sp.pg || !confirm("Parar de lançar " + sp.nome + " no 💰 Financeiro?\n\nAs cobranças em aberto saem; as já pagas ficam.")) return; sp.pg.ativo = false; salvar("⏸ " + sp.nome + " não lança mais no Financeiro"); return; }
+    if (d.nogrupo) { var pz = d.nogrupo.split("|"); x = achar(pz[0] + "|" + pz[1]); if (!x.m) return; x.m.noGrupo = pz[2] === "1"; salvar(x.m.noGrupo ? "💬 " + x.m.nome + " está no grupo" : "➕ " + x.m.nome + ": falta pôr no grupo"); return; }
+    if (d.gzsaiu || d.gztirar) {
+      var pq = (d.gzsaiu || d.gztirar).split("|"), sg = servico(pq[0]); if (!sg) return;
+      sg.zap = sg.zap || {}; var ex = (sg.zap.extras || []).filter(function (n) { return chaveNome(n) !== chaveNome(pq[1]); });
+      if (d.gztirar) ex.push(pq[1]);
+      sg.zap.extras = ex; salvar(d.gzsaiu ? "✓ " + pq[1] + " saiu do grupo" : "➖ " + pq[1] + ": tirar do grupo"); return;
+    }
+    if (d.gzcopiar) {
+      var sz = servico(d.gzcopiar), tx = ($("gz-msg") || {}).value || "";
+      if (!tx.trim()) { toast("Escreva a mensagem primeiro"); return; }
+      copiar(tx, "📋 Mensagem copiada" + (sz && sz.zap && sz.zap.link ? ": cole no grupo" : ""));
+      if (sz && sz.zap && sz.zap.link) window.open(sz.zap.link, "_blank", "noopener"); else toast("📋 Copiada. Coloque o link do grupo em ⚙️ Dados do grupo para abrir direto.");
+      return;
+    }
+    if (d.gzpainel) { alert("💬 A Central do WhatsApp ainda não abre conversas de grupo (só de uma pessoa).\n\nPor enquanto use 📱 Abrir o grupo no meu WhatsApp. Quando a Central passar a mostrar grupos, este botão abre o grupo lá."); return; }
+    if (d.gzrobo) { alert("🤖 O robô mandar mensagem no grupo está montado, mas DESLIGADO: nada sai para os clientes até você mandar ligar.\n\nPara ligar, falta o fluxo no n8n (servidor) que manda no grupo pelo número do H4 ou do Bob."); return; }
+    if (d.novofam) { abrirServ(null); $("s-fam").value = d.novofam; return; }
     if ("novatf" in d) { novaTarefa(d.novatf); return; }
     if (d.recarregaag) { AG = null; agErro = ""; desenhar(); carregarAgenda(); return; }
     if (d.verag) { aba = "agenda"; history.replaceState(null, "", "#agenda"); desenhar(); window.scrollTo(0, 0); return; }
@@ -1539,7 +1895,7 @@ details.ag-como li{margin:4px 0}
       salvar("❌ " + x.m.nome + " desistiu · vaga livre"); return;
     }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
-    if (d.pago) { x = achar(d.pago); if (!x.m) return; x.m.recebido = pago(x.m) ? 0 : valorCob(x.m); x.m.pagoEm = x.m.recebido ? Date.now() : 0; salvar(pago(x.m) ? "💰 " + x.m.nome + " pagou" : "Voltou para não pago"); return; }
+    if (d.pago) { x = achar(d.pago); if (x.m) abrirPagar(x.s, x.m); return; }
     if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
     if (d.membro) { x = achar(d.membro); if (x.m) abrirMembro(x.s, x.m); return; }
     if (d.combinar) { x = achar(d.combinar); if (x.m) combinarValor(x.s, x.m); return; }
@@ -1562,7 +1918,7 @@ details.ag-como li{margin:4px 0}
     }
     if (d.cad) { var pc = b.closest(".pessoa"); pc.querySelector(".cad-f").hidden = false; pc.querySelector(".cad").hidden = true; pc.querySelector('.cad-f [name="tel"]').focus(); return; }
     if (d.cadfim) { var pf = b.closest(".pessoa"); pf.querySelector(".cad-f").hidden = true; pf.querySelector(".cad").hidden = false; return; }
-    if (d.ir) { aba = "servicos"; servAb[d.ir] = 1; guardarAb(); desenhar(); var el = $("s-" + d.ir); if (el) el.scrollIntoView({ behavior: "smooth" }); return; }
+    if (d.ir) { aba = "servicos"; irPara(d.ir); return; }
     if (d.copiar) { copiar(d.copiar, "📋 Login copiado"); return; }
   });
   /* 💬 Combinar valor (Farley, 24/dez/2026: a pessoa pede para recalcular). Muda só esta cobrança desta pessoa nesta assinatura;
@@ -1587,6 +1943,131 @@ details.ag-como li{margin:4px 0}
   }
   async function copiar(t, ok) { try { await navigator.clipboard.writeText(t); toast(ok); } catch (e) { window.prompt("Copie:", t); } }
   function ultimoCusto(sid) { var anos = Object.keys(dados.anos).sort().reverse(); for (var i = 0; i < anos.length; i++) { var c = dados.anos[anos[i]][sid]; if (c) return c.custo || 0; } return 0; }
+
+  /* ---------- 💵 Pagar agora (29/dez/2026, Farley: "já abre uma caixinha com o valor total... mas eu posso colocar um valor menor") ---------- */
+  var edP = null;
+  function semearPags(m) {
+    /* pagamento marcado antes do histórico existir: vira o 1º item, no dia em que foi marcado (o caixa continua contando no mesmo mês) */
+    if (!Array.isArray(m.pags) && m.recebido > 0) m.pags = [{ v: r2(m.recebido), dia: m.pagoEm ? isoDia(new Date(m.pagoEm)) : "", em: m.pagoEm || 0 }];
+  }
+  function abrirPagar(s, m) {
+    edP = { s: s, m: m };
+    var tot = esperado(m), rec = recebido(m), falta = Math.max(0, r2(tot - rec)), mensal = m.cobranca === "mensal";
+    $("pg-titulo").textContent = "💵 " + m.nome + " · " + s.nome + " " + ano;
+    $("pg-contas").innerHTML = '<div><b>' + reais(tot) + "</b><small>total do ano</small></div>" + '<div><b style="color:var(--ok-ink)">' + reais(rec) + "</b><small>já pagou</small></div>" + '<div><b style="color:' + (falta > 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + reais(falta) + "</b><small>falta</small></div>";
+    $("pg-dia").value = isoDia(new Date()); $("pg-msg").textContent = "";
+    var hist = "";
+    if (mensal) {
+      var vencidos = Math.max(1, mesesVencidos()), abertos = [];
+      for (var i = 0; i < 12; i++) if (!(m.meses || [])[i]) abertos.push(i);
+      $("pg-meses").innerHTML = abertos.length ? '<p class="dica" style="margin:0 0 4px"><b>Quais meses ele está pagando?</b></p>' + abertos.map(function (i) {
+        return '<label class="pg-mes"><input type="checkbox" data-pgm="' + i + '"' + (i < vencidos ? " checked" : "") + "> " + MESES[i] + " <small>" + reais(valorMes(m, i)) + "</small></label>";
+      }).join("") + '<p class="dica">Pagou uma parte de um mês? Use 💬 Combinar valor na aba ⚠️ Falta pagar.</p>' : '<p class="dica">Todos os meses de ' + ano + " já estão pagos ✓</p>";
+      $("pg-valor").readOnly = true; somaMeses();
+      $("pg-ok").hidden = !abertos.length;
+    } else {
+      $("pg-meses").innerHTML = "";
+      $("pg-valor").readOnly = false; $("pg-valor").value = numTexto(falta);
+      $("pg-ok").hidden = !(falta > 0);
+      var l = Array.isArray(m.pags) ? m.pags : m.recebido > 0 ? [{ v: m.recebido, dia: m.pagoEm ? isoDia(new Date(m.pagoEm)) : "", antigo: 1 }] : [];
+      if (l.length) hist = '<p class="dica" style="margin:10px 0 0"><b>🧾 Pagamentos</b></p><ul class="hist-l">' + l.map(function (p, i) {
+        return "<li><span>" + (p.dia ? diaBr(p.dia) : "sem data") + (p.forma ? " · " + esc(p.forma) : "") + "</span><span><b>" + reais(p.v) + "</b>" + (i === l.length - 1 ? ' <button type="button" class="btn peq" data-pgdesf="' + s.id + "|" + m.id + '">↩ Desfazer</button>' : "") + "</span></li>";
+      }).join("") + "</ul>";
+    }
+    $("pg-valor-c").hidden = false;
+    $("pg-hist").innerHTML = hist;
+    $("d-pagar").showModal();
+    if (!mensal && falta > 0) setTimeout(function () { $("pg-valor").select(); }, 50);
+  }
+  function somaMeses() {
+    if (!edP) return; var t = 0;
+    document.querySelectorAll("#pg-meses [data-pgm]").forEach(function (c) { if (c.checked) t += valorMes(edP.m, +c.dataset.pgm); });
+    $("pg-valor").value = numTexto(r2(t));
+  }
+  $("pg-meses").addEventListener("change", somaMeses);
+  $("f-pagar").onsubmit = async function (e) {
+    e.preventDefault();
+    var m = edP && edP.m; if (!m) return;
+    var dia = /^\d{4}-\d{2}-\d{2}$/.test($("pg-dia").value) ? $("pg-dia").value : isoDia(new Date()), forma = $("pg-forma").value;
+    if (m.cobranca === "mensal") {
+      var ms = []; document.querySelectorAll("#pg-meses [data-pgm]").forEach(function (c) { if (c.checked) ms.push(+c.dataset.pgm); });
+      if (!ms.length) { $("pg-msg").textContent = "Marque pelo menos um mês."; return; }
+      m.meses = m.meses || []; ms.forEach(function (i) { m.meses[i] = true; });
+      $("d-pagar").close();
+      await salvar("💵 " + m.nome + " pagou " + ms.map(function (i) { return MESES[i]; }).join(", "));
+      return;
+    }
+    var v = numero($("pg-valor").value), falta = Math.max(0, r2(esperado(m) - recebido(m)));
+    if (!v) { $("pg-msg").textContent = "Escreva quanto pagou."; return; }
+    if (v > falta + 0.009) { $("pg-msg").textContent = "Passa do que falta (" + reais(falta) + "). Se ele pagou a mais, mude o valor dele em ✏️."; return; }
+    semearPags(m);
+    m.pags = (m.pags || []).concat([{ v: v, dia: dia, em: Date.now(), forma: forma }]).slice(-60);
+    m.recebido = r2((m.recebido || 0) + v); m.pagoEm = Date.now();
+    $("d-pagar").close();
+    var resta = r2(falta - v);
+    await salvar("💵 " + m.nome + " pagou " + reais(v) + (resta > 0 ? " · falta " + reais(resta) : " · ✅ quitado"));
+  };
+  async function desfazerPag(par) {
+    var x = achar(par), m = x.m; if (!m) return;
+    var l = Array.isArray(m.pags) ? m.pags : null, ult = l && l[l.length - 1];
+    if (!confirm("Desfazer o último pagamento de " + m.nome + (ult ? " (" + reais(ult.v) + ")" : m.recebido > 0 ? " (" + reais(m.recebido) + ")" : "") + "?")) return;
+    if (ult) { l.pop(); m.recebido = r2(Math.max(0, (m.recebido || 0) - ult.v)); if (!l.length) delete m.pags; var pv = l && l[l.length - 1]; m.pagoEm = m.recebido > 0 ? (pv && pv.em) || m.pagoEm : 0; }
+    else { m.recebido = 0; m.pagoEm = 0; }
+    if ($("d-pagar").open) $("d-pagar").close();
+    await salvar("↩ Pagamento desfeito");
+  }
+
+  /* ---------- 💳 ✓ Já paguei a minha conta do serviço ---------- */
+  async function custoPago(id, pago) {
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "custoPago", id: id, pago: pago, dia: isoDia(new Date()) }) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.erro || "Não deu para marcar.");
+      usarCustos(d); desenhar(); toast(pago ? "✓ Marcado como pago no 💰 Financeiro" : "↩ Voltou para em aberto");
+    } catch (e) { aviso(e.message || "Sem internet?", true); }
+  }
+  /* ✓ Feito numa tarefa da assinatura (a mesma da agenda) */
+  async function feitoTarefa(id, b) {
+    if (b) b.disabled = true;
+    try {
+      var r = await fetch("/api/agenda", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "feito", id: id, feito: true }) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.erro || "Não deu para concluir.");
+      toast("✓ Tarefa concluída"); carregarAgenda();
+    } catch (e) { if (b) b.disabled = false; toast("⚠️ " + (e.message || "Sem internet?")); }
+  }
+  /* formulários dentro da página da assinatura: 💳 Como eu pago, ⚙️ Dados do grupo, ➖ outro nome para tirar */
+  document.addEventListener("submit", function (e) {
+    var f = e.target, sv, E = f.elements || {};
+    if (f.dataset.fpg) {
+      e.preventDefault(); sv = servico(f.dataset.fpg); if (!sv) return;
+      var antes = sv.pg || {}, fq = E.freq.value, rec = E.rec.value === "1", dia = parseInt(E.dia.value, 10) || 0;
+      if (!E.forma.value) { toast("Escolha a forma de pagamento"); E.forma.focus(); return; }
+      if (E.forma.value !== "dinheiro" && !E.conta.value && finContas.length) { toast("Escolha o banco ou cartão"); E.conta.focus(); return; }
+      var mesA = mesHojeA(), hoje0 = new Date(), dv = dia >= 1 && dia <= 31 ? dia : 10;
+      /* 1ª vez: começa no mês de agora se o vencimento ainda não passou; senão no próximo (o que já caiu no banco já está no Financeiro) */
+      var mAno = fq === "anual" ? ((/^\d{1,2}\/(\d{1,2})/.exec(sv.vencimento || "") || [])[1] | 0) || 1 : hoje0.getMonth() + 1;
+      var passou = fq === "anual" ? (hoje0.getMonth() + 1 > mAno || (hoje0.getMonth() + 1 === mAno && hoje0.getDate() > dv)) : hoje0.getDate() > dv;
+      var desde0 = fq === "anual" ? (passou ? String(hoje0.getFullYear() + 1) + "-01" : mesA) : (passou ? maisUmMes(mesA) : mesA);
+      sv.pg = { ativo: true, freq: fq, forma: E.forma.value, conta: E.conta.value, rec: rec, dia: dia >= 1 && dia <= 31 ? dia : 0,
+        mes: rec ? "" : (antes.mes && antes.ativo !== false && !antes.rec ? antes.mes : desde0), desde: antes.desde && antes.freq === fq ? antes.desde : desde0 };
+      salvar("💳 " + sv.nome + ": lançando no 💰 Financeiro");
+      return;
+    }
+    if (f.dataset.fzap) {
+      e.preventDefault(); sv = servico(f.dataset.fzap); if (!sv) return;
+      var link = E.link.value.trim();
+      if (link && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{6,40}$/.test(link)) { toast("O link do grupo começa com https://chat.whatsapp.com/"); E.link.focus(); return; }
+      sv.zap = Object.assign({}, sv.zap || {}, { nome: E.nome.value.trim(), link: link, robo: E.robo.value, desc: E.desc.value.trim(), soAdmMsg: E.soAdmMsg.checked, soAdmEdit: E.soAdmEdit.checked, aprovar: E.aprovar.checked, obs: E.obs.value.trim() });
+      salvar("💬 Grupo salvo");
+      return;
+    }
+    if (f.dataset.gzadd) {
+      e.preventDefault(); sv = servico(f.dataset.gzadd); var n = E.n.value.trim(); if (!sv || !n) return;
+      sv.zap = sv.zap || {}; sv.zap.extras = (sv.zap.extras || []).filter(function (x) { return chaveNome(x) !== chaveNome(n); }).concat([n]);
+      salvar("➖ " + n + ": tirar do grupo");
+    }
+  });
 
   /* ---------- pessoa ---------- */
   var edM = null;
@@ -1630,7 +2111,14 @@ details.ag-como li{margin:4px 0}
     else if (m.cobranca === "mensal" && dAntes !== m.desconto + "|" + m.descMeses + "|mensal") m.descIni = Number(ano) === new Date().getFullYear() ? new Date().getMonth() : 0;   /* conta a partir deste mês */
     m.confirmado = $("m-conf").checked; m.email = $("m-email").value.trim(); m.obs = $("m-obs").value.trim();
     if (m.cobranca === "mensal") { m.meses = m.meses || [false, false, false, false, false, false, false, false, false, false, false, false]; m.recebido = 0; }
-    else { var antes = m.recebido || 0; m.recebido = Math.min(numero($("m-rec").value), valorCob(m) || numero($("m-rec").value)); delete m.meses; if (m.recebido !== antes) m.pagoEm = m.recebido ? Date.now() : 0; }
+    else {
+      var antes = m.recebido || 0; m.recebido = Math.min(numero($("m-rec").value), valorCob(m) || numero($("m-rec").value)); delete m.meses;
+      if (m.recebido !== antes) {
+        /* 🧾 com histórico de pagamentos: a diferença entra como ajuste de hoje */
+        if (Array.isArray(m.pags) && m.pags.length) { if (m.recebido > 0) m.pags = m.pags.concat([{ v: r2(m.recebido - antes), dia: isoDia(new Date()), em: Date.now(), forma: "ajuste" }]).slice(-60); else delete m.pags; }
+        m.pagoEm = m.recebido ? Date.now() : 0;
+      }
+    }
     var tel = $("m-tel").value.replace(/\D/g, "");
     porPessoa(nome, tel, $("m-nota").value.trim().slice(0, 1000));
     if (novo) doAno()[edM.s.id].membros.push(m);
@@ -1731,6 +2219,7 @@ details.ag-como li{margin:4px 0}
     $("s-vagas").value = s ? (s.vagas || membros || "") : ""; $("s-site").value = s ? s.site || "" : "";
     $("s-obs").value = s ? s.obs || "" : ""; $("s-ativo").checked = s ? s.ativo !== false : true;
     $("s-email").checked = s ? porEmail(s) : false; $("s-semgrupo").checked = s ? semGrupo(s) : false;
+    $("s-fam").value = s ? famDe(s) : "";
     $("s-apagar").hidden = !s; $("s-msg").textContent = "";
     var sug = caixaSug(s, true); $("s-sug").innerHTML = sug; $("s-sug").hidden = !sug;
     marcaCob(); contaServ();
@@ -1747,6 +2236,7 @@ details.ag-como li{margin:4px 0}
     s.plano = $("s-plano").value.trim(); s.vencimento = $("s-venc").value.trim(); s.login = $("s-login").value.trim();
     s.vagas = parseInt($("s-vagas").value, 10) || 0; s.site = $("s-site").value.trim(); s.obs = $("s-obs").value.trim(); s.ativo = $("s-ativo").checked;
     s.porEmail = $("s-email").checked; s.semGrupo = $("s-semgrupo").checked;
+    var fam = $("s-fam").value.replace(/\s+/g, " ").trim().slice(0, 40); if (fam) s.familia = fam; else if (/^office/.test(s.id)) s.familia = s.nome; else delete s.familia;
     var custo = numero($("s-custo").value); s.custoMensal = r2(custo / 12);
     if (s.ativo && !doAno()[s.id]) doAno()[s.id] = { custo: custo, membros: [] };
     if (doAno()[s.id]) doAno()[s.id].custo = custo;
@@ -2911,6 +3401,27 @@ details.ag-como li{margin:4px 0}
       this.href = n ? centralA(n, $("cob-texto").value, p.nome) : cel ? "https://wa.me/" + n + "?text=" + txt : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + txt;
       if (etapa && seqCob) marcarEnviada(p.nome);
     };
+    /* 📱 No meu WhatsApp (sem passar pelo painel), 29/dez/2026 */
+    $("c-meu").onclick = function () {
+      var txt = encodeURIComponent($("cob-texto").value), cel = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      var n = tel ? (tel.length <= 11 ? "55" + tel : tel) : "";
+      this.href = cel ? (n ? "https://wa.me/" + n + "?text=" : "https://api.whatsapp.com/send?text=") + txt : "https://web.whatsapp.com/send?" + (n ? "phone=" + n + "&" : "") + "text=" + txt;
+      if (etapa && seqCob) marcarEnviada(p.nome);
+    };
+    /* 🤖 O H4 cobra sozinho: marca a pessoa (dados.h4cob); a cobrança automática do H4 continua DESLIGADA até o Farley ligar */
+    function marcaH4() {
+      var on = !!(dados.h4cob && dados.h4cob[slugN(p.nome)]);
+      $("c-h4").classList.toggle("prim", on);
+      $("c-h4-s").textContent = on ? "✓ marcado · toque para tirar" : "mensagens que variam";
+      $("c-h4-aviso").hidden = !on;
+      $("c-h4-aviso").innerHTML = on ? "🤖 " + esc(primeiroNome(p.nome)) + " está na lista do H4 (lembrete 5 dias antes, no dia e 5 dias depois, com mensagens que variam). <b>A cobrança automática do H4 está desligada</b>: nada sai até você mandar ligar." : "";
+    }
+    $("c-h4").onclick = function () {
+      dados.h4cob = dados.h4cob || {}; var k = slugN(p.nome);
+      if (dados.h4cob[k]) delete dados.h4cob[k]; else dados.h4cob[k] = true;
+      marcaH4(); salvar(dados.h4cob[k] ? "🤖 " + p.nome + " marcado(a) para o H4" : "🤖 Tirado(a) do H4");
+    };
+    marcaH4();
     mostraSeqCob(etapa ? p.nome : "");
     if (!$("d-cob").open) $("d-cob").showModal();
   }
