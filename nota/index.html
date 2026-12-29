@@ -4,50 +4,468 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Emitir nota fiscal | Azul Marinho</title>
+<meta name="theme-color" content="#0F1F47">
+<title>Notas fiscais | Azul Marinho</title>
 <link rel="icon" href="/favicon.svg">
-<!-- 🧾 Emitir nota (Farley, 22/dez/2026): atalhos para os emissores oficiais do governo.
-     Endereços conferidos em 22/dez/2026 nas páginas oficiais:
+<!-- 🧾 Notas fiscais.
+     22/dez/2026: atalhos para os emissores oficiais (endereços conferidos nas páginas oficiais):
        serviço  → NFS-e, Emissor Nacional (gov.br/pt-br/servicos/emitir-nota-fiscal-de-servico-eletronica)
        produto  → Nota Fiscal Avulsa Eletrônica (NFA-e) da Fazenda de Minas Gerais (mg.gov.br/servico/emitir-nota-fiscal-avulsa-eletronica-nfa-e)
-     Abre da tarefa (💰 Financeiro e passo "emitir nota") e do botão 🧾 Nota nas páginas de quem vende (segmentos.js). -->
+     29/dez/2026 (Farley): "meu site fica com registro de todas as notas... para na hora que eu for fazer a declaração do MEI, ele me ajudar"
+       e "um formulário... que aí eu só preencho e você me dá de forma copiar e colar... com link do meu site, orientações".
+       Abas: 🧾 Preparar nota (rascunho + ✨ descrição formal + 📋 copiar campo a campo), 📂 Notas emitidas (XML ou à mão),
+       📊 Declaração do MEI (total do ano, serviços e peças, e as entradas sem nota) e 🔐 Certificado A1 (busca automática e
+       emissão pelo site, desligadas até haver o certificado). API /api/notas (só o administrador), regras em lib/notas.js.
+     Abre da tarefa (💰 Financeiro e passo "emitir nota": ?cli=Nome&v=370,00&d=Formatação) e do botão 🧾 nas páginas de quem vende (segmentos.js). -->
 <style>
-:root{--bg:#f3f6fb;--card:#fff;--ink:#0F1F47;--muted:#5b6782;--line:#dde4f0}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1326;--card:#111c35;--ink:#e8eefc;--muted:#9fb0d0;--line:#24345a}}
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:16px}
-header{background:#0F1F47;color:#fff;padding:18px 16px}
-header h1{margin:0;font-size:21px}
-header p{margin:4px 0 0;opacity:.85;font-size:14px}
-main{max-width:620px;margin:0 auto;padding:14px}
-a.op{display:block;background:var(--card);border:1px solid var(--line);border-left:5px solid #00ADEF;border-radius:16px;padding:14px 16px;margin-bottom:12px;color:inherit;text-decoration:none}
-a.op b{font-size:18px;display:block}
-a.op small{color:var(--muted);font-size:14px}
-p.d{color:var(--muted);font-size:14px;line-height:1.45}
-.vol{display:inline-block;margin-top:6px;color:inherit}
+:root{--bg:#F4F7FC;--card:#fff;--ink:#0F1F47;--muted:#5b6b82;--line:#dbe4ee;--ciano:#00ADEF;--brand:#0B5FA5;--soft:#E6F7FE;--ok:#16a34a;--warn:#fff4d6;--warn-ink:#7a5200}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#08122E;--card:#0F1F47;--ink:#e7eef7;--muted:#9aabc0;--line:#24376B;--soft:#1A2C5A;--warn:#3a2f10;--warn-ink:#ffd98a}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:0 14px 64px}
+header{background:linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding:20px 0 0}
+header h1{margin:0 0 4px;font-size:24px}header p{margin:0 0 12px;opacity:.9;font-size:14.5px}header a{color:#9fe3ff}
+.atalhos{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.atalhos a{background:rgba(255,255,255,.12);color:#fff;border-radius:12px;padding:8px 12px;text-decoration:none;font-weight:600;font-size:14.5px}
+nav.abas{display:flex;gap:4px;overflow-x:auto}
+nav.abas button{font:inherit;font-weight:600;font-size:14.5px;border:0;background:transparent;color:#cfe0ff;padding:10px 12px;border-radius:12px 12px 0 0;cursor:pointer;white-space:nowrap}
+nav.abas button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:14px 0}
+.bloco h2{margin:0 0 10px;font-size:18px}
+label.c{display:block;margin:10px 0 0;font-weight:600;font-size:14px}
+label.c small{font-weight:400;color:var(--muted)}
+input,select,textarea{font:inherit;font-size:15.5px;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+textarea{min-height:84px;resize:vertical}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.btn{font:inherit;font-weight:600;font-size:14.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 13px;border-radius:11px;cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-block}
+.btn.prim{background:#0B5FA5;border-color:#0B5FA5;color:#fff}.btn.peq{font-size:13px;padding:5px 9px}.btn:disabled{opacity:.55;cursor:not-allowed}
+.barra{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.vazio,.dica{color:var(--muted);font-size:14px}.dica{margin:8px 0 0}
+.aviso{background:#fde3e3;color:#9b1c1c;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
+.aviso.ok{background:#dcfce7;color:#14532d}.aviso.am{background:var(--warn);color:var(--warn-ink)}
+.copiar{border:2px solid var(--ciano);border-radius:16px;padding:12px 14px;background:var(--soft)}
+.campo{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.campo:first-of-type{border-top:0}
+.campo div{flex:1;min-width:0}.campo small{display:block;color:var(--muted);font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+.campo span{white-space:pre-wrap;overflow-wrap:anywhere}
+ol.passos{margin:6px 0 0;padding-left:22px;font-size:14.5px}ol.passos li{margin:4px 0}
+ul.lst{list-style:none;margin:0;padding:0}
+ul.lst li{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+ul.lst li:first-child{border-top:0}
+.v{font-weight:700;white-space:nowrap;min-width:100px}.d{flex:1 1 220px;min-width:0}.d small{display:block;color:var(--muted);font-size:13px}
+.canc .v,.canc .d b{text-decoration:line-through;opacity:.6}
+.etq{font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;background:var(--soft)}
+.cards{display:flex;gap:10px;flex-wrap:wrap}.cards div{flex:1 1 150px;border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.cards b{display:block;font-size:19px}.cards small{color:var(--muted);font-size:13px}
+.barraP{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}.barraP i{display:block;height:100%;background:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-top:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+.cks label{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 4px 0;font-size:14.5px}.cks input{width:auto;margin:0}
+details summary{cursor:pointer;font-weight:600}
+.ac{display:flex;gap:6px;flex-wrap:wrap}
 </style>
 </head>
 <body>
-<header><h1>🧾 Emitir nota fiscal</h1><p id="sub">Abre o emissor oficial do governo em outra aba.</p></header>
-<main>
-  <a class="op" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">
-    <b>🛠️ Serviço (NFS-e)</b>
-    <small>Emissor Nacional da NFS-e (gov.br). Para manutenção, instalação, formatação, eventos e outros serviços.</small>
-  </a>
-  <a class="op" href="https://www.mg.gov.br/servico/emitir-nota-fiscal-avulsa-eletronica-nfa-e" target="_blank" rel="noopener noreferrer">
-    <b>📦 Produto ou peça (NFA-e de Minas)</b>
-    <small>Nota Fiscal Avulsa Eletrônica da Fazenda de Minas Gerais, pelo SIARE. Para venda de peças e camisas.</small>
-  </a>
-  <p class="d" id="dados"></p>
-  <p class="d">Entre com a sua conta gov.br (ou a senha do SIARE). Depois de emitir, anote o número da nota no 💰 Financeiro da tarefa.</p>
-  <a class="vol" href="javascript:history.back()">← Voltar</a>
+<header><div class="wrap">
+  <h1>🧾 Notas fiscais</h1>
+  <p>Prepare a nota, emita no site do governo e guarde aqui. <a href="/financeiro/">💰 Financeiro</a></p>
+  <div class="atalhos">
+    <a href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">🛠️ Emitir nota de serviço (NFS-e) ↗</a>
+    <a href="https://www.mg.gov.br/servico/emitir-nota-fiscal-avulsa-eletronica-nfa-e" target="_blank" rel="noopener noreferrer">📦 Nota de peças (NFA-e de Minas) ↗</a>
+  </div>
+  <nav class="abas" role="tablist">
+    <button type="button" data-aba="prep" aria-selected="true">🧾 Preparar nota</button>
+    <button type="button" data-aba="notas" aria-selected="false">📂 Notas emitidas</button>
+    <button type="button" data-aba="mei" aria-selected="false">📊 Declaração do MEI</button>
+    <button type="button" data-aba="a1" aria-selected="false">🔐 Certificado A1</button>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div id="erro" class="aviso" hidden></div>
+  <div id="ok" class="aviso ok" hidden></div>
+
+  <!-- 🧾 Preparar nota -->
+  <section data-pag="prep">
+    <div class="bloco">
+      <h2>🧾 Preparar nota de serviço</h2>
+      <p class="dica" style="margin-top:0">Preencha, toque em ✨ para a descrição ficar com cara de nota, e copie campo a campo no Emissor Nacional.</p>
+      <input type="hidden" id="r-id">
+      <label class="c">👤 Cliente <small>(procure no cadastro ou digite)</small><input id="r-nome" list="cli-lista" autocomplete="off" placeholder="Nome do cliente ou da empresa"></label>
+      <datalist id="cli-lista"></datalist>
+      <div class="g2">
+        <label class="c">CPF ou CNPJ<input id="r-doc" inputmode="numeric" placeholder="Só números"></label>
+        <label class="c">E-mail <small>(o cliente recebe a nota)</small><input id="r-email" type="email"></label>
+      </div>
+      <div class="g2">
+        <label class="c">📅 Data do serviço<input id="r-dia" type="date"></label>
+        <label class="c">💵 Valor<input id="r-v" inputmode="decimal" placeholder="0,00"></label>
+      </div>
+      <label class="c">✍️ O que você fez <small>(do seu jeito)</small><textarea id="r-texto" placeholder="Ex.: formatei o note, troquei o SSD e instalei o office"></textarea></label>
+      <div class="barra"><button type="button" class="btn" id="r-ia">✨ Deixar com cara de nota</button><span class="vazio" id="r-ia-st"></span></div>
+      <label class="c">📝 Descrição para a nota <small>(pode ajustar)</small><textarea id="r-desc"></textarea></label>
+      <label class="c">🏷️ Código do serviço <small>(código de tributação nacional)</small><select id="r-cod"></select></label>
+      <div class="barra">
+        <button type="button" class="btn prim" id="r-salvar">💾 Salvar e mostrar para copiar</button>
+        <button type="button" class="btn" id="r-limpar">Limpar</button>
+      </div>
+      <details style="margin-top:12px"><summary>⚙️ Meus códigos de serviço</summary>
+        <p class="dica">Um por linha: código de 6 números, um espaço e o nome. Confira no emissor na primeira vez que usar cada um.</p>
+        <textarea id="cods" style="min-height:110px"></textarea>
+        <div class="barra"><button type="button" class="btn" id="cods-salvar">💾 Salvar códigos</button></div>
+      </details>
+    </div>
+
+    <div class="bloco copiar" id="pronto" hidden>
+      <h2>📋 Pronto para copiar</h2>
+      <div id="campos"></div>
+      <div class="barra">
+        <a class="btn prim" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">🌐 Abrir o Emissor Nacional ↗</a>
+        <button type="button" class="btn" id="cp-tudo">📋 Copiar tudo</button>
+        <button type="button" class="btn" id="cp-emitir" title="Precisa do certificado digital A1">🧾 Emitir pelo site</button>
+      </div>
+      <details style="margin-top:12px" open><summary>🧭 Como emitir sem erro</summary>
+        <ol class="passos">
+          <li>Entre no <b>Emissor Nacional</b> com a conta gov.br (ou CNPJ e senha).</li>
+          <li>Toque em <b>Emitir NFS-e</b>.</li>
+          <li><b>Pessoas:</b> data de competência = data do serviço. Tomador: Brasil, cole o CPF ou CNPJ, o nome (se for CPF) e o e-mail.</li>
+          <li><b>Serviço:</b> município onde fez o serviço. No código de tributação nacional, digite o código e escolha o que aparece. Cole a descrição.</li>
+          <li><b>Valores:</b> cole o valor do serviço. Deixe descontos e retenções em branco, a não ser que o cliente peça.</li>
+          <li>Confira a prévia e emita. Baixe o <b>XML</b> (e o PDF para o cliente).</li>
+          <li>Volte aqui em <b>📂 Notas emitidas</b> e guarde o XML. Ele se liga a este rascunho sozinho.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="bloco">
+      <h2>📝 Rascunhos</h2>
+      <ul class="lst" id="rascs"><li class="vazio">Carregando…</li></ul>
+    </div>
+  </section>
+
+  <!-- 📂 Notas emitidas -->
+  <section data-pag="notas" hidden>
+    <div class="bloco">
+      <h2>📥 Guardar notas</h2>
+      <p class="dica" style="margin-top:0">Escolha o arquivo XML de cada nota (pode escolher vários de uma vez). Serve para nota de serviço (NFS-e) e de peças (NF-e/NFA-e). Cancelamento em XML também vale.</p>
+      <div class="barra"><label class="btn prim">📂 Escolher arquivos XML<input type="file" id="xmls" accept=".xml,text/xml,application/xml" multiple hidden></label><span class="vazio" id="imp-st"></span></div>
+      <ul class="lst" id="imp-res" style="margin-top:8px"></ul>
+      <details style="margin-top:12px"><summary>✍️ Lançar uma nota à mão (sem XML)</summary>
+        <div class="g2">
+          <label class="c">Tipo<select id="m-tipo"><option value="servico">🛠️ Serviço</option><option value="produto">📦 Peças (comércio)</option></select></label>
+          <label class="c">Número da nota<input id="m-num" inputmode="numeric"></label>
+          <label class="c">Data<input id="m-dia" type="date"></label>
+          <label class="c">Valor<input id="m-v" inputmode="decimal" placeholder="0,00"></label>
+          <label class="c">Cliente<input id="m-nome"></label>
+          <label class="c">CPF ou CNPJ do cliente<input id="m-doc" inputmode="numeric"></label>
+        </div>
+        <label class="c">Descrição<input id="m-desc"></label>
+        <label class="c">Chave de acesso <small>(opcional, 44 ou 50 números)</small><input id="m-chave" inputmode="numeric"></label>
+        <div class="barra"><button type="button" class="btn prim" id="m-salvar">💾 Guardar nota</button></div>
+      </details>
+    </div>
+    <div class="bloco">
+      <h2>📂 Notas emitidas</h2>
+      <div class="barra" style="margin-top:0">
+        <select id="f-ano" style="width:auto"></select>
+        <select id="f-tipo" style="width:auto"><option value="">Serviços e peças</option><option value="servico">🛠️ Serviços</option><option value="produto">📦 Peças</option></select>
+        <input type="search" id="f-q" placeholder="🔎 Cliente, número, descrição" style="flex:1 1 180px;width:auto">
+      </div>
+      <ul class="lst" id="notas" style="margin-top:8px"><li class="vazio">Carregando…</li></ul>
+    </div>
+  </section>
+
+  <!-- 📊 Declaração do MEI -->
+  <section data-pag="mei" hidden>
+    <div class="bloco">
+      <h2>📊 Declaração anual do MEI <select id="mei-ano" style="width:auto;font-size:15px;margin-left:6px"></select></h2>
+      <div class="cards" id="mei-cards"></div>
+      <div id="mei-teto" style="margin-top:12px"></div>
+      <div id="mei-sem" style="margin-top:12px"></div>
+      <p class="dica">Na declaração (DASN-SIMEI), comércio são as peças e serviços são as notas de serviço. Notas canceladas não somam.</p>
+    </div>
+    <div class="bloco">
+      <h2>📅 Mês a mês</h2>
+      <table><thead><tr><th>Mês</th><th>🛠️ Serviços</th><th>📦 Peças</th><th>Total</th></tr></thead><tbody id="mei-meses"></tbody></table>
+    </div>
+    <div class="bloco">
+      <details><summary>⚙️ O que entra na comparação</summary>
+        <p class="dica">Empresas do 💰 Financeiro cujas entradas contam como faturamento do MEI:</p>
+        <div class="cks" id="mei-emps"></div>
+        <label class="c">Teto do MEI no ano<input id="mei-lim" inputmode="decimal" style="max-width:200px"></label>
+        <div class="barra"><button type="button" class="btn" id="mei-salvar">💾 Salvar</button></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- 🔐 Certificado A1 -->
+  <section data-pag="a1" hidden>
+    <div class="bloco">
+      <h2>🔐 Certificado digital A1</h2>
+      <div id="a1-st"></div>
+      <p>Com o certificado A1 (e-CNPJ) da empresa, o site passa a:</p>
+      <ul>
+        <li>🔄 <b>Buscar sozinho</b> todas as notas que você emitir, direto do governo (Ambiente Nacional da NFS-e).</li>
+        <li>🧾 <b>Emitir a nota aqui</b>, a partir do rascunho, já guardando o registro.</li>
+      </ul>
+      <details><summary>🧭 Como ligar quando tiver o certificado</summary>
+        <ol class="passos">
+          <li>Tire o certificado A1 (arquivo .pfx) da empresa.</li>
+          <li>O certificado e a senha ficam só no seu servidor (VPS), na ponte que já está pronta (pasta <b>ponte-nfse</b> do site). Nunca no GitHub.</li>
+          <li>No Cloudflare, o site recebe só o endereço e a chave da ponte.</li>
+          <li>Primeiro testamos no ambiente de testes do governo. Só depois liga para valer.</li>
+        </ol>
+      </details>
+      <div class="barra"><button type="button" class="btn" id="a1-buscar">🔄 Buscar notas agora</button></div>
+    </div>
+    <div class="bloco">
+      <h2>⚙️ Dados para emitir pelo site</h2>
+      <div class="g2">
+        <label class="c">CNPJ da empresa<input id="e-cnpj" inputmode="numeric"></label>
+        <label class="c">Código IBGE do município <small>(7 números)</small><input id="e-mun" inputmode="numeric"></label>
+        <label class="c">Série <small>(padrão 900)</small><input id="e-serie" inputmode="numeric"></label>
+        <label class="c">Ambiente<select id="e-amb"><option value="restrita">🧪 Testes (não vale)</option><option value="producao">✅ Para valer</option></select></label>
+      </div>
+      <div class="barra"><button type="button" class="btn" id="e-salvar">💾 Salvar</button></div>
+    </div>
+  </section>
 </main>
 <script>
-/* Vindo da tarefa: /nota/?cli=Nome&v=370,00&d=Formatação + Troca de SSD — mostra os dados para copiar no emissor */
 (function () {
-  var q = new URLSearchParams(location.search), cli = q.get("cli") || "", v = q.get("v") || "", d = q.get("d") || "";
-  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  if (cli || v || d) document.getElementById("dados").innerHTML = "<b>Dados da tarefa:</b> " + [cli ? "cliente " + esc(cli) : "", v ? "valor R$ " + esc(v) : "", d ? esc(d) : ""].filter(Boolean).join(" · ");
+  "use strict";
+  var D = null, CLI = [], rascAberto = null, $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function reais(v) { return (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }); }
+  function dataBR(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : ""; }
+  function hoje() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
+  function num(s) { return String(s || "").replace(/\D/g, ""); }
+  function docFmt(s) { s = num(s); if (s.length === 11) return s.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4"); if (s.length === 14) return s.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5"); return s; }
+  function codFmt(c) { c = num(c); return c.length === 6 ? c.slice(0, 2) + "." + c.slice(2, 4) + "." + c.slice(4) : c; }
+  function nomeCod(c) { var k = ((D && D.cfg.codigos) || []).filter(function (x) { return x.c === c; })[0]; return k ? k.n : ""; }
+  function vNum(s) { s = String(s || "").replace(/[^\d,.]/g, ""); if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", "."); return +s || 0; }
+  function vBR(n) { return (+n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function erro(m) { $("erro").hidden = !m; $("erro").textContent = m || ""; if (m) $("ok").hidden = true; }
+  function ok(m) { $("ok").hidden = !m; $("ok").textContent = m || ""; if (m) setTimeout(function () { $("ok").hidden = true; }, 6000); }
+  function anoSel() { return ($("mei-ano") && $("mei-ano").value) || hoje().slice(0, 4); }
+  function api(corpo) {
+    return fetch("/api/notas" + (corpo ? "" : "?ano=" + encodeURIComponent(anoSel())), corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); return d; });
+  }
+  function receber(d) { if (d && d.notas) { D = d; erro(""); desenhar(); } return d; }
+  function botao(btn, p) { if (btn) btn.disabled = true; return p.finally(function () { if (btn) btn.disabled = false; }); }
+
+  /* ---------- abas ---------- */
+  function aba(n) {
+    document.querySelectorAll("nav.abas button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.aba === n ? "true" : "false"); });
+    document.querySelectorAll("[data-pag]").forEach(function (s) { s.hidden = s.dataset.pag !== n; });
+  }
+  document.querySelector("nav.abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { aba(b.dataset.aba); history.replaceState(null, "", "#" + b.dataset.aba); } });
+
+  /* ---------- desenhar ---------- */
+  function desenhar() {
+    var c = D.cfg, codAtual = $("r-cod").value || (rascAberto && rascAberto.cod) || "";
+    $("r-cod").innerHTML = '<option value="">Escolha…</option>' + c.codigos.map(function (k) { return '<option value="' + esc(k.c) + '">' + esc(codFmt(k.c) + " – " + k.n) + "</option>"; }).join("");
+    $("r-cod").value = codAtual;
+    if (document.activeElement !== $("cods")) $("cods").value = c.codigos.map(function (k) { return k.c + " " + k.n; }).join("\n");
+    $("cp-emitir").disabled = !D.ponte;
+    $("cp-emitir").textContent = D.ponte ? "🧾 Emitir pelo site" : "🧾 Emitir pelo site (precisa do A1)";
+    $("rascs").innerHTML = D.rasc.length ? D.rasc.slice(0, 40).map(function (r) {
+      var n = r.nota && D.notas.filter(function (x) { return x.id === r.nota; })[0];
+      return '<li><span class="v">' + esc(reais(r.v)) + '</span><div class="d"><b>' + esc(r.toma.nome || "Sem cliente") + "</b> " +
+        (r.st === "emitida" ? '<span class="etq">✅ emitida' + (n && n.num ? " · nº " + esc(n.num) : "") + "</span>" : '<span class="etq">📝 rascunho</span>') +
+        "<small>" + esc(dataBR(r.dia)) + " · " + esc((r.desc || r.texto).slice(0, 90)) + "</small></div>" +
+        '<div class="ac"><button class="btn peq" type="button" data-abrir="' + esc(r.id) + '">Abrir</button>' +
+        (r.st === "emitida" ? '<button class="btn peq" type="button" data-st="' + esc(r.id) + '" data-v="rascunho" title="Voltar para rascunho">↩️</button>' : '<button class="btn peq" type="button" data-st="' + esc(r.id) + '" data-v="emitida">✓ Já emiti</button>') +
+        '<button class="btn peq" type="button" data-apr="' + esc(r.id) + '" title="Apagar">🗑</button></div></li>';
+    }).join("") : '<li class="vazio">Nenhum ainda.</li>';
+    var anosOp = D.anos.map(function (a) { return '<option value="' + a + '">' + a + "</option>"; }).join("");
+    var fa = $("f-ano").value, ma = $("mei-ano").value || D.resumo.ano;
+    $("f-ano").innerHTML = '<option value="">Todos os anos</option>' + anosOp; $("f-ano").value = fa;
+    $("mei-ano").innerHTML = anosOp; $("mei-ano").value = ma;
+    desenharNotas(); desenharMei(); desenharA1();
+  }
+  function desenharNotas() {
+    var fa = $("f-ano").value, ft = $("f-tipo").value, q = $("f-q").value.trim().toLowerCase();
+    var l = D.notas.filter(function (n) {
+      if (fa && n.dia.slice(0, 4) !== fa) return false; if (ft && n.tipo !== ft) return false;
+      return !q || (n.toma.nome + " " + n.num + " " + n.desc + " " + n.toma.doc).toLowerCase().indexOf(q) >= 0;
+    });
+    $("notas").innerHTML = l.length ? l.slice(0, 300).map(function (n) {
+      return '<li class="' + (n.canc ? "canc" : "") + '"><span class="v">' + esc(reais(n.v)) + '</span><div class="d"><b>' + (n.tipo === "produto" ? "📦 " : "🛠️ ") + "Nota nº " + esc(n.num || "?") + " · " + esc(n.toma.nome || "sem cliente") + "</b>" +
+        (n.canc ? ' <span class="etq">❌ cancelada</span>' : "") + (n.origem === "mao" ? ' <span class="etq">✍️ à mão</span>' : "") + (n.rasc ? ' <span class="etq">🔗 rascunho</span>' : "") +
+        "<small>" + esc(dataBR(n.dia)) + (n.desc ? " · " + esc(n.desc.slice(0, 90)) : "") + "</small></div>" +
+        '<div class="ac">' + (n.xml ? '<a class="btn peq" href="/api/notas?xml=' + encodeURIComponent(n.id) + '">⬇️ XML</a>' : "") +
+        '<button class="btn peq" type="button" data-canc="' + esc(n.id) + '" data-v="' + (n.canc ? "0" : "1") + '">' + (n.canc ? "↩️ Não cancelada" : "❌ Cancelada") + "</button>" +
+        '<button class="btn peq" type="button" data-apn="' + esc(n.id) + '" title="Apagar">🗑</button></div></li>';
+    }).join("") : '<li class="vazio">Nenhuma nota guardada' + (fa || ft || q ? " com esse filtro" : " ainda") + ".</li>";
+  }
+  function desenharMei() {
+    var R = D.resumo, t = R.tot, lim = +D.cfg.limite || 81000, E = D.entradas || {};
+    $("mei-cards").innerHTML = '<div><small>🛠️ Serviços</small><b>' + esc(reais(t.servico)) + '</b></div><div><small>📦 Peças (comércio)</small><b>' + esc(reais(t.produto)) +
+      '</b></div><div><small>🧾 Total com nota</small><b>' + esc(reais(t.total)) + "</b><small>" + t.qtd + " nota(s)" + (t.canc ? ", " + t.canc + " cancelada(s)" : "") + "</small></div>";
+    var pct = Math.min(100, Math.round(t.total / lim * 100));
+    $("mei-teto").innerHTML = '<div class="vazio">Teto do MEI: ' + esc(reais(lim)) + " · usado " + pct + '% com nota</div><div class="barraP"><i style="width:' + pct + "%" + (pct >= 80 ? ";background:#dc2626" : "") + '"></i></div>';
+    if (E.erro) $("mei-sem").innerHTML = '<div class="aviso am">' + esc(E.erro) + "</div>";
+    else {
+      var sem = Math.max(0, Math.round((E.tot - t.total) * 100) / 100);
+      $("mei-sem").innerHTML = '<div class="aviso am">💰 Entradas no Financeiro em ' + esc(R.ano) + ": <b>" + esc(reais(E.tot)) + "</b>. Sem nota: <b>" + esc(reais(sem)) + "</b>." +
+        "<br>A declaração anual pede o total que entrou no ano, com nota e sem nota. Os dois números estão aqui para você decidir.</div>";
+    }
+    $("mei-meses").innerHTML = R.meses.map(function (m) {
+      var tot = m.servico + m.produto;
+      return "<tr><td>" + m.mes.slice(5) + "/" + m.mes.slice(0, 4) + "</td><td>" + (m.servico ? esc(reais(m.servico)) : "–") + "</td><td>" + (m.produto ? esc(reais(m.produto)) : "–") + "</td><td><b>" + (tot ? esc(reais(tot)) : "–") + "</b></td></tr>";
+    }).join("") + "<tr><td><b>Total</b></td><td><b>" + esc(reais(t.servico)) + "</b></td><td><b>" + esc(reais(t.produto)) + "</b></td><td><b>" + esc(reais(t.total)) + "</b></td></tr>";
+    if (document.activeElement !== $("mei-lim")) $("mei-lim").value = vBR(lim);
+    $("mei-emps").innerHTML = (E.empresas || []).map(function (e) {
+      return '<label><input type="checkbox" value="' + esc(e.id) + '"' + (D.cfg.empresas.indexOf(e.id) >= 0 ? " checked" : "") + "> " + esc((e.ic || "") + " " + e.nome) + (E.por && E.por[e.id] != null ? ' <small class="vazio">(' + esc(reais(E.por[e.id])) + ")</small>" : "") + "</label>";
+    }).join("");
+  }
+  function desenharA1() {
+    var a = D.adn || {};
+    $("a1-st").innerHTML = D.ponte ? '<div class="aviso ok">✓ Certificado ligado' + (a.ultima ? ". Última busca: " + esc(new Date(a.ultima).toLocaleString("pt-BR")) : "") + (a.erro ? "<br>⚠️ " + esc(a.erro) : "") + "</div>"
+      : '<div class="aviso am">Desligado: você ainda não tem o certificado A1. Enquanto isso, guarde o XML de cada nota em 📂 Notas emitidas.</div>';
+    $("a1-buscar").disabled = !D.ponte;
+    var E = D.cfg.emissao;
+    [["e-cnpj", D.cfg.cnpj], ["e-mun", E.mun], ["e-serie", E.serie]].forEach(function (p) { if (document.activeElement !== $(p[0])) $(p[0]).value = p[1] || ""; });
+    $("e-amb").value = E.amb || "restrita";
+  }
+
+  /* ---------- 🧾 Preparar nota ---------- */
+  function lerForm() {
+    return { id: $("r-id").value, dia: $("r-dia").value, v: vNum($("r-v").value), texto: $("r-texto").value, desc: $("r-desc").value, cod: $("r-cod").value,
+      toma: { nome: $("r-nome").value.trim(), doc: num($("r-doc").value), email: $("r-email").value.trim() } };
+  }
+  function porForm(r) {
+    rascAberto = r || null; r = r || { toma: {} };
+    $("r-id").value = r.id || ""; $("r-nome").value = r.toma.nome || ""; $("r-doc").value = r.toma.doc ? docFmt(r.toma.doc) : ""; $("r-email").value = r.toma.email || "";
+    $("r-dia").value = r.dia || hoje(); $("r-v").value = r.v ? vBR(r.v) : ""; $("r-texto").value = r.texto || ""; $("r-desc").value = r.desc || ""; $("r-cod").value = r.cod || "";
+    $("r-ia-st").textContent = "";
+  }
+  function mostrarPronto(r) {
+    var campos = [
+      ["Data de competência", dataBR(r.dia), dataBR(r.dia)],
+      ["Tomador: CPF ou CNPJ", r.toma.doc ? docFmt(r.toma.doc) : "⚠️ falta", num(r.toma.doc)],
+      ["Tomador: nome", r.toma.nome || "⚠️ falta", r.toma.nome],
+      ["Tomador: e-mail", r.toma.email || "(não informado)", r.toma.email],
+      ["Código de tributação nacional", r.cod ? codFmt(r.cod) + " – " + nomeCod(r.cod) : "⚠️ escolha o código", codFmt(r.cod)],
+      ["Descrição do serviço", r.desc || r.texto, r.desc || r.texto],
+      ["Valor do serviço", r.v ? vBR(r.v) : "⚠️ falta", vBR(r.v)]
+    ];
+    $("campos").innerHTML = campos.map(function (c) {
+      var falta = /⚠️|não informado/.test(c[1]);
+      return '<div class="campo"><div><small>' + esc(c[0]) + "</small><span>" + esc(c[1]) + "</span></div>" + (falta ? "" : '<button class="btn peq" type="button" data-cp="' + esc(c[2]) + '">📋 Copiar</button>') + "</div>";
+    }).join("");
+    $("pronto").dataset.id = r.id; $("pronto").hidden = false;
+    $("pronto").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function textoTudo(r) {
+    return ["🧾 Nota de serviço (rascunho)", "Emissor: https://www.nfse.gov.br/EmissorNacional", "Data de competência: " + dataBR(r.dia),
+      "Tomador: " + (r.toma.nome || "") + (r.toma.doc ? " · " + docFmt(r.toma.doc) : "") + (r.toma.email ? " · " + r.toma.email : ""),
+      "Código de tributação nacional: " + (r.cod ? codFmt(r.cod) + " – " + nomeCod(r.cod) : ""), "Descrição: " + (r.desc || r.texto), "Valor do serviço: R$ " + vBR(r.v),
+      "Rascunho no site: " + location.origin + "/nota/#r=" + r.id].join("\n");
+  }
+  function copiar(t, btn) {
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+      if (btn) { var o = btn.textContent; btn.textContent = "✓ Copiado"; setTimeout(function () { btn.textContent = o; }, 1500); }
+    }).catch(function () { prompt("Copie:", t); });
+  }
+  function preencherCliente() {
+    var c = CLI.filter(function (x) { return x.nome === $("r-nome").value; })[0];
+    if (!c) return;
+    if (c.doc && !$("r-doc").value) $("r-doc").value = docFmt(c.doc);
+    if (c.email && !$("r-email").value) $("r-email").value = c.email;
+  }
+  $("r-nome").addEventListener("change", preencherCliente);
+  $("r-ia").addEventListener("click", function () {
+    var btn = this, t = $("r-texto").value.trim();
+    if (!t) { $("r-texto").focus(); return; }
+    $("r-ia-st").textContent = "⏳ Ajustando…";
+    botao(btn, api({ acao: "formalizar", texto: t }).then(function (d) {
+      $("r-desc").value = d.desc; if (d.cod && !$("r-cod").value) $("r-cod").value = d.cod;
+      $("r-ia-st").textContent = d.aviso || (d.simples ? "Ajuste simples (sem o Gemini)." : "✓ Pronto. Confira e ajuste se quiser.");
+    }).catch(function (e) { $("r-ia-st").textContent = ""; erro(e.message); }));
+  });
+  $("r-salvar").addEventListener("click", function () {
+    var btn = this, f = lerForm();
+    if (!f.texto.trim() && !f.desc.trim()) { $("r-texto").focus(); return; }
+    if (!f.desc.trim()) f.desc = f.texto;
+    botao(btn, api({ acao: "rasc", rasc: f }).then(function (d) {
+      receber(d); var r = D.rasc.filter(function (x) { return x.id === d.salvo; })[0];
+      if (r) { porForm(r); mostrarPronto(r); history.replaceState(null, "", "#r=" + r.id); }
+    }).catch(function (e) { erro(e.message); }));
+  });
+  $("r-limpar").addEventListener("click", function () { porForm(null); $("pronto").hidden = true; history.replaceState(null, "", "#prep"); });
+  $("cp-tudo").addEventListener("click", function () { var r = D.rasc.filter(function (x) { return x.id === $("pronto").dataset.id; })[0]; if (r) copiar(textoTudo(r), this); });
+  $("cp-emitir").addEventListener("click", function () {
+    var btn = this, r = D.rasc.filter(function (x) { return x.id === $("pronto").dataset.id; })[0]; if (!r) return;
+    var amb = D.cfg.emissao.amb === "producao" ? "PARA VALER" : "no ambiente de TESTES (não vale)";
+    if (!confirm("Emitir a nota de " + reais(r.v) + " para " + (r.toma.nome || "o cliente") + " " + amb + "?")) return;
+    botao(btn, api({ acao: "emitir", id: r.id, confirmo: true }).then(function (d) { receber(d); ok(d.teste ? "🧪 Nota de teste emitida (não vale e não entrou no registro)." : "✅ Nota emitida e guardada."); }).catch(function (e) { erro(e.message); }));
+  });
+  $("cods-salvar").addEventListener("click", function () {
+    var l = $("cods").value.split("\n").map(function (x) { var m = /^\s*([\d.]+)\s+(.+)$/.exec(x); return m ? { c: num(m[1]), n: m[2].trim() } : null; }).filter(Boolean);
+    botao(this, api({ acao: "cfg", cfg: { codigos: l } }).then(function (d) { receber(d); ok("Códigos salvos."); }).catch(function (e) { erro(e.message); }));
+  });
+
+  /* ---------- 📂 importar ---------- */
+  $("xmls").addEventListener("change", function () {
+    var fs = Array.prototype.slice.call(this.files || []); this.value = ""; if (!fs.length) return;
+    $("imp-st").textContent = "⏳ Lendo " + fs.length + " arquivo(s)…"; $("imp-res").innerHTML = "";
+    Promise.all(fs.map(function (f) { return f.text().then(function (t) { return { nome: f.name, xml: t }; }); })).then(function (arqs) {
+      var lotes = [], res = []; for (var i = 0; i < arqs.length; i += 25) lotes.push(arqs.slice(i, i + 25));
+      return lotes.reduce(function (p, l) { return p.then(function () { return api({ acao: "importar", arqs: l }).then(function (d) { receber(d); res = res.concat(d.res || []); }); }); }, Promise.resolve()).then(function () { return res; });
+    }).then(function (res) {
+      var novas = res.filter(function (r) { return r.st === "nova"; }).length;
+      $("imp-st").textContent = "✓ " + novas + " nota(s) nova(s) guardada(s).";
+      $("imp-res").innerHTML = res.filter(function (r) { return r.st !== "nova"; }).map(function (r) {
+        return '<li><div class="d"><b>' + esc(r.nome) + "</b><small>" + (r.st === "igual" ? "já estava guardada" : r.st === "canc" ? "❌ " + esc(r.msg) : "⚠️ " + esc(r.msg)) + "</small></div></li>";
+      }).join("");
+    }).catch(function (e) { $("imp-st").textContent = ""; erro(e.message); });
+  });
+  $("m-salvar").addEventListener("click", function () {
+    var n = { tipo: $("m-tipo").value, num: $("m-num").value, dia: $("m-dia").value, v: vNum($("m-v").value), desc: $("m-desc").value, chave: $("m-chave").value, toma: { nome: $("m-nome").value, doc: $("m-doc").value } };
+    botao(this, api({ acao: "manual", nota: n }).then(function (d) { receber(d); ok("Nota guardada."); ["m-num", "m-v", "m-desc", "m-chave", "m-nome", "m-doc"].forEach(function (k) { $(k).value = ""; }); }).catch(function (e) { erro(e.message); }));
+  });
+  ["f-ano", "f-tipo"].forEach(function (k) { $(k).addEventListener("change", desenharNotas); });
+  $("f-q").addEventListener("input", desenharNotas);
+
+  /* ---------- 📊 e 🔐 ---------- */
+  $("mei-ano").addEventListener("change", function () { api().then(receber).catch(function (e) { erro(e.message); }); });
+  $("mei-salvar").addEventListener("click", function () {
+    var emps = Array.prototype.slice.call(document.querySelectorAll("#mei-emps input:checked")).map(function (i) { return i.value; });
+    botao(this, api({ acao: "cfg", cfg: { empresas: emps, limite: vNum($("mei-lim").value) } }).then(function () { return api(); }).then(function (d) { receber(d); ok("Salvo."); }).catch(function (e) { erro(e.message); }));
+  });
+  $("e-salvar").addEventListener("click", function () {
+    botao(this, api({ acao: "cfg", cfg: { cnpj: $("e-cnpj").value, emissao: { mun: $("e-mun").value, serie: $("e-serie").value, amb: $("e-amb").value } } }).then(function (d) { receber(d); ok("Salvo."); }).catch(function (e) { erro(e.message); }));
+  });
+  $("a1-buscar").addEventListener("click", function () {
+    botao(this, api({ acao: "buscar" }).then(function (d) { receber(d); ok("🔄 " + (d.novas || 0) + " nota(s) nova(s)."); }).catch(function (e) { erro(e.message); }));
+  });
+
+  /* ---------- cliques nas listas ---------- */
+  document.addEventListener("click", function (e) {
+    var t;
+    if ((t = e.target.closest("[data-cp]"))) return copiar(t.dataset.cp, t);
+    if ((t = e.target.closest("[data-abrir]"))) { var r = D.rasc.filter(function (x) { return x.id === t.dataset.abrir; })[0]; if (r) { porForm(r); mostrarPronto(r); history.replaceState(null, "", "#r=" + r.id); } return; }
+    if ((t = e.target.closest("[data-st]"))) return botao(t, api({ acao: "rascSt", id: t.dataset.st, st: t.dataset.v }).then(receber).catch(function (x) { erro(x.message); }));
+    if ((t = e.target.closest("[data-apr]")) && confirm("Apagar este rascunho?")) return botao(t, api({ acao: "apagarRasc", id: t.dataset.apr }).then(function (d) { receber(d); if ($("r-id").value === t.dataset.apr) { porForm(null); $("pronto").hidden = true; } }).catch(function (x) { erro(x.message); }));
+    if ((t = e.target.closest("[data-canc]"))) return botao(t, api({ acao: "cancelar", id: t.dataset.canc, canc: t.dataset.v === "1" }).then(receber).catch(function (x) { erro(x.message); }));
+    if ((t = e.target.closest("[data-apn]")) && confirm("Apagar esta nota do registro do site? (No governo ela continua valendo.)")) return botao(t, api({ acao: "apagar", id: t.dataset.apn }).then(receber).catch(function (x) { erro(x.message); }));
+  });
+
+  /* ---------- abrir ---------- */
+  porForm(null);
+  var q = new URLSearchParams(location.search);
+  if (q.get("cli") || q.get("v") || q.get("d")) { $("r-nome").value = q.get("cli") || ""; $("r-v").value = q.get("v") || ""; $("r-texto").value = q.get("d") || ""; }
+  api().then(function (d) {
+    receber(d);
+    var h = location.hash.slice(1);
+    if (/^r=/.test(h)) { var r = D.rasc.filter(function (x) { return x.id === h.slice(2); })[0]; if (r) { porForm(r); mostrarPronto(r); } }
+    else if (["notas", "mei", "a1"].indexOf(h) >= 0) aba(h);
+  }).catch(function (e) { erro(/só do Farley/.test(e.message) ? "🔒 O registro das notas é só do Farley. Os botões dos emissores lá em cima funcionam." : "Não consegui abrir: " + e.message); });
+  fetch("/api/notas?cli=1", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+    CLI = d.clientes || [];
+    $("cli-lista").innerHTML = CLI.map(function (c) { return '<option value="' + esc(c.nome) + '">' + esc(c.doc ? docFmt(c.doc) : "") + "</option>"; }).join("");
+    if (q.get("cli")) preencherCliente();
+  }).catch(function () {});
 })();
 </script>
 </body>

@@ -41,6 +41,8 @@ async function rotear(context) {
         var acesso = await conferirAcesso(context.request, context.env);
         if (acesso.erro) return paginaSenha(acesso.codigo === "sem-login");
     }
+    /* 🔐 ponte-nfse/ é o programa da VPS (certificado A1, 29/dez/2026): não é página do site */
+    if (caminho === "/ponte-nfse" || caminho.indexOf("/ponte-nfse/") === 0) return new Response("Não encontrado", { status: 404 });
     /* 🔧 A Manutenção da casa virou tarefas (17/dez/2026): o endereço antigo abre o grupo 🏠 Casa */
     if (caminho === "/manutencao" || caminho.indexOf("/manutencao/") === 0) {
         return Response.redirect(new URL("/agenda/?grupo=casa#tarefas", url).toString(), 302);
