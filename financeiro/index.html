@@ -517,12 +517,14 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     var sai = x.tipo === "saida", acoes = "", c = conta(x.conta) || null, e = empresa(empDe(x));
     if (x.fonte === "caixa") acoes = (window.FinPes ? FinPes.chip(x) : "") + (aberto ? '<button class="btn peq" type="button" data-pago="' + esc(x.id) + '">✓ ' + (sai ? "Paguei" : "Recebi") + "</button>" : "") +
       (!aberto && /^banco:/.test(x.origem || "") && x.conta && cofres(x.conta).length ? '<button class="btn peq" type="button" data-cofre-lanc="' + esc(x.id) + '" aria-label="Foi para um cofrinho" title="Foi para um cofrinho">🐷</button>' : "") +
+      /* ✂️ dividir um movimento do banco em partes (29/dez/2026, lib/dividir.js) */
+      (!aberto && /^banco:/.test(x.origem || "") ? (x.parteDe ? '<button class="btn peq" type="button" data-juntar="' + esc(x.parteDe) + '" title="Parte ' + esc(x.parte) + ' de um movimento dividido: juntar de novo">↩✂️</button>' : '<button class="btn peq" type="button" data-dividir="' + esc(x.id) + '" title="Dividir em partes (ex.: um Pix que pagou várias coisas)" aria-label="Dividir em partes">✂️</button>') : "") +
       '<button class="btn peq" type="button" data-ed-lanc="' + esc(x.id) + '" aria-label="Mudar">✏️</button><button class="btn peq" type="button" data-apagar-lanc="' + esc(x.id) + '" aria-label="Apagar">🗑️</button>';
     else if (x.fonte === "tarefa" && x.tarefa) acoes = '<a class="btn peq" href="/agenda/?seg=financeiro&tf=' + encodeURIComponent(x.tarefa) + '#tarefas">Abrir</a>';
     else if (x.link) acoes = '<a class="btn peq" href="' + esc(x.link) + '">Abrir</a>';
     acoes = botaoVinc(x) + (aberto && x.k && window.AMVinc ? '<button class="btn peq" type="button" data-vk-antigo="' + esc(x.k) + '" data-vk-desc="' + esc((x.desc || x.quem || "") + " · " + reais(x.v)) + '" title="Já pago antes: tira da lista sem lançar no caixa">✓ Já pago</button>' : "") + acoes;
     var quando = x.dia ? dm(x.dia) + (aberto && x.atrasado ? " · ⚠️ atrasado" : "") : "sem data";
-    var info = [quando, x.parcela || "", x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome + (x.evt ? " · " + ((F.eventosLista || []).filter(function (v) { return v.id === x.evt; })[0] || { t: "evento" }).t : "") : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", /^emp:/.test(x.origem || "") ? "empréstimo" : FONTES[x.fonte] || x.fonte].filter(Boolean);
+    var info = [quando, x.parte ? "✂️ parte " + x.parte : "", x.parcela || "", x.quem && x.desc ? x.quem : "", nomeCat(x), e ? e.ic + " " + e.nome + (x.evt ? " · " + ((F.eventosLista || []).filter(function (v) { return v.id === x.evt; })[0] || { t: "evento" }).t : "") : "", c ? nomeConta(c) : (x.conta || ""), x.forma || "", /^emp:/.test(x.origem || "") ? "empréstimo" : FONTES[x.fonte] || x.fonte].filter(Boolean);
     return '<li' + (aberto && x.atrasado ? ' class="atr"' : "") + '><span class="v ' + (sai ? "s" : "e") + '">' + (sai ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "") +
       "<small>" + esc(info.join(" · ")) + "</small></span>" + (acoes ? '<span class="acoes">' + acoes + "</span>" : "") + "</li>";
   }
@@ -1523,6 +1525,20 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
       postCaixa({ acao: "apagarLanc", id: x.id }).then(function () { toast("Lançamento apagado"); }).catch(function (er) { toast("⚠️ " + er.message); });
     }
     else if (d.edLanc) { var y = acharMov(d.edLanc); if (y) dlgLanc(y); }
+    else if (d.dividir || d.juntar) {
+      var xm = d.dividir ? acharMov(d.dividir) : null, vals = [];
+      if (d.dividir) {
+        if (!xm) return;
+        var resp = prompt("✂️ Dividir " + reais(xm.v) + " (" + (xm.desc || xm.quem || "movimento") + ") em partes.\n\nEscreva o valor de cada parte, separado por ponto e vírgula (ex.: 200; 120). O que sobrar vira mais uma parte.\n\nDepois cada parte pode ser vinculada e classificada sozinha.", "");
+        if (!resp) return;
+        vals = resp.split(/\s+e\s+|[;\/\s]+/).map(function (t) { return numBR(t); }).filter(function (v) { return v > 0; });
+        if (!vals.length) { toast("Escreva os valores. Ex.: 200; 120"); return; }
+      } else if (!confirm("Juntar as partes de novo num movimento só?")) return;
+      fetch("/api/fin-vinculo", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d.dividir ? { acao: "dividir", b: d.dividir, valores: vals } : { acao: "juntar", b: d.juntar }) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.erro) throw new Error(j.erro || "Não deu certo."); return j; }); })
+        .then(function (j) { toast(d.dividir ? "✂️ Dividido em " + j.partes.length + " partes: " + j.partes.map(function (p) { return reais(p.v); }).join(" + ") : "↩ Juntado de novo"); if (window.AMVinc) AMVinc.limparCache(); return carregar(mes); })
+        .catch(function (er) { toast("⚠️ " + er.message); });
+    }
     else if (d.novaConta) dlgConta(null, d.novaConta);
     else if (d.transf !== undefined) dlgTransf(d.transf);
     else if (d.apagarTransf) { if (confirm("Apagar esta transferência?")) post({ acao: "apagarTransf", id: d.apagarTransf }).then(function () { toast("Transferência apagada"); }).catch(function (er) { toast("⚠️ " + er.message); }); }
@@ -1654,7 +1670,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
-<script src="/assets/js/vinculo.js?v=20261228f"></script>
+<script src="/assets/js/vinculo.js?v=20261229a"></script>
 <script src="/financeiro/pessoas.js?v=20261228"></script>
 <script src="/assets/js/site.js"></script>
 </body>

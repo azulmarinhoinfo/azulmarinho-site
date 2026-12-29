@@ -12,7 +12,9 @@
 
 import { sincronizarAssinKV } from "../../lib/assinaturas-fin.js";   /* 📺 conta a receber de assinatura vinculada: a pessoa fica paga na hora */
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
-import { lerCaixa, hoje } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
+import { dividirLanc, juntarLanc } from "../../lib/dividir.js";
+import { backupAntes } from "../../lib/backup.js";
 import { lerDados } from "../../lib/agenda.js";
 import { lerFin } from "../../lib/fin-config.js";
 import { juntarTudo } from "../../lib/financeiro.js";
@@ -84,6 +86,18 @@ export async function onRequest(context) {
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
     var c = {};
     try { c = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
+    /* ✂️ Dividir um movimento do banco em partes / ↩ juntar de novo (lib/dividir.js) */
+    if (c.acao === "dividir" || c.acao === "juntar") {
+        if (!ID_OK.test(String(c.b || ""))) return json({ erro: "Movimento inválido." }, 400);
+        var cxD = await lerCaixa(env);
+        await backupAntes(env, c.acao === "dividir" ? "dividir" : "juntar", cxD, "caixa:geral");
+        var rD;
+        if (c.acao === "dividir") rD = dividirLanc(cxD, String(c.b), c.valores, linha(acesso.nome || acesso.email || "Farley", 40));
+        else { var vv = await lerV(env), usadas = {}; Object.keys(vv.l).forEach(function (k) { var e = vv.l[k]; if (e && e.b) usadas[e.b] = 1; }); rD = juntarLanc(cxD, String(c.b), usadas); }
+        if (rD.erro) return json({ erro: rD.erro }, 400);
+        await gravarCaixa(env, cxD);
+        return json({ ok: true, partes: (rD.partes || []).map(function (p) { return { id: p.id, v: p.v }; }) });
+    }
     var k2 = String(c.k || "");
     if (!K_OK.test(k2)) return json({ erro: "Item inválido." }, 400);
     try {

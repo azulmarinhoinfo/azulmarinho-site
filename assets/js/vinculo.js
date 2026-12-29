@@ -124,7 +124,8 @@
       };
       dlg.querySelector(".vk-lista").onclick = function (e) {
         var bt = e.target.closest("[data-vk-b]"); if (!bt) return;
-        vinc(k, bt.getAttribute("data-vk-b"), bt);
+        var bb = ops.filter(function (o) { return o.id === bt.getAttribute("data-vk-b"); })[0];
+        vincOuDividir(k, bt.getAttribute("data-vk-b"), bb ? bb.v : 0, it.v, bt);
       };
     }).catch(function (e) { mostrar("🔗 Vincular ao banco", ""); erro(e.message); });
   }
@@ -149,12 +150,22 @@
       filtrar(dlg.querySelector(".vk-busca"), dlg.querySelector(".vk-lista"));
       irData(dlg.querySelector(".vk-data"), dlg.querySelector(".vk-lista"));
       dlg.querySelector("#vk-corpo").onclick = function (e) {
-        var bt = e.target.closest("[data-vk-k]"); if (bt) return vinc(bt.getAttribute("data-vk-k"), id, bt);
+        var bt = e.target.closest("[data-vk-k]"); if (bt) { var mm = ops.filter(function (o) { return o.k === bt.getAttribute("data-vk-k"); })[0]; return vincOuDividir(bt.getAttribute("data-vk-k"), id, b.v, mm ? mm.v : 0, bt); }
         var bd = e.target.closest("[data-vk-desv]"); if (bd) return desv(bd.getAttribute("data-vk-desv"), bd);
       };
     }).catch(function (e) { mostrar("🔗 De qual item é?", ""); erro(e.message); });
   }
 
+  /* ✂️ O movimento do banco é maior que o item (ex.: Pix de 420 que pagou Netflix 200 + outros): usa só a parte do item
+     e o resto fica livre para outro vínculo (lib/dividir.js, 29/dez/2026) */
+  function vincOuDividir(k, b, vB, vI, bt) {
+    if (!(vB > vI + 0.009 && vI > 0)) return vinc(k, b, bt);
+    var sobra = Math.round((vB - vI) * 100) / 100;
+    if (!confirm("✂️ Este movimento do banco é de " + reais(vB) + " e o item é de " + reais(vI) + ".\n\nOK = usar só " + reais(vI) + " dele; o resto (" + reais(sobra) + ") fica livre para vincular a outra coisa.\nCancelar = vincular o movimento inteiro.")) return vinc(k, b, bt);
+    if (bt) { bt.disabled = true; bt.textContent = "Dividindo…"; }
+    return post({ acao: "dividir", b: b, valores: [vI] }).then(function (d) { return vinc(k, d.partes[0].id, bt); })
+      .catch(function (e) { if (bt) { bt.disabled = false; bt.textContent = "Vincular"; } erro(e.message); });
+  }
   function vinc(k, b, bt) {
     if (bt) { bt.disabled = true; bt.textContent = "Ligando…"; }
     return post({ acao: "vincular", k: k, b: b }).then(function () { terminou("🔗 Vinculado ao banco"); })

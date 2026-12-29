@@ -2136,9 +2136,19 @@ details.ag-como li{margin:4px 0}
     $("pg-bco-l").innerHTML = b ? '<div class="lig"><span>🔗 ' + esc(diaBr(b.dia) + " · " + (b.desc || b.cli || "movimento do banco") + " · " + reais(b.v)) + '</span><button type="button" class="btn peq" id="pg-bco-x">✕ Não é este</button></div>'
       : '<button type="button" class="btn" id="pg-bco-b">🏦 Já caiu no banco? Escolher o movimento</button><small class="dica" style="display:block;margin-top:4px">Ligado ao movimento do banco, o dinheiro conta uma vez só no 💰 Financeiro.</small>';
     $("pg-bco-lista").hidden = true;
+    notaParte();
     $("pg-conta-c").hidden = !!b; $("pg-forma-c").hidden = !!b; $("pg-dia").disabled = !!b;
     if (b && edP.m.cobranca !== "mensal") { var f = Math.max(0, r2(esperado(edP.m) - recebido(edP.m))); $("pg-valor").value = numTexto(Math.min(b.v, f)); $("pg-dia").value = b.dia; }
   }
+  /* ✂️ Pix maior que o pagamento (pagou várias coisas juntas): só a parte desta pessoa entra aqui, o resto fica livre */
+  function notaParte() {
+    var b = edP && edP.bco, el = $("pg-bco-parte"); if (el) el.remove();
+    if (!b) return;
+    var v = edP.m.cobranca === "mensal" ? numero($("pg-valor").value) : numero($("pg-valor").value), sobra = r2(b.v - v);
+    if (v > 0 && sobra > 0.009) $("pg-bco-l").insertAdjacentHTML("beforeend", '<p class="dica" id="pg-bco-parte" style="margin:6px 0 0">✂️ O movimento é de ' + reais(b.v) + ": <b>" + reais(v) + "</b> ficam para " + esc(primeiroNome(edP.m.nome)) + " e <b>" + reais(sobra) + "</b> ficam livres para ligar a outra coisa (aparecem de novo nesta busca e no 🔗 do Financeiro).</p>");
+  }
+  $("pg-valor").addEventListener("input", notaParte);
+  $("pg-meses").addEventListener("change", function () { setTimeout(notaParte, 0); });
   var listaBco = [];
   async function buscarBco() {
     $("pg-bco-lista").hidden = false; $("pg-bco-lista").innerHTML = '<p class="dica">Procurando nos bancos…</p>';
@@ -2154,7 +2164,7 @@ details.ag-como li{margin:4px 0}
     var qq = semAcento(q || "").trim(), l = listaBco.filter(function (x) { return !qq || semAcento(x.desc + " " + x.cli + " " + reais(x.v)).indexOf(qq) >= 0; });
     $("pg-bco-lista").innerHTML = '<input id="pg-bco-q" placeholder="🔎 Procurar (nome ou valor)" value="' + esc(q || "") + '" style="width:100%;font:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:6px 0">' +
       (l.length ? l.slice(0, 25).map(function (x) {
-        return '<div class="bl"><span>' + (x.pts >= 3 ? "⭐ " : "") + esc(diaBr(x.dia)) + " · <b>" + reais(x.v) + "</b><small>" + esc([x.desc, x.cli, x.conta ? nomeConta(x.conta) : ""].filter(Boolean).join(" · ")) + '</small></span><button type="button" class="btn peq prim" data-bcoesc="' + esc(x.id) + '">✓ É este</button></div>';
+        return '<div class="bl"><span>' + (x.pts >= 3 ? "⭐ " : "") + esc(diaBr(x.dia)) + " · <b>" + reais(x.v) + "</b>" + (x.parte ? ' <span class="tag t-cinza">✂️ sobra de ' + reais(x.total) + "</span>" : "") + "<small>" + esc([x.desc, x.cli, x.conta ? nomeConta(x.conta) : ""].filter(Boolean).join(" · ")) + '</small></span><button type="button" class="btn peq prim" data-bcoesc="' + esc(x.id) + '">✓ É este</button></div>';
       }).join("") : '<p class="dica">Nenhuma entrada do banco nos últimos 4 meses' + (qq ? " com isso" : "") + ".</p>");
     var i = $("pg-bco-q"); if (i) { i.oninput = function () { var p = this.selectionStart; desenhaBco(this.value); var j = $("pg-bco-q"); j.focus(); j.setSelectionRange(p, p); }; }
   }
