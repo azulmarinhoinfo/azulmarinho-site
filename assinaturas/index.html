@@ -2121,7 +2121,7 @@ details.ag-como li{margin:4px 0}
       var l = Array.isArray(m.pags) ? m.pags : m.recebido > 0 ? [{ v: m.recebido, dia: m.pagoEm ? isoDia(new Date(m.pagoEm)) : "", antigo: 1 }] : [];
       if (l.length) hist = '<p class="dica" style="margin:10px 0 0"><b>🧾 Pagamentos</b></p><ul class="hist-l">' + l.map(function (p, i) {
         var L = p.lanc && lancsA[p.lanc];
-        return "<li><span>" + (p.dia ? diaBr(p.dia) : "sem data") + (p.forma ? " · " + esc(p.forma) : "") + (L ? (L.banco ? " · 🏦 banco" : " · 💰 no Financeiro") + (L.conta ? " (" + esc(nomeConta(L.conta)) + ")" : "") : "") + "</span><span><b>" + reais(p.v) + "</b>" + (i === l.length - 1 ? ' <button type="button" class="btn peq" data-pgdesf="' + s.id + "|" + m.id + '">↩ Desfazer</button>' : "") + "</span></li>";
+        return "<li><span>" + (p.dia ? diaBr(p.dia) : "sem data") + (p.forma ? " · " + esc(p.forma) : "") + (L ? (L.banco ? " · 🏦 confirmado pelo banco" : " · ⏳ aguardando o banco") + (L.conta ? " (" + esc(nomeConta(L.conta)) + ")" : "") : "") + "</span><span><b>" + reais(p.v) + "</b>" + (i === l.length - 1 ? ' <button type="button" class="btn peq" data-pgdesf="' + s.id + "|" + m.id + '">↩ Desfazer</button>' : "") + "</span></li>";
       }).join("") + "</ul>";
     }
     $("pg-valor-c").hidden = false;
@@ -2134,7 +2134,7 @@ details.ag-como li{margin:4px 0}
   function pintaBco() {
     var b = edP && edP.bco;
     $("pg-bco-l").innerHTML = b ? '<div class="lig"><span>🔗 ' + esc(diaBr(b.dia) + " · " + (b.desc || b.cli || "movimento do banco") + " · " + reais(b.v)) + '</span><button type="button" class="btn peq" id="pg-bco-x">✕ Não é este</button></div>'
-      : '<button type="button" class="btn" id="pg-bco-b">🏦 Já caiu no banco? Escolher o movimento</button><small class="dica" style="display:block;margin-top:4px">Ligado ao movimento do banco, o dinheiro conta uma vez só no 💰 Financeiro.</small>';
+      : '<button type="button" class="btn" id="pg-bco-b">🏦 Já caiu no banco? Escolher o movimento</button><small class="dica" style="display:block;margin-top:4px">Ligado ao movimento do banco, o dinheiro conta uma vez só no 💰 Financeiro.<br>⏳ <b>Ainda não caiu?</b> Registre agora escolhendo em "Onde está o dinheiro" o banco que vai receber (ex.: Mercado Pago). Quando o Pix chegar pelo banco, o site liga sozinho (mesmo valor, até 3 dias), ou você liga pelo 🔗 do Financeiro.</small>';
     $("pg-bco-lista").hidden = true;
     notaParte();
     $("pg-conta-c").hidden = !!b; $("pg-forma-c").hidden = !!b; $("pg-dia").disabled = !!b;
