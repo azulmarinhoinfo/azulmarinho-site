@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<title>Grupo de cinema | Azul Marinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
+  --brand:#0F1F47; --brand-soft:#E6F7FE; --ciano:#00ADEF;
+  --ok:#e3f4e6; --ok-ink:#1e6b33; --warn:#fff6d6; --warn-ink:#7a5a00; --bad:#fde3e3; --bad-ink:#9b1c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+    --brand:#00ADEF; --brand-soft:#1A2C5A;
+    --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+  --brand:#00ADEF; --brand-soft:#1A2C5A;
+  --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:28px 52px}
+header.hero .wrap{padding-block:0}
+header.hero h1{margin:0 0 6px;font-size:clamp(26px,5vw,34px);letter-spacing:-.02em}
+header.hero p{margin:0;opacity:.92;max-width:640px}
+.voltar{display:inline-flex;gap:6px;color:#fff;font-weight:700;text-decoration:none;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);padding:5px 13px;border-radius:999px;margin-bottom:12px;font-size:14px}
+.resumo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:-30px 0 14px;position:relative}
+.resumo div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 4px 14px rgba(15,40,80,.08)}
+.resumo b{display:block;font-size:20px}
+.resumo span{font-size:13px;color:var(--muted)}
+.resumo .ok b{color:var(--ok-ink)} .resumo .bad b{color:var(--bad-ink)}
+@media (max-width:700px){.resumo{grid-template-columns:1fr 1fr}}
+section.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+section.bloco h2{margin:0 0 10px;font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+section.bloco h2 small{font-weight:500;font-size:13.5px;color:var(--muted)}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--brand)}
+.btn.prim{background:#0F1F47;border-color:#0F1F47;color:#fff}
+.btn.perigo{color:var(--bad-ink)}
+.btn.peq{font-size:13.5px;padding:5px 10px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:default}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.prim{background:var(--ciano);border-color:var(--ciano);color:#08122E}}
+.chip{font:inherit;font-size:13.5px;font-weight:700;border:2px solid var(--line);background:var(--bg);color:var(--muted);padding:4px 11px;border-radius:999px;cursor:pointer}
+.chip.sim{background:var(--ok);border-color:#1e9b4a;color:var(--ok-ink)}
+.chip.meio{background:var(--warn);border-color:#c9a227;color:var(--warn-ink)}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.lista li:first-child{border-top:0}
+.lista .nome{font-weight:700;flex:1 1 180px}
+.lista .nome small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+.lista .acoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lista li.pago{background:linear-gradient(90deg,var(--ok),transparent 70%);border-radius:10px;padding-left:8px}
+.lista li.falta{background:linear-gradient(90deg,var(--warn),transparent 70%);border-radius:10px;padding-left:8px}
+.slots{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:4px 0 12px}
+.slots i{display:block;height:22px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.slots i.p{background:#22a352;border-color:#1e9b4a}
+.slots i.r{background:#e7c14a;border-color:#c9a227}
+.slots i.u{background:var(--line);border-color:var(--line);opacity:.6}
+.slots i.l{background:var(--brand-soft);border-color:var(--ciano)}
+@media (max-width:560px){.slots{grid-template-columns:repeat(8,1fr)}}
+.pac{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.pac .tt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pac .tt b{font-size:17px}
+.pac .tt small{color:var(--muted)}
+.barra-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dica{font-size:13.5px;color:var(--muted);margin:6px 0}
+.vazio{color:var(--muted);text-align:center;padding:14px}
+.aviso{margin:12px 0;padding:10px 14px;border-radius:12px;background:var(--warn);color:var(--warn-ink);font-size:14px}
+.aviso.erro{background:var(--bad);color:var(--bad-ink)}
+details>summary{cursor:pointer;font-weight:700}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px;width:min(520px,94vw)}
+dialog::backdrop{background:rgba(8,18,46,.55)}
+dialog h3{margin:0 0 10px}
+label.campo{display:block;margin:8px 0;font-weight:600;font-size:14px}
+label.campo input,label.campo select,label.campo textarea{display:block;width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+label.chk{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+dialog .acoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;transition:transform .25s;z-index:50}
+.toast.on{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body data-pagina="assinaturas" data-sem-whats>
+<div id="topo"></div>
+<header class="hero">
+  <div class="wrap">
+    <a class="voltar" href="/assinaturas/">← Assinaturas</a>
+    <h1>🎬 Grupo de cinema</h1>
+    <p>Quem pediu ingresso, quem já pagou (verde), os pacotes comprados e os ingressos que cada um ainda tem.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="carregando" class="vazio" style="margin-top:40px">Carregando…</div>
+  <div id="tudo" hidden>
+    <div class="resumo" aria-live="polite">
+      <div class="ok"><b id="r-caixa">–</b><span>caixa do cinema</span></div>
+      <div><b id="r-cofre">–</b><span id="r-cofre-l">no cofrinho Cinema</span></div>
+      <div><b id="r-restam">–</b><span>ingressos para usar</span></div>
+      <div><b id="r-fila">–</b><span>próximo pacote</span></div>
+    </div>
+    <div id="aviso"></div>
+    <div id="conteudo"></div>
+  </div>
+</main>
+
+<!-- Formulário que serve para tudo -->
+<dialog id="d-form">
+  <form method="dialog" id="f-form">
+    <h3 id="f-titulo"></h3>
+    <div id="f-campos"></div>
+    <div class="acoes">
+      <button class="btn perigo" type="button" id="f-apagar" hidden>🗑️ Apagar</button>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit" id="f-ok">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<datalist id="lista-nomes"></datalist>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var D = null, rev = 0, PIX = [], IGN = [], COFRE = null, CONTATOS = [], PIXCH = null, HOJE = "";
+  var ocupado = false;
+
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function reais(n) { return "R$ " + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function numero(t) { var s = String(t == null ? "" : t).replace(/[^\d,.-]/g, ""); if (s.indexOf(",") >= 0) s = s.replace(/\./g, "").replace(",", "."); var n = Number(s); return isFinite(n) ? Math.round(n * 100) / 100 : 0; }
+  function numTxt(n) { return n ? String(n).replace(".", ",") : ""; }
+  function dataBR(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(2, 4) : ""; }
+  function novoId(p) { return (p || "c") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2600); }
+  function aviso(t, erro) { $("aviso").innerHTML = t ? '<div class="aviso' + (erro ? " erro" : "") + '">' + esc(t) + "</div>" : ""; }
+  function qtd(n) { return n + (n === 1 ? " ingresso" : " ingressos"); }
+  document.querySelectorAll("[data-fechar]").forEach(function (b) { b.onclick = function (e) { e.target.closest("dialog").close(); }; });
+
+  /* ---------- servidor ---------- */
+  function receber(j) {
+    if (j.dados) { D = j.dados; rev = j.rev || 0; }
+    PIX = j.pix || []; IGN = j.ignorados || []; COFRE = j.cofre || null; CONTATOS = j.contatos || []; PIXCH = j.pixChave || null; HOJE = j.hoje || new Date().toISOString().slice(0, 10);
+    if (j.erro) aviso(j.erro, true); else aviso("");
+    if (j.msg) toast(j.msg);
+    desenhar();
+  }
+  function pedir(corpo) {
+    if (ocupado) return Promise.resolve();
+    ocupado = true;
+    var op = corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ rev: rev }, corpo)) } : {};
+    return fetch("/api/cinema", Object.assign({ credentials: "same-origin" }, op)).then(function (r) { return r.json(); }).then(function (j) {
+      ocupado = false;
+      if (j.erro && !j.dados) { aviso(j.erro, true); return; }
+      receber(j);
+    }).catch(function () { ocupado = false; aviso("Não consegui falar com o servidor. Confira a internet e tente de novo.", true); });
+  }
+  function salvar(msg) { return pedir({ acao: "salvar", dados: D }).then(function () { if (msg) toast(msg); }); }
+
+  /* ---------- contas ---------- */
+  function pessoa(id) { return D.pessoas.filter(function (p) { return p.id === id; })[0] || { id: id, nome: "(sem nome)", tel: "" }; }
+  function fila() { return D.pedidos.filter(function (p) { return !p.pac; }); }
+  function abertos() { return D.pacotes.filter(function (k) { return !acabou(k); }); }
+  function acabou(k) { return k.ings.length >= k.q && k.ings.every(function (i) { return i.usado; }); }
+  function restam(k) { var u = k.ings.filter(function (i) { return i.usado; }).length; return k.q - u; }
+  function caixa() {
+    var s = D.saldoIni || 0;
+    D.pedidos.forEach(function (p) { if (p.pago) s += p.v || 0; });
+    D.pacotes.forEach(function (k) { s -= k.v || 0; });
+    return Math.round(s * 100) / 100;
+  }
+  function primeiro(n) { return String(n || "").split(" ")[0]; }
+
+  /* ---------- desenho ---------- */
+  function desenhar() {
+    if (!D) return;
+    $("carregando").hidden = true; $("tudo").hidden = false;
+    var cx = caixa(); $("r-caixa").textContent = reais(cx); $("r-caixa").parentNode.className = cx < 0 ? "bad" : "ok";
+    $("r-cofre").textContent = COFRE ? reais(COFRE.saldo) : "–";
+    $("r-cofre-l").textContent = COFRE ? "no cofrinho " + COFRE.nome + " (banco)" : "cofrinho Cinema não achado";
+    var rs = abertos().reduce(function (s, k) { return s + restam(k); }, 0);
+    $("r-restam").textContent = rs;
+    var fl = fila(), pagos = fl.filter(function (p) { return p.pago; }).reduce(function (s, p) { return s + p.q; }, 0);
+    $("r-fila").textContent = pagos + " de " + D.tam + " pagos";
+    var nm = {}; $("lista-nomes").innerHTML = D.pessoas.concat(CONTATOS).filter(function (p) { var k = p.nome.toLowerCase(); if (nm[k]) return false; nm[k] = 1; return true; })
+      .map(function (p) { return '<option value="' + esc(p.nome) + '">'; }).join("");
+
+    var h = verPix() + verFila() + verPacotes() + verPessoas() + verAjustes();
+    $("conteudo").innerHTML = h;
+  }
+
+  function verPix() {
+    var meus = PIX.filter(function (x) { return x.pes; }), outros = PIX.filter(function (x) { return !x.pes; });
+    if (!meus.length && !outros.length && !IGN.length) return "";
+    function linha(x) {
+      return '<li><div class="nome">' + esc(x.pes ? pessoa(x.pes).nome : x.quem || "Pix") + " · " + reais(x.v) +
+        "<small>" + esc(dataBR(x.dia) + (x.quem && x.pes ? " · " + x.quem : "") + (x.desc && x.desc !== x.quem ? " · " + x.desc : "")) + '</small></div><div class="acoes">' +
+        '<button class="btn peq prim" type="button" data-pix="' + esc(x.id) + '">✓ É do cinema</button>' +
+        '<button class="btn peq" type="button" data-naoe="' + esc(x.id) + '">Não é</button></div></li>';
+    }
+    var h = '<section class="bloco"><h2>💵 Pix que chegaram <small>do banco, últimos 90 dias</small></h2>';
+    h += meus.length ? '<p class="dica">De pessoas do grupo:</p><ul class="lista">' + meus.map(linha).join("") + "</ul>" : '<p class="dica">Nenhum Pix novo de alguém do grupo.</p>';
+    if (outros.length) h += '<details style="margin-top:8px"><summary>Outros Pix recebidos (' + outros.length + ')</summary><ul class="lista">' + outros.map(linha).join("") + "</ul></details>";
+    if (IGN.length) h += '<details style="margin-top:8px"><summary>Marcados como "não é" (' + IGN.length + ')</summary><ul class="lista">' + IGN.map(function (x) {
+      return '<li><div class="nome">' + esc(x.quem) + " · " + reais(x.v) + "<small>" + dataBR(x.dia) + '</small></div><button class="btn peq" type="button" data-esim="' + esc(x.id) + '">↩️ Mostrar de novo</button></li>';
+    }).join("") + "</ul></details>";
+    return h + "</section>";
+  }
+
+  function linhaPedido(p) {
+    var ps = pessoa(p.pes);
+    var bt = p.pago
+      ? '<button class="chip sim" type="button" data-pago="' + p.id + '">💰 Pago ' + dataBR(p.pago) + (p.bco ? " · Pix" : "") + "</button>"
+      : '<button class="chip meio" type="button" data-pago="' + p.id + '">○ Não pagou</button>' + (ps.tel ? '<button class="btn peq" type="button" data-cobrar="' + p.id + '" title="Cobrar no WhatsApp">📲</button>' : "");
+    return '<li class="' + (p.pago ? "pago" : "falta") + '"><div class="nome">' + esc(ps.nome) + "<small>" + qtd(p.q) + (p.v ? " · " + reais(p.v) : "") + (p.dia ? " · pediu " + dataBR(p.dia) : "") +
+      '</small></div><div class="acoes">' + bt + '<button class="btn peq" type="button" data-ped="' + p.id + '" aria-label="Editar">✏️</button></div></li>';
+  }
+
+  function verFila() {
+    var fl = fila(), n = 0, sl = "";
+    fl.slice().sort(function (a, b) { return (b.pago ? 1 : 0) - (a.pago ? 1 : 0); }).forEach(function (p) { for (var i = 0; i < p.q; i++) { if (n < 64) sl += '<i class="' + (p.pago ? "p" : "r") + '" title="' + esc(pessoa(p.pes).nome) + '"></i>'; n++; } });
+    for (; n < D.tam; n++) sl += "<i></i>";
+    var pagos = fl.filter(function (p) { return p.pago; }).reduce(function (s, p) { return s + p.q; }, 0), tot = fl.reduce(function (s, p) { return s + p.q; }, 0);
+    var h = '<section class="bloco"><h2>🎟️ Próximo pacote <small>' + pagos + " pagos · " + tot + " pedidos de " + D.tam + "</small></h2>";
+    h += '<div class="slots" aria-hidden="true">' + sl + "</div>";
+    h += fl.length ? '<ul class="lista">' + fl.map(linhaPedido).join("") + "</ul>" : '<p class="vazio">Ninguém pediu ingresso ainda.</p>';
+    h += '<div class="barra-acoes"><button class="btn" type="button" id="b-pedido">＋ Pedido de ingresso</button><button class="btn prim" type="button" id="b-comprei"' + (fl.length ? "" : " disabled") + '>🎟️ Comprei o pacote</button></div>';
+    return h + "</section>";
+  }
+
+  function cartaoPacote(k) {
+    var r = restam(k), us = k.q - r, pc = Math.round(us / k.q * 100), porPes = {}, ordem = [];
+    k.ings.forEach(function (i) { var key = i.pes || ""; if (!porPes[key]) { porPes[key] = []; ordem.push(key); } porPes[key].push(i); });
+    var sl = k.ings.map(function (i) { return '<i class="' + (i.usado ? "u" : i.pes ? "p" : "l") + '"></i>'; }).join("");
+    for (var x = k.ings.length; x < k.q; x++) sl += '<i class="l"></i>';
+    var livres = k.q - k.ings.filter(function (i) { return i.pes; }).length;
+    var linhas = ordem.filter(function (p) { return p; }).map(function (pid) {
+      var l = porPes[pid], u = l.filter(function (i) { return i.usado; }).length, falta = l.length - u, ps = pessoa(pid);
+      var naoPago = l.some(function (i) { var pd = D.pedidos.filter(function (p) { return p.id === i.ped; })[0]; return pd && !pd.pago; });
+      return '<li class="' + (naoPago ? "falta" : falta ? "pago" : "") + '"><div class="nome">' + esc(ps.nome) + "<small>" + qtd(l.length) + " · " + (falta ? falta + (falta === 1 ? " para usar" : " para usar") : "todos usados") + (u ? " · " + u + " usado" + (u > 1 ? "s" : "") : "") + (naoPago ? " · ⚠️ falta pagar" : "") +
+        '</small></div><div class="acoes">' + (naoPago ? '<button class="chip meio" type="button" data-pagopac="' + k.id + "|" + pid + '">○ Marcar pago</button>' : "") + (falta ? '<button class="btn peq prim" type="button" data-usou="' + k.id + "|" + pid + '">✓ Usou 1</button>' : "") +
+        (u ? '<button class="btn peq" type="button" data-desusou="' + k.id + "|" + pid + '" title="Desfazer o último">↩️</button>' : "") +
+        '<button class="btn peq" type="button" data-tirar="' + k.id + "|" + pid + '" title="Tirar um ingresso desta pessoa (volta a ficar livre)">➖</button></div></li>';
+    }).join("");
+    var usadosLivres = (porPes[""] || []).filter(function (i) { return i.usado; }).length;
+    var h = '<div class="pac"><div class="tt"><div><b>' + esc(k.nome || "Pacote") + "</b> <small>" + (k.dia ? "comprado " + dataBR(k.dia) : "") + (k.v ? " · " + reais(k.v) + " (" + reais(k.v / k.q) + " cada)" : "") + "</small></div>" +
+      '<b>' + (acabou(k) ? "✅ Acabou" : "Restam " + r + " de " + k.q) + "</b></div>";
+    h += '<div class="slots" aria-hidden="true">' + sl + "</div>";
+    if (k.obs) h += '<p class="dica">' + esc(k.obs) + "</p>";
+    h += linhas ? '<ul class="lista">' + linhas + "</ul>" : "";
+    if (livres > 0) h += '<p class="dica">🆓 ' + livres + (livres === 1 ? " ingresso livre" : " ingressos livres") + " (sem dono)" + (usadosLivres ? ", " + usadosLivres + " já usado" + (usadosLivres > 1 ? "s" : "") : "") + "</p>";
+    h += '<div class="barra-acoes">' + (livres > 0 ? '<button class="btn peq" type="button" data-dar="' + k.id + '">🎁 Dar ingresso livre</button>' : "") +
+      (livres > usadosLivres ? '<button class="btn peq" type="button" data-usoulivre="' + k.id + '">✓ Usou 1 livre</button>' : "") +
+      '<button class="btn peq" type="button" data-addpes="' + k.id + '">＋ Pessoa no pacote</button>' +
+      '<button class="btn peq" type="button" data-edpac="' + k.id + '">✏️ Pacote</button></div>';
+    return h + "</div>";
+  }
+
+  function verPacotes() {
+    var ab = abertos(), fim = D.pacotes.filter(acabou);
+    var h = '<section class="bloco"><h2>📦 Pacotes em andamento <small>' + ab.length + "</small></h2>";
+    h += ab.length ? ab.map(cartaoPacote).join("") : '<p class="vazio">Nenhum pacote em andamento.</p>';
+    h += '<div class="barra-acoes"><button class="btn" type="button" id="b-pacvelho">＋ Pacote que já estava em andamento</button></div>';
+    if (fim.length) h += '<details style="margin-top:12px"><summary>✅ Pacotes que acabaram (' + fim.length + ")</summary>" + fim.slice().reverse().map(cartaoPacote).join("") + "</details>";
+    return h + "</section>";
+  }
+
+  function verPessoas() {
+    var lin = D.pessoas.slice().sort(function (a, b) { return a.nome.localeCompare(b.nome); }).map(function (p) {
+      var comprou = D.pedidos.filter(function (x) { return x.pes === p.id; }).reduce(function (s, x) { return s + x.q; }, 0);
+      var tem = 0, usou = 0; D.pacotes.forEach(function (k) { k.ings.forEach(function (i) { if (i.pes === p.id) { if (i.usado) usou++; else tem++; } }); });
+      return '<li><div class="nome">' + esc(p.nome) + "<small>" + [p.tel ? "📱 " + p.tel : "", comprou ? "pediu " + qtd(comprou) : "", tem ? tem + " para usar" : "", usou ? usou + " usados" : ""].filter(Boolean).join(" · ") +
+        '</small></div><button class="btn peq" type="button" data-edpes="' + p.id + '">✏️</button></li>';
+    }).join("");
+    return '<section class="bloco"><details><summary>👥 Pessoas do grupo (' + D.pessoas.length + ")</summary>" +
+      (lin ? '<ul class="lista">' + lin + "</ul>" : '<p class="vazio">Ninguém ainda.</p>') +
+      '<div class="barra-acoes"><button class="btn peq" type="button" id="b-novapes">＋ Pessoa</button></div></details></section>';
+  }
+
+  function verAjustes() {
+    return '<section class="bloco"><details><summary>⚙️ Ajustes</summary>' +
+      '<p class="dica">Preço de cada ingresso: <b>' + (D.preco ? reais(D.preco) : "não definido") + "</b> · Pacote de <b>" + D.tam + "</b> ingressos · Dinheiro que já estava no caixa: <b>" + reais(D.saldoIni) + "</b></p>" +
+      '<p class="dica">Caixa do cinema = dinheiro que já estava + pagamentos − pacotes comprados. O Pix já entra no Financeiro pelo banco; aqui ele só marca quem pagou (e vai para 🏢 AM Assinaturas).</p>' +
+      '<div class="barra-acoes"><button class="btn peq" type="button" id="b-ajustes">✏️ Mudar</button><button class="btn peq" type="button" id="b-voltar">↩️ Desfazer a última mudança</button></div></details></section>';
+  }
+
+  /* ---------- formulário ---------- */
+  var aoSalvar = null, aoApagar = null;
+  function form(titulo, campos, ok, apagar, rotOk) {
+    $("f-titulo").textContent = titulo;
+    $("f-campos").innerHTML = campos.map(function (c) {
+      if (c.tipo === "html") return c.html;
+      if (c.tipo === "sel") return '<label class="campo">' + esc(c.rot) + '<select id="fc-' + c.k + '">' + c.ops.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(c.val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select></label>";
+      var tp = c.tipo === "dia" ? "date" : "text", im = c.tipo === "num" ? ' inputmode="decimal"' : c.tipo === "int" ? ' inputmode="numeric"' : c.tipo === "tel" ? ' inputmode="tel"' : "";
+      return '<label class="campo">' + esc(c.rot) + '<input id="fc-' + c.k + '" type="' + tp + '"' + im + (c.lista ? ' list="lista-nomes" autocomplete="off"' : "") + ' value="' + esc(c.val == null ? "" : c.val) + '"' + (c.ph ? ' placeholder="' + esc(c.ph) + '"' : "") + "></label>" + (c.dica ? '<p class="dica">' + esc(c.dica) + "</p>" : "");
+    }).join("");
+    aoSalvar = ok; aoApagar = apagar || null; $("f-apagar").hidden = !apagar; $("f-ok").textContent = rotOk || "Salvar";
+    $("d-form").showModal();
+    var p = $("f-campos").querySelector("input,select"); if (p && !/Mobi/.test(navigator.userAgent)) p.focus();
+  }
+  function cv(k) { var e = $("fc-" + k); return e ? e.value : ""; }
+  $("f-form").onsubmit = function (e) { e.preventDefault(); if (aoSalvar && aoSalvar() !== false) $("d-form").close(); };
+  $("f-apagar").onclick = function () { if (aoApagar && aoApagar() !== false) $("d-form").close(); };
+
+  /* pessoa pelo nome digitado: acha no grupo ou cria (com o telefone dos contatos, se tiver) */
+  function pessoaPorNome(nome, tel) {
+    nome = String(nome || "").replace(/\s+/g, " ").trim(); if (!nome) return null;
+    var p = D.pessoas.filter(function (x) { return x.nome.toLowerCase() === nome.toLowerCase(); })[0];
+    if (p) { if (tel && !p.tel) p.tel = tel; return p; }
+    var ct = CONTATOS.filter(function (x) { return x.nome.toLowerCase() === nome.toLowerCase(); })[0];
+    p = { id: novoId("p"), nome: nome, tel: String(tel || (ct && ct.tel) || "").replace(/\D/g, "") };
+    D.pessoas.push(p); return p;
+  }
+
+  function abrirPedido(p) {
+    var novo = !p;
+    p = p || { id: novoId("d"), pes: "", q: 1, v: D.preco || 0, dia: HOJE, pago: "" };
+    form(novo ? "＋ Pedido de ingresso" : "✏️ Pedido", [
+      { k: "nome", rot: "Quem", val: p.pes ? pessoa(p.pes).nome : "", lista: 1 },
+      { k: "q", rot: "Quantos ingressos", val: p.q, tipo: "int" },
+      { k: "v", rot: "Valor total (R$)", val: numTxt(p.v), tipo: "num", dica: D.preco ? "Preço de cada: " + reais(D.preco) : "" },
+      { k: "pago", rot: "Já pagou?", tipo: "sel", val: p.pago ? "1" : "", ops: [["", "○ Ainda não"], ["1", "💰 Já pagou"]] }
+    ], function () {
+      var ps = pessoaPorNome(cv("nome")); if (!ps) { alert("Escreva quem é."); return false; }
+      var q = Math.max(1, Math.min(50, Math.floor(numero(cv("q"))) || 1)), v = numero(cv("v"));
+      if (!v && D.preco) v = Math.round(D.preco * q * 100) / 100;
+      p.pes = ps.id; p.q = q; p.v = v;
+      if (cv("pago") && !p.pago) p.pago = HOJE; if (!cv("pago") && p.pago && !p.bco) p.pago = "";
+      if (novo) D.pedidos.push(p);
+      salvar(novo ? "✓ Pedido anotado" : "✓ Pedido salvo");
+    }, novo || p.pac ? null : function () {
+      if (p.bco && !confirm("Esse pedido está ligado a um Pix do banco. Apagar mesmo? (O Pix volta para a lista.)")) return false;
+      if (p.bco) { pedir({ acao: "despix", pedido: p.id }).then(function () { D.pedidos = D.pedidos.filter(function (x) { return x.id !== p.id; }); salvar("🗑️ Pedido apagado"); }); return; }
+      D.pedidos = D.pedidos.filter(function (x) { return x.id !== p.id; }); salvar("🗑️ Pedido apagado");
+    });
+  }
+
+  function abrirPix(x) {
+    var pes = x.pes ? pessoa(x.pes) : null;
+    var abertosP = D.pedidos.filter(function (p) { return !p.pago && (!pes || p.pes === pes.id); });
+    var q = D.preco ? Math.max(1, Math.round(x.v / D.preco)) : 1;
+    var ops = [["", "Pagamento novo (" + reais(x.v) + ")"]].concat(abertosP.map(function (p) { return [p.id, "Pedido de " + pessoa(p.pes).nome + " · " + qtd(p.q) + (p.v ? " · " + reais(p.v) : "")]; }));
+    form("💵 Pix de " + reais(x.v) + " · " + dataBR(x.dia), [
+      { k: "nome", rot: "De quem é", val: pes ? pes.nome : x.quem, lista: 1 },
+      { k: "q", rot: "Quantos ingressos", val: q, tipo: "int" },
+      { k: "ped", rot: "É o pagamento de", tipo: "sel", val: abertosP.length === 1 ? abertosP[0].id : "", ops: ops }
+    ], function () {
+      var nome = cv("nome").replace(/\s+/g, " ").trim(); if (!nome) { alert("Escreva de quem é."); return false; }
+      var ja = D.pessoas.filter(function (p) { return p.nome.toLowerCase() === nome.toLowerCase(); })[0];
+      var ct = CONTATOS.filter(function (c) { return c.nome.toLowerCase() === nome.toLowerCase(); })[0];
+      pedir({ acao: "pix", lanc: x.id, pes: ja ? ja.id : "", nome: nome, tel: ct ? ct.tel : "", q: Math.max(1, Math.floor(numero(cv("q"))) || 1), pedido: cv("ped") });
+    }, null, "✓ Marcar pago");
+  }
+
+  function abrirComprei() {
+    var fl = fila();
+    var n = D.pacotes.length + 1;
+    var chks = fl.map(function (p) {
+      return '<label class="chk"><input type="checkbox" data-entra="' + p.id + '"' + (p.pago ? " checked" : "") + "> " + esc(pessoa(p.pes).nome) + " · " + qtd(p.q) + (p.pago ? " · 💰 pago" : " · ○ não pagou") + "</label>";
+    }).join("");
+    form("🎟️ Comprei o pacote", [
+      { k: "nome", rot: "Nome do pacote", val: "Pacote " + n },
+      { k: "dia", rot: "Dia da compra", val: HOJE, tipo: "dia" },
+      { k: "q", rot: "Quantos ingressos no pacote", val: D.tam, tipo: "int" },
+      { k: "v", rot: "Quanto pagou no pacote (R$)", val: "", tipo: "num" },
+      { tipo: "html", html: '<p class="dica" style="margin-top:12px"><b>Quem entra neste pacote:</b></p>' + chks + '<p class="dica" id="soma-entra"></p>' }
+    ], function () {
+      var q = Math.max(1, Math.min(100, Math.floor(numero(cv("q"))) || D.tam));
+      var ids = []; document.querySelectorAll("[data-entra]").forEach(function (c) { if (c.checked) ids.push(c.dataset.entra); });
+      var sel = fl.filter(function (p) { return ids.indexOf(p.id) >= 0; }), tot = sel.reduce(function (s, p) { return s + p.q; }, 0);
+      if (tot > q) { alert("Passou: " + tot + " ingressos escolhidos para um pacote de " + q + ". Tire alguém."); return false; }
+      var k = { id: novoId("k"), nome: cv("nome").trim() || "Pacote " + n, dia: cv("dia") || HOJE, q: q, v: numero(cv("v")), obs: "", ings: [] };
+      sel.forEach(function (p) { p.pac = k.id; for (var i = 0; i < p.q; i++) k.ings.push({ id: novoId("i"), pes: p.pes, usado: "", ped: p.id }); });
+      for (var j = tot; j < q; j++) k.ings.push({ id: novoId("i"), pes: "", usado: "" });
+      D.pacotes.push(k);
+      salvar("🎟️ " + k.nome + " criado");
+    });
+    function soma() { var t = 0; document.querySelectorAll("[data-entra]").forEach(function (c) { if (c.checked) { var p = fl.filter(function (x) { return x.id === c.dataset.entra; })[0]; t += p ? p.q : 0; } }); var e = $("soma-entra"); if (e) e.textContent = t + " de " + (cv("q") || D.tam) + " ingressos escolhidos" + (t < (+cv("q") || D.tam) ? " (o resto fica livre)" : ""); }
+    $("f-campos").onchange = soma; soma();
+  }
+
+  function abrirPacVelho() {
+    form("＋ Pacote que já estava em andamento", [
+      { k: "nome", rot: "Nome do pacote", val: "Pacote " + (D.pacotes.length + 1) },
+      { k: "dia", rot: "Dia da compra (se souber)", val: "", tipo: "dia" },
+      { k: "q", rot: "Quantos ingressos tinha o pacote", val: D.tam, tipo: "int" },
+      { k: "v", rot: "Quanto pagou (R$)", val: "", tipo: "num", dica: "Deixe em branco se o dinheiro desse pacote já saiu antes (não mexe no caixa do cinema)." }
+    ], function () {
+      var q = Math.max(1, Math.min(100, Math.floor(numero(cv("q"))) || D.tam));
+      var k = { id: novoId("k"), nome: cv("nome").trim() || "Pacote", dia: cv("dia"), q: q, v: numero(cv("v")), obs: "", ings: [] };
+      for (var j = 0; j < q; j++) k.ings.push({ id: novoId("i"), pes: "", usado: "" });
+      D.pacotes.push(k);
+      salvar("✓ Pacote criado. Agora use ＋ Pessoa no pacote para cada um.");
+    });
+  }
+
+  function abrirAddPes(k) {
+    var livres = k.ings.filter(function (i) { return !i.pes && !i.usado; }).length;
+    form("＋ Pessoa no " + (k.nome || "pacote"), [
+      { k: "nome", rot: "Quem", val: "", lista: 1 },
+      { k: "q", rot: "Quantos ingressos dela neste pacote", val: 1, tipo: "int" },
+      { k: "u", rot: "Quantos ela já usou", val: 0, tipo: "int" },
+      { tipo: "html", html: '<p class="dica">Livres neste pacote: ' + livres + ". Pessoa que já está no pacote ganha mais ingressos.</p>" }
+    ], function () {
+      var ps = pessoaPorNome(cv("nome")); if (!ps) { alert("Escreva quem é."); return false; }
+      var q = Math.max(1, Math.floor(numero(cv("q"))) || 1), u = Math.min(q, Math.max(0, Math.floor(numero(cv("u"))) || 0));
+      var livresL = k.ings.filter(function (i) { return !i.pes && !i.usado; });
+      if (q > livresL.length) { alert("Só tem " + livresL.length + " livre(s) neste pacote. Mude a quantidade do pacote em ✏️ Pacote, se for o caso."); return false; }
+      livresL.slice(0, q).forEach(function (i, n) { i.pes = ps.id; if (n < u) i.usado = k.dia || HOJE; });
+      salvar("✓ " + ps.nome + " no " + k.nome);
+    });
+  }
+
+  function abrirDar(k) {
+    form("🎁 Dar ingresso livre", [
+      { k: "nome", rot: "Para quem", val: "", lista: 1 },
+      { k: "q", rot: "Quantos", val: 1, tipo: "int" }
+    ], function () {
+      var ps = pessoaPorNome(cv("nome")); if (!ps) { alert("Escreva quem é."); return false; }
+      var l = k.ings.filter(function (i) { return !i.pes && !i.usado; }), q = Math.max(1, Math.floor(numero(cv("q"))) || 1);
+      if (q > l.length) { alert("Só tem " + l.length + " livre(s)."); return false; }
+      l.slice(0, q).forEach(function (i) { i.pes = ps.id; });
+      salvar("🎁 " + qtd(q) + " para " + ps.nome);
+    });
+  }
+
+  function abrirEdPac(k) {
+    form("✏️ " + (k.nome || "Pacote"), [
+      { k: "nome", rot: "Nome", val: k.nome },
+      { k: "dia", rot: "Dia da compra", val: k.dia, tipo: "dia" },
+      { k: "q", rot: "Quantos ingressos", val: k.q, tipo: "int" },
+      { k: "v", rot: "Quanto pagou (R$)", val: numTxt(k.v), tipo: "num" },
+      { k: "obs", rot: "Anotação", val: k.obs }
+    ], function () {
+      var q = Math.max(1, Math.min(100, Math.floor(numero(cv("q"))) || k.q)), com = k.ings.filter(function (i) { return i.pes || i.usado; }).length;
+      if (q < com) { alert("Já tem " + com + " ingressos com dono ou usados. O pacote não pode ter menos que isso."); return false; }
+      while (k.ings.length > q) { var ix = -1; for (var x = k.ings.length - 1; x >= 0; x--) if (!k.ings[x].pes && !k.ings[x].usado) { ix = x; break; } if (ix < 0) break; k.ings.splice(ix, 1); }
+      while (k.ings.length < q) k.ings.push({ id: novoId("i"), pes: "", usado: "" });
+      k.nome = cv("nome").trim() || k.nome; k.dia = cv("dia"); k.q = q; k.v = numero(cv("v")); k.obs = cv("obs").trim();
+      salvar("✓ Pacote salvo");
+    }, function () {
+      if (!confirm("Apagar o " + (k.nome || "pacote") + "? Os pedidos dele voltam para o próximo pacote.")) return false;
+      D.pedidos.forEach(function (p) { if (p.pac === k.id) delete p.pac; });
+      D.pacotes = D.pacotes.filter(function (x) { return x.id !== k.id; });
+      salvar("🗑️ Pacote apagado");
+    });
+  }
+
+  function abrirPes(p) {
+    var novo = !p; p = p || { id: novoId("p"), nome: "", tel: "" };
+    form(novo ? "＋ Pessoa" : "✏️ " + p.nome, [
+      { k: "nome", rot: "Nome", val: p.nome, lista: novo ? 1 : 0 },
+      { k: "tel", rot: "WhatsApp", val: p.tel, tipo: "tel" }
+    ], function () {
+      var nome = cv("nome").replace(/\s+/g, " ").trim(); if (!nome) { alert("Escreva o nome."); return false; }
+      var ct = CONTATOS.filter(function (c) { return c.nome.toLowerCase() === nome.toLowerCase(); })[0];
+      p.nome = nome; p.tel = cv("tel").replace(/\D/g, "") || (novo && ct ? String(ct.tel || "").replace(/\D/g, "") : "");
+      if (novo) D.pessoas.push(p);
+      salvar("✓ Salvo");
+    }, novo ? null : function () {
+      var usa = D.pedidos.some(function (x) { return x.pes === p.id; }) || D.pacotes.some(function (k) { return k.ings.some(function (i) { return i.pes === p.id; }); });
+      if (usa) { alert(p.nome + " tem pedidos ou ingressos. Tire de lá antes de apagar."); return false; }
+      D.pessoas = D.pessoas.filter(function (x) { return x.id !== p.id; }); salvar("🗑️ Apagado");
+    });
+  }
+
+  function abrirAjustes() {
+    form("⚙️ Ajustes do cinema", [
+      { k: "preco", rot: "Preço de cada ingresso para o grupo (R$)", val: numTxt(D.preco), tipo: "num" },
+      { k: "tam", rot: "Ingressos por pacote", val: D.tam, tipo: "int" },
+      { k: "ini", rot: "Dinheiro que já estava no caixa do cinema (R$)", val: numTxt(D.saldoIni), tipo: "num", dica: "Ex.: o que já tinha no cofrinho Cinema antes de começar a usar esta página." }
+    ], function () {
+      D.preco = Math.max(0, numero(cv("preco"))); D.tam = Math.max(1, Math.min(100, Math.floor(numero(cv("tam"))) || 16)); D.saldoIni = numero(cv("ini"));
+      salvar("✓ Ajustes salvos");
+    });
+  }
+
+  /* ---------- cliques ---------- */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b || !D || b.closest("dialog")) return;
+    var d = b.dataset, x, k, p;
+    if (b.id === "b-pedido") return abrirPedido(null);
+    if (b.id === "b-comprei") return abrirComprei();
+    if (b.id === "b-pacvelho") return abrirPacVelho();
+    if (b.id === "b-novapes") return abrirPes(null);
+    if (b.id === "b-ajustes") return abrirAjustes();
+    if (b.id === "b-voltar") { if (confirm("Desfazer a última mudança do cinema?")) pedir({ acao: "voltar" }); return; }
+    if (d.pix) { x = PIX.filter(function (y) { return y.id === d.pix; })[0]; if (x) abrirPix(x); return; }
+    if (d.naoe) return pedir({ acao: "naoE", lanc: d.naoe });
+    if (d.esim) return pedir({ acao: "eSim", lanc: d.esim });
+    if (d.ped) { p = D.pedidos.filter(function (y) { return y.id === d.ped; })[0]; if (p) abrirPedido(p); return; }
+    if (d.pago) {
+      p = D.pedidos.filter(function (y) { return y.id === d.pago; })[0]; if (!p) return;
+      if (p.bco) { if (confirm("Este pagamento veio de um Pix do banco. Desligar e voltar para \"não pagou\"?")) pedir({ acao: "despix", pedido: p.id }); return; }
+      p.pago = p.pago ? "" : HOJE; salvar(p.pago ? "💰 Pago" : "○ Não pagou"); return;
+    }
+    if (d.cobrar) {
+      p = D.pedidos.filter(function (y) { return y.id === d.cobrar; })[0]; if (!p) return;
+      var ps = pessoa(p.pes);
+      var t = "Oi, " + primeiro(ps.nome) + "! Tudo bem? Falta o Pix de " + qtd(p.q) + " do cinema" + (p.v ? ": " + reais(p.v) : "") + "." + (PIXCH ? "\nChave Pix: " + PIXCH.chave + (PIXCH.nome ? " (" + PIXCH.nome + ")" : "") : "");
+      location.href = "/whatsapp/?tel=" + encodeURIComponent(ps.tel) + "&de=assinaturas&nome=" + encodeURIComponent(ps.nome) + "&texto=" + encodeURIComponent(t) + "#atendimento";
+      return;
+    }
+    function pacEPes(v) { var s = v.split("|"); return [D.pacotes.filter(function (y) { return y.id === s[0]; })[0], s[1]]; }
+    if (d.usou) { x = pacEPes(d.usou); k = x[0]; if (!k) return; var i1 = k.ings.filter(function (i) { return i.pes === x[1] && !i.usado; })[0]; if (i1) { i1.usado = HOJE; if (acabou(k)) k.fim = HOJE; salvar("🎬 " + primeiro(pessoa(x[1]).nome) + " usou 1 · restam " + restam(k)); } return; }
+    if (d.desusou) { x = pacEPes(d.desusou); k = x[0]; if (!k) return; var us = k.ings.filter(function (i) { return i.pes === x[1] && i.usado; }); if (us.length) { us[us.length - 1].usado = ""; delete k.fim; salvar("↩️ Desfeito"); } return; }
+    if (d.tirar) {
+      x = pacEPes(d.tirar); k = x[0]; if (!k) return;
+      var nu = k.ings.filter(function (i) { return i.pes === x[1] && !i.usado; });
+      if (!nu.length) { alert("Os ingressos dessa pessoa já foram usados."); return; }
+      if (!confirm("Tirar 1 ingresso de " + pessoa(x[1]).nome + " neste pacote? Ele fica livre.")) return;
+      var ii = nu[nu.length - 1], pd = D.pedidos.filter(function (y) { return y.id === ii.ped; })[0];
+      ii.pes = ""; delete ii.ped;
+      if (pd) {
+        pd.q--;
+        if (pd.q <= 0) {
+          /* pedido pago: volta para o próximo pacote com 1 ingresso (o dinheiro continua dele); não pago: some */
+          if (pd.pago) { pd.q = 1; delete pd.pac; } else D.pedidos = D.pedidos.filter(function (y) { return y !== pd; });
+        }
+      }
+      salvar("➖ Ingresso ficou livre"); return;
+    }
+    if (d.pagopac) {
+      x = pacEPes(d.pagopac); k = x[0]; if (!k) return;
+      var peds = D.pedidos.filter(function (y) { return y.pac === k.id && y.pes === x[1] && !y.pago; });
+      peds.forEach(function (y) { y.pago = HOJE; }); if (peds.length) salvar("💰 Pago"); return;
+    }
+    if (d.usoulivre) { k = D.pacotes.filter(function (y) { return y.id === d.usoulivre; })[0]; if (!k) return; var lv = k.ings.filter(function (i) { return !i.pes && !i.usado; })[0]; if (lv) { lv.usado = HOJE; if (acabou(k)) k.fim = HOJE; salvar("🎬 Usou 1 livre · restam " + restam(k)); } return; }
+    if (d.dar) { k = D.pacotes.filter(function (y) { return y.id === d.dar; })[0]; if (k) abrirDar(k); return; }
+    if (d.addpes) { k = D.pacotes.filter(function (y) { return y.id === d.addpes; })[0]; if (k) abrirAddPes(k); return; }
+    if (d.edpac) { k = D.pacotes.filter(function (y) { return y.id === d.edpac; })[0]; if (k) abrirEdPac(k); return; }
+    if (d.edpes) { p = D.pessoas.filter(function (y) { return y.id === d.edpes; })[0]; if (p) abrirPes(p); return; }
+  });
+
+  pedir(null);
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+</body>
+</html>
