@@ -18,7 +18,8 @@
                    WhatsApp do site vêm para cá). Já tem conversa aberta: devolve ela. Não tem: cria uma, com você atendendo,
                    na fila do segmento de onde veio (seg = id do segmento ou área: informatica, sports, seguranca, automacao...)
        "config"    (só admin) {filas?, evo?:{url, chave?, insts}}   "entrada" (só admin) cria/troca a chave do webhook
-     👥 Grupos (29/dez/2026, lib/zap-central.js ehGrupo): conversas de grupo (status "grupo") só o Farley vê, e são só para ler:
+     👥 Grupos (29/dez/2026, lib/zap-central.js ehGrupo): conversas de grupo (status "grupo") só o Farley vê, só as dos grupos
+        marcados 💼 H4 ou 🎉 Bob em ⚙ Gestão › 👥 Grupos (lib/zap-grupos.js), e são só para ler:
         assumir, responder, finalizar, devolver e passar de fila não valem nelas (nada sai para o grupo pela Central).
      🚫 Exceções (29/dez/2026, só admin; lib/zap-excecoes.js): GET ?v=excecoes { lista }   POST { acao: "excecoes", lista }
    ========================================================= */
@@ -28,6 +29,7 @@ import { lerCfg, gravarCfg, limparFilas, filaDe, variantes, banco, convAberta, n
 import { novaChave } from "../../lib/pedidos.js";
 import { midiaPublica } from "../../lib/zap-midia.js";
 import { lerExcecoes, gravarExcecoes, limparExcecoes } from "../../lib/zap-excecoes.js";
+import { lerGrupos, donoDe } from "../../lib/zap-grupos.js";
 
 function inicioHoje() { var b = new Date(Date.now() - 3 * 3600000); return Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate(), 3); }
 
@@ -111,7 +113,12 @@ async function tratar(context) {
         var conv = (await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE (status != 'finalizada' OR finalizada_em >= ?1) AND status != 'grupo' ORDER BY atualizada DESC LIMIT 300")
             .bind(t - 24 * 3600000).all()).results.filter(vejo);
         /* 👥 Grupos à parte (não tiram lugar das conversas de clientes); só o Farley */
-        if (ehAdmin) conv = conv.concat((await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE status = 'grupo' ORDER BY atualizada DESC LIMIT 80").all()).results);
+        /* 🧭 só os grupos marcados 💼 H4 ou 🎉 Bob em ⚙ Gestão › 👥 Grupos (lib/zap-grupos.js); 🚫 Não mexer some daqui */
+        if (ehAdmin) {
+            var GRP = await lerGrupos(env).catch(function () { return { grupos: {} }; });
+            conv = conv.concat((await db.prepare("SELECT id, inst, numero, nome, fila, status, agente, ult_msg, ult_de, ult_em, nao_lidas, aguardando_desde, criada, finalizada_em, resumo FROM conversas WHERE status = 'grupo' ORDER BY atualizada DESC LIMIT 120").all()).results
+                .filter(function (c) { var d = donoDe(GRP, c.numero); c.robo = d; return d !== "nao"; }).slice(0, 80));
+        }
         var usu = [{ id: "admin", nome: nomeAdmin(env) }].concat((await lerUsuarios(env)).map(function (u) { return { id: u.id, nome: u.nome || u.id }; }));
         return json({ ligado: true, evoOk: !!(cfg.evo.url && cfg.evo.chave), eu: eu, nome: nome, papel: ehAdmin ? "admin" : "operador", filas: cfg.filas.filter(function (f) { return minhas.indexOf(f.id) >= 0; }),
             todasFilas: cfg.filas.map(function (f) { return { id: f.id, nome: f.nome, ic: f.ic }; }), usuarios: usu, presenca: pres.filter(function (p) { return p.usuario === eu; })[0] || null, conversas: conv, agora: t });

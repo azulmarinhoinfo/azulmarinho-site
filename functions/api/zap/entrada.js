@@ -24,6 +24,8 @@
    "...@g.us", status "grupo"), só para ler na Central (só o Farley vê). Nada de resposta automática: com mensagem de grupo
    a resposta traz grupo = true e nao_responder = true. Não avisa no celular, não passa pelas exceções nem pelo filtro do Bob,
    e a mídia só baixa quando alguém abre a conversa (o R2 não enche com grupos). O nome do grupo vem do Evolution.
+   🧭 Dono do grupo (29/dez/2026, lib/zap-grupos.js): só grupo marcado 💼 H4 ou 🎉 Bob em ⚙ Gestão › 👥 Grupos é guardado;
+   🚫 Não mexer (o padrão, também para grupo que ainda não foi buscado) é ignorado. A resposta traz grupo_robo.
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
@@ -32,6 +34,7 @@ import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, ch
 import { midiaInicial, baixarMidia, transcreverAudio } from "../../../lib/zap-midia.js";
 import { ehInstBob, numerosDoBob, resumoEvento, FILA_EVENTOS } from "../../../lib/zap-eventos.js";
 import { lerExcecoes, acharExcecao, decisao } from "../../../lib/zap-excecoes.js";
+import { lerGrupos, donoDe } from "../../../lib/zap-grupos.js";
 
 export async function onRequestPost(context) {
     var env = context.env;
@@ -52,7 +55,7 @@ export async function onRequestPost(context) {
     var inst = String(corpo.instance || corpo.instanceName || url.searchParams.get("inst") || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var bob = ehInstBob(cfg, inst), doBob = null, ignoradasBob = 0;
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
-    var n = 0, avisos = [], baixar = [], ultCli = null, EXC = null, ultExc = null, ultGrupo = false, gruposNovos = [];
+    var n = 0, avisos = [], baixar = [], ultCli = null, EXC = null, ultExc = null, ultGrupo = false, gruposNovos = [], GRP = null, donoG = "", ignG = 0;
     for (var i = 0; i < lista.length && i < 20; i++) {
         var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
         if (!jid || /@broadcast$|^status@/.test(jid)) continue;
@@ -61,13 +64,17 @@ export async function onRequestPost(context) {
         var gj = jidGrupo(jid);
         if (/@g\.us$/.test(jid)) {
             if (!gj) continue;
+            if (!GRP) { try { GRP = await lerGrupos(env); } catch (e) { GRP = { grupos: {} }; } }
+            var dg = donoDe(GRP, gj);
+            if (!key.fromMe) { ultGrupo = true; donoG = dg; }
+            /* 🚫 Não mexer: nem guarda */
+            if (dg === "nao") { ignG++; continue; }
             var emG = d.messageTimestamp ? +d.messageTimestamp * (String(d.messageTimestamp).length > 11 ? 1 : 1000) : Date.now();
             var cg = await convAberta(db, gj, inst);
             if (!cg) { cg = await novaConv(db, { inst: inst, numero: gj, nome: "", status: "grupo" }); gruposNovos.push(cg); }
             var quem = String(d.pushName || "").slice(0, 80) || String(key.participant || "").split("@")[0].slice(-4);
             var mdG = midiaInicial(d, inst);
             if (await guardarMsg(db, cg, { ext: key.id ? inst + ":" + key.id : "", de: key.fromMe ? "ia" : "cliente", autor: key.fromMe ? "" : quem, texto: tx.t, tipo: tx.tipo, em: emG, midia: mdG })) n++;
-            if (!key.fromMe) ultGrupo = true;
             continue;
         }
         if (!key.fromMe) ultGrupo = false;
@@ -158,7 +165,7 @@ export async function onRequestPost(context) {
     }
     var hum = !!(ultCli && (ultCli.status === "humano" || ultCli.status === "aguardando"));
     var dx = ultExc ? decisao(ultExc.ex, bob ? "bob" : "h4") : null;
-    return json({ ok: true, guardadas: n, humano: hum, bob: bob || undefined, ignoradas: ignoradasBob || undefined, grupo: ultGrupo || undefined,
+    return json({ ok: true, guardadas: n, humano: hum, bob: bob || undefined, ignoradas: (ignoradasBob + ignG) || undefined, grupo: ultGrupo || undefined, grupo_robo: ultGrupo ? donoG : undefined,
         nao_responder: ultGrupo || hum || !!(dx && dx.nao_responder), status: ultGrupo ? "grupo" : ultCli ? ultCli.status : "",
         excecao: dx ? { modo: dx.modo, nome: dx.nome, prompt: dx.prompt, nao_responder: dx.nao_responder } : undefined });
 }

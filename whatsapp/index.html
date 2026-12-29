@@ -389,6 +389,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <button type="button" data-aba="filas" aria-selected="false">🧭 Filas</button>
     <button type="button" data-aba="conexao" aria-selected="false">🔌 Conexão</button>
     <button type="button" data-aba="excecoes" aria-selected="false">🚫 Exceções</button>
+    <button type="button" data-aba="zapgrupos" aria-selected="false">👥 Grupos</button>
   </div>
   <div id="carregando" class="vazio">Carregando…</div>
   <div id="erro" class="aviso erro" hidden></div>
@@ -518,6 +519,9 @@ details.bloco>summary::-webkit-details-marker{display:none}
     </div>
   </section>
 
+  <!-- 👥 Grupos (29/dez/2026): qual robô cuida de cada grupo e editar o grupo. lib/zap-grupos.js, tela em /whatsapp/grupos.js -->
+  <section id="a-zapgrupos" hidden><div id="zg-app"><p class="vazio">Carregando…</p></div></section>
+
   <!-- 🤖 Robôs (27/dez/2026): o que era a página /admin/whatsapp/ (Bob dos eventos e H4 das empresas). Código em /whatsapp/robos.js -->
   <section id="p-robos" hidden><div id="rb-app"><p class="ajuda">Carregando…</p></div></section>
   <div class="rb-msg" id="rb-msg"></div>
@@ -641,12 +645,12 @@ details.bloco>summary::-webkit-details-marker{display:none}
   })();
 
   /* ---------- Abas ---------- */
-  var GEST = ["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"];
+  var GEST = ["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes", "zapgrupos"];
   function trocarAba(a) {
     if (a && GEST.indexOf(a) < 0) return;   // 📊 / 💬 são do outro script
     aba = GEST.indexOf(a) >= 0 ? a : aba;
     [].forEach.call($("abas").children, function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
-    GEST.forEach(function (x) { $("a-" + x).hidden = x !== aba || (!D && x !== "filas" && x !== "conexao" && x !== "excecoes"); });
+    GEST.forEach(function (x) { $("a-" + x).hidden = x !== aba || (!D && x !== "filas" && x !== "conexao" && x !== "excecoes" && x !== "zapgrupos"); });
     if (window.__abaGestao) window.__abaGestao(aba);
     if (D && GEST.indexOf(aba) < 4) pintar();
   }
@@ -1216,7 +1220,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (p === "monitor") { carregarMon(); tmM = setInterval(carregarMon, 15000); }
     if (p === "gestao") {
       if (!iniG && window.__gestaoIniciar) { iniG = true; window.__gestaoIniciar(); }
-      var h = location.hash.slice(1); if (window.__trocarAba) window.__trocarAba(["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"].indexOf(h) >= 0 ? h : "pedidos");
+      var h = location.hash.slice(1); if (window.__trocarAba) window.__trocarAba(["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes", "zapgrupos"].indexOf(h) >= 0 ? h : "pedidos");
     }
     if (p === "atendimento") pintarLista();
   }
@@ -1225,7 +1229,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (h === "monitor") return trocarPainel("monitor");
     if (h === "grupos") fAt = "grupos";
     if ((h === "robos" || h === "jarvis") && L && L.papel === "admin") return trocarPainel("robos");
-    if (["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes"].indexOf(h) >= 0 && L && L.papel === "admin") return trocarPainel("gestao");
+    if (["pedidos", "servicos", "taxas", "ajustes", "filas", "conexao", "excecoes", "zapgrupos"].indexOf(h) >= 0 && L && L.papel === "admin") return trocarPainel("gestao");
     trocarPainel("atendimento");
   }
   $("paineis").addEventListener("click", function (e) {
@@ -1281,11 +1285,11 @@ details.bloco>summary::-webkit-details-marker{display:none}
       return !q || normal(x.nome).indexOf(q) >= 0 || (qd.length >= 3 && x.numero.indexOf(qd) >= 0 && !ehGrupoC(x));
     });
     $("cv-l").innerHTML = l.length ? l.map(function (x) {
-      var f = ehGrupoC(x) ? { ic: "👥", nome: "Grupo" } : fila(x.fila);
+      var f = ehGrupoC(x) ? { ic: "👥", nome: "Grupo" + (x.robo === "bob" ? " · 🎉 Bob" : x.robo === "h4" ? " · 💼 H4" : "") } : fila(x.fila);
       return '<button type="button" class="cv" data-c="' + esc(x.id) + '" aria-current="' + (x.id === aberta) + '"><div class="l1"><span>' + esc(nomeC(x)) + "</span><small>" + (x.ult_em ? esc(quando(x.ult_em)) : "") + (x.nao_lidas ? ' <span class="nl">' + x.nao_lidas + "</span>" : "") + "</small></div>" +
         '<div class="l2">' + (x.status === "aguardando" && x.resumo ? "📝 " + esc(x.resumo) : (x.ult_de === "agente" ? "Você: " : x.ult_de === "ia" ? "🤖 " : "") + esc(x.ult_msg || "")) + '</div><div class="l3"><span>' + esc(f.ic + " " + f.nome) + '</span><span class="st ' + x.status + '">' + ST[x.status] + "</span>" +
         (x.agente ? "<span>" + esc(pessoa(x.agente).nome) + "</span>" : "") + (x.status === "aguardando" && x.aguardando_desde ? "<span>há " + dur(Math.round((L.agora - x.aguardando_desde) / 1000)) + "</span>" : "") + "</div></button>";
-    }).join("") : '<div class="vazio" style="padding:14px">' + (fAt === "grupos" ? "Nenhuma mensagem de grupo ainda. Elas aparecem aqui quando o robô (n8n) passar a repassar as mensagens dos grupos." : "Nenhuma conversa aqui.") + "</div>";
+    }).join("") : '<div class="vazio" style="padding:14px">' + (fAt === "grupos" ? 'Nenhuma mensagem de grupo ainda. Só aparecem os grupos marcados 💼 H4 ou 🎉 Bob em <a href="#zapgrupos">⚙ Gestão › 👥 Grupos</a> (os 🚫 Não mexer ficam de fora), depois que o robô (n8n) repassar as mensagens.' : "Nenhuma conversa aqui.") + "</div>";
   }
   $("at-f").addEventListener("click", function (e) { var b = e.target.closest("[data-f]"); if (b) { fAt = b.dataset.f; pintarLista(); } });
   $("at-fila").addEventListener("change", function () { fFila = this.value; pintarLista(); });
@@ -1493,6 +1497,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
   $("cx-num-mais").addEventListener("click", function () { NUMS.push({ inst: "", num: "", apelido: "" }); pintarCx(); });
   window.__abaGestao = function (a) {
     if (a === "excecoes") return abrirExc();
+    if (a === "zapgrupos") { if (window.__gruposIniciar) window.__gruposIniciar(); return; }
     if (a !== "filas" && a !== "conexao") return;
     (CFG ? Promise.resolve(CFG) : api("?v=config").then(function (d) { CFG = d; return d; })).then(function () { if (a === "filas") pintarFilas(); else pintarCx(); }).catch(function (er) { toast("⚠️ " + er.message); });
   };
@@ -1604,6 +1609,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
 })();
 </script>
 <script src="/whatsapp/robos.js?v=20261227"></script>
+<script src="/whatsapp/grupos.js?v=20261229"></script>
 <script src="/assets/js/site.js"></script>
 </body>
 </html>

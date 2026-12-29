@@ -670,6 +670,14 @@ details.ag-como li{margin:4px 0}
   var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [];
   /* 🤖 Robôs das assinaturas (29/dez/2026): as duas chaves de liga/desliga, vêm do servidor (lib/assinaturas-robos.js) */
   var ROBOS = { cob: { ligado: false, em: "", h4: "desligado" }, grupo: { ligado: false, em: "" } }, marcaH4Atual = null;
+  /* 👥 Grupos da Central marcados 💼 H4 ou 🎉 Bob (WhatsApp › ⚙ Gestão › 👥 Grupos, 29/dez/2026): o grupo da assinatura sai daqui */
+  var ZGRUPOS = null, zgPedindo = false;
+  function pedirGrupos() {
+    if (ZGRUPOS || zgPedindo) return; zgPedindo = true;
+    fetch("/api/zap-grupos?v=escolha", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { ZGRUPOS = d.grupos || []; })
+      .catch(function () { ZGRUPOS = []; }).then(function () { zgPedindo = false; desenhar(); });
+  }
+  function zgrupo(id) { return (ZGRUPOS || []).filter(function (g) { return g.id === id; })[0] || null; }
   var custosA = {}, finContas = [];   /* 💳 contas a pagar de cada assinatura e bancos/cartões do 💰 Financeiro (vêm do /api/assinaturas) */
   function usarCustos(d) { if (d && d.custos) custosA = d.custos; if (d && d.fin && Array.isArray(d.fin.contas)) finContas = d.fin.contas; }
   function diaBr(d) { d = String(d || ""); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "/" + d.slice(5, 7) : d; }   /* contatosG: cadastro único (convidados + assinaturas), só nome e telefone */
@@ -1194,15 +1202,16 @@ details.ag-como li{margin:4px 0}
     var s = servico(sid), tx = (($("gz-msg") || {}).value || "").trim(), res = $("gz-res");
     if (!s) return;
     if (!tx) { toast("Escreva a mensagem primeiro"); return; }
-    var z = s.zap || {}, rn = z.robo === "bob" ? "Bob" : "H4";
-    if (!z.link) { toast("Coloque o link do grupo em ⚙️ Dados do grupo"); return; }
+    var z = s.zap || {}, zg = zgrupo(z.grupo), rn = zg && zg.dono === "bob" ? "Bob" : "H4";
+    if (!z.grupo) { toast("Escolha o grupo na lista em ⚙️ Dados do grupo"); return; }
+    if (ZGRUPOS && !zg) { toast("Esse grupo está como 🚫 Não mexer na Central (WhatsApp › ⚙ Gestão › 👥 Grupos)"); return; }
     if (!simular && !confirm("Mandar de verdade no grupo" + (z.nome ? " " + z.nome : "") + " pelo " + rn + "?\n\n" + tx.slice(0, 400))) return;
     if (res) { res.hidden = false; res.className = "gz-res"; res.textContent = "⏳ " + (simular ? "Simulando" : "Mandando") + " pelo " + rn + "…"; }
     try {
       var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "grupoRobo", sid: sid, texto: tx, simular: !!simular }) });
       var d = await r.json().catch(function () { return { erro: "O site respondeu " + r.status + "." }; });
       if (!r.ok || !d.ok) throw new Error(d.erro || "Não deu certo (" + r.status + ").");
-      var g = d.grupo ? "“" + d.grupo + "”" : "do link";
+      var g = d.grupo ? "“" + d.grupo + "”" : "escolhido";
       var t = d.simulado ? "🧪 Simulação ok: o " + rn + " achou o grupo " + g + " e mandaria a mensagem. Nada foi enviado." + (ROBOS.grupo.ligado ? "" : " (O robô no grupo está desligado: ligue para mandar de verdade.)")
         : d.enviado ? "✅ O " + rn + " mandou a mensagem no grupo " + g + "." : "⚠️ O n8n respondeu sem confirmar o envio no grupo " + g + ". Confira no WhatsApp antes de mandar de novo.";
       if (res) { res.className = "gz-res " + (d.simulado || d.enviado ? "ok" : "bad"); res.textContent = t; }
@@ -1212,7 +1221,8 @@ details.ag-como li{margin:4px 0}
 
   /* ---------- 💬 Grupo do WhatsApp da assinatura ---------- */
   function blocoGrupo(s, c) {
-    var z = s.zap || {}, robo = z.robo === "bob" ? "🎉 Bob" : "💼 H4";
+    pedirGrupos();
+    var z = s.zap || {}, zg = zgrupo(z.grupo), robo = zg ? (zg.dono === "bob" ? "🎉 Bob" : "💼 H4") : z.grupo && !ZGRUPOS ? "…" : "🚫 sem grupo na Central";
     var dentro = c.membros.filter(function (m) { return m.noGrupo === true; }), falta = c.membros.filter(function (m) { return m.noGrupo === false; }), semMarca = c.membros.filter(function (m) { return typeof m.noGrupo !== "boolean"; });
     /* quem estava no ano anterior e saiu da assinatura: se ainda está no grupo, tirar */
     var anos = Object.keys(dados.anos).sort(), ia = anos.indexOf(ano), antes = ia > 0 && dados.anos[anos[ia - 1]][s.id] ? dados.anos[anos[ia - 1]][s.id].membros : [];
@@ -1229,8 +1239,8 @@ details.ag-como li{margin:4px 0}
     h += linhaRobo("grupo");
     h += '<label class="campo" style="margin:0">✉️ Mensagem para o grupo<textarea id="gz-msg" rows="3" placeholder="Escreva a mensagem. Copiar e abrir: o texto vai para a área de transferência e o grupo abre no seu WhatsApp, é só colar."></textarea></label>' +
       '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-gzcopiar="' + esc(s.id) + '">📋 Copiar e abrir o grupo</button>' +
-      '<button type="button" class="btn peq" data-gzsim="' + esc(s.id) + '">🧪 Simular com o ' + robo.replace(/^\S+\s/, "") + "</button>" +
-      (ROBOS.grupo.ligado ? '<button type="button" class="btn peq" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button>" : '<button type="button" class="btn peq" disabled title="Ligue o robô no grupo acima">🤖 ' + robo + " manda no grupo (desligado)</button>") +
+      (zg ? '<button type="button" class="btn peq" data-gzsim="' + esc(s.id) + '">🧪 Simular com o ' + robo.replace(/^\S+\s/, "") + "</button>" : '<button type="button" class="btn peq" disabled title="Escolha o grupo em ⚙️ Dados do grupo (só os marcados 💼 H4 ou 🎉 Bob na Central)">🧪 Simular (escolha o grupo)</button>') +
+      (!zg ? "" : ROBOS.grupo.ligado ? '<button type="button" class="btn peq" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button>" : '<button type="button" class="btn peq" disabled title="Ligue o robô no grupo acima">🤖 ' + robo + " manda no grupo (desligado)</button>") +
       '</div><div class="gz-res" id="gz-res" hidden></div>';
     function li(m, bts) { return "<li><span>" + esc(m.nome) + "</span><span>" + bts + "</span></li>"; }
     function bt(m, v, t) { return '<button type="button" class="btn peq" data-nogrupo="' + s.id + "|" + m.id + "|" + v + '">' + t + "</button>"; }
@@ -1244,7 +1254,9 @@ details.ag-como li{margin:4px 0}
     h += '<details class="det-g"' + (z.nome || z.link ? "" : " open") + '><summary>⚙️ Dados do grupo</summary><form class="form-g" data-fzap="' + esc(s.id) + '" style="margin-top:10px">' +
       '<label>Nome do grupo<input name="nome" maxlength="80" value="' + esc(z.nome || "") + '" placeholder="ex.: Netflix Azul Marinho"></label>' +
       '<label>Link do grupo<input name="link" maxlength="200" inputmode="url" value="' + esc(z.link || "") + '" placeholder="https://chat.whatsapp.com/..."></label>' +
-      '<label>Robô do grupo<select name="robo"><option value="h4"' + (z.robo !== "bob" ? " selected" : "") + '>💼 H4 (padrão)</option><option value="bob"' + (z.robo === "bob" ? " selected" : "") + ">🎉 Bob</option></select></label>" +
+      '<label>Grupo na Central <small>(o robô é quem cuida dele)</small><select name="grupo"><option value="">— nenhum —</option>' + (ZGRUPOS || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (z.grupo === g.id ? " selected" : "") + ">" + esc(g.nome || g.id) + (g.dono === "bob" ? " · 🎉 Bob" : " · 💼 H4") + "</option>"; }).join("") +
+        (z.grupo && ZGRUPOS && !zg ? '<option value="' + esc(z.grupo) + '" selected>(🚫 está como Não mexer na Central)</option>' : "") + "</select>" +
+        '<small><a href="/whatsapp/#zapgrupos" target="_blank" rel="noopener">👥 Escolher H4/Bob dos grupos na Central ↗</a>' + (z.grupo ? ' · <a href="#" data-gzlink="' + esc(s.id) + '">🔗 Trazer o link do grupo</a>' : "") + "</small></label>" +
       '<label class="tudo">Descrição<textarea name="desc" rows="2" maxlength="600">' + esc(z.desc || "") + "</textarea></label>" +
       '<label><span><input type="checkbox" name="soAdmMsg"' + (z.soAdmMsg ? " checked" : "") + '> Só administradores mandam mensagem</span></label>' +
       '<label><span><input type="checkbox" name="soAdmEdit"' + (z.soAdmEdit ? " checked" : "") + '> Só administradores mudam nome, foto e descrição</span></label>' +
@@ -1904,7 +1916,7 @@ details.ag-como li{margin:4px 0}
     $("m-nome").value = nome; $("m-tel").value = telDe(nome) ? fmtTel(telDe(nome)) : ""; $("m-email").value = emailDe(nome) || "";
   });
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("button,[data-ano]"); if (!b || !dados) return;
+    var b = e.target.closest("button,[data-ano],a[data-gzlink]"); if (!b || !dados) return;
     var d = b.dataset, x;
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -1934,6 +1946,16 @@ details.ag-como li{margin:4px 0}
     if (d.gzpainel) { window.open("/whatsapp/#grupos", "_blank", "noopener"); return; }
     if (d.roboliga) { mudarRobo(d.roboliga); return; }
     if (d.gzsim) { roboNoGrupo(d.gzsim, true); return; }
+    if (d.gzlink) {
+      e.preventDefault(); var sl = servico(d.gzlink); if (!sl || !sl.zap || !sl.zap.grupo) return;
+      fetch("/api/zap-grupos", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "convite", id: sl.zap.grupo }) })
+        .then(function (r) { return r.json(); }).then(function (x) {
+          if (!x.link) throw new Error(x.erro || "Não veio o link.");
+          var inp = document.querySelector('form[data-fzap="' + sl.id + '"] input[name="link"]'); if (inp) inp.value = x.link;
+          toast("🔗 Link trazido. Toque em 💾 Salvar grupo.");
+        }).catch(function (er) { toast("⚠️ " + er.message); });
+      return;
+    }
     if (d.gzrobo) { roboNoGrupo(d.gzrobo, false); return; }
     if (d.novofam) { abrirServ(null); $("s-fam").value = d.novofam; return; }
     if ("novatf" in d) { novaTarefa(d.novatf); return; }
@@ -2125,7 +2147,8 @@ details.ag-como li{margin:4px 0}
       e.preventDefault(); sv = servico(f.dataset.fzap); if (!sv) return;
       var link = E.link.value.trim();
       if (link && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{6,40}$/.test(link)) { toast("O link do grupo começa com https://chat.whatsapp.com/"); E.link.focus(); return; }
-      sv.zap = Object.assign({}, sv.zap || {}, { nome: E.nome.value.trim(), link: link, robo: E.robo.value, desc: E.desc.value.trim(), soAdmMsg: E.soAdmMsg.checked, soAdmEdit: E.soAdmEdit.checked, aprovar: E.aprovar.checked, obs: E.obs.value.trim() });
+      var gsel = zgrupo(E.grupo.value);
+      sv.zap = Object.assign({}, sv.zap || {}, { nome: E.nome.value.trim() || (gsel ? gsel.nome : ""), link: link, grupo: E.grupo.value, robo: gsel ? gsel.dono : (sv.zap && sv.zap.robo) || "h4", desc: E.desc.value.trim(), soAdmMsg: E.soAdmMsg.checked, soAdmEdit: E.soAdmEdit.checked, aprovar: E.aprovar.checked, obs: E.obs.value.trim() });
       salvar("💬 Grupo salvo");
       return;
     }
