@@ -253,8 +253,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
         <label id="mv-faixa" hidden>📆 De… até…<span class="mvf-2"><input id="mv-de" type="date" aria-label="De"><input id="mv-ate" type="date" aria-label="Até"></span></label>
         <label>📂 Categoria<select id="mv-cat"></select></label>
         <label>🏢 Empresa<select id="mv-emp"></select></label>
-        <label>🏦 Conta ou cartão<select id="mv-conta"></select></label>
         <label>💳 Tipo de conta<select id="mv-tconta"><option value="">Todos</option><option value="banco">🏦 Contas do banco</option><option value="cartao">💳 Cartões</option><option value="cofre">🐷 Cofrinhos</option><option value="dinheiro">💵 Dinheiro</option><option value="-">Sem conta</option></select></label>
+        <label>🏦 Conta ou cartão<select id="mv-conta"></select></label>
         <label>👥 Para quem<select id="mv-pes"></select></label>
         <label>📥 De onde veio<select id="mv-orig"><option value="">De todo lugar</option><option value="banco">🏦 Do banco (ou ligado a ele)</option><option value="mao">✍️ Lançado à mão, sem banco</option><option value="tarefa">📋 Das tarefas</option><option value="emp">🏢 Das empresas (loja, eventos, assinaturas)</option></select></label>
         <label>🧾 Parcelas<select id="mv-parc"><option value="">À vista e parcelado</option><option value="sim">Só parcelados</option><option value="nao">Só à vista</option></select></label>
@@ -740,7 +740,13 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
             (c.subs || []).map(function (sb) { var v = c.id + "/" + sb.id; return '<option value="' + esc(v) + '"' + (v === fc ? " selected" : "") + ">&nbsp;&nbsp;&nbsp;› " + esc(sb.nome) + "</option>"; }).join("");
         }).join("") + "</optgroup>";
       }).join("");
-    $("mv-conta").innerHTML = opsConta(fk, "", "Todas as contas");
+    /* 28/dez/2026 (Farley): o Tipo de conta vem antes e a lista de contas só mostra as daquele tipo */
+    var tipoDeC = function (c) { return !c ? "-" : c.cofre ? "cofre" : c.tipo; };
+    $("mv-conta").innerHTML = opsConta(fk, "", ({ banco: "Todas as contas do banco", cartao: "Todos os cartões", cofre: "Todos os cofrinhos", dinheiro: "Todo o dinheiro", "-": "Sem conta" })[ftc] || "Todas as contas");
+    if (ftc) {
+      [].slice.call($("mv-conta").options).forEach(function (o) { if (o.value && tipoDeC(conta(o.value)) !== ftc) o.remove(); });
+      if (fk && tipoDeC(conta(fk)) !== ftc) { fk = ""; $("mv-conta").value = ""; }
+    }
     $("mv-faixa").hidden = per !== "faixa";
     var opPer = $("mv-per").options[0]; opPer.textContent = nomeMes(mes);
     $("mv-per").options[1].textContent = "Ano de " + mes.slice(0, 4);
