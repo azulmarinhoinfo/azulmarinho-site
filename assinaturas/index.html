@@ -1146,14 +1146,15 @@ details.ag-como li{margin:4px 0}
   }
 
   /* ---------- 💳 Meu pagamento ao serviço → contas a pagar no 💰 Financeiro (lib/assinaturas-custo.js) ---------- */
-  var FORMAS = { cartao: "💳 Cartão de crédito", debito: "🏦 Débito na conta", pix: "⚡ Pix", boleto: "🧾 Boleto", dinheiro: "💵 Dinheiro" };
+  var FORMAS = { cartao: "💳 Cartão de crédito", debito: "🏦 Débito na conta", pix: "⚡ Pix", boleto: "🧾 Boleto", dinheiro: "💵 Dinheiro", incluida: "🔗 Incluída em outra assinatura" };
   function nomeConta(id) { var c = finContas.filter(function (x) { return x.id === id; })[0]; return c ? c.nome + (c.final4 ? " ••" + c.final4 : "") : ""; }
-  function txtPg(pg) { return [FORMAS[pg.forma] ? FORMAS[pg.forma].replace(/^\S+\s/, "") : "", nomeConta(pg.conta), pg.rec ? "recorrente" : pg.freq === "anual" ? "só este ano" : "só este mês"].filter(Boolean).join(" · "); }
+  function txtPg(pg) { if (pg.forma === "incluida") { var pr = servico(pg.dentro); return "incluída na " + (pr ? pr.nome : "assinatura apagada"); } return [FORMAS[pg.forma] ? FORMAS[pg.forma].replace(/^\S+\s/, "") : "", nomeConta(pg.conta), pg.rec ? "recorrente" : pg.freq === "anual" ? "só este ano" : "só este mês"].filter(Boolean).join(" · "); }
   /* 📅 Mês em que a anual lança: o do 💳 Meu pagamento, senão o do campo Vencimento ("19/03"), senão janeiro */
   /* "Pago por" anual mostra o "Mês que lança" */
   document.addEventListener("change", function (e) {
     var f = e.target.closest && e.target.closest("form[data-fpg]");
     if (f && e.target.name === "freq") { var l = f.querySelector(".pg-mesv"); if (l) l.hidden = e.target.value !== "anual"; }
+    if (f && e.target.name === "forma") { var inc = e.target.value === "incluida"; f.querySelector(".pg-dentro").hidden = !inc; f.querySelector(".pg-conta").hidden = inc; }
   });
   function mesVDe(s) { var p = s.pg || {}; if (p.mesV >= 1 && p.mesV <= 12) return p.mesV; var m = (/^\d{1,2}\/(\d{1,2})/.exec(s.vencimento || "") || [])[1] | 0; return m >= 1 && m <= 12 ? m : 1; }
   /* O que mostrar em "⏰ Vence": a anual com o mês do 💳 Meu pagamento vira "19/03" */
@@ -1169,8 +1170,16 @@ details.ag-como li{margin:4px 0}
     var pg = s.pg || null, on = pg && pg.ativo !== false, lista = custosA[s.id] || [], fq = (pg && pg.freq) || freqPg(s);
     var kAgora = fq === "anual" ? String(new Date().getFullYear()) : mesHojeA(), atual = lista.filter(function (x) { return x.k === kAgora; })[0];
     var hj = isoDia(new Date());
-    var h = '<section class="bloco" id="meu-pg"><h3>💳 Meu pagamento à ' + esc(s.nome) + "<span>" + (on ? '<span class="tag t-ok">lançando no 💰 Financeiro</span>' : '<span class="tag t-cinza">ainda não lança no Financeiro</span>') + '</span></h3><div class="in">';
-    if (on) {
+    var h = '<section class="bloco" id="meu-pg"><h3>💳 Meu pagamento à ' + esc(s.nome) + "<span>" + (on && pg.forma === "incluida" ? '<span class="tag t-ok">🔗 incluída</span>' : on ? '<span class="tag t-ok">lançando no 💰 Financeiro</span>' : '<span class="tag t-cinza">ainda não lança no Financeiro</span>') + '</span></h3><div class="in">';
+    /* 🔗 Assinaturas incluídas nesta (ex.: Paramount na Sky+) */
+    var incl = dados.servicos.filter(function (x) { return x.id !== s.id && x.pg && x.pg.ativo !== false && x.pg.forma === "incluida" && x.pg.dentro === s.id; });
+    if (incl.length) h += '<p class="dica" style="margin:0 0 8px">🔗 Inclui também: <b>' + incl.map(function (x) { return esc(x.nome); }).join(", ") + "</b> (não pago à parte)." + (s.ativo === false ? ' <span class="tag t-bad">esta está desativada: escolha outra forma de pagamento para ' + incl.map(function (x) { return esc(x.nome); }).join(", ") + "</span>" : "") + "</p>";
+    if (on && pg.forma === "incluida") {
+      var pri = servico(pg.dentro);
+      h += pri && pri.ativo !== false
+        ? '<div class="mp-st"><span>🔗 <b>Incluída na ' + esc(pri.nome) + '</b>: você não paga à parte, então nada é lançado no 💰 Financeiro.</span><button type="button" class="btn peq" data-abrirs="' + esc(pri.id) + '">Abrir ' + esc(pri.nome) + "</button></div>"
+        : '<div class="aviso">⚠️ ' + (pri ? "A " + esc(pri.nome) + " está desativada" : "A assinatura em que esta vinha incluída não existe mais") + ". Escolha outra forma de pagamento para " + esc(s.nome) + " em ⚙️ Como eu pago.</div>";
+    } else if (on) {
       var st = !atual ? '<span>' + (pg.desde && pg.desde > mesHojeA() ? "📅 Começa a lançar em <b>" + esc(rotK(fq === "anual" ? pg.desde.slice(0, 4) : pg.desde)) + "</b> (o que já foi cobrado antes já está no banco)." : "Nada lançado para " + (fq === "anual" ? "este ano" : "este mês") + ".") + "</span>"
         : atual.pago ? '<span>✅ <b>' + (fq === "anual" ? "Este ano" : "Este mês") + " está pago</b> (" + reais(atual.v) + (atual.banco ? ", 🏦 confirmado pelo banco" : ", dia " + diaBr(atual.dia)) + ')</span>' + (atual.banco ? "" : '<button type="button" class="btn peq" data-custodesf="' + esc(atual.id) + '">↩ Desfazer</button>')
         : '<span>⏳ <b>' + (fq === "anual" ? "Este ano" : "Este mês") + " em aberto</b>: " + reais(atual.v) + " vence " + diaBr(atual.dia) + (atual.dia < hj ? ' <span class="tag t-bad">atrasado</span>' : "") + '</span><button type="button" class="btn peq pagar" data-custopago="' + esc(atual.id) + '">✓ Já paguei</button>';
@@ -1191,7 +1200,8 @@ details.ag-como li{margin:4px 0}
     h += '<details class="det-g"' + (on ? "" : " open") + '><summary>⚙️ Como eu pago</summary><form class="form-g" data-fpg="' + esc(s.id) + '" style="margin-top:10px">' +
       '<label>Pago por<select name="freq"><option value="mensal"' + (fq !== "anual" ? " selected" : "") + '>🗓️ Mês (mensal)</option><option value="anual"' + (fq === "anual" ? " selected" : "") + ">📅 Ano (anual)</option></select></label>" +
       '<label>Forma<select name="forma"><option value="">escolha…</option>' + Object.keys(FORMAS).map(function (k) { return '<option value="' + k + '"' + (pg && pg.forma === k ? " selected" : "") + ">" + FORMAS[k] + "</option>"; }).join("") + "</select></label>" +
-      '<label>Banco ou cartão<select name="conta">' + opC + "</select></label>" +
+      '<label class="pg-dentro"' + (pg && pg.forma === "incluida" ? "" : " hidden") + '>Incluída em<select name="dentro"><option value="">escolha…</option>' + dados.servicos.filter(function (x) { return x.id !== s.id; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (pg && pg.dentro === x.id ? " selected" : "") + ">" + esc(x.nome) + (x.ativo === false ? " (desativada)" : "") + "</option>"; }).join("") + "</select></label>" +
+      '<label class="pg-conta"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Banco ou cartão<select name="conta">' + opC + "</select></label>" +
       '<label>Repete?<select name="rec"><option value="1"' + (!pg || pg.rec ? " selected" : "") + '>🔁 Recorrente (todo mês/ano)</option><option value="0"' + (pg && !pg.rec ? " selected" : "") + ">1️⃣ Só este mês/ano</option></select></label>" +
       '<label>Dia que lança<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"><small style="font-weight:400;color:var(--muted)">o dia em que a cobrança cai no cartão ou banco (não o fechamento da fatura)</small></label>' +
       '<label class="pg-mesv"' + (fq === "anual" ? "" : " hidden") + '>Mês que lança (anual)<select name="mesV">' + MESES_EXT.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (mesV === i + 1 ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
@@ -2259,7 +2269,9 @@ details.ag-como li{margin:4px 0}
       e.preventDefault(); sv = servico(f.dataset.fpg); if (!sv) return;
       var antes = sv.pg || {}, fq = E.freq.value, rec = E.rec.value === "1", dia = parseInt(E.dia.value, 10) || 0;
       if (!E.forma.value) { toast("Escolha a forma de pagamento"); E.forma.focus(); return; }
-      if (E.forma.value !== "dinheiro" && !E.conta.value && finContas.length) { toast("Escolha o banco ou cartão"); E.conta.focus(); return; }
+      var incF = E.forma.value === "incluida";
+      if (incF && !E.dentro.value) { toast("Escolha em qual assinatura ela vem incluída"); E.dentro.focus(); return; }
+      if (!incF && E.forma.value !== "dinheiro" && !E.conta.value && finContas.length) { toast("Escolha o banco ou cartão"); E.conta.focus(); return; }
       var mesA = mesHojeA(), hoje0 = new Date(), dv = dia >= 1 && dia <= 31 ? dia : 10;
       /* 1ª vez: começa no mês de agora se o vencimento ainda não passou; senão no próximo (o que já caiu no banco já está no Financeiro) */
       var mesV = fq === "anual" ? (parseInt(E.mesV.value, 10) || mesVDe(sv)) : 0;
@@ -2269,7 +2281,8 @@ details.ag-como li{margin:4px 0}
       sv.pg = { ativo: true, freq: fq, forma: E.forma.value, conta: E.conta.value, rec: rec, dia: dia >= 1 && dia <= 31 ? dia : 0,
         mes: rec ? "" : (antes.mes && antes.ativo !== false && !antes.rec ? antes.mes : desde0), desde: antes.desde && antes.freq === fq && (fq !== "anual" || (antes.mesV || 0) === mesV) ? antes.desde : desde0 };
       if (fq === "anual") sv.pg.mesV = mesV;
-      salvar("💳 " + sv.nome + ": lançando no 💰 Financeiro");
+      if (incF) { sv.pg.dentro = E.dentro.value; sv.pg.conta = ""; }
+      salvar("💳 " + sv.nome + (incF ? ": incluída, nada vai para o Financeiro" : ": lançando no 💰 Financeiro"));
       return;
     }
     if (f.dataset.fzap) {
