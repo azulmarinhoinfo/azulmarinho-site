@@ -12,6 +12,10 @@
    💳 29/dez/2026: o GET e o salvar também refazem as contas a pagar de cada assinatura (o que EU pago ao serviço,
    lib/assinaturas-custo.js) e devolvem { custos, fin: { contas } }.
      POST { acao: "custoPago", id, pago (true/false), dia }   ✓ Paguei / ↩ desfazer de uma dessas contas
+   📺↔💰 29/dez/2026 (lib/assinaturas-fin.js): contas a receber pré-lançadas e classificação Assinaturas › <nome>.
+     POST { acao: "pagar", rev, ano, sid, mid, v ou meses, dia, forma, conta, empresa, cat, subcat, bco }   💵 Pagar agora
+     POST { acao: "desfazerPag", rev, ano, sid, mid, mes }   ↩ desfaz o último pagamento (mensal: o mês)
+     POST { acao: "bancoEntradas", nome, v }   entradas que vieram do banco, as mais parecidas primeiro
    🤖 29/dez/2026 (lib/assinaturas-robos.js): o GET devolve robos { cob, grupo } (as duas chaves, começam desligadas)
      POST { acao: "robos", qual: "cob"|"grupo", ligar, confirma: "LIGAR" }   liga/desliga
      POST { acao: "grupoRobo", sid, texto, simular }   o H4/Bob manda (ou só simula) no grupo da assinatura, pelo n8n
@@ -21,26 +25,44 @@ import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, gravarDados, limparDados } from "../../lib/assinaturas.js";
 import { lerAcessos, gravarAcessos, limparSegredo, novoCodigo, codigoDe, chaveNome } from "../../lib/assinaturas-acessos.js";
 import { atualizarContatos, dasAssinaturas, tudoQueExiste, paraPagina, editarContato } from "../../lib/contatos.js";
-import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
-import { lerFin } from "../../lib/fin-config.js";
+import { lerCaixa, gravarCaixa, hoje, slug as slugCx } from "../../lib/caixa.js";
+import { lerFin, gravarFin } from "../../lib/fin-config.js";
+import { catsAssin, sincronizarTudo, registrarPag, desfazerPag, entradasBanco } from "../../lib/assinaturas-fin.js";
 import { sincronizarCusto, custosParaPagina } from "../../lib/assinaturas-custo.js";
 import { estadoRobos, mudarRobo, mandarNoGrupo } from "../../lib/assinaturas-robos.js";
 
-/* 💳 Contas a pagar das assinaturas no caixa geral + o que a página mostra (contas e cartões do 💰 Financeiro) */
+/* 💳 Contas a pagar das assinaturas, ⏳ contas a receber pré-lançadas e 📂 classificação no caixa geral
+   (lib/assinaturas-custo.js, lib/assinaturas-fin.js) + o que a página mostra do 💰 Financeiro.
+   d = dados das assinaturas (pode mudar: pagamentos que vieram do Financeiro). extra(cx, cfg, cats) = mudança pedida pela página.
+   Devolve { custos, fin, mudouDados, ret (o que o extra devolveu) }. */
 async function custos(env, d, por, extra) {
     try {
-        var cx = await lerCaixa(env), cfg = await lerFin(env), hj = hoje(), mudou = false;
-        if (extra) mudou = extra(cx) || mudou;
-        if (d) {
-            var anos = Object.keys(d.anos || {}).sort(), a = d.anos && d.anos[hj.slice(0, 4)] ? hj.slice(0, 4) : anos.filter(function (x) { return x <= hj.slice(0, 4); }).pop() || anos[anos.length - 1];
-            (d.servicos || []).forEach(function (s) {
-                var c = a && d.anos[a] && d.anos[a][s.id], custo = c ? c.custo || 0 : 0;
-                if (s.pg || cx.lanc.some(function (l) { return (l.origem || "").indexOf("ass:" + s.id + ":") === 0; })) mudou = sincronizarCusto(cx, s, custo, cfg, hj, por) || mudou;
-            });
-        }
-        if (mudou) await gravarCaixa(env, cx);
-        return { custos: d ? custosParaPagina(cx, d.servicos) : {}, fin: { contas: (cfg.contas || []).filter(function (c) { return c.ativa !== false; }).map(function (c) { return { id: c.id, nome: c.nome, tipo: c.tipo, cofre: !!c.cofre, final4: c.final4 || "" }; }) } };
-    } catch (e) { return { custos: {}, fin: { contas: [] }, erroCustos: String(e && e.message || e).slice(0, 120) }; }
+        var cx = await lerCaixa(env), cfg = await lerFin(env), hj = hoje(), mudou = false, ret = null;
+        var cats = d ? catsAssin(cfg, d.servicos) : null;
+        if (extra) { ret = extra(cx, cfg, cats); if (ret && ret.erro) return { erroExtra: ret.erro }; mudou = !!ret; }
+        var r = d ? sincronizarTudo(cx, d, cfg, hj, por) : { cx: false, as: false, cfg: false };
+        if (mudou || r.cx) await gravarCaixa(env, cx);
+        if ((cats && cats.mudou) || r.cfg) await gravarFin(env, cfg);
+        return { mudouDados: !!r.as || (!!ret && !!ret.dados), ret: ret, custos: d ? custosParaPagina(cx, d.servicos) : {},
+            fin: { contas: (cfg.contas || []).filter(function (c) { return c.ativa !== false; }).map(function (c) { return { id: c.id, nome: c.nome, tipo: c.tipo, cofre: !!c.cofre, final4: c.final4 || "" }; }),
+                empresas: (cfg.empresas || []).map(function (e) { return { id: e.id, nome: e.nome, ic: e.ic || "" }; }),
+                cats: (cfg.cats || []).map(function (c) { return { id: c.id, tipo: c.tipo, ic: c.ic || "", nome: c.nome, para: c.para || [], subs: (c.subs || []).map(function (x) { return { id: x.id, nome: x.nome }; }) }; }),
+                catEnt: r.cats ? r.cats.ent : "" },
+            lancs: d ? lancsDasPessoas(cx) : {} };
+    } catch (e) { return { custos: {}, fin: { contas: [] }, erroCustos: String(e && e.message || e).slice(0, 160) }; }
+}
+/* Os lançamentos ligados aos pagamentos (para a página mostrar 🏦 banco / conta e classificação) { id: { banco, conta, dia, v } } */
+function lancsDasPessoas(cx) {
+    var r = {};
+    cx.lanc.forEach(function (l) { if (/^as[pr]:/.test(l.origem || "") || l.assinPag) r[l.id] = { banco: !!l.bco || /^banco:/.test(l.origem || ""), conta: l.conta || "", dia: l.dia, v: l.v, aberto: l.pago === false && !l.bco }; });
+    return r;
+}
+async function gravarComRev(env, d) {
+    d.atualizadoEm = Date.now();
+    await gravarDados(env, d);
+    var rv = (Number(await env.DADOS.get("assinaturas:rev")) || 0) + 1;
+    await env.DADOS.put("assinaturas:rev", String(rv));
+    return rv;
 }
 
 /* Quem está em cada assinatura agora (ano atual + próximo): para o lembrete de trocar a senha */
@@ -69,7 +91,10 @@ export async function onRequest(context) {
     if (request.method === "GET") {
         /* Cadastro único de contatos (só nome e telefone): a página usa para completar o telefone */
         var cts = await atualizarContatos(env.DADOS, dados ? dasAssinaturas(dados) : [], function () { return tudoQueExiste(env.DADOS); });
-        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts), robos: await estadoRobos(env) }, await custos(env, dados, acesso.email || "admin")));
+        var cg = await custos(env, dados, acesso.email || "admin");
+        if (cg.mudouDados && dados) rev = await gravarComRev(env, dados);   /* pagamento que veio do Financeiro (✓ Recebi / 🔗 banco) */
+        delete cg.mudouDados; delete cg.ret;
+        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts), robos: await estadoRobos(env) }, cg));
     }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
 
@@ -99,7 +124,27 @@ export async function onRequest(context) {
             return true;
         });
         if (!achou) return json({ erro: "Essa conta não existe mais (ou já está ligada ao banco). Atualize a página." }, 404);
+        if (r0.mudouDados && dados) r0.rev = await gravarComRev(env, dados), r0.dados = dados;
+        delete r0.mudouDados; delete r0.ret;
         return json(Object.assign({ ok: true }, r0));
+    }
+    /* 🏦 Movimentos de entrada que vieram do banco (para ligar a um pagamento): os mais parecidos primeiro */
+    if (acao === "bancoEntradas") {
+        var cxB = await lerCaixa(env);
+        return json({ ok: true, lista: entradasBanco(cxB, String(corpo.nome || ""), Number(corpo.v) || 0, hoje()) });
+    }
+    /* 💵 Pagar agora / ↩ desfazer: muda as assinaturas e o caixa geral juntos (o Financeiro fica igual à página) */
+    if (acao === "pagar" || acao === "desfazerPag") {
+        if (!dados) return json({ erro: "Ainda não tem assinaturas." }, 400);
+        if (Number(corpo.rev) !== rev) return json({ erro: "As assinaturas mudaram em outro aparelho. Recarreguei a versão mais nova: confira e faça de novo.", codigo: "conflito", dados: dados, rev: rev }, 409);
+        var rp = await custos(env, dados, acesso.email || "admin", function (cx, cfg, cats) {
+            var x = acao === "pagar" ? registrarPag(cx, dados, cfg, cats, corpo, acesso.email || "admin") : desfazerPag(cx, dados, corpo);
+            return x.erro ? x : Object.assign({ dados: true }, x);
+        });
+        if (rp.erroExtra) return json({ erro: rp.erroExtra }, 400);
+        var rv2 = await gravarComRev(env, dados);
+        var info = rp.ret || {}; delete rp.mudouDados; delete rp.ret;
+        return json(Object.assign({ ok: true, dados: dados, rev: rv2, info: info }, rp));
     }
     /* Senhas e links pessoais (ficam numa chave separada; ver lib/assinaturas-acessos.js) */
     if (acao === "acessos" || acao === "senhas" || acao === "link") {
@@ -152,6 +197,9 @@ export async function onRequest(context) {
     }
     var novo = limparDados(corpo.dados);
     if (!novo.servicos.length) return json({ erro: "O arquivo não tem nenhuma assinatura." }, 400);
+    /* 💰 antes de gravar: caixa geral sincronizado (contas a pagar e a receber, classificação, o que veio do Financeiro) */
+    var cs = await custos(env, novo, acesso.email || "admin");
+    delete cs.mudouDados; delete cs.ret;
     novo.atualizadoEm = Date.now();
     await gravarDados(env, novo);
     await env.DADOS.put("assinaturas:rev", String(rev + 1));
@@ -169,5 +217,5 @@ export async function onRequest(context) {
             if (mud) await gravarAcessos(env, acx);
         }
     }
-    return json(Object.assign({ ok: true, dados: novo, rev: rev + 1, contatos: paraPagina(lista) }, await custos(env, novo, acesso.email || "admin")));
+    return json(Object.assign({ ok: true, dados: novo, rev: rev + 1, contatos: paraPagina(lista) }, cs));
 }

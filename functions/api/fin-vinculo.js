@@ -10,6 +10,7 @@
    Regras e o que muda em cada lugar: lib/vinculo.js.
    ========================================================= */
 
+import { sincronizarAssinKV } from "../../lib/assinaturas-fin.js";   /* 📺 conta a receber de assinatura vinculada: a pessoa fica paga na hora */
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerCaixa, hoje } from "../../lib/caixa.js";
 import { lerDados } from "../../lib/agenda.js";
@@ -92,19 +93,22 @@ export async function onRequest(context) {
             if (!it2) return json({ erro: "Não achei esse item (já foi pago ou apagado?). Atualize a página." }, 404);
             if (B2.cv.cob[k2]) return json({ erro: "Esse item já está vinculado." }, 400);
             await vincular(env, k2, String(c.b), it2, linha(acesso.nome || "Farley", 40));
+            await sincronizarAssinKV(env, "vinculo");
             return json({ ok: true });
         }
         if (c.acao === "antigo") {
             var B3 = await base(), its3 = B3.todos.filter(function (x) { return x.k === k2; }), it3 = its3.filter(function (x) { return !x.pago; })[0] || its3[0];
             if (!it3) return json({ erro: "Não achei esse item. Atualize a página." }, 404);
             await marcarAntigo(env, k2, it3, linha(acesso.nome || "Farley", 40));
+            await sincronizarAssinKV(env, "vinculo");
             return json({ ok: true });
         }
-        if (c.acao === "desvincular") { await desvincular(env, k2); return json({ ok: true }); }
+        if (c.acao === "desvincular") { await desvincular(env, k2); await sincronizarAssinKV(env, "vinculo"); return json({ ok: true }); }
         if (c.acao === "naoE") {
             if (!ID_OK.test(String(c.b || ""))) return json({ erro: "Movimento inválido." }, 400);
             var v = await lerV(env), par = c.b + "|" + k2;
             if (v.nao.indexOf(par) < 0) { v.nao.push(par); await gravarV(env, v); }
+            await sincronizarAssinKV(env, "vinculo");
             return json({ ok: true });
         }
     } catch (e) { return json({ erro: e.message || "Não deu certo." }, 400); }

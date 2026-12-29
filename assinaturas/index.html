@@ -428,6 +428,10 @@ details.ag-como li{margin:4px 0}
 .det-g{margin-top:10px}
 .det-g>summary{cursor:pointer;font-weight:700}
 .btn[aria-disabled="true"]{opacity:.55}
+.pg-bco{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.pg-bco .bl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.pg-bco .bl small{display:block;color:var(--muted);font-size:12.5px}
+.pg-bco .lig{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--ok);color:var(--ok-ink);border-radius:10px;padding:8px 10px;font-weight:600}
 </style>
 </head>
 <body data-pagina="assinaturas" data-sem-whats>
@@ -646,11 +650,22 @@ details.ag-como li{margin:4px 0}
     <h3 id="pg-titulo">💵 Pagamento</h3>
     <div class="pg-contas" id="pg-contas"></div>
     <div id="pg-meses"></div>
+    <div class="pg-bco" id="pg-bco">
+      <div id="pg-bco-l"><button type="button" class="btn" id="pg-bco-b">🏦 Já caiu no banco? Escolher o movimento</button><small class="dica" style="display:block;margin-top:4px">Ligado ao movimento do banco, o dinheiro conta uma vez só no 💰 Financeiro.</small></div>
+      <div id="pg-bco-lista" hidden></div>
+    </div>
     <div class="duas">
       <label class="campo" id="pg-valor-c">Quanto pagou (R$)<small>Já vem o que falta. Pagou uma parte? Mude o valor.</small><input id="pg-valor" inputmode="decimal"></label>
       <label class="campo">Dia do pagamento<input id="pg-dia" type="date"></label>
     </div>
-    <label class="campo">Como pagou<select id="pg-forma"><option>Pix</option><option>Dinheiro</option><option>Transferência</option><option>Cartão</option></select></label>
+    <div class="duas" id="pg-fin">
+      <label class="campo" id="pg-conta-c">Onde está o dinheiro<select id="pg-conta"></select></label>
+      <label class="campo" id="pg-forma-c">Forma<select id="pg-forma"><option value="">—</option><option>Pix</option><option>Dinheiro</option><option>Débito</option><option>Crédito</option><option>Boleto</option><option>Transferência</option></select></label>
+      <label class="campo">Para quem<select id="pg-quem"></select></label>
+      <label class="campo">Categoria<select id="pg-cat"></select></label>
+      <label class="campo">Subcategoria<select id="pg-sub"></select></label>
+    </div>
+    <p class="dica" style="margin:-4px 0 8px">As mesmas opções do lançamento do 💰 Financeiro: o pagamento entra lá com essa classificação.</p>
     <div id="pg-hist"></div>
     <p class="msg" id="pg-msg"></p>
     <div class="acoes">
@@ -679,7 +694,15 @@ details.ag-como li{margin:4px 0}
   }
   function zgrupo(id) { return (ZGRUPOS || []).filter(function (g) { return g.id === id; })[0] || null; }
   var custosA = {}, finContas = [];   /* 💳 contas a pagar de cada assinatura e bancos/cartões do 💰 Financeiro (vêm do /api/assinaturas) */
-  function usarCustos(d) { if (d && d.custos) custosA = d.custos; if (d && d.fin && Array.isArray(d.fin.contas)) finContas = d.fin.contas; }
+  var finEmp = [], finCats = [], catEnt = "", lancsA = {};
+  function usarCustos(d) {
+    if (d && d.custos) custosA = d.custos;
+    if (d && d.fin && Array.isArray(d.fin.contas)) finContas = d.fin.contas;
+    if (d && d.fin && Array.isArray(d.fin.empresas)) finEmp = d.fin.empresas;
+    if (d && d.fin && Array.isArray(d.fin.cats)) finCats = d.fin.cats;
+    if (d && d.fin && d.fin.catEnt) catEnt = d.fin.catEnt;
+    if (d && d.lancs) lancsA = d.lancs;
+  }
   function diaBr(d) { d = String(d || ""); return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(8, 10) + "/" + d.slice(5, 7) : d; }   /* contatosG: cadastro único (convidados + assinaturas), só nome e telefone */
   var MESES = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
   var $ = function (id) { return document.getElementById(id); };
@@ -1985,7 +2008,13 @@ details.ag-como li{margin:4px 0}
     }
     if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
     if (d.pago) { x = achar(d.pago); if (x.m) abrirPagar(x.s, x.m); return; }
-    if (d.mes) { x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || []; x.m.meses[x.i] = !x.m.meses[x.i]; salvar(x.m.meses[x.i] ? "💰 " + MESES[x.i] + " pago" : MESES[x.i] + " voltou para não pago"); return; }
+    if (d.mes) {
+      x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || [];
+      /* 29/dez/2026: mês em aberto → 💵 Pagar agora (vai para o Financeiro); mês pago com lançamento → desfaz no servidor */
+      if (!x.m.meses[x.i]) { abrirPagar(x.s, x.m, [+x.i]); return; }
+      if (x.m.mlanc && x.m.mlanc[x.i]) { if (confirm("Voltar " + MESES[x.i] + " de " + x.m.nome + " para não pago?\n\nO lançamento dele sai do 💰 Financeiro (se veio do banco, o movimento fica, só deixa de ser deste pagamento).")) postPag("desfazerPag", { ano: ano, sid: x.s.id, mid: x.m.id, mes: +x.i }, "↩ " + MESES[x.i] + " voltou para não pago"); return; }
+      x.m.meses[x.i] = false; salvar(MESES[x.i] + " voltou para não pago"); return;
+    }
     if (d.membro) { x = achar(d.membro); if (x.m) abrirMembro(x.s, x.m); return; }
     if (d.combinar) { x = achar(d.combinar); if (x.m) combinarValor(x.s, x.m); return; }
     if (d.acertofora) {
@@ -2039,18 +2068,49 @@ details.ag-como li{margin:4px 0}
     /* pagamento marcado antes do histórico existir: vira o 1º item, no dia em que foi marcado (o caixa continua contando no mesmo mês) */
     if (!Array.isArray(m.pags) && m.recebido > 0) m.pags = [{ v: r2(m.recebido), dia: m.pagoEm ? isoDia(new Date(m.pagoEm)) : "", em: m.pagoEm || 0 }];
   }
-  function abrirPagar(s, m) {
-    edP = { s: s, m: m };
+  /* Opções do 💰 Financeiro (as mesmas do ＋ Lançar): onde está o dinheiro, para quem, categoria e subcategoria */
+  function opsContaP(sel) {
+    var g = [["dinheiro", "💵 Dinheiro"], ["banco", "🏦 Bancos"], ["cartao", "💳 Cartões"], ["cofre", "🐷 Cofrinhos"]];
+    return '<option value="">— a conta principal da empresa —</option>' + g.map(function (x) {
+      var l = finContas.filter(function (c) { return x[0] === "cofre" ? c.cofre : !c.cofre && c.tipo === x[0]; }); if (!l.length) return "";
+      return '<optgroup label="' + x[1] + '">' + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.nome + (c.final4 ? " ••" + c.final4 : "")) + "</option>"; }).join("") + "</optgroup>";
+    }).join("");
+  }
+  function opsQuemP(sel) {
+    var pes = finEmp.filter(function (e) { return e.id === "pessoal"; }), cas = finEmp.filter(function (e) { return e.id === "casa"; }), evt = finEmp.filter(function (e) { return e.id === "eventos"; });
+    var emp = finEmp.filter(function (e) { return ["pessoal", "casa", "eventos"].indexOf(e.id) < 0; });
+    function og(t, l) { return l.length ? '<optgroup label="' + t + '">' + l.map(function (e) { return '<option value="' + esc(e.id) + '"' + (e.id === sel ? " selected" : "") + ">" + esc((e.ic ? e.ic + " " : "") + e.nome) + "</option>"; }).join("") + "</optgroup>" : ""; }
+    return og("💼 Empresas", emp) + og("👨‍👩‍👧‍👦 Pessoas", pes) + og("🎉 Eventos", evt) + og("🏠 Casa", cas);
+  }
+  function segP(emp) { return emp === "pessoal" ? "pessoas" : emp === "casa" ? "casa" : emp === "eventos" ? "eventos" : emp; }
+  function opsCatP(sel, seg) { return '<option value="">— sem categoria —</option>' + finCats.filter(function (c) { return c.tipo === "entrada" && (c.id === sel || !seg || !(c.para || []).length || c.para.indexOf(seg) >= 0); }).map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc((c.ic ? c.ic + " " : "") + c.nome) + "</option>"; }).join(""); }
+  function opsSubP(cid, sel) { var c = finCats.filter(function (x) { return x.id === cid; })[0]; return '<option value="">—</option>' + (c ? c.subs : []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === sel ? " selected" : "") + ">" + esc(x.nome) + "</option>"; }).join(""); }
+  function subDaAssin(s) { var n = slugN(famDe(s) || s.nome), c = finCats.filter(function (x) { return x.id === catEnt; })[0], x = c && c.subs.filter(function (y) { return slugN(y.nome) === n; })[0]; return x ? x.id : ""; }
+  function pintaFinP() {
+    var emp = $("pg-quem").value, cid = $("pg-cat").value;
+    $("pg-cat").innerHTML = opsCatP(cid, segP(emp)); $("pg-sub").innerHTML = opsSubP($("pg-cat").value, $("pg-sub").value);
+  }
+  $("pg-quem").addEventListener("change", pintaFinP);
+  $("pg-cat").addEventListener("change", function () { $("pg-sub").innerHTML = opsSubP(this.value, this.value === catEnt && edP ? subDaAssin(edP.s) : ""); });
+  function abrirPagar(s, m, mesesSel) {
+    edP = { s: s, m: m, bco: null };
     var tot = esperado(m), rec = recebido(m), falta = Math.max(0, r2(tot - rec)), mensal = m.cobranca === "mensal";
     $("pg-titulo").textContent = "💵 " + m.nome + " · " + s.nome + " " + ano;
     $("pg-contas").innerHTML = '<div><b>' + reais(tot) + "</b><small>total do ano</small></div>" + '<div><b style="color:var(--ok-ink)">' + reais(rec) + "</b><small>já pagou</small></div>" + '<div><b style="color:' + (falta > 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + reais(falta) + "</b><small>falta</small></div>";
     $("pg-dia").value = isoDia(new Date()); $("pg-msg").textContent = "";
+    /* 💰 classificação: Para quem = Assinaturas, categoria Assinaturas › <nome da assinatura> */
+    $("pg-conta").innerHTML = opsContaP(""); $("pg-forma").value = "Pix";
+    $("pg-quem").innerHTML = opsQuemP(finEmp.some(function (e) { return e.id === "assinaturas"; }) ? "assinaturas" : "");
+    $("pg-cat").innerHTML = opsCatP(catEnt, segP($("pg-quem").value)); $("pg-cat").value = catEnt;
+    $("pg-sub").innerHTML = opsSubP(catEnt, subDaAssin(s));
+    pintaBco();
     var hist = "";
     if (mensal) {
       var vencidos = Math.max(1, mesesVencidos()), abertos = [];
       for (var i = 0; i < 12; i++) if (!(m.meses || [])[i]) abertos.push(i);
       $("pg-meses").innerHTML = abertos.length ? '<p class="dica" style="margin:0 0 4px"><b>Quais meses ele está pagando?</b></p>' + abertos.map(function (i) {
-        return '<label class="pg-mes"><input type="checkbox" data-pgm="' + i + '"' + (i < vencidos ? " checked" : "") + "> " + MESES[i] + " <small>" + reais(valorMes(m, i)) + "</small></label>";
+        var marc = mesesSel ? mesesSel.indexOf(i) >= 0 : i < vencidos;
+        return '<label class="pg-mes"><input type="checkbox" data-pgm="' + i + '"' + (marc ? " checked" : "") + "> " + MESES[i] + " <small>" + reais(valorMes(m, i)) + "</small></label>";
       }).join("") + '<p class="dica">Pagou uma parte de um mês? Use 💬 Combinar valor na aba ⚠️ Falta pagar.</p>' : '<p class="dica">Todos os meses de ' + ano + " já estão pagos ✓</p>";
       $("pg-valor").readOnly = true; somaMeses();
       $("pg-ok").hidden = !abertos.length;
@@ -2060,50 +2120,92 @@ details.ag-como li{margin:4px 0}
       $("pg-ok").hidden = !(falta > 0);
       var l = Array.isArray(m.pags) ? m.pags : m.recebido > 0 ? [{ v: m.recebido, dia: m.pagoEm ? isoDia(new Date(m.pagoEm)) : "", antigo: 1 }] : [];
       if (l.length) hist = '<p class="dica" style="margin:10px 0 0"><b>🧾 Pagamentos</b></p><ul class="hist-l">' + l.map(function (p, i) {
-        return "<li><span>" + (p.dia ? diaBr(p.dia) : "sem data") + (p.forma ? " · " + esc(p.forma) : "") + "</span><span><b>" + reais(p.v) + "</b>" + (i === l.length - 1 ? ' <button type="button" class="btn peq" data-pgdesf="' + s.id + "|" + m.id + '">↩ Desfazer</button>' : "") + "</span></li>";
+        var L = p.lanc && lancsA[p.lanc];
+        return "<li><span>" + (p.dia ? diaBr(p.dia) : "sem data") + (p.forma ? " · " + esc(p.forma) : "") + (L ? (L.banco ? " · 🏦 banco" : " · 💰 no Financeiro") + (L.conta ? " (" + esc(nomeConta(L.conta)) + ")" : "") : "") + "</span><span><b>" + reais(p.v) + "</b>" + (i === l.length - 1 ? ' <button type="button" class="btn peq" data-pgdesf="' + s.id + "|" + m.id + '">↩ Desfazer</button>' : "") + "</span></li>";
       }).join("") + "</ul>";
     }
     $("pg-valor-c").hidden = false;
     $("pg-hist").innerHTML = hist;
+    $("pg-bco").hidden = !$("pg-ok").hidden ? false : true;
     $("d-pagar").showModal();
     if (!mensal && falta > 0) setTimeout(function () { $("pg-valor").select(); }, 50);
   }
+  /* 🏦 ligar a um movimento que já veio do banco */
+  function pintaBco() {
+    var b = edP && edP.bco;
+    $("pg-bco-l").innerHTML = b ? '<div class="lig"><span>🔗 ' + esc(diaBr(b.dia) + " · " + (b.desc || b.cli || "movimento do banco") + " · " + reais(b.v)) + '</span><button type="button" class="btn peq" id="pg-bco-x">✕ Não é este</button></div>'
+      : '<button type="button" class="btn" id="pg-bco-b">🏦 Já caiu no banco? Escolher o movimento</button><small class="dica" style="display:block;margin-top:4px">Ligado ao movimento do banco, o dinheiro conta uma vez só no 💰 Financeiro.</small>';
+    $("pg-bco-lista").hidden = true;
+    $("pg-conta-c").hidden = !!b; $("pg-forma-c").hidden = !!b; $("pg-dia").disabled = !!b;
+    if (b && edP.m.cobranca !== "mensal") { var f = Math.max(0, r2(esperado(edP.m) - recebido(edP.m))); $("pg-valor").value = numTexto(Math.min(b.v, f)); $("pg-dia").value = b.dia; }
+  }
+  var listaBco = [];
+  async function buscarBco() {
+    $("pg-bco-lista").hidden = false; $("pg-bco-lista").innerHTML = '<p class="dica">Procurando nos bancos…</p>';
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "bancoEntradas", nome: edP.m.nome, v: numero($("pg-valor").value) }) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(d.erro || "Não deu para buscar.");
+      listaBco = d.lista || [];
+      desenhaBco("");
+    } catch (e) { $("pg-bco-lista").innerHTML = '<p class="msg">⚠️ ' + esc(e.message || "Sem internet?") + "</p>"; }
+  }
+  function desenhaBco(q) {
+    var qq = semAcento(q || "").trim(), l = listaBco.filter(function (x) { return !qq || semAcento(x.desc + " " + x.cli + " " + reais(x.v)).indexOf(qq) >= 0; });
+    $("pg-bco-lista").innerHTML = '<input id="pg-bco-q" placeholder="🔎 Procurar (nome ou valor)" value="' + esc(q || "") + '" style="width:100%;font:inherit;font-size:14px;padding:6px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin:6px 0">' +
+      (l.length ? l.slice(0, 25).map(function (x) {
+        return '<div class="bl"><span>' + (x.pts >= 3 ? "⭐ " : "") + esc(diaBr(x.dia)) + " · <b>" + reais(x.v) + "</b><small>" + esc([x.desc, x.cli, x.conta ? nomeConta(x.conta) : ""].filter(Boolean).join(" · ")) + '</small></span><button type="button" class="btn peq prim" data-bcoesc="' + esc(x.id) + '">✓ É este</button></div>';
+      }).join("") : '<p class="dica">Nenhuma entrada do banco nos últimos 4 meses' + (qq ? " com isso" : "") + ".</p>");
+    var i = $("pg-bco-q"); if (i) { i.oninput = function () { var p = this.selectionStart; desenhaBco(this.value); var j = $("pg-bco-q"); j.focus(); j.setSelectionRange(p, p); }; }
+  }
+  $("pg-bco").addEventListener("click", function (e) {
+    var t = e.target;
+    if (t.id === "pg-bco-b") { buscarBco(); return; }
+    if (t.id === "pg-bco-x") { edP.bco = null; $("pg-dia").value = isoDia(new Date()); pintaBco(); return; }
+    var esq = t.closest("[data-bcoesc]"); if (esq) { edP.bco = listaBco.filter(function (x) { return x.id === esq.dataset.bcoesc; })[0] || null; pintaBco(); }
+  });
   function somaMeses() {
     if (!edP) return; var t = 0;
     document.querySelectorAll("#pg-meses [data-pgm]").forEach(function (c) { if (c.checked) t += valorMes(edP.m, +c.dataset.pgm); });
     $("pg-valor").value = numTexto(r2(t));
   }
   $("pg-meses").addEventListener("change", somaMeses);
+  /* Pagar e desfazer vão ao servidor: assinaturas e 💰 Financeiro mudam juntos */
+  async function postPag(acao, corpo, ok) {
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ acao: acao, rev: rev }, corpo)) });
+      var d = await r.json().catch(function () { return {}; });
+      if (!r.ok) { if (d.dados) { rev = d.rev; usar(d.dados); } throw new Error(d.erro || "Não deu certo. Tente de novo."); }
+      rev = d.rev; dados = d.dados; usarCustos(d); aviso(""); desenhar(); toast(ok);
+      return true;
+    } catch (e) { if ($("d-pagar").open) $("pg-msg").textContent = e.message; else aviso(e.message || "Sem internet?", true); return false; }
+  }
   $("f-pagar").onsubmit = async function (e) {
     e.preventDefault();
     var m = edP && edP.m; if (!m) return;
-    var dia = /^\d{4}-\d{2}-\d{2}$/.test($("pg-dia").value) ? $("pg-dia").value : isoDia(new Date()), forma = $("pg-forma").value;
+    var dia = /^\d{4}-\d{2}-\d{2}$/.test($("pg-dia").value) ? $("pg-dia").value : isoDia(new Date());
+    var corpo = { ano: ano, sid: edP.s.id, mid: m.id, dia: dia, forma: $("pg-forma").value, conta: $("pg-conta").value, empresa: $("pg-quem").value, cat: $("pg-cat").value, subcat: $("pg-sub").value, bco: edP.bco ? edP.bco.id : "" };
+    var txt;
     if (m.cobranca === "mensal") {
       var ms = []; document.querySelectorAll("#pg-meses [data-pgm]").forEach(function (c) { if (c.checked) ms.push(+c.dataset.pgm); });
       if (!ms.length) { $("pg-msg").textContent = "Marque pelo menos um mês."; return; }
-      m.meses = m.meses || []; ms.forEach(function (i) { m.meses[i] = true; });
-      $("d-pagar").close();
-      await salvar("💵 " + m.nome + " pagou " + ms.map(function (i) { return MESES[i]; }).join(", "));
-      return;
+      corpo.meses = ms; txt = "💵 " + m.nome + " pagou " + ms.map(function (i) { return MESES[i]; }).join(", ");
+    } else {
+      var v = numero($("pg-valor").value), falta = Math.max(0, r2(esperado(m) - recebido(m)));
+      if (!v) { $("pg-msg").textContent = "Escreva quanto pagou."; return; }
+      if (v > falta + 0.009) { $("pg-msg").textContent = "Passa do que falta (" + reais(falta) + "). Se ele pagou a mais, mude o valor dele em ✏️."; return; }
+      corpo.v = v; var resta = r2(falta - v); txt = "💵 " + m.nome + " pagou " + reais(v) + (resta > 0 ? " · falta " + reais(resta) : " · ✅ quitado");
     }
-    var v = numero($("pg-valor").value), falta = Math.max(0, r2(esperado(m) - recebido(m)));
-    if (!v) { $("pg-msg").textContent = "Escreva quanto pagou."; return; }
-    if (v > falta + 0.009) { $("pg-msg").textContent = "Passa do que falta (" + reais(falta) + "). Se ele pagou a mais, mude o valor dele em ✏️."; return; }
-    semearPags(m);
-    m.pags = (m.pags || []).concat([{ v: v, dia: dia, em: Date.now(), forma: forma }]).slice(-60);
-    m.recebido = r2((m.recebido || 0) + v); m.pagoEm = Date.now();
-    $("d-pagar").close();
-    var resta = r2(falta - v);
-    await salvar("💵 " + m.nome + " pagou " + reais(v) + (resta > 0 ? " · falta " + reais(resta) : " · ✅ quitado"));
+    $("pg-ok").disabled = true;
+    var ok = await postPag("pagar", corpo, txt + (corpo.bco ? " · 🔗 ligado ao banco" : " · lançado no 💰 Financeiro"));
+    $("pg-ok").disabled = false;
+    if (ok) $("d-pagar").close();
   };
   async function desfazerPag(par) {
     var x = achar(par), m = x.m; if (!m) return;
     var l = Array.isArray(m.pags) ? m.pags : null, ult = l && l[l.length - 1];
-    if (!confirm("Desfazer o último pagamento de " + m.nome + (ult ? " (" + reais(ult.v) + ")" : m.recebido > 0 ? " (" + reais(m.recebido) + ")" : "") + "?")) return;
-    if (ult) { l.pop(); m.recebido = r2(Math.max(0, (m.recebido || 0) - ult.v)); if (!l.length) delete m.pags; var pv = l && l[l.length - 1]; m.pagoEm = m.recebido > 0 ? (pv && pv.em) || m.pagoEm : 0; }
-    else { m.recebido = 0; m.pagoEm = 0; }
-    if ($("d-pagar").open) $("d-pagar").close();
-    await salvar("↩ Pagamento desfeito");
+    if (!confirm("Desfazer o último pagamento de " + m.nome + (ult ? " (" + reais(ult.v) + ")" : m.recebido > 0 ? " (" + reais(m.recebido) + ")" : "") + "?" + (ult && ult.lanc ? "\n\nO lançamento sai do 💰 Financeiro (se veio do banco, o movimento fica com a classificação, só deixa de ser deste pagamento)." : ""))) return;
+    if (await postPag("desfazerPag", { ano: ano, sid: x.s.id, mid: m.id }, "↩ Pagamento desfeito") && $("d-pagar").open) $("d-pagar").close();
   }
 
   /* ---------- 💳 ✓ Já paguei a minha conta do serviço ---------- */

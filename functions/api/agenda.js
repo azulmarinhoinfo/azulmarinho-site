@@ -44,6 +44,7 @@
    Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
    ========================================================= */
 
+import { sincronizarAssinKV } from "../../lib/assinaturas-fin.js";
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { responsavel } from "../../lib/operador.js";
 import {
@@ -567,6 +568,7 @@ export async function onRequest(context) {
             if (corpo.pago === false) pl.pago = false;
             else { delete pl.pago; if (DIA_OK.test(corpo.dia || "")) pl.dia = corpo.dia; }
             await gravarCaixa(env, cx);
+            if (/^as[pr]:/.test(pl.origem || "")) await sincronizarAssinKV(env, autor);   /* 📺 ✓ Recebi de uma assinatura: a pessoa fica paga lá também */
             return json(await resumoCaixa(String(corpo.mes || pl.dia.slice(0, 7))));
         }
         if (acao === "apagarLanc") {
