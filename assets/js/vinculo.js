@@ -190,7 +190,7 @@
         '<div class="vk-lista">' + l.slice(0, sugMostrar).map(function (s, i) {
           var b = s.b, m = s.item;
           return '<div class="vk-li"><div>' + valor(b) + " <b>" + esc(b.desc || "Movimento do banco") + "</b><small>" + esc(linhaBanco(b)) + "</small>" +
-            "<small>parece ser: <b>" + esc(m.desc || m.quem || "Item") + "</b> · " + esc(linhaItem(m)) + (s.outros > 0 ? " · mais " + s.outros + " com o mesmo valor" : "") + "</small></div>" +
+            "<small>parece ser: <b>" + esc(m.desc || m.quem || "Item") + "</b> · " + esc(linhaItem(m)) + (s.outros > 0 ? " · mais " + s.outros + " com o mesmo valor" : "") + (s.zap ? " · " + (s.zap.tarefa ? "📋 está na sua agenda" : s.zap.enviado ? "📲 perguntei no WhatsApp" : "📲 vou perguntar no WhatsApp") : "") + "</small></div>" +
             '<div class="vk-ac"><button type="button" class="vk-b" data-sg-ok="' + i + '">✓ É isto</button><button type="button" class="vk-b cl" data-sg-nao="' + i + '">✕ Não é</button>' +
             (s.outros > 0 ? '<button type="button" class="vk-b cl" data-sg-out="' + i + '">🔍 Outro</button>' : "") + "</div></div>";
         }).join("") + "</div>" + (l.length > sugMostrar ? '<p style="margin:8px 0 0"><button type="button" class="vk-b cl" data-sg-mais="1">Ver mais ' + (l.length - sugMostrar) + "</button></p>" : "") + "</div>";

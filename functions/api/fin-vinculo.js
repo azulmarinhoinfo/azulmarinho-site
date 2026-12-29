@@ -18,6 +18,7 @@ import { backupAntes } from "../../lib/backup.js";
 import { lerDados } from "../../lib/agenda.js";
 import { lerFin } from "../../lib/fin-config.js";
 import { juntarTudo } from "../../lib/financeiro.js";
+import { atualizarAvisos, abertos as avisosAbertos } from "../../lib/vinc-avisos.js";   /* 📲 pergunta no WhatsApp */
 import { lerV, gravarV, vincular, desvincular, cobertura, opcoesDoItem, opcoesDoBanco, sugestoes, resumoItem, doBanco, marcarAntigo, listaAntigos } from "../../lib/vinculo.js";
 
 var K_OK = /^(cx|tf|ev|evf|sp|spp|spc|atc|atl):[a-z0-9:~_-]{1,200}$/;
@@ -66,7 +67,13 @@ export async function onRequest(context) {
             return json({ ok: true, pend: pend, bancoSemItem: semBanco });
         }
         if (url.searchParams.get("antigos")) return json({ ok: true, antigos: listaAntigos(B.v), evAntigos: B.v.evAntigos || null });
-        if (url.searchParams.get("sug")) return comNomes({ ok: true, sug: sugestoes(B.cx.lanc, B.todos, B.v, B.cv.cob) });
+        if (url.searchParams.get("sug")) {
+            var sg = sugestoes(B.cx.lanc, B.todos, B.v, B.cv.cob);
+            /* 📲 o que já foi (ou vai ser) perguntado no WhatsApp ganha a marca; aproveita para fechar o resolvido e criar a tarefa do sem resposta */
+            try { var av = await atualizarAvisos(env, B); sg.forEach(function (s) { var x = av.itens[s.b.id + "|" + s.item.k]; if (x && !x.fim) s.zap = { cod: x.cod, enviado: x.enviado || 0, tarefa: !!x.tarefa }; }); } catch (e) {}
+            return comNomes({ ok: true, sug: sg });
+        }
+        if (url.searchParams.get("avisos")) { try { return json({ ok: true, avisos: avisosAbertos(await atualizarAvisos(env, B)) }); } catch (e) { return json({ erro: e.message }, 500); } }
         if (k) {
             if (!K_OK.test(k)) return json({ erro: "Item inválido." }, 400);
             var it = itemDe(B, k);
@@ -108,6 +115,7 @@ export async function onRequest(context) {
             if (B2.cv.cob[k2]) return json({ erro: "Esse item já está vinculado." }, 400);
             await vincular(env, k2, String(c.b), it2, linha(acesso.nome || "Farley", 40));
             await sincronizarAssinKV(env, "vinculo");
+            try { await atualizarAvisos(env); } catch (e) {}   // 📲 fecha a pergunta do WhatsApp e a tarefa
             return json({ ok: true });
         }
         if (c.acao === "antigo") {
@@ -123,6 +131,7 @@ export async function onRequest(context) {
             var v = await lerV(env), par = c.b + "|" + k2;
             if (v.nao.indexOf(par) < 0) { v.nao.push(par); await gravarV(env, v); }
             await sincronizarAssinKV(env, "vinculo");
+            try { await atualizarAvisos(env); } catch (e) {}
             return json({ ok: true });
         }
     } catch (e) { return json({ erro: e.message || "Não deu certo." }, 400); }
