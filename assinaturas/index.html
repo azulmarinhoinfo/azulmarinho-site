@@ -402,6 +402,7 @@ details.ag-como li{margin:4px 0}
 .pg-contas div{background:var(--bg);border-radius:12px;padding:8px}
 .pg-contas b{display:block;font-size:19px}
 .pg-contas small{color:var(--muted);font-size:12.5px}
+.acs-l{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:6px;margin:4px 0}.acs-l input{min-width:0}
 .zero{background:var(--warn);color:var(--warn-ink);border-radius:12px;padding:10px 14px;margin:10px 0}.zero ol{margin:6px 0 0;padding-left:20px}.zero li{margin:4px 0}.zero li.ok{opacity:.7}
 .aviso-pend{background:var(--bad);color:var(--bad-ink);border:1px solid var(--bad-ink);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:15px}
 .gz-cruz{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.gz-cruz ul{margin:4px 0 0;padding-left:18px}.gz-cruz li{margin:3px 0}
@@ -525,6 +526,8 @@ details.ag-como li{margin:4px 0}
       <label class="campo">WhatsApp<small>Só números, com DDD</small><input id="m-tel" inputmode="tel" placeholder="31 9 9999-9999"></label>
       <label class="campo">E-mail de acesso<small>Ex.: o e-mail no Office</small><input id="m-email" type="email" autocomplete="off"></label>
     </div>
+    <div class="campo">🔑 Acessos desta pessoa<small id="m-acs-d">Um por e-mail ou tela que ela usa (ex.: a 365 da Nayane com vários e-mails; Netflix com 2 telas).</small>
+      <div id="m-acs"></div><div><button type="button" class="btn peq" id="m-acs-mais">➕ Acesso</button></div></div>
     <label class="campo">Observação desta assinatura<textarea id="m-obs" maxlength="300"></textarea></label>
     <label class="campo">🔒 Anotação sobre a pessoa<small>Só você vê. Nunca vai na mensagem. Ex.: atrasa o pagamento direto, cobro juros, não cobro juros.</small><textarea id="m-nota" maxlength="1000"></textarea></label>
     <p class="msg" id="m-msg"></p>
@@ -955,7 +958,7 @@ details.ag-como li{margin:4px 0}
     if (dados.h4cob && dados.h4cob[slugN(m.nome)]) bt += '<span class="tag t-cinza" title="Marcado para o H4 cobrar sozinho (a cobrança do H4 está desligada até você ligar)">🤖 H4 cobra</span>';
     if (!semGrupo(s) && typeof m.noGrupo === "boolean") bt += '<span class="tag ' + (m.noGrupo ? "t-ok" : "t-bad") + '">' + (m.noGrupo ? "💬 no grupo" : "➕ pôr no grupo") + "</span>";
     bt += '<button type="button" class="ed" data-membro="' + id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
-    var sub = [m.emails > 1 && !/e-?mails?/i.test(m.obs || "") ? "📧 " + textoQtd(m.emails) : "", m.obs, m.email].filter(Boolean).map(esc).join(" · ");
+    var sub = [Array.isArray(m.acessos) && m.acessos.length ? "🔑 " + m.acessos.length + (m.acessos.length === 1 ? " acesso" : " acessos") + ": " + m.acessos.map(function (a) { return a.email || a.nome; }).join(", ") : "", m.emails > 1 && !(m.acessos && m.acessos.length) && !/e-?mails?/i.test(m.obs || "") ? "📧 " + textoQtd(m.emails) : "", m.obs, m.email].filter(Boolean).map(esc).join(" · ");
     /* 💵 Ano · Pago · Falta à direita, na frente do nome (Farley, 29/dez/2026); o valor combinado fica embaixo do nome */
     return '<li class="membro' + (falta > 0 ? " deve" : "") + '"><div class="nome">' + esc(m.nome) + '<small class="vl">' + valor + "</small>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>" + contas + '<div class="acoes-m">' + bt + "</div></li>";
   }
@@ -2532,8 +2535,31 @@ details.ag-como li{margin:4px 0}
     $("m-obs").value = m ? m.obs || "" : "";
     $("m-nota").value = m ? notaDe(m.nome) : "";
     $("m-apagar").hidden = !m; $("m-msg").textContent = "";
+    var acs = m && Array.isArray(m.acessos) ? m.acessos.slice() : [];
+    $("m-acs").innerHTML = ""; acs.forEach(function (a) { linhaAcesso(a); });
+    $("m-acs-d").textContent = porLicenca(s) ? "Um por e-mail. Na 365: até 5 por pessoa (o 1º é o principal); no Instituto Homem Roma, até 6. Nunca mais de 6." : "Um por e-mail ou tela que ela usa (ex.: Netflix com 2 telas).";
     trocaCob();
     $("d-membro").showModal();
+  }
+  /* 🔑 Vários acessos por pessoa (Farley, 29/dez/2026): e-mail, nome do responsável e telefone de cada um */
+  function maxAcessos() { var s = edM && edM.s; if (!s || !porLicenca(s)) return 10; return /roma/i.test($("m-nome").value || "") ? 6 : 5; }
+  function linhaAcesso(a) {
+    a = a || {};
+    var d = document.createElement("div"); d.className = "acs-l";
+    d.innerHTML = '<input class="acs-e" type="email" placeholder="e-mail" maxlength="120"><input class="acs-n" placeholder="responsável" maxlength="60"><input class="acs-t" inputmode="tel" placeholder="telefone" maxlength="20"><button type="button" class="btn peq" aria-label="Tirar este acesso">🗑️</button>';
+    d.querySelector(".acs-e").value = a.email || ""; d.querySelector(".acs-n").value = a.nome || ""; d.querySelector(".acs-t").value = a.tel ? fmtTel(a.tel) : "";
+    d.querySelector("button").onclick = function () { if (!(d.querySelector(".acs-e").value || d.querySelector(".acs-n").value) || confirm("Tirar este acesso?")) d.remove(); };
+    $("m-acs").appendChild(d);
+  }
+  $("m-acs-mais").onclick = function () {
+    var n = $("m-acs").children.length, mx = maxAcessos();
+    if (n >= mx) { toast(edM && edM.s && porLicenca(edM.s) ? "Na 365 são no máximo " + mx + " e-mails por pessoa." : "Máximo de " + mx + " acessos."); return; }
+    linhaAcesso({});
+  };
+  function lerAcessos() {
+    return Array.prototype.map.call($("m-acs").children, function (d) {
+      return { email: d.querySelector(".acs-e").value.trim(), nome: d.querySelector(".acs-n").value.trim(), tel: d.querySelector(".acs-t").value.replace(/\D/g, "") };
+    }).filter(function (a) { return a.email || a.nome || a.tel; });
   }
   $("m-nome").onchange = function () { if (!$("m-tel").value) $("m-tel").value = telDe(this.value); if (!$("m-email").value) $("m-email").value = emailDe(this.value); if (!$("m-nota").value) $("m-nota").value = notaDe(this.value); };
   $("f-membro").onsubmit = async function (e) {
@@ -2546,6 +2572,11 @@ details.ag-como li{margin:4px 0}
     if (!(m.desconto > 0)) { delete m.desconto; delete m.descMeses; delete m.descIni; }
     else if (m.cobranca === "mensal" && dAntes !== m.desconto + "|" + m.descMeses + "|mensal") m.descIni = Number(ano) === new Date().getFullYear() ? new Date().getMonth() : 0;   /* conta a partir deste mês */
     m.confirmado = $("m-conf").checked; m.email = $("m-email").value.trim(); m.obs = $("m-obs").value.trim();
+    var acsN = lerAcessos();
+    if (acsN.length > maxAcessos()) { $("m-msg").textContent = "Passou do limite: no máximo " + maxAcessos() + " acessos para esta pessoa."; return; }
+    var acsRuim = acsN.filter(function (a) { return a.email && !emailOk(a.email); })[0];
+    if (acsRuim) { $("m-msg").textContent = "Confira o e-mail " + acsRuim.email + "."; return; }
+    if (acsN.length) { m.acessos = acsN; if (porLicenca(edM.s)) m.emails = acsN.length; } else delete m.acessos;
     if (m.cobranca === "mensal") { m.meses = m.meses || [false, false, false, false, false, false, false, false, false, false, false, false]; m.recebido = 0; }
     else {
       var antes = m.recebido || 0; m.recebido = Math.min(numero($("m-rec").value), valorCob(m) || numero($("m-rec").value)); delete m.meses;
