@@ -685,7 +685,7 @@ details.ag-como li{margin:4px 0}
 <script src="/assets/js/agenda-aqui.js?v=20261224"></script>
 <script>
 (function () {
-  var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [];
+  var dados = null, rev = 0, ano = "", aba = "servicos", contatosG = [], CLIS = [];
   /* 🤖 Robôs das assinaturas (29/dez/2026): as duas chaves de liga/desliga, vêm do servidor (lib/assinaturas-robos.js) */
   var ROBOS = { cob: { ligado: false, em: "", h4: "desligado" }, grupo: { ligado: false, em: "" } }, marcaH4Atual = null;
   /* 👥 Grupos da Central marcados 💼 H4 ou 🎉 Bob (WhatsApp › ⚙ Gestão › 👥 Grupos, 29/dez/2026): o grupo da assinatura sai daqui */
@@ -810,6 +810,7 @@ details.ag-como li{margin:4px 0}
       $("carregando").hidden = true;
       rev = d.rev || 0; usarCustos(d); if (d.robos) ROBOS = d.robos;
       if (Array.isArray(d.contatos)) contatosG = d.contatos;
+      if (Array.isArray(d.clientes)) CLIS = d.clientes;
       if (!d.dados) { $("importar").hidden = false; $("tudo").hidden = true; return; }
       usar(d.dados);
     } catch (e) { $("carregando").textContent = "⚠️ " + e.message + " Atualize a página."; }
@@ -1375,7 +1376,7 @@ details.ag-como li{margin:4px 0}
     return dp[x.length][y.length] <= 2;
   }
   function gravarTel(nome, num) {
-    dados.pessoas = dados.pessoas || {}; dados.pessoas[nome] = Object.assign({}, dados.pessoas[nome] || {}, { tel: String(num).replace(/\D/g, "") });
+    dados.pessoas = dados.pessoas || {}; porPessoa(nome, String(num).replace(/\D/g, ""), undefined);
     salvar("📱 " + nome + ": WhatsApp gravado");
   }
 
@@ -1525,8 +1526,22 @@ details.ag-como li{margin:4px 0}
     var o = notaDe(nome);
     return o ? '<div class="nota-p">🔒 ' + esc(o) + ' <small>(só você vê)</small></div>' : "";
   }
+  /* 👤 Uma pessoa só: a mesma pessoa nas Assinaturas e em Clientes, pelo WhatsApp; sem WhatsApp, pelo nome (aí pergunta) */
+  function cliDe(nome, tel) {
+    var kt = chaveTelA(tel);
+    if (kt) { var c = CLIS.filter(function (x) { return chaveTelA(x.tel) === kt; })[0]; if (c) return { c: c }; }
+    var kn = chaveNome(nome), l = CLIS.filter(function (x) { return chaveNome(x.nome) === kn; });
+    if (l.length === 1 && (!kt || !l[0].tel)) return { c: l[0], soNome: true };
+    return null;
+  }
+  function cliHtml(nome, tel) {
+    var r = cliDe(nome, tel); if (!r) return "";
+    if (!r.soNome) return '<div class="cad">👤 Cliente: <a href="/clientes/#c=' + encodeURIComponent(r.c.id) + '" target="_blank" rel="noopener">' + esc(r.c.nome) + "</a></div>";
+    return '<div class="cad">👤 É o cliente <a href="/clientes/#c=' + encodeURIComponent(r.c.id) + '" target="_blank" rel="noopener">' + esc(r.c.nome) + "</a>?" +
+      (!tel && r.c.tel ? ' <button type="button" class="btn peq" data-cliok="' + esc(nome) + "|" + esc(r.c.tel) + '">✓ É (trazer o WhatsApp ' + esc(fmtTel(r.c.tel)) + ")</button>" : "") + "</div>";
+  }
   function cadHtml(nome, tel, em) {
-    return '<div class="cad">' + (tel ? '📱 <a href="' + esc(linkZapA(tel, "", nome)) + '" target="whats-ass">' + esc(fmtTel(tel)) + "</a>" : '<b class="ruim">📱 sem WhatsApp</b>') +
+    return cliHtml(nome, tel) + '<div class="cad">' + (tel ? '📱 <a href="' + esc(linkZapA(tel, "", nome)) + '" target="whats-ass">' + esc(fmtTel(tel)) + "</a>" : '<b class="ruim">📱 sem WhatsApp</b>') +
         (em ? " · 📧 " + esc(em) : "") + ' <button type="button" class="btn peq" data-cad="1">✏️ ' + (tel ? "Editar cadastro" : "Pôr WhatsApp") + "</button></div>" + notaHtml(nome) +
       '<form class="cad-f" hidden><label>Nome<input name="nome" maxlength="60" value="' + esc(nome) + '"></label>' +
         '<label>WhatsApp<input name="tel" inputmode="tel" placeholder="31 9 9999-9999" value="' + esc(tel ? fmtTel(tel) : "") + '"></label>' +
@@ -2114,6 +2129,7 @@ details.ag-como li{margin:4px 0}
       return;
     }
     if (d.pmh4) { pessoaH4(d.pmh4); return; }
+    if (d.cliok) { var pc = d.cliok.split("|"); gravarTel(pc[0], pc[1]); return; }
     if (d.gztel) { var pt2 = d.gztel.split("|"); gravarTel(pt2[0], pt2[1]); return; }
     if (d.gzdescatual) { var sa = servico(d.gzdescatual), za = sa && zgrupo((sa.zap || {}).grupo), ta = document.querySelector('form[data-fzap="' + d.gzdescatual + '"] textarea[name="desc"]'); if (za && ta) { ta.value = za.desc; toast("↩ Pus a descrição de hoje. Toque em 💾 Salvar grupo."); } return; }
     if (d.gzlinkabre) {

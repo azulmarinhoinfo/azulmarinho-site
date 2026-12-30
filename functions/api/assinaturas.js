@@ -29,6 +29,7 @@ import { lerCaixa, gravarCaixa, hoje, slug as slugCx } from "../../lib/caixa.js"
 import { lerFin, gravarFin } from "../../lib/fin-config.js";
 import { catsAssin, sincronizarTudo, registrarPag, desfazerPag, entradasBanco } from "../../lib/assinaturas-fin.js";
 import { sincronizarCusto, custosParaPagina } from "../../lib/assinaturas-custo.js";
+import { lerClientes } from "../../lib/clientes.js";
 import { estadoRobos, mudarRobo, mandarNoGrupo, mandarPessoaH4 } from "../../lib/assinaturas-robos.js";
 
 /* 💳 Contas a pagar das assinaturas, ⏳ contas a receber pré-lançadas e 📂 classificação no caixa geral
@@ -94,7 +95,9 @@ export async function onRequest(context) {
         var cg = await custos(env, dados, acesso.email || "admin");
         if (cg.mudouDados && dados) rev = await gravarComRev(env, dados);   /* pagamento que veio do Financeiro (✓ Recebi / 🔗 banco) */
         delete cg.mudouDados; delete cg.ret;
-        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts), robos: await estadoRobos(env) }, cg));
+        /* 👤 Uma pessoa só (Farley, 29/dez/2026): os clientes (tela principal de Clientes) para a página ligar cada pessoa ao cliente */
+        var clis = []; try { clis = (await lerClientes(env)).lista.slice(0, 2000).map(function (c) { return { id: c.id, nome: c.nome || "", tel: c.tel || "" }; }); } catch (e) {}
+        return json(Object.assign({ ok: true, dados: dados, rev: rev, contatos: paraPagina(cts), clientes: clis, robos: await estadoRobos(env) }, cg));
     }
     if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
 
