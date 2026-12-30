@@ -12,6 +12,9 @@
 import { json } from "../../lib/acesso.js";
 import { lerB, gravarB, publico, puxar, pedirAtualizacao } from "../../lib/bancos.js";
 import { atualizarAvisos } from "../../lib/vinc-avisos.js";
+/* 💰🤖 30/dez/2026: depois de puxar, a cobrança e a divulgação das assinaturas (lib/assinaturas-cobranca.js; tudo começa desligado) */
+import { rodarCobAssin } from "../../lib/assinaturas-cobranca.js";
+async function cobAssin(env) { try { return await rodarCobAssin(env); } catch (e) { return { erro: String(e && e.message || e).slice(0, 160) }; } }
 
 var HORAS = [10, 12, 18, 22];   // horário de Brasília
 var JANELA_MIN = 120;          // o GitHub pode atrasar: vale até 2 horas depois do horário
@@ -42,9 +45,10 @@ export async function onRequestPost(context) {
             await puxar(env);
             try { await atualizarAvisos(env); } catch (eA) {}   // 📲 pergunta ao Farley no WhatsApp o que caiu e parece um pagamento registrado à mão
             b = await lerB(env); b.agendado = { slot: slot, fase: "puxado", em: Date.now() }; await gravarB(env, b);
-            return json({ ok: true, slot: slot, fase: "puxado", res: b.res || null, erroBanco: b.erro || "" });
+            var ca = await cobAssin(env);
+            return json({ ok: true, slot: slot, fase: "puxado", res: b.res || null, erroBanco: b.erro || "", cobAssin: ca });
         }
-        return json({ ok: true, slot: slot, motivo: "já feito neste horário" });
+        return json({ ok: true, slot: slot, motivo: "já feito neste horário", cobAssin: await cobAssin(env) });
     } catch (e) {
         return json({ ok: false, erro: String(e && e.message || e).slice(0, 200) }, 500);
     }

@@ -28,6 +28,7 @@
    🚫 Não mexer (o padrão, também para grupo que ainda não foi buscado) é ignorado. A resposta traz grupo_robo.
    ========================================================= */
 
+import { respostaDeCobranca } from "../../../lib/assinaturas-cobranca.js";
 import { json } from "../../../lib/acesso.js";
 import { avisar } from "../../../lib/avisos.js";
 import { lerCfg, banco, convAberta, novaConv, guardarMsg, textoEvo, soNumero, chaveConfere, evento, jidGrupo, nomeGrupoEvo } from "../../../lib/zap-central.js";
@@ -55,6 +56,7 @@ export async function onRequestPost(context) {
     var inst = String(corpo.instance || corpo.instanceName || url.searchParams.get("inst") || "").slice(0, 60) || String((cfg.evo && cfg.evo.insts || [])[0] || "");
     var bob = ehInstBob(cfg, inst), doBob = null, ignoradasBob = 0;
     var lista = Array.isArray(corpo.data) ? corpo.data : corpo.data && Array.isArray(corpo.data.messages) ? corpo.data.messages : [corpo.data || {}];
+    var ultCliTx = "", ultCliNome = "";
     var n = 0, avisos = [], baixar = [], ultCli = null, EXC = null, ultExc = null, ultGrupo = false, gruposNovos = [], GRP = null, donoG = "", ignG = 0;
     for (var i = 0; i < lista.length && i < 20; i++) {
         var d = lista[i] || {}, key = d.key || {}, jid = String(key.remoteJid || "");
@@ -108,7 +110,7 @@ export async function onRequestPost(context) {
                 conv = await novaConv(db, { inst: inst, numero: numero, status: "ia" });
             } else conv = await novaConv(db, { inst: inst, numero: numero, nome: String(d.pushName || "").slice(0, 80), status: "ia" });
         }
-        if (!meu) ultCli = conv;
+        if (!meu) { ultCli = conv; ultCliTx = tx.t; ultCliNome = String(d.pushName || conv.nome || "").slice(0, 60); }
         var md = midiaInicial(d, inst);
         var gid = await guardarMsg(db, conv, { ext: key.id ? inst + ":" + key.id : "", de: meu ? "ia" : "cliente", autor: meu ? "" : String(d.pushName || "").slice(0, 80), texto: tx.t, tipo: tx.tipo, em: em, nome: meu ? "" : String(d.pushName || "").slice(0, 80), midia: md });
         if (gid) {
@@ -162,6 +164,11 @@ export async function onRequestPost(context) {
             } catch (e) {} }
         }).catch(function () {});
         if (context.waitUntil) context.waitUntil(pm);
+    }
+    /* 💰 30/dez/2026: cliente respondeu a uma cobrança de assinatura (lib/assinaturas-cobranca.js): vai para o Painel esperando
+       o Farley (o robô de IA não responde), vira tarefa na agenda e avisa no celular */
+    if (ultCli && ultCli.status !== "humano" && ultCli.status !== "aguardando" && !bob) {
+        try { await respostaDeCobranca(env, db, ultCli, ultCliNome, ultCliTx); } catch (eC) {}
     }
     var hum = !!(ultCli && (ultCli.status === "humano" || ultCli.status === "aguardando"));
     var dx = ultExc ? decisao(ultExc.ex, bob ? "bob" : "h4") : null;

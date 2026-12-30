@@ -1450,7 +1450,16 @@ details.bloco>summary::-webkit-details-marker{display:none}
     if (x === "zapfora") { var tx = $("ch-txt") ? $("ch-txt").value : ""; window.open(linkZapFora(CONV.conv.numero, tx), "_blank", "noopener"); return; }
     if (x === "assumir") return acao({ acao: "assumir" }, "🙋 Conversa com você. A IA não responde mais aqui.");
     if (x === "devolver") return acao({ acao: "devolver" }, "🤖 A IA volta a responder");
-    if (x === "finalizar") { if (confirm("Finalizar esta conversa?")) acao({ acao: "finalizar" }, "✓ Finalizada"); }
+    if (x === "finalizar") {
+      if (!confirm("Finalizar esta conversa?")) return;
+      /* 💰 30/dez/2026: conversa com tarefa ligada (cliente respondeu à cobrança da assinatura): pergunta se conclui a tarefa */
+      var idF = aberta;
+      api("", { id: idF, acao: "finalizar" }).then(function (d) {
+        toast("✓ Finalizada");
+        if (d && d.tarefa && confirm("Esta conversa tem a tarefa:\n" + d.tarefa.t + "\n\nConcluir a tarefa também?"))
+          return api("", { id: d.id || idF, acao: "tarefaFeita", tarefa: d.tarefa.id }).then(function () { toast("✓ Tarefa concluída"); });
+      }).catch(function (er) { toast("⚠️ " + er.message); }).then(function () { return Promise.all([carregarLista(), carregarConv(true)]); });
+    }
     if (x === "excecao") { EXN = { numero: CONV.conv.numero, nome: CONV.conv.nome || "" }; history.replaceState(null, "", location.pathname + "#excecoes"); trocarPainel("gestao"); return; }
   });
   $("at-c").addEventListener("change", function (e) { var s = e.target.closest('select[data-x="fila"]'); if (s && s.value) acao({ acao: "fila", fila: s.value }, "↪ Passou para a fila " + fila(s.value).nome); });

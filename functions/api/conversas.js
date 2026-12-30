@@ -24,6 +24,8 @@
      🚫 Exceções (29/dez/2026, só admin; lib/zap-excecoes.js): GET ?v=excecoes { lista }   POST { acao: "excecoes", lista }
    ========================================================= */
 
+import { tarefaAbertaResp } from "../../lib/assinaturas-cobranca.js";
+import { lerDados as lerAgenda, gravar as gravarAg, CH_DADOS as CH_AG } from "../../lib/agenda.js";
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { lerCfg, gravarCfg, limparFilas, filaDe, variantes, banco, convAberta, novaConv, evento, guardarMsg, enviarEvo, podeAtender, soNumero, agora, STATUS_C, ehGrupo } from "../../lib/zap-central.js";
 import { novaChave } from "../../lib/pedidos.js";
@@ -199,7 +201,7 @@ async function tratar(context) {
     var c2 = await db.prepare("SELECT * FROM conversas WHERE id = ?1").bind(String(corpo.id || "")).first();
     if (!c2 || !vejo(c2)) return json({ erro: "Essa conversa não existe ou não é de uma fila sua." }, 404);
     if (ehGrupo(c2)) return json({ erro: "👥 Conversa de grupo: na Central é só para ler. Para escrever no grupo, use o seu WhatsApp (ou o 🤖 da página Assinaturas)." }, 400);
-    if (c2.status === "finalizada" && acao !== "responder") return json({ erro: "Essa conversa já foi finalizada." }, 400);
+    if (c2.status === "finalizada" && acao !== "responder" && acao !== "tarefaFeita") return json({ erro: "Essa conversa já foi finalizada." }, 400);
     var outro = c2.status === "humano" && c2.agente && c2.agente !== eu;
     if (acao === "assumir") {
         if (outro && !ehAdmin) return json({ erro: "Outra pessoa já está atendendo esta conversa." }, 409);
@@ -223,6 +225,14 @@ async function tratar(context) {
         if (outro && !ehAdmin) return json({ erro: "Outra pessoa está atendendo esta conversa." }, 409);
         await db.prepare("UPDATE conversas SET status = 'finalizada', finalizada_em = ?2, finalizou = ?3, nao_lidas = 0, atualizada = ?2 WHERE id = ?1").bind(c2.id, t2, nome).run();
         await evento(db, c2.id, "finalizou", nome, "");
+        /* 💰 30/dez/2026: conversa com tarefa ligada (cliente respondeu à cobrança): a tela pergunta se conclui a tarefa */
+        try { var dA = await lerAgenda(env), tA = tarefaAbertaResp(dA, c2.numero); if (tA) return json({ ok: true, id: c2.id, tarefa: { id: tA.id, t: tA.t } }); } catch (eT) {}
+    } else if (acao === "tarefaFeita") {
+        /* ✓ conclui a tarefa ligada à conversa (só as tarefas de resposta à cobrança) */
+        var dB = await lerAgenda(env), tB = (dB.tarefas || []).filter(function (x) { return x && x.id === String(corpo.tarefa || "") && x.origem && x.origem.tipo === "assinatura" && /^rsp/.test(x.origem.id || ""); })[0];
+        if (!tB) return json({ erro: "Essa tarefa não existe mais." }, 404);
+        if (!tB.feito) { tB.feito = true; tB.feitoEm = Date.now(); tB.feitoPor = nome || "Central"; await gravarAg(env, CH_AG, dB); }
+        return json({ ok: true, id: c2.id, tarefaFeita: tB.id });
     } else if (acao === "devolver") {
         if (outro && !ehAdmin) return json({ erro: "Outra pessoa está atendendo esta conversa." }, 409);
         await db.prepare("UPDATE conversas SET status = 'ia', agente = '', atualizada = ?2 WHERE id = ?1").bind(c2.id, t2).run();
