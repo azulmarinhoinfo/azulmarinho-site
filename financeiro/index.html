@@ -814,7 +814,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
           (c.ativa === false ? '<button class="btn peq" type="button" data-ativar="' + esc(c.id) + '">▶️ Reativar</button>' : '<button class="btn peq" type="button" data-inativar="' + esc(c.id) + '" title="Some da lista e dos totais, sem apagar">⏸️ Inativar</button>') + "</span></div></div>";
       }).join("");
     }).join("") || '<div class="vazio">Nenhuma conta ' + (nInat ? "em uso." : "ainda.") + "</div>";
-    if (nInat) $("ct-lista").innerHTML += '<p style="margin-top:12px"><button class="btn peq" type="button" data-ver-inat="1">' + (verInativas ? "🙈 Esconder as inativas" : "👁 Mostrar as inativas (" + nInat + ")") + "</button></p>";
+    /* Farley, 29/dez/2026: "não achei o olho" — o botão fica sempre no topo da lista, mesmo sem nenhuma inativa */
+    $("ct-lista").innerHTML = '<p style="margin:4px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn peq" type="button" data-ver-inat="1">' + (verInativas ? "🙈 Esconder as inativas" : "👁 Mostrar as inativas (" + nInat + ")") + "</button>" +
+      (nInat ? "" : '<small style="color:var(--muted)">Nenhuma conta inativa agora. Para inativar, use ⏸️ Inativar na conta.</small>') + "</p>" + $("ct-lista").innerHTML;
     var tr = (cfg().transf || []).filter(function (t) { return t.dia.slice(0, 7) === mes; }).sort(function (a, b) { return a.dia < b.dia ? 1 : -1; });
     $("tr-lista").innerHTML = tr.length ? tr.map(function (t) {
       var de = conta(t.de), pa = conta(t.para), fat = pa && pa.tipo === "cartao";
