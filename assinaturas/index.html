@@ -1029,6 +1029,22 @@ details.ag-como li{margin:4px 0}
     dados.rascunhos[a] = { base: B, em: Date.now(), servs: servs };
     if (await salvar("↩️ " + a + " voltou para rascunho")) abrirRenova();
   }
+  /* 🚩 Sem time fechado (Farley, 30/dez/2026: "As assinaturas que não formou o time ainda você deixa no dashboard principal"):
+     assinatura do ano com vagas sobrando ou sem ninguém (incluída em outra não conta). Mesma regra da tarefa
+     "📣 Assinaturas pendentes" (lib/assinaturas-tarefas.js semTime). */
+  function painelSemTime(servs) {
+    var l = servs.filter(function (s) {
+      if (s.ativo === false || (s.pg && s.pg.ativo !== false && s.pg.forma === "incluida")) return false;
+      var c = doAno()[s.id], oc = ocupadas(s, c);
+      return !c.membros.length || (s.vagas && oc < s.vagas);
+    });
+    if (!l.length) return "";
+    return '<details class="pend-q" open><summary>🚩 <b>Sem time fechado</b> (' + l.length + ') <small>divulgar para fechar os grupos</small></summary><ul>' + l.map(function (s) {
+      var c = doAno()[s.id], oc = ocupadas(s, c), liv = s.vagas ? s.vagas - oc : 0;
+      return '<li><span>' + esc((s.icone || "📺") + " " + s.nome) + " — " + (c.membros.length ? "<b style=\"color:var(--bad-ink)\">" + liv + " vaga" + (liv > 1 ? "s" : "") + " sobrando</b> <small>(" + oc + " de " + s.vagas + ")</small>" : "<b style=\"color:var(--bad-ink)\">ainda sem ninguém</b>") + "</span>" +
+        '<span class="bts"><button type="button" class="btn peq" data-post="' + esc(s.id) + '">📣 Post</button><button type="button" class="btn peq" data-abrirs="' + esc(s.id) + '">Abrir</button></span></li>';
+    }).join("") + "</ul></details>";
+  }
   function verServicos() {
     if (sel && /^g-/.test(sel) && familia(sel)) return paginaFam(familia(sel));
     if (sel && servico(sel)) return paginaServ(servico(sel));
@@ -1039,7 +1055,7 @@ details.ag-como li{margin:4px 0}
       if (f) { var fid = famId(f); if (famFeita[fid]) return; famFeita[fid] = 1; (grupos[g] = grupos[g] || []).push(tileFam(familia(fid))); return; }
       (grupos[g] = grupos[g] || []).push(tileServ(s));
     });
-    var h = painelPendencias() + bannerRascunho() + bannerDesfazer();
+    var h = painelPendencias() + painelSemTime(servs) + bannerRascunho() + bannerDesfazer();
     Object.keys(grupos).forEach(function (g) {
       h += '<h2 class="grupo-t">' + esc(g) + '</h2><div class="dash-g">' + grupos[g].join("") + "</div>";
     });

@@ -44,6 +44,7 @@
    Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
    ========================================================= */
 
+import { tarefasAssinaturas } from "../../lib/assinaturas-tarefas.js";
 import { sincronizarAssinKV } from "../../lib/assinaturas-fin.js";
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { responsavel } from "../../lib/operador.js";
@@ -382,6 +383,8 @@ export async function onRequest(context) {
         try {
             var asV = await lerAssin(env);
             if (asV && sincronizarVencAssin(dados, asV, autor, hojeBrasilia())) await salvar();
+            /* 🔄 Renovação de cada assinatura, 🔔 lembrete antes do anual, 📣 pendentes e 📝 cadastro (30/dez/2026, lib/assinaturas-tarefas.js) */
+            if (asV && tarefasAssinaturas(dados, asV, autor, hojeBrasilia())) await salvar();
             if (!config.vencTarefas) { config.vencTarefas = Date.now(); await gravar(env, CH_CONFIG, config); }
         } catch (e) {}
     }
