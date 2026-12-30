@@ -16,7 +16,8 @@ import { CH_JCFG, configJarvis } from "../../lib/zap-jarvis.js";
 import { lerJSON, agoraBR } from "../../lib/zap.js";
 import { lerCfg } from "../../lib/zap-central.js";
 import { instDoRobo } from "../../lib/zap-grupos.js";
-import { lerCob, gravarCob, cfgServ, limparCfgServ, previa, hojeBR, vagasDe, textoDiv, postarStatus, rodarCobAssin, dentroHorario } from "../../lib/assinaturas-cobranca.js";
+import { lerDados as lerAgenda, gravar as gravarAg, CH_DADOS as CH_AG } from "../../lib/agenda.js";
+import { sincronizarTarefaSky, ehSky, lerCob, gravarCob, cfgServ, limparCfgServ, previa, hojeBR, vagasDe, textoDiv, postarStatus, rodarCobAssin, dentroHorario } from "../../lib/assinaturas-cobranca.js";
 
 export async function onRequest(context) {
     var env = context.env, request = context.request;
@@ -37,7 +38,13 @@ export async function onRequest(context) {
             log: cob.est.log.slice(-60).reverse(), autov: cob.est.autov.slice(-30).reverse(), div: cob.est.div, ultima: cob.est.ultima || 0, res: cob.est.res || null,
             robos: await estadoRobos(env), h4: { modo: cj.modo, dias: cj.dias, de: cj.de, ate: cj.ate, agora: dentroHorario(cj) } };
     }
-    if (request.method === "GET") return json(await estado());
+    if (request.method === "GET") {
+        /* 📡 tarefa da Sky/Sky+ com os passos (uma vez por assinatura; apagou, não volta) */
+        if (as && (as.servicos || []).some(function (x) { return ehSky(x) && !(cob.est.skyT || {})[x.id]; })) {
+            try { var dG = await lerAgenda(env); if (sincronizarTarefaSky(dG, as, cob, hoje)) { await gravarAg(env, CH_AG, dG); await gravarCob(env, cob); } } catch (e) {}
+        }
+        return json(await estado());
+    }
     if (request.method !== "POST") return json({ erro: "Método não aceito." }, 405);
     var corpo = {}; try { corpo = await request.json(); } catch (e) {}
     var acao = String(corpo.acao || "");
@@ -46,6 +53,8 @@ export async function onRequest(context) {
         var s = as && (as.servicos || []).filter(function (x) { return x.id === String(corpo.sid || ""); })[0];
         if (!s) return json({ erro: "Assinatura não encontrada." }, 404);
         cob.serv[s.id] = limparCfgServ(corpo.cfg || {});
+        /* 📡 Sky/Sky+: a tarefa com os passos já aparece na agenda */
+        if (ehSky(s)) { try { var dA = await lerAgenda(env); if (sincronizarTarefaSky(dA, as, cob, hoje)) await gravarAg(env, CH_AG, dA); } catch (e) {} }
         await gravarCob(env, cob);
         return json(await estado());
     }
