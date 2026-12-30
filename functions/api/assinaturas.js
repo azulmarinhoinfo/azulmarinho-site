@@ -90,6 +90,26 @@ export async function onRequest(context) {
     var dados = await lerDados(env);
     var rev = Number(await env.DADOS.get("assinaturas:rev")) || 0;
     if (request.method === "GET") {
+        /* 📺 Sky (Farley, 30/dez/2026: "A Sky não se paga dia 10. A Sky se paga no dia 25... Recorrente mensal"): uma vez só, o MEU
+           pagamento da Sky e da Sky+ fica no dia 25, mensal. Não mexe no "Vencimento" (é o das pessoas: cobranças dos dias 5/10/15). */
+        if (dados && Array.isArray(dados.servicos) && !(await env.DADOS.get("assinaturas:fix:sky25"))) {
+            var mudouSky = false;
+            dados.servicos.forEach(function (sv) {
+                if (!sv || !/^sky/i.test(String(sv.nome || "").trim())) return;
+                var pg0 = sv.pg && typeof sv.pg === "object" ? sv.pg : null;
+                if (pg0 && pg0.forma === "incluida") return;
+                if (pg0) { pg0.dia = 25; pg0.freq = "mensal"; pg0.rec = true; if (pg0.ativo === false) pg0.ativo = true; }
+                else {
+                    /* começa no próximo dia 25 que ainda não passou: o que já foi pago não vira conta a pagar no Financeiro */
+                    var br = new Date(Date.now() - 3 * 3600000), ym = br.toISOString().slice(0, 7);
+                    if (br.getUTCDate() > 25) { var a2 = +ym.slice(0, 4), m2 = +ym.slice(5, 7) + 1; if (m2 > 12) { m2 = 1; a2++; } ym = a2 + "-" + String(m2).padStart(2, "0"); }
+                    sv.pg = { ativo: true, freq: "mensal", forma: "", conta: "", rec: true, dia: 25, desde: ym };
+                }
+                mudouSky = true;
+            });
+            if (mudouSky) rev = await gravarComRev(env, dados);
+            await env.DADOS.put("assinaturas:fix:sky25", String(Date.now()));
+        }
         /* 🍥 Crunchyroll (Farley, 29/dez/2026: "Criar o crunchirrur tbm"): criada uma vez, vazia, no ano mais novo; se ele apagar, não volta */
         if (dados && Array.isArray(dados.servicos) && !(await env.DADOS.get("assinaturas:seed:crunchyroll"))) {
             if (!dados.servicos.some(function (x) { return /crunchy/i.test(x.nome || "") || x.id === "crunchyroll"; })) {
