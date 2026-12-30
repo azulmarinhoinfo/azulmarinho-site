@@ -1225,10 +1225,19 @@ details.ag-como li{margin:4px 0}
     if (f && (e.target.name === "freq" || e.target.name === "forma")) {
       var inc = f.elements.forma.value === "incluida";
       f.querySelector(".pg-dentro").hidden = !inc; f.querySelector(".pg-conta").hidden = inc;
-      f.querySelectorAll(".pg-so").forEach(function (x) { x.hidden = inc; });
-      f.querySelector(".pg-mesv").hidden = inc || f.elements.freq.value !== "anual";
+      var anu = f.elements.freq.value === "anual";
+      f.querySelectorAll(".pg-so").forEach(function (x) { x.hidden = inc || (anu && x.classList.contains("pg-men")) || (!anu && x.classList.contains("pg-anu")); });
     }
   });
+  /* 📅 Anual: a data completa do próximo pagamento, montada do que já estava salvo (dia, mês e o ano do "próximo pagamento") */
+  function proxDataDe(s) {
+    var p = s.pg || {}, hj = isoDia(new Date()), dd = p.dia || ((/^(\d{1,2})/.exec(s.vencimento || "") || [])[1] | 0) || 10, mm = mesVDe(s);
+    var y = new Date().getFullYear(), iso = function (a) { var ult = new Date(Date.UTC(a, mm, 0)).getUTCDate(); return a + "-" + String(mm).padStart(2, "0") + "-" + String(Math.min(dd, ult)).padStart(2, "0"); };
+    if (iso(y) < hj) y++;
+    if (/^\d{4}-\d{2}$/.test(p.desde || "") && p.freq === "anual") { var yd = +p.desde.slice(0, 4), md = +p.desde.slice(5, 7); var y2 = md <= mm ? yd : yd + 1; if (y2 > y) y = y2; }
+    return iso(y);
+  }
+  function lerData(v) { v = String(v || "").trim(); var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v) || null; if (m) return { y: +m[1], m: +m[2], d: +m[3] }; m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v); return m ? { y: +m[3], m: +m[2], d: +m[1] } : null; }
   function mesVDe(s) { var p = s.pg || {}; if (p.mesV >= 1 && p.mesV <= 12) return p.mesV; var m = (/^\d{1,2}\/(\d{1,2})/.exec(s.vencimento || "") || [])[1] | 0; return m >= 1 && m <= 12 ? m : 1; }
   /* O que mostrar em "⏰ Vence": a anual com o mês do 💳 Meu pagamento vira "19/03" */
   function venceTxt(s) {
@@ -1277,10 +1286,10 @@ details.ag-como li{margin:4px 0}
       '<label class="pg-dentro"' + (pg && pg.forma === "incluida" ? "" : " hidden") + '>Incluída em<select name="dentro"><option value="">escolha…</option>' + dados.servicos.filter(function (x) { return x.id !== s.id; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (pg && pg.dentro === x.id ? " selected" : "") + ">" + esc(x.nome) + (x.ativo === false ? " (desativada)" : "") + "</option>"; }).join("") + "</select></label>" +
       '<label class="pg-conta"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Banco ou cartão<select name="conta">' + opC + "</select></label>" +
       '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Repete?<select name="rec"><option value="1"' + (!pg || pg.rec ? " selected" : "") + '>🔁 Recorrente (todo mês/ano)</option><option value="0"' + (pg && !pg.rec ? " selected" : "") + ">1️⃣ Só este mês/ano</option></select></label>" +
-      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Dia que lança<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"><small style="font-weight:400;color:var(--muted)">o dia em que a cobrança cai no cartão ou banco (não o fechamento da fatura)</small></label>' +
-      '<label class="pg-mesv"' + (fq === "anual" && !(pg && pg.forma === "incluida") ? "" : " hidden") + '>Mês que lança (anual)<select name="mesV">' + MESES_EXT.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (mesV === i + 1 ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
+      '<label class="pg-so pg-men"' + ((pg && pg.forma === "incluida") || fq === "anual" ? " hidden" : "") + '>Dia que lança<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"><small style="font-weight:400;color:var(--muted)">o dia em que a cobrança cai no cartão ou banco (não o fechamento da fatura)</small></label>' +
+      '<label class="pg-so pg-anu"' + ((pg && pg.forma === "incluida") || fq !== "anual" ? " hidden" : "") + '>Próximo pagamento<input name="proxData" type="date" value="' + esc(proxDataDe(s)) + '"><small style="font-weight:400;color:var(--muted)">O dia em que a próxima cobrança cai no cartão ou banco (ex.: 15/01/2028). Depois repete todo ano nesse dia.</small></label>' +
       '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Valor (R$)<input name="valor" inputmode="decimal" value="' + esc(numTexto(valorCustoS(s, fq))) + '"><small style="font-weight:400;color:var(--muted)">É o mesmo custo do ✏️ Editar. Se o débito vier diferente (ex.: Sky), aquele mês fica com o valor real.</small></label>' +
-      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Próximo pagamento<input name="prox" type="month" value="' + esc(pg && pg.desde ? pg.desde : "") + '"><small style="font-weight:400;color:var(--muted)">Só se não for o próximo normal. Ex.: 365 já pago este ano, próximo em jan/2028.</small></label>' +
+      '<label class="pg-so pg-men"' + ((pg && pg.forma === "incluida") || fq === "anual" ? " hidden" : "") + '>Começa no mês<input name="prox" type="month" placeholder="MM/AAAA" value="' + esc(pg && pg.desde ? pg.desde : "") + '"><small style="font-weight:400;color:var(--muted)">Só se não for o próximo mês normal.</small></label>' +
       '<div class="tudo mini" style="display:flex;flex-wrap:wrap;gap:8px"><button type="submit" class="btn prim">💾 Salvar e lançar no Financeiro</button>' + (on ? '<button type="button" class="btn peq perigo" data-pgparar="' + esc(s.id) + '">⏸ Parar de lançar</button>' : "") + "</div>" +
       (finContas.length ? "" : '<p class="dica tudo">Não achei bancos e cartões do 💰 Financeiro. Cadastre em /financeiro/ › 🏦 Contas.</p>') + "</form></details></div></section>";
     return h;
@@ -2499,9 +2508,12 @@ details.ag-como li{margin:4px 0}
       var incF = E.forma.value === "incluida";
       if (incF && !E.dentro.value) { toast("Escolha em qual assinatura ela vem incluída"); E.dentro.focus(); return; }
       if (!incF && E.forma.value !== "dinheiro" && !E.conta.value && finContas.length) { toast("Escolha o banco ou cartão"); E.conta.focus(); return; }
+      /* 📅 Anual (30/dez/2026, Farley aprovou): um campo só, "Próximo pagamento" com a data completa */
+      var pData = fq === "anual" && !incF ? lerData(E.proxData && E.proxData.value) : null;
+      if (fq === "anual" && !incF) { if (!pData || pData.m < 1 || pData.m > 12 || pData.d < 1 || pData.d > 31) { toast("Coloque a data do próximo pagamento (ex.: 15/01/2028)"); if (E.proxData) E.proxData.focus(); return; } dia = pData.d; }
       var mesA = mesHojeA(), hoje0 = new Date(), dv = dia >= 1 && dia <= 31 ? dia : 10;
       /* 1ª vez: começa no mês de agora se o vencimento ainda não passou; senão no próximo (o que já caiu no banco já está no Financeiro) */
-      var mesV = fq === "anual" ? (parseInt(E.mesV.value, 10) || mesVDe(sv)) : 0;
+      var mesV = fq === "anual" ? (pData ? pData.m : mesVDe(sv)) : 0;
       var mAno = fq === "anual" ? mesV : hoje0.getMonth() + 1;
       var passou = fq === "anual" ? (hoje0.getMonth() + 1 > mAno || (hoje0.getMonth() + 1 === mAno && hoje0.getDate() > dv)) : hoje0.getDate() > dv;
       var desde0 = fq === "anual" ? (passou ? String(hoje0.getFullYear() + 1) + "-01" : mesA) : (passou ? maisUmMes(mesA) : mesA);
@@ -2509,7 +2521,8 @@ details.ag-como li{margin:4px 0}
         mes: rec ? "" : (antes.mes && antes.ativo !== false && !antes.rec ? antes.mes : desde0), desde: antes.desde && antes.freq === fq && (fq !== "anual" || (antes.mesV || 0) === mesV) ? antes.desde : desde0 };
       if (fq === "anual") sv.pg.mesV = mesV;
       /* 📅 Próximo pagamento escolhido (ex.: 365 do Farley em 01/2028): nada é lançado antes desse mês */
-      if (E.prox && /^\d{4}-\d{2}$/.test(E.prox.value)) sv.pg.desde = E.prox.value;
+      if (pData) sv.pg.desde = pData.y + "-" + String(pData.m).padStart(2, "0");
+      else if (fq !== "anual" && E.prox) { var pv = E.prox.value.trim(), pm = /^(\d{1,2})\/(\d{4})$/.exec(pv); if (pm) pv = pm[2] + "-" + String(+pm[1]).padStart(2, "0"); if (/^\d{4}-\d{2}$/.test(pv)) sv.pg.desde = pv; }
       /* 💲 o valor daqui é o mesmo custo do ✏️ Editar: mensal = custo por mês; anual = custo do ano */
       var vNovo = E.valor ? numero(E.valor.value) : 0;
       if (vNovo > 0 && Math.abs(vNovo - valorCustoS(sv, fq)) > 0.004) { if (fq === "anual") { var cA = doAno()[sv.id]; if (cA) cA.custo = vNovo; } else sv.custoMensal = vNovo; }
