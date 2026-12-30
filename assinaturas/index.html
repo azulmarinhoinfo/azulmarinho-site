@@ -400,6 +400,8 @@ details.ag-como li{margin:4px 0}
 .pg-contas div{background:var(--bg);border-radius:12px;padding:8px}
 .pg-contas b{display:block;font-size:19px}
 .pg-contas small{color:var(--muted);font-size:12.5px}
+.gz-cruz{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.gz-cruz ul{margin:4px 0 0;padding-left:18px}.gz-cruz li{margin:3px 0}
+.gz-atual pre{white-space:pre-wrap;font:inherit;font-size:13.5px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0}
 .msgs-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}.msgs-g select{margin:4px 0}
 .pg-mes{display:inline-flex;align-items:center;gap:4px;margin:3px 8px 3px 0;font-size:14px}
 .hist-l{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
@@ -1154,6 +1156,7 @@ details.ag-como li{margin:4px 0}
   /* 📅 Mês em que a anual lança: o do 💳 Meu pagamento, senão o do campo Vencimento ("19/03"), senão janeiro */
   /* "Pago por" anual mostra o "Mês que lança" */
   document.addEventListener("change", function (e) {
+    if (e.target.dataset && e.target.dataset.gzquem && e.target.value) { if (confirm("O número " + e.target.dataset.gzquem + " é de " + e.target.value + "?")) gravarTel(e.target.value, e.target.dataset.gzquem); else e.target.value = ""; return; }
     var f = e.target.closest && e.target.closest("form[data-fpg]");
     /* 🔗 Incluída em outra assinatura: só fica o "Incluída em" (sem dia, mês, valor, recorrência e banco) */
     if (f && (e.target.name === "freq" || e.target.name === "forma")) {
@@ -1311,9 +1314,75 @@ details.ag-como li{margin:4px 0}
     } catch (e) { if (res) { res.className = "gz-res bad"; res.textContent = "⚠️ " + e.message; } }
   }
 
+  /* ---------- 💡 Sugestões do grupo (Farley, 29/dez/2026: "essas descrições, anotações, já fica tudo preenchido para mim...
+     ver a descrição antes de apagar que já tem e ver se é necessário mesmo colocar aquilo ou tirar o que não é necessário") ---------- */
+  function proxAnoG() { var d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); }
+  function sugDesc(s, zg) {
+    var nm = s.nome, base = ["📺 " + nm + " Azul Marinho", "Grupo da assinatura " + nm + ": aqui saem os avisos de vencimento, troca de senha ou perfil e cobranças.",
+      "Dúvidas: pode perguntar aqui no grupo. O robô ajuda e o Farley responde o que ele não souber.", "Use só o seu perfil e não mude a senha da conta."];
+    var v = venceTxt(s); if (v) base.push("Pagamento: " + (s.cobranca === "mensal" ? "todo dia " + v : "uma vez por ano, " + v) + (dados.pix && dados.pix.chave ? ", por Pix (chave " + dados.pix.chave + ")" : "") + ".");
+    if (!zg || !zg.desc) return base.join("\n");
+    /* da descrição de hoje: fica o que não é de ano passado e não repete o que a sugestão já diz */
+    var ja = chaveNome(base.join(" ")), py = proxAnoG(), fica = [];
+    zg.desc.split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean).forEach(function (l) {
+      var anos = (l.match(/20\d\d/g) || []).map(Number);
+      if (anos.length && anos.every(function (a) { return a < py - 1; })) return;
+      var pal = chaveNome(l).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 4; });
+      if (pal.length && pal.filter(function (w) { return ja.indexOf(w) >= 0; }).length / pal.length > 0.6) return;
+      if (fica.indexOf(l) < 0) fica.push(l);
+    });
+    return base.join("\n") + (fica.length ? "\n\n" + fica.join("\n") : "");
+  }
+  function sugAnot(s, zg) {
+    var c = doAno()[s.id] || { membros: [] }, d = new Date();
+    return ["Criado em " + MESES[d.getMonth()].toLowerCase() + "/" + d.getFullYear(), zg ? (zg.dono === "bob" ? "Bob" : "H4") + " cuida" : "", venceTxt(s) ? "cobrança " + (s.cobranca === "mensal" ? "dia " : "") + venceTxt(s) + " por Pix" : "",
+      s.vagas ? "vagas: " + s.vagas + " (" + c.membros.length + " ocupadas)" : ""].filter(Boolean).join(" · ");
+  }
+  function sugFaq(s) {
+    var c = doAno()[s.id] || { membros: [] }, v = venceTxt(s), val = c.membros.length ? valorCob(c.membros[0]) : 0;
+    return ["Assinatura: " + s.nome + (s.plano ? " (" + s.plano + ")" : ""), val ? "Valor por pessoa: " + reais(val) + (s.cobranca === "mensal" ? " por mês" : " por ano") : "",
+      v ? "Vencimento: " + (s.cobranca === "mensal" ? "todo dia " + v : v) : "", dados.pix && dados.pix.chave ? "Pagamento por Pix, chave " + dados.pix.chave + (dados.pix.nome ? " (" + dados.pix.nome + ")" : "") : "",
+      "Cada um usa só o próprio perfil. Senha não se troca. Problema de acesso: o Farley resolve.", "Não passe a senha no grupo."].filter(Boolean).join("\n");
+  }
+  /* 👥 Quem está no grupo × quem paga: os números do grupo (buscados na Central) com o telefone de cada pessoa */
+  var ROBO_NUMS = ["31988836857", "31999646857"];
+  function cruzarGrupo(s, c, zg) {
+    if (!zg || !Array.isArray(zg.parts)) return zg ? '<p class="dica">👥 Para eu cruzar quem está no grupo com quem paga, toque em 🔄 Buscar grupos em WhatsApp › ⚙ Gestão › 👥 Grupos.</p>' : "";
+    var noG = {}; zg.parts.forEach(function (n) { var k = chaveTelA(n); if (k && ROBO_NUMS.map(chaveTelA).indexOf(k) < 0) noG[k] = n; });
+    var dentro = [], fora = [], semTel = [], usados = {};
+    c.membros.forEach(function (m) { var k = chaveTelA(telDe(m.nome)); if (!k) semTel.push(m); else if (noG[k]) { dentro.push(m); usados[k] = 1; } else fora.push(m); });
+    var sobra = Object.keys(noG).filter(function (k) { return !usados[k]; });
+    var h = '<div class="gz-cruz"><b>👥 Grupo × quem paga</b> <small>(' + Object.keys(noG).length + " números no grupo" + (zg.lids ? ", " + zg.lids + " sem número visível" : "") + ")</small><ul>";
+    if (dentro.length) h += "<li>✅ No grupo e pagando: " + dentro.map(function (m) { return esc(m.nome); }).join(", ") + "</li>";
+    if (fora.length) h += "<li>➕ Pagando e fora do grupo: " + fora.map(function (m) { return esc(m.nome); }).join(", ") + "</li>";
+    sobra.forEach(function (k) {
+      var ct = contatosG.filter(function (x) { return chaveTelA(x.tel) === k; })[0], num = noG[k];
+      var parec = ct ? semTel.filter(function (m) { return parecido(m.nome, ct.nome); })[0] : null;
+      h += "<li>" + (ct ? "👤 <b>" + esc(ct.nome) + "</b>" : "📱 " + esc(num)) + " está no grupo e não achei na assinatura. ";
+      if (parec) h += 'É a mesma pessoa que <b>' + esc(parec.nome) + '</b>? <button type="button" class="btn peq" data-gztel="' + esc(parec.nome) + "|" + esc(num) + '">✓ É</button>';
+      else if (semTel.length) h += '<select data-gzquem="' + esc(num) + '"><option value="">Quem é?</option>' + semTel.map(function (m) { return '<option value="' + esc(m.nome) + '">' + esc(m.nome) + "</option>"; }).join("") + "</select>";
+      h += "</li>";
+    });
+    if (semTel.length) h += "<li>❔ Sem WhatsApp no cadastro (não dá para cruzar): " + semTel.map(function (m) { return esc(m.nome); }).join(", ") + "</li>";
+    return h + "</ul></div>";
+  }
+  function chaveTelA(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3); return d.length >= 8 ? d : ""; }
+  function parecido(a, b) {
+    var x = chaveNome(a).split(/\s+/)[0] || "", y = chaveNome(b).split(/\s+/)[0] || "";
+    if (!x || !y) return false; if (x === y) return true;
+    if (Math.abs(x.length - y.length) > 2) return false;
+    var dp = []; for (var i = 0; i <= x.length; i++) { dp[i] = [i]; for (var j = 1; j <= y.length; j++) dp[i][j] = i ? Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1)) : j; }
+    return dp[x.length][y.length] <= 2;
+  }
+  function gravarTel(nome, num) {
+    dados.pessoas = dados.pessoas || {}; dados.pessoas[nome] = Object.assign({}, dados.pessoas[nome] || {}, { tel: String(num).replace(/\D/g, "") });
+    salvar("📱 " + nome + ": WhatsApp gravado");
+  }
+
   /* ---------- 💬 Grupo do WhatsApp da assinatura ---------- */
   function blocoGrupo(s, c) {
     pedirGrupos();
+    var novoZ = !s.zap || !s.zap.desc;   /* sem descrição salva = ainda não configurou: as caixas vêm com a sugestão */
     var z = s.zap || {}, zg = zgrupo(z.grupo), robo = zg ? (zg.dono === "bob" ? "🎉 Bob" : "💼 H4") : z.grupo && !ZGRUPOS ? "…" : "🚫 sem grupo na Central";
     var dentro = c.membros.filter(function (m) { return m.noGrupo === true; }), falta = c.membros.filter(function (m) { return m.noGrupo === false; }), semMarca = c.membros.filter(function (m) { return typeof m.noGrupo !== "boolean"; });
     /* quem estava no ano anterior e saiu da assinatura: se ainda está no grupo, tirar */
@@ -1339,17 +1408,21 @@ details.ag-como li{margin:4px 0}
       (sairam.length ? '<li><span class="dica">Saíram da assinatura: ' + sairam.map(function (m) { return esc(m.nome) + ' <button type="button" class="btn peq" data-gztirar="' + s.id + "|" + esc(m.nome) + '">➖ Ainda está</button>'; }).join(" ") + "</span></li>" : "") +
       '<li><form data-gzadd="' + s.id + '" style="display:flex;gap:6px;width:100%"><input name="n" maxlength="60" placeholder="Outro nome para tirar" style="flex:1;font:inherit;font-size:14px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn peq">➕</button></form></li></ul></div>' +
       (semMarca.length ? "<div><h4>❔ Ainda não marquei (" + semMarca.length + ")</h4><ul>" + semMarca.map(function (m) { return li(m, bt(m, "1", "✅ Está") + " " + bt(m, "0", "➕ Falta")); }).join("") + "</ul></div>" : "") + "</div>";
+    h += cruzarGrupo(s, c, zg);
     h += '<details class="det-g"' + (z.nome || z.link ? "" : " open") + '><summary>⚙️ Dados do grupo</summary><form class="form-g" data-fzap="' + esc(s.id) + '" style="margin-top:10px">' +
       '<label>Nome do grupo<input name="nome" maxlength="80" value="' + esc(z.nome || "") + '" placeholder="ex.: Netflix Azul Marinho"></label>' +
       '<label>Link do grupo<input name="link" maxlength="200" inputmode="url" value="' + esc(z.link || "") + '" placeholder="https://chat.whatsapp.com/..."></label>' +
       '<label>Grupo na Central <small>(o robô é quem cuida dele)</small><select name="grupo"><option value="">— nenhum —</option>' + (ZGRUPOS || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (z.grupo === g.id ? " selected" : "") + ">" + esc(g.nome || g.id) + (g.dono === "bob" ? " · 🎉 Bob" : " · 💼 H4") + "</option>"; }).join("") +
         (z.grupo && ZGRUPOS && !zg ? '<option value="' + esc(z.grupo) + '" selected>(🚫 está como Não mexer na Central)</option>' : "") + "</select>" +
         '<small><a href="/whatsapp/#zapgrupos" target="_blank" rel="noopener">👥 Escolher H4/Bob dos grupos na Central ↗</a>' + (z.grupo ? ' · <a href="#" data-gzlink="' + esc(s.id) + '">🔗 Trazer o link do grupo</a>' : "") + "</small></label>" +
-      '<label class="tudo">Descrição<textarea name="desc" rows="2" maxlength="600">' + esc(z.desc || "") + "</textarea></label>" +
-      '<label><span><input type="checkbox" name="soAdmMsg"' + (z.soAdmMsg ? " checked" : "") + '> Só administradores mandam mensagem</span></label>' +
-      '<label><span><input type="checkbox" name="soAdmEdit"' + (z.soAdmEdit ? " checked" : "") + '> Só administradores mudam nome, foto e descrição</span></label>' +
-      '<label><span><input type="checkbox" name="aprovar"' + (z.aprovar ? " checked" : "") + '> Aprovar quem entra pelo link</span></label>' +
-      '<label class="tudo">Anotação do grupo<textarea name="obs" rows="2" maxlength="300">' + esc(z.obs || "") + "</textarea></label>" +
+      (zg && zg.desc ? '<div class="tudo gz-atual"><b>📄 Descrição que está hoje no WhatsApp</b><pre>' + esc(zg.desc) + '</pre><button type="button" class="btn peq" data-gzdescatual="' + esc(s.id) + '">↩ Usar a de hoje</button></div>' : "") +
+      '<label class="tudo">Descrição' + (z.desc ? "" : ' <small>(💡 sugestão: confira e salve' + (zg && zg.desc ? "; juntei o que ainda serve da de hoje" : "") + ')</small>') + '<textarea name="desc" rows="6" maxlength="2048">' + esc(z.desc || sugDesc(s, zg)) + "</textarea></label>" +
+      '<label class="tudo"><span><input type="checkbox" name="soAdmMsg"' + (z.soAdmMsg ? " checked" : "") + '> Só administradores mandam mensagem</span><small>Não sugerido: deixando desmarcado, todos podem tirar dúvidas no grupo e o robô ajuda.</small></label>' +
+      '<label class="tudo"><span><input type="checkbox" name="soAdmEdit"' + (novoZ || z.soAdmEdit ? " checked" : "") + '> Só administradores mudam nome, foto e descrição</span><small>💡 Sugerido: ninguém troca o nome ou a descrição por engano.</small></label>' +
+      '<label class="tudo"><span><input type="checkbox" name="aprovar"' + (novoZ || z.aprovar ? " checked" : "") + '> Aprovar quem entra pelo link</span><small>💡 Sugerido: se o link vazar, só entra quem você aprovar.</small></label>' +
+      '<label class="tudo">Anotação do grupo <small>(lembrete só seu: fica no site, nunca vai para o WhatsApp' + (z.obs ? "" : "; 💡 sugestão") + ')</small><textarea name="obs" rows="2" maxlength="300">' + esc(z.obs || sugAnot(s, zg)) + "</textarea></label>" +
+      '<label class="tudo"><span><input type="checkbox" name="responder"' + (z.responder ? " checked" : "") + '> 🤖 O robô responde dúvidas no grupo (se não souber, te avisa no celular)</span><small>Começa desmarcado. Precisa também do 💬 Robô manda ligado e da parte do n8n.</small></label>' +
+      '<label class="tudo">Respostas que o robô pode usar' + (z.faq ? "" : " <small>(💡 sugestão)</small>") + '<textarea name="faq" rows="4" maxlength="2000">' + esc(z.faq || sugFaq(s)) + "</textarea></label>" +
       '<div class="tudo"><button type="submit" class="btn prim">💾 Salvar grupo</button></div></form></details></div></section>';
     return h;
   }
@@ -2041,6 +2114,8 @@ details.ag-como li{margin:4px 0}
       return;
     }
     if (d.pmh4) { pessoaH4(d.pmh4); return; }
+    if (d.gztel) { var pt2 = d.gztel.split("|"); gravarTel(pt2[0], pt2[1]); return; }
+    if (d.gzdescatual) { var sa = servico(d.gzdescatual), za = sa && zgrupo((sa.zap || {}).grupo), ta = document.querySelector('form[data-fzap="' + d.gzdescatual + '"] textarea[name="desc"]'); if (za && ta) { ta.value = za.desc; toast("↩ Pus a descrição de hoje. Toque em 💾 Salvar grupo."); } return; }
     if (d.gzlinkabre) {
       var dg = document.querySelector("#grupo-z details.det-g"); if (dg) { dg.open = true; dg.scrollIntoView({ behavior: "smooth", block: "center" }); }
       var il = document.querySelector('form[data-fzap="' + d.gzlinkabre + '"] input[name="link"]'); if (il) setTimeout(function () { il.focus(); }, 300);
@@ -2347,6 +2422,7 @@ details.ag-como li{margin:4px 0}
       if (link && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{6,40}$/.test(link)) { toast("O link do grupo começa com https://chat.whatsapp.com/"); E.link.focus(); return; }
       var gsel = zgrupo(E.grupo.value);
       sv.zap = Object.assign({}, sv.zap || {}, { nome: E.nome.value.trim() || (gsel ? gsel.nome : ""), link: link, grupo: E.grupo.value, robo: gsel ? gsel.dono : (sv.zap && sv.zap.robo) || "h4", desc: E.desc.value.trim(), soAdmMsg: E.soAdmMsg.checked, soAdmEdit: E.soAdmEdit.checked, aprovar: E.aprovar.checked, obs: E.obs.value.trim() });
+      sv.zap.responder = !!(E.responder && E.responder.checked); sv.zap.faq = E.faq ? E.faq.value.trim() : "";
       salvar("💬 Grupo salvo");
       return;
     }

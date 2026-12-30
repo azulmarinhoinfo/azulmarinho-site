@@ -31,7 +31,7 @@ async function tratar(context) {
         var g0 = await lerGrupos(env);
         if (url.searchParams.get("v") === "escolha") {
             return json({ grupos: Object.keys(g0.grupos).filter(function (j) { var d = g0.grupos[j].dono; return d === "h4" || d === "bob"; })
-                .map(function (j) { var o = g0.grupos[j]; return { id: j, nome: o.nome || "", dono: o.dono }; })
+                .map(function (j) { var o = g0.grupos[j]; return { id: j, nome: o.nome || "", dono: o.dono, desc: o.desc || "", tam: o.tam || 0, anuncio: !!o.anuncio, trancado: !!o.trancado, parts: o.parts || null, lids: o.lids || 0 }; })
                 .sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); }) });
         }
         return tela(g0);
