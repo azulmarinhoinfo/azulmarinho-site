@@ -1238,7 +1238,8 @@ details.ag-como li{margin:4px 0}
       '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Repete?<select name="rec"><option value="1"' + (!pg || pg.rec ? " selected" : "") + '>🔁 Recorrente (todo mês/ano)</option><option value="0"' + (pg && !pg.rec ? " selected" : "") + ">1️⃣ Só este mês/ano</option></select></label>" +
       '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Dia que lança<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"><small style="font-weight:400;color:var(--muted)">o dia em que a cobrança cai no cartão ou banco (não o fechamento da fatura)</small></label>' +
       '<label class="pg-mesv"' + (fq === "anual" && !(pg && pg.forma === "incluida") ? "" : " hidden") + '>Mês que lança (anual)<select name="mesV">' + MESES_EXT.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (mesV === i + 1 ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
-      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Valor<input value="' + esc(reais(valorCustoS(s, fq))) + '" disabled><small style="font-weight:400;color:var(--muted)">Muda em ✏️ Editar (custo)</small></label>' +
+      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Valor (R$)<input name="valor" inputmode="decimal" value="' + esc(numTexto(valorCustoS(s, fq))) + '"><small style="font-weight:400;color:var(--muted)">É o mesmo custo do ✏️ Editar. Se o débito vier diferente (ex.: Sky), aquele mês fica com o valor real.</small></label>' +
+      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Próximo pagamento<input name="prox" type="month" value="' + esc(pg && pg.desde ? pg.desde : "") + '"><small style="font-weight:400;color:var(--muted)">Só se não for o próximo normal. Ex.: 365 já pago este ano, próximo em jan/2028.</small></label>' +
       '<div class="tudo mini" style="display:flex;flex-wrap:wrap;gap:8px"><button type="submit" class="btn prim">💾 Salvar e lançar no Financeiro</button>' + (on ? '<button type="button" class="btn peq perigo" data-pgparar="' + esc(s.id) + '">⏸ Parar de lançar</button>' : "") + "</div>" +
       (finContas.length ? "" : '<p class="dica tudo">Não achei bancos e cartões do 💰 Financeiro. Cadastre em /financeiro/ › 🏦 Contas.</p>') + "</form></details></div></section>";
     return h;
@@ -2459,6 +2460,11 @@ details.ag-como li{margin:4px 0}
       sv.pg = { ativo: true, freq: fq, forma: E.forma.value, conta: E.conta.value, rec: rec, dia: dia >= 1 && dia <= 31 ? dia : 0,
         mes: rec ? "" : (antes.mes && antes.ativo !== false && !antes.rec ? antes.mes : desde0), desde: antes.desde && antes.freq === fq && (fq !== "anual" || (antes.mesV || 0) === mesV) ? antes.desde : desde0 };
       if (fq === "anual") sv.pg.mesV = mesV;
+      /* 📅 Próximo pagamento escolhido (ex.: 365 do Farley em 01/2028): nada é lançado antes desse mês */
+      if (E.prox && /^\d{4}-\d{2}$/.test(E.prox.value)) sv.pg.desde = E.prox.value;
+      /* 💲 o valor daqui é o mesmo custo do ✏️ Editar: mensal = custo por mês; anual = custo do ano */
+      var vNovo = E.valor ? numero(E.valor.value) : 0;
+      if (vNovo > 0 && Math.abs(vNovo - valorCustoS(sv, fq)) > 0.004) { if (fq === "anual") { var cA = doAno()[sv.id]; if (cA) cA.custo = vNovo; } else sv.custoMensal = vNovo; }
       if (incF) { sv.pg.dentro = E.dentro.value; sv.pg.conta = ""; }
       salvar("💳 " + sv.nome + (incF ? ": incluída, nada vai para o Financeiro" : ": lançando no 💰 Financeiro"));
       return;
