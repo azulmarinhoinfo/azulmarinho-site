@@ -14,6 +14,7 @@
    mesmo que o n8n não avise o /api/zap/feito. Só volta se o /api/zap/feito disser que falhou (ok = false). Anotação some em 7 dias.
    ========================================================= */
 
+import { bloqueioExcecoes } from "../../../lib/zap-excecoes.js";
 import { json as jsonBase } from "../../../lib/acesso.js";
 import { CH_JCFG, CH_JEST, NOME_J, configJarvis, estadoJarvis, planoJarvis, mandadasHoje, pausa, diaDaSemana, ehFeriado } from "../../../lib/zap-jarvis.js";
 import { CHAVE_CONFIG, CHAVE_FILA, CHAVE_ESTADO, NOME_MODO, MAX_FALHAS, lerJSON, configPadrao, estadoPadrao,
@@ -62,6 +63,13 @@ async function soNovos(kv, itens) {
     return novos;
 }
 
+/* 🚫 Número nas Exceções do WhatsApp não recebe (30/dez/2026). Fica marcado como entregue: não volta depois. */
+async function semExcecoes(env, itens) {
+    if (!itens.length) return itens;
+    var bloq = await bloqueioExcecoes(env);
+    return itens.filter(function (it) { return !bloq(it.numero); });
+}
+
 export async function onRequestPost(context) {
     var kv = context.env.DADOS;
     if (!kv) return jsonBase({ erro: "sem KV" }, 503);
@@ -78,7 +86,7 @@ export async function onRequestPost(context) {
 /* 🎉 Sexta-feira (eventos): o mesmo de antes; cada item ganha agente e pausa */
 async function sexta(context, kv, cfg) {
     var json = async function (d, st) {
-        if (d && Array.isArray(d.itens)) { d.itens = await soNovos(kv, d.itens); d.itens.forEach(function (it) { it.agente = "sexta"; it.pausa = pausa(45, 90); }); }
+        if (d && Array.isArray(d.itens)) { d.itens = await semExcecoes(context.env, await soNovos(kv, d.itens)); d.itens.forEach(function (it) { it.agente = "sexta"; it.pausa = pausa(45, 90); }); }
         if (d) { d.agente = "sexta"; if (Array.isArray(d.itens) && !d.itens.length && !d.motivo) d.motivo = "nada para agora"; }
         return jsonBase(d, st);
     };
@@ -167,7 +175,7 @@ async function sexta(context, kv, cfg) {
 async function jarvis(context, kv) {
     var cfg = configJarvis(await lerJSON(kv, CH_JCFG, null));
     var resp = async function (itens, motivo) {
-        itens = await soNovos(kv, itens);
+        itens = await semExcecoes(context.env, await soNovos(kv, itens));
         /* O nome do agente para o cliente é H4 (27/dez/2026): texto antigo gravado (campanha, mensagem da tarefa) com "Jarvis" sai como H4 */
         itens.forEach(function (it) { it.agente = "jarvis"; it.pausa = pausa(60, 180); if (typeof it.texto === "string") it.texto = it.texto.replace(/\bJarvis\b/g, "H4"); });
         return jsonBase({ agente: "jarvis", modo: cfg.modo, itens: itens, motivo: itens.length ? "" : motivo });

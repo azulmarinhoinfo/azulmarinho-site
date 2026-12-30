@@ -28,6 +28,7 @@
    ========================================================= */
 
 import { json } from "../../../lib/acesso.js";
+import { bloqueioExcecoes } from "../../../lib/zap-excecoes.js";
 import { CHAVE_CONFIG, lerJSON, configPadrao, chaveConfere } from "../../../lib/zap.js";
 import { lerDados } from "../../../lib/agenda.js";
 import { avisar } from "../../../lib/avisos.js";
@@ -87,6 +88,9 @@ export async function onRequestPost(context) {
             if (context.waitUntil) context.waitUntil(ps);
         }
         if (semResp.length) await gravarEstado(kv, est);
+        /* 🚫 Número nas Exceções do WhatsApp: não cobra (no 🧪 Teste vai para o número de teste, então segue) */
+        var bloqR = await bloqueioExcecoes(env);
+        cands = cands.filter(function (x) { return configRetorno(cfgs, x.robo).modo === "teste" || !bloqR(x.ag.seg.whats); });
         for (var ic = 0; ic < cands.length && l.length < 5; ic++) if (await aprovValida(cands[ic].robo, cands[ic].ag, zc.chave)) l.push(cands[ic]);
         l.forEach(function (x) { est[x.id] = est[x.id] || { log: [] }; est[x.id].reservado = Date.now(); });
         if (l.length) await gravarEstado(kv, est);
