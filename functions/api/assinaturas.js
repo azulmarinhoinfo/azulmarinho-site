@@ -90,6 +90,16 @@ export async function onRequest(context) {
     var dados = await lerDados(env);
     var rev = Number(await env.DADOS.get("assinaturas:rev")) || 0;
     if (request.method === "GET") {
+        /* 🍥 Crunchyroll (Farley, 29/dez/2026: "Criar o crunchirrur tbm"): criada uma vez, vazia, no ano mais novo; se ele apagar, não volta */
+        if (dados && Array.isArray(dados.servicos) && !(await env.DADOS.get("assinaturas:seed:crunchyroll"))) {
+            if (!dados.servicos.some(function (x) { return /crunchy/i.test(x.nome || "") || x.id === "crunchyroll"; })) {
+                var anoN = ultimoAno(dados) || String(new Date().getFullYear());
+                dados.servicos.push({ id: "crunchyroll", nome: "Crunchyroll", icone: "🍥", grupo: "Entretenimento", cobranca: "anual", ativo: true });
+                dados.anos = dados.anos || {}; dados.anos[anoN] = dados.anos[anoN] || {}; dados.anos[anoN].crunchyroll = { custo: 0, membros: [] };
+                rev = await gravarComRev(env, dados);
+            }
+            await env.DADOS.put("assinaturas:seed:crunchyroll", String(Date.now()));
+        }
         /* Cadastro único de contatos (só nome e telefone): a página usa para completar o telefone */
         var cts = await atualizarContatos(env.DADOS, dados ? dasAssinaturas(dados) : [], function () { return tudoQueExiste(env.DADOS); });
         var cg = await custos(env, dados, acesso.email || "admin");

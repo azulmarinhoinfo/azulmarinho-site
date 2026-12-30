@@ -402,6 +402,7 @@ details.ag-como li{margin:4px 0}
 .pg-contas div{background:var(--bg);border-radius:12px;padding:8px}
 .pg-contas b{display:block;font-size:19px}
 .pg-contas small{color:var(--muted);font-size:12.5px}
+.zero{background:var(--warn);color:var(--warn-ink);border-radius:12px;padding:10px 14px;margin:10px 0}.zero ol{margin:6px 0 0;padding-left:20px}.zero li{margin:4px 0}.zero li.ok{opacity:.7}
 .aviso-pend{background:var(--bad);color:var(--bad-ink);border:1px solid var(--bad-ink);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:15px}
 .gz-cruz{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.gz-cruz ul{margin:4px 0 0;padding-left:18px}.gz-cruz li{margin:3px 0}
 .gz-atual pre{white-space:pre-wrap;font:inherit;font-size:13.5px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0}
@@ -559,6 +560,7 @@ details.ag-como li{margin:4px 0}
     </div>
     <div class="conta" id="s-conta"></div>
     <div class="sug" id="s-sug" hidden></div>
+    <label class="campo"><span id="s-vp-l">Valor que cada pessoa paga (R$)</span><small>Vale para quem você colocar daqui para a frente e para a divulgação. Vazio = o sugerido pela conta acima.</small><input id="s-vp" inputmode="decimal" placeholder="ex.: 180"></label>
     <div class="duas">
       <label class="campo">Login (e-mail da conta)<input id="s-login" maxlength="120" autocomplete="off"></label>
       <label class="campo">Vencimento<small>Anual: dia/mês · Mensal: dia</small><input id="s-venc" maxlength="20" placeholder="10/01"></label>
@@ -1132,6 +1134,16 @@ details.ag-como li{margin:4px 0}
     h += '<section class="pg-cab"><div class="pg-ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div><h2>" + esc(s.nome) + (s.ativo === false ? ' <span class="tag t-bad">cancelada</span>' : "") + (t.pend ? ' <span class="tag t-bad">⚠️ ' + t.pend + (t.pend > 1 ? " pendências" : " pendência") + "</span>" : "") + "</h2>" +
       "<p>" + esc([s.plano, s.login ? "conta " + s.login : "", f ? "📁 " + f : ""].filter(Boolean).join(" · ")) + "</p>" + (s.obs ? "<p>📝 " + esc(s.obs) + "</p>" : "") + "</div>" +
       '<div class="bts"><button class="btn peq prim" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div></section>';
+    /* 🚀 assinatura sem ninguém (Farley, 29/dez/2026: "Brasil Paralelo não tem grupo, não tem pessoas, criar do zero") */
+    if (!ms.length) {
+      var zz = s.zap || {}, passos = [
+        [!!s.valorPessoa, "Pôr o valor que cada pessoa paga", '<button type="button" class="btn peq" data-serv="' + s.id + '">✏️ Editar</button>'],
+        [!!(s.vagas), "Dizer quantas vagas tem", '<button type="button" class="btn peq" data-serv="' + s.id + '">✏️ Editar</button>'],
+        [semGrupo(s) || !!(zz.link || zz.grupo), "Criar o grupo no WhatsApp (nome e descrição já sugeridos em 💬 Grupo › ⚙️ Dados do grupo) e colar o link", '<button type="button" class="btn peq" data-gzlinkabre="' + s.id + '">💬 Grupo</button>'],
+        [false, "Divulgar as vagas", '<button type="button" class="btn peq" data-post="' + s.id + '">📣 Post</button>'],
+        [false, "Pôr as pessoas que entrarem", '<button type="button" class="btn peq" data-novo-membro="' + s.id + '">➕ Pessoa</button>']];
+      h += '<div class="zero"><b>🚀 Começar ' + esc(s.nome) + ' do zero</b><ol>' + passos.map(function (p) { return "<li" + (p[0] ? ' class="ok"' : "") + ">" + (p[0] ? "✅ " : "") + esc(p[1]) + (p[0] ? "" : " " + p[2]) + "</li>"; }).join("") + "</ol></div>";
+    }
     /* 🔴 quem falta pagar, em destaque no topo (Farley, 29/dez/2026) */
     var devem = ms.filter(function (m) { return Math.max(0, r2(esperado(m) - recebido(m))) > 0; });
     if (devem.length) h += '<div class="aviso-pend">🔴 <b>Falta pagar:</b> ' + devem.map(function (m) { return esc(m.nome) + " <b>" + reais(Math.max(0, r2(esperado(m) - recebido(m)))) + "</b>"; }).join(" · ") + "</div>";
@@ -1340,6 +1352,11 @@ details.ag-como li{margin:4px 0}
 
   /* ---------- 💡 Sugestões do grupo (Farley, 29/dez/2026: "essas descrições, anotações, já fica tudo preenchido para mim...
      ver a descrição antes de apagar que já tem e ver se é necessário mesmo colocar aquilo ou tirar o que não é necessário") ---------- */
+  /* 💡 sem grupo escolhido: sugere o grupo da Central com o nome da assinatura (ex.: "Crunchyroll AM") */
+  function grupoPeloNome(s) {
+    var k = chaveNome(s.nome).split(/\s+/)[0]; if (!k || k.length < 3 || !ZGRUPOS) return "";
+    var g = ZGRUPOS.filter(function (x) { return chaveNome(x.nome).indexOf(k) >= 0; }); return g.length === 1 ? g[0].id : "";
+  }
   function proxAnoG() { var d = new Date(); return d.getMonth() >= 10 ? d.getFullYear() + 1 : d.getFullYear(); }
   function sugDesc(s, zg) {
     var nm = s.nome, base = ["📺 " + nm + " Azul Marinho", "Grupo da assinatura " + nm + ": aqui saem os avisos de vencimento, troca de senha ou perfil e cobranças.",
@@ -1436,7 +1453,7 @@ details.ag-como li{margin:4px 0}
     h += '<details class="det-g"' + (z.nome || z.link ? "" : " open") + '><summary>⚙️ Dados do grupo</summary><form class="form-g" data-fzap="' + esc(s.id) + '" style="margin-top:10px">' +
       '<label>Nome do grupo<input name="nome" maxlength="80" value="' + esc(z.nome || "") + '" placeholder="ex.: Netflix Azul Marinho"></label>' +
       '<label>Link do grupo<input name="link" maxlength="200" inputmode="url" value="' + esc(z.link || "") + '" placeholder="https://chat.whatsapp.com/..."></label>' +
-      '<label>Grupo na Central <small>(o robô é quem cuida dele)</small><select name="grupo"><option value="">— nenhum —</option>' + (ZGRUPOS || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (z.grupo === g.id ? " selected" : "") + ">" + esc(g.nome || g.id) + (g.dono === "bob" ? " · 🎉 Bob" : " · 💼 H4") + "</option>"; }).join("") +
+      '<label>Grupo na Central <small>(o robô é quem cuida dele)</small><select name="grupo"><option value="">— nenhum —</option>' + (ZGRUPOS || []).map(function (g) { return '<option value="' + esc(g.id) + '"' + (z.grupo === g.id || (!z.grupo && g.id === grupoPeloNome(s)) ? " selected" : "") + ">" + esc(g.nome || g.id) + (g.dono === "bob" ? " · 🎉 Bob" : " · 💼 H4") + "</option>"; }).join("") +
         (z.grupo && ZGRUPOS && !zg ? '<option value="' + esc(z.grupo) + '" selected>(🚫 está como Não mexer na Central)</option>' : "") + "</select>" +
         '<small><a href="/whatsapp/#zapgrupos" target="_blank" rel="noopener">👥 Escolher H4/Bob dos grupos na Central ↗</a>' + (z.grupo ? ' · <a href="#" data-gzlink="' + esc(s.id) + '">🔗 Trazer o link do grupo</a>' : "") + "</small></label>" +
       (zg && zg.desc ? '<div class="tudo gz-atual"><b>📄 Descrição que está hoje no WhatsApp</b><pre>' + esc(zg.desc) + '</pre><button type="button" class="btn peq" data-gzdescatual="' + esc(s.id) + '">↩ Usar a de hoje</button></div>' : "") +
@@ -2505,6 +2522,7 @@ details.ag-como li{margin:4px 0}
     $("m-nome").value = m ? m.nome : "";
     $("m-cob").value = m ? m.cobranca : (s.cobranca || "anual");
     var padrao = (doAno()[s.id].membros.find(function (x) { return x.cobranca === $("m-cob").value; }) || {}).valor;
+    if (s.valorPessoa && $("m-cob").value === (s.cobranca === "mensal" ? "mensal" : "anual")) padrao = s.valorPessoa;
     $("m-valor").value = numTexto(m ? m.valor : padrao);
     $("m-rec").value = numTexto(m ? m.recebido : 0);
     $("m-desc").value = numTexto(m ? m.desconto : 0); $("m-descm").innerHTML = '<option value="' + (m && m.descMeses || 0) + '"></option>'; $("m-descm").value = String(m && m.descMeses || 0);
@@ -2596,7 +2614,9 @@ details.ag-como li{margin:4px 0}
       m.cobranca = "anual"; m.recebido = r2(rec2); delete m.meses;
     }
   }
+  function rotuloVP() { var l = $("s-vp-l"); if (l) l.textContent = "Valor que cada pessoa paga " + ($("s-cob").value === "mensal" ? "por mês" : "por ano") + " (R$)"; }
   function marcaCob() {
+    rotuloVP();
     var v = $("s-cob").value;
     document.querySelectorAll("[data-scob]").forEach(function (b) { b.classList.toggle("prim", b.dataset.scob === v); });
     var c = edS && doAno()[edS.id], ex = c && c.membros.find(function (m) { return m.cobranca !== v; });
@@ -2638,6 +2658,7 @@ details.ag-como li{margin:4px 0}
     $("s-obs").value = s ? s.obs || "" : ""; $("s-ativo").checked = s ? s.ativo !== false : true;
     $("s-email").checked = s ? porEmail(s) : false; $("s-semgrupo").checked = s ? semGrupo(s) : false;
     $("s-fam").value = s ? famDe(s) : "";
+    $("s-vp").value = s && s.valorPessoa ? numTexto(s.valorPessoa) : "";
     $("s-apagar").hidden = !s; $("s-msg").textContent = "";
     var sug = caixaSug(s, true); $("s-sug").innerHTML = sug; $("s-sug").hidden = !sug;
     marcaCob(); contaServ();
@@ -2654,6 +2675,7 @@ details.ag-como li{margin:4px 0}
     s.plano = $("s-plano").value.trim(); s.vencimento = $("s-venc").value.trim(); s.login = $("s-login").value.trim();
     s.vagas = parseInt($("s-vagas").value, 10) || 0; s.site = $("s-site").value.trim(); s.obs = $("s-obs").value.trim(); s.ativo = $("s-ativo").checked;
     s.porEmail = $("s-email").checked; s.semGrupo = $("s-semgrupo").checked;
+    var vp = numero($("s-vp").value); if (vp > 0) s.valorPessoa = vp; else delete s.valorPessoa;
     var fam = $("s-fam").value.replace(/\s+/g, " ").trim().slice(0, 40); if (fam) s.familia = fam; else if (/^office/.test(s.id)) s.familia = s.nome; else delete s.familia;
     var custo = numero($("s-custo").value); s.custoMensal = r2(custo / 12);
     if (s.ativo && !doAno()[s.id]) doAno()[s.id] = { custo: custo, membros: [] };
