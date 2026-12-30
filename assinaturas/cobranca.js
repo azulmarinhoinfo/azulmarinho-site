@@ -118,8 +118,10 @@
     else if (noPainel()) html = blocoPainel();
     if (!html) return;
     var div = document.createElement("div"); div.className = "cob-raiz"; div.innerHTML = html;
-    var cab = ct.querySelector(".pg-cab");
-    if (sid && cab) cab.insertAdjacentElement("afterend", div); else ct.insertBefore(div, ct.firstChild);
+    var cab = ct.querySelector(".pg-cab"), lugar = $("cob-lugar");
+    /* 30/dez/2026 (Farley): na página da assinatura fica guardado e abre pelo botão 🤖 Cobrança automática do cartão 🔴 Falta pagar */
+    if (sid && lugar) lugar.appendChild(div);
+    else if (sid && cab) cab.insertAdjacentElement("afterend", div); else ct.insertBefore(div, ct.firstChild);
   }
   var obs = null;
   function vigiar() {

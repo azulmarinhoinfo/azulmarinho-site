@@ -403,6 +403,7 @@ details.ag-como li{margin:4px 0}
 .pg-contas b{display:block;font-size:19px}
 .pg-contas small{color:var(--muted);font-size:12.5px}
 .acs-l{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:6px;margin:4px 0}.acs-l input{min-width:0}
+.dest .card-msg{cursor:pointer} .dest .card-msg:hover{border-color:var(--ink)}
 .zero{background:var(--warn);color:var(--warn-ink);border-radius:12px;padding:10px 14px;margin:10px 0}.zero ol{margin:6px 0 0;padding-left:20px}.zero li{margin:4px 0}.zero li.ok{opacity:.7}
 .aviso-pend{background:var(--bad);color:var(--bad-ink);border:1px solid var(--bad-ink);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:15px}
 .gz-cruz{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.gz-cruz ul{margin:4px 0 0;padding-left:18px}.gz-cruz li{margin:3px 0}
@@ -1163,10 +1164,8 @@ details.ag-como li{margin:4px 0}
         [false, "Pôr as pessoas que entrarem", '<button type="button" class="btn peq" data-novo-membro="' + s.id + '">➕ Pessoa</button>']];
       h += '<div class="zero"><b>🚀 Começar ' + esc(s.nome) + ' do zero</b><ol>' + passos.map(function (p) { return "<li" + (p[0] ? ' class="ok"' : "") + ">" + (p[0] ? "✅ " : "") + esc(p[1]) + (p[0] ? "" : " " + p[2]) + "</li>"; }).join("") + "</ol></div>";
     }
-    /* 🔴 quem falta pagar, em destaque no topo (Farley, 29/dez/2026) */
-    var devem = ms.filter(function (m) { return Math.max(0, r2(esperado(m) - recebido(m))) > 0; });
-    if (devem.length) h += '<div class="aviso-pend">🔴 <b>Falta pagar:</b> ' + devem.map(function (m) { return esc(m.nome) + " <b>" + reais(Math.max(0, r2(esperado(m) - recebido(m)))) + "</b>"; }).join(" · ") + "</div>";
-    h += blocoMsgs(s, c);
+    /* 30/dez/2026 (Farley): o aviso "Falta pagar" do topo saiu (o cartão 🔴 Falta pagar do painel basta); ✉️ Mensagens e 🤖 Cobrança
+       automática abrem pelos cartões do painel */
     /* números em destaque */
     var fq = freqPg(s), vc = valorCustoS(s), pg = s.pg && s.pg.ativo !== false ? s.pg : null;
     var media = ms.length ? t.receber / ms.length : 0, livres = s.vagas ? s.vagas - ocupadas(s, c) : 0;
@@ -1176,16 +1175,19 @@ details.ag-como li{margin:4px 0}
     h += '<div class="dest">' +
       dVagas(s.vagas || 0, ocupadas(s, c), porLicenca(s) ? "aqui cada vaga é um e-mail" : livres > 0 && media ? "🔴 cada vaga livre vale cerca de " + reais(media) + " por ano" : "", true) +
       dCard("🔴 Falta pagar", devemD.length ? devemD.length + (devemD.length === 1 ? " pessoa" : " pessoas") : "Ninguém",
-        devemD.length ? devemD.map(function (m) { return esc(m.nome) + " " + reais(Math.max(0, r2(esperado(m) - recebido(m)))); }).join(" · ") : "todos em dia", devemD.length ? "bad" : "ok", true) + "</div>";
+        (devemD.length ? devemD.map(function (m) { return esc(m.nome) + " " + reais(Math.max(0, r2(esperado(m) - recebido(m)))); }).join(" · ") : "todos em dia") +
+        '<button type="button" class="btn peq" data-cobabre="' + esc(s.id) + '" style="margin-top:6px">🤖 Cobrança automática</button>', devemD.length ? "bad" : "ok", true) + "</div>";
     h += '<div class="dest">' +
       dCard("📅 Tipo da assinatura", s.cobranca === "mensal" ? "🗓️ Mensal" : "📅 Anual", s.cobranca === "mensal" ? "as pessoas pagam todo mês" : "as pessoas pagam uma vez por ano") +
       dCard("⏰ Vence", esc(venceTxt(s) ? (s.cobranca === "mensal" && /^\d{1,2}$/.test(venceTxt(s)) ? "Dia " + venceTxt(s) : venceTxt(s)) : "–"), (venceTxt(s) ? (s.cobranca === "mensal" ? "todo mês" : "todo ano") : "coloque em ✏️ Editar") + (pg ? " · " + esc(txtPg(pg)) : "")) +
-      dCard("💵 As pessoas pagam", reais(t.receber), "no ano" + (ms.length ? " · média " + reais(media) + " por pessoa" : "")) + "</div>";
+      dCard("💵 As pessoas pagam", reais(t.receber), "no ano" + (ms.length ? " · média " + reais(media) + " por pessoa" : "")) +
+      '<div class="card-msg" role="button" tabindex="0" data-msgabre="1"><span class="dl">✉️ Mensagem</span><span class="dv">Grupo ou pessoa</span><span class="ds">toque para escrever</span></div>' + "</div>";
     h += '<div class="dest">' +
       dCard("💳 Eu pago " + (fq === "anual" ? "por ano" : "por mês"), reais(vc), (fq === "anual" ? "" : "= " + reais(vc * 12) + " no ano") + (pg ? "" : " · forma de pagamento: ver abaixo")) +
       dCard("✅ Recebido", reais(t.receb), t.pct + "% do ano", "ok") +
       dCard("⚠️ Falta receber", reais(t.falta), t.atraso > 0 ? "em atraso agora: " + reais(t.atraso) : "nada em atraso", t.falta > 0 ? "bad" : "ok") +
       dCard("💰 Sobra para mim", reais(t.sobra), "no ano: recebe " + reais(t.receber) + " − custo " + reais(t.custo) + (s.vagas && t.custo ? " · para empatar, " + reais(t.custo / s.vagas) + " por vaga" : ""), t.sobra < 0 ? "bad" : "ok") + "</div>";
+    h += '<div id="msgs-lugar" hidden>' + blocoMsgs(s, c) + '</div><div id="cob-lugar" hidden></div>';
     h += '<section class="bloco"><h3>👥 Pessoas (' + ms.length + ")<span>" + '<button class="btn peq" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button></span></h3>' +
       (ms.length ? '<ul class="membros">' + ms.map(function (m) { return linhaMembro(s, m); }).join("") + "</ul>" : '<p class="vazio" style="margin:12px 16px">Ninguém nesta assinatura ainda.</p>') + "</section>";
     h += blocoMeuPg(s);
@@ -1214,6 +1216,7 @@ details.ag-como li{margin:4px 0}
     var f = e.target.closest && e.target.closest("form[data-fpg]");
     if (f && e.target.name === "forma") filtrarContas(f.elements.conta, e.target.value);
   });
+  document.addEventListener("keydown", function (e) { var c = e.target.closest && e.target.closest("[data-msgabre]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); c.click(); } });
   /* "Pago por" anual mostra o "Mês que lança" */
   document.addEventListener("change", function (e) {
     if (e.target.dataset && e.target.dataset.gzquem && e.target.value) { if (confirm("O número " + e.target.dataset.gzquem + " é de " + e.target.value + "?")) gravarTel(e.target.value, e.target.dataset.gzquem); else e.target.value = ""; return; }
@@ -2158,7 +2161,7 @@ details.ag-como li{margin:4px 0}
     $("m-nome").value = nome; $("m-tel").value = telDe(nome) ? fmtTel(telDe(nome)) : ""; $("m-email").value = emailDe(nome) || "";
   });
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("button,[data-ano],a[data-gzlink]"); if (!b || !dados) return;
+    var b = e.target.closest("button,[data-ano],a[data-gzlink],[data-msgabre]"); if (!b || !dados) return;
     var d = b.dataset, x;
     if (d.aba) { aba = d.aba; history.replaceState(null, "", "#" + aba); desenhar(); return; }
     if (d.ano) { ano = d.ano; desenhar(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
@@ -2195,6 +2198,8 @@ details.ag-como li{margin:4px 0}
       return;
     }
     if (d.pmh4) { pessoaH4(d.pmh4); return; }
+    if (d.msgabre) { var ml = $("msgs-lugar"); if (ml) { ml.hidden = !ml.hidden; if (!ml.hidden) { var dm2 = ml.querySelector("details"); if (dm2) dm2.open = true; ml.scrollIntoView({ behavior: "smooth", block: "start" }); } } return; }
+    if (d.cobabre) { var cl = $("cob-lugar"); if (cl) { cl.hidden = !cl.hidden; if (!cl.hidden) { var dc = cl.querySelector("details"); if (dc) dc.open = true; cl.scrollIntoView({ behavior: "smooth", block: "start" }); } } return; }
     if (d.cliok) { var pc = d.cliok.split("|"); gravarTel(pc[0], pc[1]); return; }
     if (d.gztel) { var pt2 = d.gztel.split("|"); gravarTel(pt2[0], pt2[1]); return; }
     if (d.gzdescatual) { var sa = servico(d.gzdescatual), za = sa && zgrupo((sa.zap || {}).grupo), ta = document.querySelector('form[data-fzap="' + d.gzdescatual + '"] textarea[name="desc"]'); if (za && ta) { ta.value = za.desc; toast("↩ Pus a descrição de hoje. Toque em 💾 Salvar grupo."); } return; }
