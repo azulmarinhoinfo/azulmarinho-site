@@ -393,13 +393,16 @@ details.ag-como li{margin:4px 0}
 .bloco>h3{margin:0;padding:12px 16px;font-size:17px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
 .bloco .in{padding:12px 16px}
 .bloco .membros{border-top:0}
-.contas-m{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted);grid-column:1/-1}
+.contas-m{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13.5px;color:var(--muted);justify-content:flex-end;text-align:right}
+.contas-m .bad{background:var(--bad);color:var(--bad-ink);padding:1px 8px;border-radius:6px;font-weight:700}
+.membro .nome .vl{font-weight:600;color:var(--ink)} .membro .nome .vl small{color:var(--muted)}
 .contas-m b{color:var(--ink)} .contas-m .ok b{color:var(--ok-ink)} .contas-m .bad b{color:var(--bad-ink)}
 .btn.pagar{background:#1e9b4a;border-color:#1e9b4a;color:#fff}
 .pg-contas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px;text-align:center}
 .pg-contas div{background:var(--bg);border-radius:12px;padding:8px}
 .pg-contas b{display:block;font-size:19px}
 .pg-contas small{color:var(--muted);font-size:12.5px}
+.aviso-pend{background:var(--bad);color:var(--bad-ink);border:1px solid var(--bad-ink);border-radius:12px;padding:10px 14px;margin:10px 0;font-size:15px}
 .gz-cruz{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14px}.gz-cruz ul{margin:4px 0 0;padding-left:18px}.gz-cruz li{margin:3px 0}
 .gz-atual pre{white-space:pre-wrap;font:inherit;font-size:13.5px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0}
 .msgs-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}.msgs-g select{margin:4px 0}
@@ -562,7 +565,7 @@ details.ag-como li{margin:4px 0}
     </div>
     <label class="campo">Site<input id="s-site" maxlength="300" placeholder="https://"></label>
     <label class="campo">Observação<textarea id="s-obs" maxlength="600"></textarea></label>
-    <label class="linha-chk"><input type="checkbox" id="s-email"> 📧 Cada pessoa entra por convite no próprio e-mail (sem senha). Ex.: YouTube, iCloud, Office</label>
+    <label class="linha-chk"><input type="checkbox" id="s-email"> 📧 Acesso por convite no e-mail de cada pessoa (sem senha da conta)<small style="display:block;font-weight:400;color:var(--muted)">Marque só se esta assinatura funciona assim, como YouTube, iCloud e Office. Desmarcado = todos entram com a mesma senha.</small></label>
     <label class="linha-chk"><input type="checkbox" id="s-semgrupo"> Não tem grupo de WhatsApp</label>
     <label class="linha-chk"><input type="checkbox" id="s-ativo" checked> Assinatura ativa (desmarque se cancelou)</label>
     <p class="msg" id="s-msg"></p>
@@ -935,7 +938,7 @@ details.ag-como li{margin:4px 0}
     /* 💵 na mesma linha: total do ano, quanto pagou e quanto falta (Farley, 29/dez/2026) */
     var contas = '<div class="contas-m"><span>Ano <b>' + reais(tot) + '</b></span><span class="ok">Pago <b>' + reais(rec) + '</b></span><span class="' + (falta > 0 ? "bad" : "ok") + '">Falta <b>' + reais(falta) + "</b></span>" +
       (m.cobranca === "mensal" && faltaValor(m) > 0 ? '<span class="bad">em atraso <b>' + reais(faltaValor(m)) + "</b></span>" : "") + "</div>";
-    var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>";
+    var bt = '<button type="button" class="chip ' + (conf ? "sim" : "") + '" data-conf="' + id + '" aria-pressed="' + conf + '">' + (conf ? "✓ Confirmou" : "○ Não confirmou") + "</button>" + (conf ? '<button type="button" class="chip" data-conf="' + id + '" title="Desfazer a confirmação">↩ Cancelar confirmação</button>' : "");
     if (m.cobranca === "mensal") {
       var vencidos = mesesVencidos();
       bt += '<span class="meses">' + MESES.map(function (n, i) {
@@ -951,7 +954,8 @@ details.ag-como li{margin:4px 0}
     if (!semGrupo(s) && typeof m.noGrupo === "boolean") bt += '<span class="tag ' + (m.noGrupo ? "t-ok" : "t-bad") + '">' + (m.noGrupo ? "💬 no grupo" : "➕ pôr no grupo") + "</span>";
     bt += '<button type="button" class="ed" data-membro="' + id + '" title="Editar" aria-label="Editar ' + esc(m.nome) + '">✏️</button>';
     var sub = [m.emails > 1 && !/e-?mails?/i.test(m.obs || "") ? "📧 " + textoQtd(m.emails) : "", m.obs, m.email].filter(Boolean).map(esc).join(" · ");
-    return '<li class="membro"><div class="nome">' + esc(m.nome) + (sub ? "<small>" + sub + "</small>" : "") + '</div><div class="valor">' + valor + "</div>" + contas + '<div class="acoes-m">' + bt + "</div></li>";
+    /* 💵 Ano · Pago · Falta à direita, na frente do nome (Farley, 29/dez/2026); o valor combinado fica embaixo do nome */
+    return '<li class="membro' + (falta > 0 ? " deve" : "") + '"><div class="nome">' + esc(m.nome) + '<small class="vl">' + valor + "</small>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>" + contas + '<div class="acoes-m">' + bt + "</div></li>";
   }
 
   /* ✂️ quais assinaturas estão abertas (o aparelho lembra) */
@@ -1128,6 +1132,9 @@ details.ag-como li{margin:4px 0}
     h += '<section class="pg-cab"><div class="pg-ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div><h2>" + esc(s.nome) + (s.ativo === false ? ' <span class="tag t-bad">cancelada</span>' : "") + (t.pend ? ' <span class="tag t-bad">⚠️ ' + t.pend + (t.pend > 1 ? " pendências" : " pendência") + "</span>" : "") + "</h2>" +
       "<p>" + esc([s.plano, s.login ? "conta " + s.login : "", f ? "📁 " + f : ""].filter(Boolean).join(" · ")) + "</p>" + (s.obs ? "<p>📝 " + esc(s.obs) + "</p>" : "") + "</div>" +
       '<div class="bts"><button class="btn peq prim" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div></section>';
+    /* 🔴 quem falta pagar, em destaque no topo (Farley, 29/dez/2026) */
+    var devem = ms.filter(function (m) { return Math.max(0, r2(esperado(m) - recebido(m))) > 0; });
+    if (devem.length) h += '<div class="aviso-pend">🔴 <b>Falta pagar:</b> ' + devem.map(function (m) { return esc(m.nome) + " <b>" + reais(Math.max(0, r2(esperado(m) - recebido(m)))) + "</b>"; }).join(" · ") + "</div>";
     h += blocoMsgs(s, c);
     /* números em destaque */
     var fq = freqPg(s), vc = valorCustoS(s), pg = s.pg && s.pg.ativo !== false ? s.pg : null;
@@ -2177,7 +2184,12 @@ details.ag-como li{margin:4px 0}
       var lm = doAno()[x.s.id].membros; lm.splice(lm.indexOf(x.m), 1);
       salvar("❌ " + x.m.nome + " desistiu · vaga livre"); return;
     }
-    if (d.conf) { x = achar(d.conf); if (!x.m) return; x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "Desmarcado"); return; }
+    if (d.conf) {
+      x = achar(d.conf); if (!x.m) return;
+      /* ✓ já confirmado: desfazer pede "tem certeza?" (Farley, 29/dez/2026: hoje desmarca no clique) */
+      if (x.m.confirmado && !confirm("Cancelar a confirmação de " + x.m.nome + " em " + x.s.nome + "?\n\nEla volta para \"não confirmou\" e entra de novo nas cobranças de confirmação.")) return;
+      x.m.confirmado = !x.m.confirmado; salvar(x.m.confirmado ? "✓ " + x.m.nome + " confirmou" : "↩ Confirmação de " + x.m.nome + " cancelada"); return;
+    }
     if (d.pago) { x = achar(d.pago); if (x.m) abrirPagar(x.s, x.m); return; }
     if (d.mes) {
       x = achar(d.mes); if (!x.m) return; x.m.meses = x.m.meses || [];
@@ -2194,7 +2206,12 @@ details.ag-como li{margin:4px 0}
       delete x.m.acerto; delete x.m.acertoMes; delete x.m.acertoOrig; delete x.m.acertoEm;
       salvar("↺ " + x.m.nome + " voltou ao valor normal"); return;
     }
-    if (d.novoMembro) { abrirMembro(servico(d.novoMembro), null); return; }
+    if (d.novoMembro) {
+      var sn = servico(d.novoMembro), cn = sn && doAno()[sn.id];
+      /* 🚫 grupo cheio: pergunta antes (Farley, 29/dez/2026: "o grupo já está fechado, tem certeza?") */
+      if (sn && sn.vagas && cn && ocupadas(sn, cn) >= sn.vagas && !confirm("O grupo da " + sn.nome + " já está fechado (" + ocupadas(sn, cn) + " de " + sn.vagas + " " + (porLicenca(sn) ? "e-mails" : "vagas") + ").\n\nColocar mais uma pessoa passa do limite da conta: pode bloquear o acesso de alguém ou a conta. Tem certeza?")) return;
+      abrirMembro(sn, null); return;
+    }
     if (d.serv) { abrirServ(servico(d.serv)); return; }
     if (d.incluir) { var s = servico(d.incluir); doAno()[s.id] = { custo: ultimoCusto(s.id), membros: [] }; s.ativo = true; salvar("✓ " + s.nome + " colocada em " + ano); return; }
     if (d.cobrar) { abrirCobranca(d.cobrar); return; }
