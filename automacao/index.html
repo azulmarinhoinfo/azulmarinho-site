@@ -364,7 +364,7 @@ if (window.AUTO.embed) document.documentElement.classList.add("embed");
         <li><b>☁️ Cloudflare</b><span>Põe o site no ar, guarda os dados e as fotos e cuida do domínio. As senhas secretas do site ficam lá.</span></li>
         <li><b>🐙 GitHub</b><span>Guarda o código do site e da loja. É público: nunca coloque senha em arquivo lá.</span></li>
         <li><b>🇧🇷 Registro.br</b><span>Onde o domínio azulmarinhoinfo.com.br é registrado e renovado.</span></li>
-        <li><b>🏦 Meu Pluggy</b><span>Liga os bancos ao 💰 Financeiro pelo Open Finance, para os gastos entrarem sozinhos. Detalhes logo abaixo.</span></li>
+        <li><b>🏦 Meu Pluggy</b><span>Liga os bancos ao 💰 Financeiro pelo Open Finance, para os gastos entrarem sozinhos. Detalhes logo abaixo. <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">meu.pluggy.ai ↗</a></span></li>
       </ul>
   </section>
   <!-- 🏦 Pluggy (registrado em 27/dez/2026). O repositório é público: só endereços abertos e o que é cada coisa; nada de chave, ID ou senha. -->
@@ -556,6 +556,12 @@ if (window.AUTO.embed) document.documentElement.classList.add("embed");
     if (c.t === "codigo") return '<code>' + esc(c.v) + "</code>" + copiar(c.v);
     return esc(c.v);
   }
+  /* 🏦 Meu Pluggy sem endereço anotado: mostra o atalho do site (30/dez/2026, Farley). Só na tela; o cartão salvo não muda. */
+  function camposVer(s) {
+    var l = s.campos || [];
+    if (/pluggy/i.test(s.nome || "") && !l.some(function (c) { return c.t === "link" && /^https?:\/\//i.test(c.v || ""); })) l = [{ r: "Site", t: "link", v: "https://meu.pluggy.ai" }].concat(l);
+    return l;
+  }
   /* Cartões recolhidos; o navegador lembra quais ficaram abertos (no começo só o primeiro). */
   function abertos() { try { var a = JSON.parse(guardado("auto-abertos")); if (Array.isArray(a)) return a; } catch (e) {} return null; }
   function atalhos() {
@@ -657,7 +663,7 @@ if (window.AUTO.embed) document.documentElement.classList.add("embed");
         (todos && i < S.length - 1 ? '<button class="btn peq" type="button" data-mover="' + esc(s.id) + '" data-dir="1" aria-label="Descer">▼</button>' : "") +
         '<button class="btn peq" type="button" data-editar="' + esc(s.id) + '">✏️ Editar</button></span></h2>' +
         (s.sub ? '<p class="sub">' + esc(s.sub) + "</p>" : "") + "</summary>" +
-        (s.campos.length ? '<div class="cps">' + s.campos.map(function (c) { return "<div><span>" + esc(c.r) + "</span><b>" + valor(c) + "</b></div>"; }).join("") + "</div>" : "") +
+        (camposVer(s).length ? '<div class="cps">' + camposVer(s).map(function (c) { return "<div><span>" + esc(c.r) + "</span><b>" + valor(c) + "</b></div>"; }).join("") + "</div>" : "") +
         (s.notas ? '<div class="notas">' + esc(s.notas) + "</div>" : "") + "</details>";
     }).join("");
     botaoTodos();
