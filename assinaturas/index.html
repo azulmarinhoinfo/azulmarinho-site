@@ -383,7 +383,7 @@ details.ag-como li{margin:4px 0}
 .dest .dl{display:block;font-size:13px;font-weight:700;color:var(--muted);text-transform:none}
 .dest .dv{display:block;font-size:24px;font-weight:800;line-height:1.2;margin:2px 0}
 .dest .ds{display:block;font-size:13px;color:var(--muted)}
-.dest .ok .dv{color:var(--ok-ink)} .dest .bad .dv{color:var(--bad-ink)}
+.dest .ok .dv{color:var(--ok-ink)} .dest .bad .dv{color:var(--bad-ink)} .dest .bad .ds{color:var(--bad-ink)}
 .dest .vg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px;text-align:center}
 .dest .vg b{display:block;font-size:22px;line-height:1.1}
 .dest .vg small{font-size:12px;color:var(--muted)}
@@ -1143,9 +1143,9 @@ details.ag-como li{margin:4px 0}
 
   /* ---------- 📺 Página de UMA assinatura (sem o painel de todas) ---------- */
   function dCard(rot, val, sub, cls, larga) { return '<div class="' + (cls || "") + (larga ? " larga" : "") + '"><span class="dl">' + rot + '</span><span class="dv">' + val + "</span>" + (sub ? '<span class="ds">' + sub + "</span>" : "") + "</div>"; }
-  function dVagas(total, oc, sub) {
+  function dVagas(total, oc, sub, sobraVermelha) {
     var sob = total - oc;
-    return '<div class="larga"><span class="dl">🪑 Vagas</span><div class="vg"><div><b>' + (total || "–") + "</b><small>vagas no total</small></div><div><b>" + oc + "</b><small>preenchidas</small></div><div><b" + (sob < 0 ? ' style="color:var(--bad-ink)"' : sob > 0 ? ' style="color:var(--ok-ink)"' : "") + ">" + (total ? sob : "–") + "</b><small>" + (sob < 0 ? "a mais" : "sobrando") + "</small></div></div>" + (sub ? '<span class="ds">' + sub + "</span>" : "") + "</div>";
+    return '<div class="larga"><span class="dl">🪑 Vagas</span><div class="vg"><div><b>' + (total || "–") + "</b><small>vagas no total</small></div><div><b>" + oc + "</b><small>preenchidas</small></div><div><b" + (sob < 0 ? ' style="color:var(--bad-ink)"' : sob > 0 ? ' style="color:' + (sobraVermelha ? "var(--bad-ink)" : "var(--ok-ink)") + '"' : "") + ">" + (total ? sob : "–") + "</b><small>" + (sob < 0 ? "a mais" : "sobrando") + "</small></div></div>" + (sub ? '<span class="ds">' + sub + "</span>" : "") + "</div>";
   }
   function paginaServ(s) {
     var c = doAno()[s.id], ms = c.membros, t = totais([s]), f = famDe(s), fm = f ? familia(famId(f)) : null;
@@ -1170,12 +1170,19 @@ details.ag-como li{margin:4px 0}
     /* números em destaque */
     var fq = freqPg(s), vc = valorCustoS(s), pg = s.pg && s.pg.ativo !== false ? s.pg : null;
     var media = ms.length ? t.receber / ms.length : 0, livres = s.vagas ? s.vagas - ocupadas(s, c) : 0;
+    /* 📊 30/dez/2026 (Farley aprovou a ordem, com o visual de sempre): linha 1 vagas + quem falta pagar; linha 2 tipo, vencimento e conta;
+       linha 3 o dinheiro (eu pago, recebido, falta receber, sobra para mim) */
+    var devemD = ms.filter(function (m) { return Math.max(0, r2(esperado(m) - recebido(m))) > 0; });
+    h += '<div class="dest">' +
+      dVagas(s.vagas || 0, ocupadas(s, c), porLicenca(s) ? "aqui cada vaga é um e-mail" : livres > 0 && media ? "🔴 cada vaga livre vale cerca de " + reais(media) + " por ano" : "", true) +
+      dCard("🔴 Falta pagar", devemD.length ? devemD.length + (devemD.length === 1 ? " pessoa" : " pessoas") : "Ninguém",
+        devemD.length ? devemD.map(function (m) { return esc(m.nome) + " " + reais(Math.max(0, r2(esperado(m) - recebido(m)))); }).join(" · ") : "todos em dia", devemD.length ? "bad" : "ok", true) + "</div>";
     h += '<div class="dest">' +
       dCard("📅 Tipo da assinatura", s.cobranca === "mensal" ? "🗓️ Mensal" : "📅 Anual", s.cobranca === "mensal" ? "as pessoas pagam todo mês" : "as pessoas pagam uma vez por ano") +
-      dCard("💳 Eu pago " + (fq === "anual" ? "por ano" : "por mês"), reais(vc), (fq === "anual" ? "" : "= " + reais(vc * 12) + " no ano") + (pg ? " · " + esc(txtPg(pg)) : " · forma de pagamento: ver abaixo")) +
-      dCard("⏰ Vence", esc(venceTxt(s) ? (s.cobranca === "mensal" && /^\d{1,2}$/.test(venceTxt(s)) ? "Dia " + venceTxt(s) : venceTxt(s)) : "–"), venceTxt(s) ? (s.cobranca === "mensal" ? "todo mês" : "todo ano") : "coloque em ✏️ Editar") +
-      dVagas(s.vagas || 0, ocupadas(s, c), porLicenca(s) ? "aqui cada vaga é um e-mail" : livres > 0 && media ? "🟢 cada vaga livre vale cerca de " + reais(media) + " por ano" : "") +
-      dCard("💵 As pessoas pagam", reais(t.receber), "no ano" + (ms.length ? " · média " + reais(media) + " por pessoa" : "")) +
+      dCard("⏰ Vence", esc(venceTxt(s) ? (s.cobranca === "mensal" && /^\d{1,2}$/.test(venceTxt(s)) ? "Dia " + venceTxt(s) : venceTxt(s)) : "–"), (venceTxt(s) ? (s.cobranca === "mensal" ? "todo mês" : "todo ano") : "coloque em ✏️ Editar") + (pg ? " · " + esc(txtPg(pg)) : "")) +
+      dCard("💵 As pessoas pagam", reais(t.receber), "no ano" + (ms.length ? " · média " + reais(media) + " por pessoa" : "")) + "</div>";
+    h += '<div class="dest">' +
+      dCard("💳 Eu pago " + (fq === "anual" ? "por ano" : "por mês"), reais(vc), (fq === "anual" ? "" : "= " + reais(vc * 12) + " no ano") + (pg ? "" : " · forma de pagamento: ver abaixo")) +
       dCard("✅ Recebido", reais(t.receb), t.pct + "% do ano", "ok") +
       dCard("⚠️ Falta receber", reais(t.falta), t.atraso > 0 ? "em atraso agora: " + reais(t.atraso) : "nada em atraso", t.falta > 0 ? "bad" : "ok") +
       dCard("💰 Sobra para mim", reais(t.sobra), "no ano: recebe " + reais(t.receber) + " − custo " + reais(t.custo) + (s.vagas && t.custo ? " · para empatar, " + reais(t.custo / s.vagas) + " por vaga" : ""), t.sobra < 0 ? "bad" : "ok") + "</div>";
