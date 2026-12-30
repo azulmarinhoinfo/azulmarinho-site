@@ -1153,8 +1153,13 @@ details.ag-como li{margin:4px 0}
   /* "Pago por" anual mostra o "Mês que lança" */
   document.addEventListener("change", function (e) {
     var f = e.target.closest && e.target.closest("form[data-fpg]");
-    if (f && e.target.name === "freq") { var l = f.querySelector(".pg-mesv"); if (l) l.hidden = e.target.value !== "anual"; }
-    if (f && e.target.name === "forma") { var inc = e.target.value === "incluida"; f.querySelector(".pg-dentro").hidden = !inc; f.querySelector(".pg-conta").hidden = inc; }
+    /* 🔗 Incluída em outra assinatura: só fica o "Incluída em" (sem dia, mês, valor, recorrência e banco) */
+    if (f && (e.target.name === "freq" || e.target.name === "forma")) {
+      var inc = f.elements.forma.value === "incluida";
+      f.querySelector(".pg-dentro").hidden = !inc; f.querySelector(".pg-conta").hidden = inc;
+      f.querySelectorAll(".pg-so").forEach(function (x) { x.hidden = inc; });
+      f.querySelector(".pg-mesv").hidden = inc || f.elements.freq.value !== "anual";
+    }
   });
   function mesVDe(s) { var p = s.pg || {}; if (p.mesV >= 1 && p.mesV <= 12) return p.mesV; var m = (/^\d{1,2}\/(\d{1,2})/.exec(s.vencimento || "") || [])[1] | 0; return m >= 1 && m <= 12 ? m : 1; }
   /* O que mostrar em "⏰ Vence": a anual com o mês do 💳 Meu pagamento vira "19/03" */
@@ -1198,14 +1203,14 @@ details.ag-como li{margin:4px 0}
     var diaV = pg && pg.dia ? pg.dia : (/^(\d{1,2})/.exec(s.vencimento || "") || [])[1] || "";
     var mesV = mesVDe(s);
     h += '<details class="det-g"' + (on ? "" : " open") + '><summary>⚙️ Como eu pago</summary><form class="form-g" data-fpg="' + esc(s.id) + '" style="margin-top:10px">' +
-      '<label>Pago por<select name="freq"><option value="mensal"' + (fq !== "anual" ? " selected" : "") + '>🗓️ Mês (mensal)</option><option value="anual"' + (fq === "anual" ? " selected" : "") + ">📅 Ano (anual)</option></select></label>" +
+      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Pago por<select name="freq"><option value="mensal"' + (fq !== "anual" ? " selected" : "") + '>🗓️ Mês (mensal)</option><option value="anual"' + (fq === "anual" ? " selected" : "") + ">📅 Ano (anual)</option></select></label>" +
       '<label>Forma<select name="forma"><option value="">escolha…</option>' + Object.keys(FORMAS).map(function (k) { return '<option value="' + k + '"' + (pg && pg.forma === k ? " selected" : "") + ">" + FORMAS[k] + "</option>"; }).join("") + "</select></label>" +
       '<label class="pg-dentro"' + (pg && pg.forma === "incluida" ? "" : " hidden") + '>Incluída em<select name="dentro"><option value="">escolha…</option>' + dados.servicos.filter(function (x) { return x.id !== s.id; }).map(function (x) { return '<option value="' + esc(x.id) + '"' + (pg && pg.dentro === x.id ? " selected" : "") + ">" + esc(x.nome) + (x.ativo === false ? " (desativada)" : "") + "</option>"; }).join("") + "</select></label>" +
       '<label class="pg-conta"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Banco ou cartão<select name="conta">' + opC + "</select></label>" +
-      '<label>Repete?<select name="rec"><option value="1"' + (!pg || pg.rec ? " selected" : "") + '>🔁 Recorrente (todo mês/ano)</option><option value="0"' + (pg && !pg.rec ? " selected" : "") + ">1️⃣ Só este mês/ano</option></select></label>" +
-      '<label>Dia que lança<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"><small style="font-weight:400;color:var(--muted)">o dia em que a cobrança cai no cartão ou banco (não o fechamento da fatura)</small></label>' +
-      '<label class="pg-mesv"' + (fq === "anual" ? "" : " hidden") + '>Mês que lança (anual)<select name="mesV">' + MESES_EXT.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (mesV === i + 1 ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
-      '<label>Valor<input value="' + esc(reais(valorCustoS(s, fq))) + '" disabled><small style="font-weight:400;color:var(--muted)">Muda em ✏️ Editar (custo)</small></label>' +
+      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Repete?<select name="rec"><option value="1"' + (!pg || pg.rec ? " selected" : "") + '>🔁 Recorrente (todo mês/ano)</option><option value="0"' + (pg && !pg.rec ? " selected" : "") + ">1️⃣ Só este mês/ano</option></select></label>" +
+      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Dia que lança<input name="dia" inputmode="numeric" maxlength="2" value="' + esc(diaV) + '" placeholder="10"><small style="font-weight:400;color:var(--muted)">o dia em que a cobrança cai no cartão ou banco (não o fechamento da fatura)</small></label>' +
+      '<label class="pg-mesv"' + (fq === "anual" && !(pg && pg.forma === "incluida") ? "" : " hidden") + '>Mês que lança (anual)<select name="mesV">' + MESES_EXT.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (mesV === i + 1 ? " selected" : "") + ">" + n + "</option>"; }).join("") + "</select></label>" +
+      '<label class="pg-so"' + (pg && pg.forma === "incluida" ? " hidden" : "") + '>Valor<input value="' + esc(reais(valorCustoS(s, fq))) + '" disabled><small style="font-weight:400;color:var(--muted)">Muda em ✏️ Editar (custo)</small></label>' +
       '<div class="tudo mini" style="display:flex;flex-wrap:wrap;gap:8px"><button type="submit" class="btn prim">💾 Salvar e lançar no Financeiro</button>' + (on ? '<button type="button" class="btn peq perigo" data-pgparar="' + esc(s.id) + '">⏸ Parar de lançar</button>' : "") + "</div>" +
       (finContas.length ? "" : '<p class="dica tudo">Não achei bancos e cartões do 💰 Financeiro. Cadastre em /financeiro/ › 🏦 Contas.</p>') + "</form></details></div></section>";
     return h;
