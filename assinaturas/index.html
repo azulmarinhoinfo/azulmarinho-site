@@ -400,6 +400,7 @@ details.ag-como li{margin:4px 0}
 .pg-contas div{background:var(--bg);border-radius:12px;padding:8px}
 .pg-contas b{display:block;font-size:19px}
 .pg-contas small{color:var(--muted);font-size:12.5px}
+.msgs-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}.msgs-g select{margin:4px 0}
 .pg-mes{display:inline-flex;align-items:center;gap:4px;margin:3px 8px 3px 0;font-size:14px}
 .hist-l{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
 .hist-l li{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:5px 0;border-top:1px solid var(--line)}
@@ -1124,6 +1125,7 @@ details.ag-como li{margin:4px 0}
     h += '<section class="pg-cab"><div class="pg-ico" aria-hidden="true">' + esc(s.icone || "📺") + "</div><div><h2>" + esc(s.nome) + (s.ativo === false ? ' <span class="tag t-bad">cancelada</span>' : "") + (t.pend ? ' <span class="tag t-bad">⚠️ ' + t.pend + (t.pend > 1 ? " pendências" : " pendência") + "</span>" : "") + "</h2>" +
       "<p>" + esc([s.plano, s.login ? "conta " + s.login : "", f ? "📁 " + f : ""].filter(Boolean).join(" · ")) + "</p>" + (s.obs ? "<p>📝 " + esc(s.obs) + "</p>" : "") + "</div>" +
       '<div class="bts"><button class="btn peq prim" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div></section>';
+    h += blocoMsgs(s, c);
     /* números em destaque */
     var fq = freqPg(s), vc = valorCustoS(s), pg = s.pg && s.pg.ativo !== false ? s.pg : null;
     var media = ms.length ? t.receber / ms.length : 0, livres = s.vagas ? s.vagas - ocupadas(s, c) : 0;
@@ -1226,7 +1228,7 @@ details.ag-como li{margin:4px 0}
       if (on && r.h4 === "desligado") t += " ⚠️ O H4 está ⏸️ desligado na página WhatsApp › Robôs: nada sai até pôr em 🧪 Teste ou ✅ Ligado.";
       if (on && r.h4 === "teste") t += " 🧪 O H4 está em teste: as cobranças vão só para o seu número.";
     } else {
-      t = "💬 <b>Robô manda no grupo</b>: " + (on ? "✅ ligado" + (r.em ? " desde " + esc(quandoBR(r.em)) : "") + ". O botão 🤖 manda de verdade (pergunta antes)."
+      t = "💬 <b>Robô manda no grupo e nas mensagens individuais</b>: " + (on ? "✅ ligado" + (r.em ? " desde " + esc(quandoBR(r.em)) : "") + ". O botão 🤖 manda de verdade (pergunta antes)."
         : "⏸️ desligado. O botão só 🧪 simula: o robô confere o grupo e não manda nada.");
     }
     return '<div class="robo-l"><span class="rt">' + t + '</span><button type="button" class="btn peq' + (on ? "" : " prim") + '" data-roboliga="' + qual + '">' + (on ? "⏸️ Desligar" : "▶️ Ligar") + "</button></div>";
@@ -1272,6 +1274,43 @@ details.ag-como li{margin:4px 0}
     } catch (e) { if (res) { res.className = "gz-res bad"; res.textContent = "⚠️ " + e.message; } else toast("⚠️ " + e.message); }
   }
 
+  /* ---------- ✉️ Mensagens no topo da assinatura (Farley, 29/dez/2026: "Mensagem para o grupo e mensagem individual para as
+     pessoas... mas tudo deveria também ter a opção do H4. Eu ligo o H4, passo a instrução e o H4 manda essas mensagens.")
+     Copiar e abrir = vai pelo SEU WhatsApp. 🤖 = vai pelo robô, só com o "Robô manda" ligado (começa desligado) e com confirmação. */
+  function blocoMsgs(s, c) {
+    pedirGrupos();
+    var z = s.zap || {}, zg = zgrupo(z.grupo), robo = zg ? (zg.dono === "bob" ? "🎉 Bob" : "💼 H4") : "", on = ROBOS.grupo.ligado;
+    var pessoas = c.membros.map(function (m) { return m.nome; });
+    var h = '<details class="det-g msgs" open><summary>✉️ Mensagens</summary><div class="msgs-g">';
+    h += '<div><label class="campo" style="margin:0">👥 Mensagem para o grupo' + (z.nome ? " " + esc(z.nome) : "") + '<textarea id="gz-msg" rows="3" placeholder="Escreva a mensagem para o grupo."></textarea></label>' +
+      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-gzcopiar="' + esc(s.id) + '">📋 Copiar e abrir o grupo</button>' +
+      (zg ? '<button type="button" class="btn peq" data-gzsim="' + esc(s.id) + '">🧪 Simular com o ' + robo.replace(/^\S+\s/, "") + "</button>" +
+        (on ? '<button type="button" class="btn peq" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button>" : '<button type="button" class="btn peq" disabled title="Ligue o robô em 🤖 Robôs das assinaturas">🤖 ' + robo + " manda (desligado)</button>")
+        : '<button type="button" class="btn peq" disabled title="Escolha o grupo em 💬 Grupo › ⚙️ Dados do grupo (marcado 💼 H4 ou 🎉 Bob na Central)">🤖 Robô (escolha o grupo)</button>') +
+      '</div><div class="gz-res" id="gz-res" hidden></div></div>';
+    h += '<div><label class="campo" style="margin:0">👤 Mensagem individual<select id="pm-quem"><option value="">Para quem?</option>' + pessoas.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + (telDe(n) ? "" : " (sem WhatsApp)") + "</option>"; }).join("") + "</select>" +
+      '<textarea id="pm-msg" rows="3" placeholder="Escreva a mensagem para a pessoa."></textarea></label>' +
+      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-pmcopiar="' + esc(s.id) + '">📋 Copiar e abrir a conversa</button>' +
+      (on ? '<button type="button" class="btn peq" data-pmh4="' + esc(s.id) + '">🤖 💼 H4 manda</button>' : '<button type="button" class="btn peq" disabled title="Ligue o robô em 🤖 Robôs das assinaturas">🤖 💼 H4 manda (desligado)</button>') +
+      '</div><div class="gz-res" id="pm-res" hidden></div></div>';
+    return h + "</div></details>";
+  }
+  async function pessoaH4(sid) {
+    var s = servico(sid), nome = ($("pm-quem") || {}).value || "", tx = (($("pm-msg") || {}).value || "").trim(), res = $("pm-res");
+    if (!s) return;
+    if (!nome) { toast("Escolha para quem"); return; }
+    if (!tx) { toast("Escreva a mensagem primeiro"); return; }
+    if (!telDe(nome)) { toast(nome + " não tem WhatsApp no cadastro (👥 Pessoas › ✏️ Editar cadastro)"); return; }
+    if (!confirm("O 💼 H4 vai mandar agora para " + nome + ":\n\n" + tx.slice(0, 400))) return;
+    if (res) { res.hidden = false; res.className = "gz-res"; res.textContent = "⏳ Mandando pelo H4…"; }
+    try {
+      var r = await fetch("/api/assinaturas", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "pessoaH4", sid: sid, nome: nome, tel: telDe(nome), texto: tx }) });
+      var d = await r.json().catch(function () { return { erro: "O site respondeu " + r.status + "." }; });
+      if (!r.ok || !d.ok) throw new Error(d.erro || "Não deu certo (" + r.status + ").");
+      if (res) { res.className = "gz-res ok"; res.textContent = "✅ O H4 mandou para " + nome + "."; }
+    } catch (e) { if (res) { res.className = "gz-res bad"; res.textContent = "⚠️ " + e.message; } }
+  }
+
   /* ---------- 💬 Grupo do WhatsApp da assinatura ---------- */
   function blocoGrupo(s, c) {
     pedirGrupos();
@@ -1287,14 +1326,10 @@ details.ag-como li{margin:4px 0}
     var perms = [z.soAdmMsg ? "só administradores mandam mensagem" : "todos mandam mensagem", z.soAdmEdit ? "só administradores mudam os dados" : "todos mudam os dados", z.aprovar ? "aprova quem entra" : "entra direto pelo link"];
     h += '<p class="dica" style="margin:0 0 8px">🔐 ' + esc(perms.join(" · ")) + (z.obs ? " · 📝 " + esc(z.obs) : "") + "</p>";
     h += '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">' +
-      (z.link ? '<a class="btn prim" href="' + esc(z.link) + '" target="_blank" rel="noopener">📱 Abrir o grupo no meu WhatsApp</a>' : '<span class="btn" aria-disabled="true" title="Coloque o link do grupo em ⚙️ Dados do grupo">📱 Abrir o grupo (falta o link)</span>') +
+      (z.link ? '<a class="btn prim" href="' + esc(z.link) + '" target="_blank" rel="noopener">📱 Abrir o grupo no meu WhatsApp</a>' : '<button type="button" class="btn" data-gzlinkabre="' + esc(s.id) + '">📱 Abrir o grupo: colocar o link</button>') +
       '<button type="button" class="btn" data-gzpainel="1">💬 Grupo no painel</button></div>';
     h += linhaRobo("grupo");
-    h += '<label class="campo" style="margin:0">✉️ Mensagem para o grupo<textarea id="gz-msg" rows="3" placeholder="Escreva a mensagem. Copiar e abrir: o texto vai para a área de transferência e o grupo abre no seu WhatsApp, é só colar."></textarea></label>' +
-      '<div class="mini" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"><button type="button" class="btn peq prim" data-gzcopiar="' + esc(s.id) + '">📋 Copiar e abrir o grupo</button>' +
-      (zg ? '<button type="button" class="btn peq" data-gzsim="' + esc(s.id) + '">🧪 Simular com o ' + robo.replace(/^\S+\s/, "") + "</button>" : '<button type="button" class="btn peq" disabled title="Escolha o grupo em ⚙️ Dados do grupo (só os marcados 💼 H4 ou 🎉 Bob na Central)">🧪 Simular (escolha o grupo)</button>') +
-      (!zg ? "" : ROBOS.grupo.ligado ? '<button type="button" class="btn peq" data-gzrobo="' + esc(s.id) + '">🤖 ' + robo + " manda no grupo</button>" : '<button type="button" class="btn peq" disabled title="Ligue o robô no grupo acima">🤖 ' + robo + " manda no grupo (desligado)</button>") +
-      '</div><div class="gz-res" id="gz-res" hidden></div>';
+    h += '<p class="dica" style="margin:4px 0 8px">✉️ A mensagem para o grupo fica no topo da página, em <b>✉️ Mensagens</b>.</p>';
     function li(m, bts) { return "<li><span>" + esc(m.nome) + "</span><span>" + bts + "</span></li>"; }
     function bt(m, v, t) { return '<button type="button" class="btn peq" data-nogrupo="' + s.id + "|" + m.id + "|" + v + '">' + t + "</button>"; }
     h += '<div class="gz-l">' +
@@ -1996,6 +2031,21 @@ details.ag-como li{margin:4px 0}
       if (sz && sz.zap && sz.zap.link) window.open(sz.zap.link, "_blank", "noopener"); else toast("📋 Copiada. Coloque o link do grupo em ⚙️ Dados do grupo para abrir direto.");
       return;
     }
+    if (d.pmcopiar) {
+      var pq = ($("pm-quem") || {}).value || "", pt = (($("pm-msg") || {}).value || "").trim();
+      if (!pq) { toast("Escolha para quem"); return; }
+      if (!pt) { toast("Escreva a mensagem primeiro"); return; }
+      var pn = String(telDe(pq) || "").replace(/\D/g, ""); if (pn && pn.length <= 11) pn = "55" + pn;
+      copiar(pt, "📋 Mensagem copiada");
+      if (pn) window.open("https://wa.me/" + pn + "?text=" + encodeURIComponent(pt), "_blank", "noopener"); else toast("📋 Copiada. " + pq + " não tem WhatsApp no cadastro.");
+      return;
+    }
+    if (d.pmh4) { pessoaH4(d.pmh4); return; }
+    if (d.gzlinkabre) {
+      var dg = document.querySelector("#grupo-z details.det-g"); if (dg) { dg.open = true; dg.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      var il = document.querySelector('form[data-fzap="' + d.gzlinkabre + '"] input[name="link"]'); if (il) setTimeout(function () { il.focus(); }, 300);
+      return;
+    }
     if (d.gzpainel) { window.open("/whatsapp/#grupos", "_blank", "noopener"); return; }
     if (d.roboliga) { mudarRobo(d.roboliga); return; }
     if (d.gzsim) { roboNoGrupo(d.gzsim, true); return; }
@@ -2292,7 +2342,8 @@ details.ag-como li{margin:4px 0}
     }
     if (f.dataset.fzap) {
       e.preventDefault(); sv = servico(f.dataset.fzap); if (!sv) return;
-      var link = E.link.value.trim();
+      var link = E.link.value.trim().replace(/^http:\/\//, "https://").replace(/[?#].*$/, "").replace(/\/+$/, "");   /* o WhatsApp às vezes põe "?mode=..." no fim */
+      if (/^chat\.whatsapp\.com\//.test(link)) link = "https://" + link;
       if (link && !/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{6,40}$/.test(link)) { toast("O link do grupo começa com https://chat.whatsapp.com/"); E.link.focus(); return; }
       var gsel = zgrupo(E.grupo.value);
       sv.zap = Object.assign({}, sv.zap || {}, { nome: E.nome.value.trim() || (gsel ? gsel.nome : ""), link: link, grupo: E.grupo.value, robo: gsel ? gsel.dono : (sv.zap && sv.zap.robo) || "h4", desc: E.desc.value.trim(), soAdmMsg: E.soAdmMsg.checked, soAdmEdit: E.soAdmEdit.checked, aprovar: E.aprovar.checked, obs: E.obs.value.trim() });

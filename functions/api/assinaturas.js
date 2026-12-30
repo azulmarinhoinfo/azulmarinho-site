@@ -29,7 +29,7 @@ import { lerCaixa, gravarCaixa, hoje, slug as slugCx } from "../../lib/caixa.js"
 import { lerFin, gravarFin } from "../../lib/fin-config.js";
 import { catsAssin, sincronizarTudo, registrarPag, desfazerPag, entradasBanco } from "../../lib/assinaturas-fin.js";
 import { sincronizarCusto, custosParaPagina } from "../../lib/assinaturas-custo.js";
-import { estadoRobos, mudarRobo, mandarNoGrupo } from "../../lib/assinaturas-robos.js";
+import { estadoRobos, mudarRobo, mandarNoGrupo, mandarPessoaH4 } from "../../lib/assinaturas-robos.js";
 
 /* 💳 Contas a pagar das assinaturas, ⏳ contas a receber pré-lançadas e 📂 classificação no caixa geral
    (lib/assinaturas-custo.js, lib/assinaturas-fin.js) + o que a página mostra do 💰 Financeiro.
@@ -111,6 +111,10 @@ export async function onRequest(context) {
         if (!sg) return json({ erro: "Assinatura não encontrada." }, 404);
         var rg = await mandarNoGrupo(env, sg, corpo.texto, corpo.simular);
         return json(rg.corpo, rg.status);
+    }
+    if (acao === "pessoaH4") {
+        var rp = await mandarPessoaH4(env, dados, corpo.nome, corpo.tel, corpo.texto);
+        return json(rp.corpo, rp.status);
     }
     /* 💳 ✓ Paguei (ou ↩ desfazer) uma conta a pagar de assinatura */
     if (acao === "custoPago") {
