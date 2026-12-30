@@ -1162,6 +1162,20 @@ details.ag-como li{margin:4px 0}
   function nomeConta(id) { var c = finContas.filter(function (x) { return x.id === id; })[0]; return c ? c.nome + (c.final4 ? " ••" + c.final4 : "") : ""; }
   function txtPg(pg) { if (pg.forma === "incluida") { var pr = servico(pg.dentro); return "incluída na " + (pr ? pr.nome : "assinatura apagada"); } return [FORMAS[pg.forma] ? FORMAS[pg.forma].replace(/^\S+\s/, "") : "", nomeConta(pg.conta), pg.rec ? "recorrente" : pg.freq === "anual" ? "só este ano" : "só este mês"].filter(Boolean).join(" · "); }
   /* 📅 Mês em que a anual lança: o do 💳 Meu pagamento, senão o do campo Vencimento ("19/03"), senão janeiro */
+  /* 💳 Forma de pagamento escolhe o tipo de conta (Farley, 29/dez/2026: "débito em conta mostra só contas; cartão de crédito
+     mostra só cartões"): cartão → só cartões; débito, Pix, boleto, transferência → só bancos; dinheiro → só dinheiro */
+  function tpDaForma(f) { f = chaveNome(f); return /cartao|credito/.test(f) ? "cartao" : /debito|pix|boleto|transf/.test(f) ? "banco" : /dinheiro/.test(f) ? "dinheiro" : ""; }
+  function filtrarContas(sel, forma) {
+    if (!sel) return; var tp = tpDaForma(forma);
+    sel.querySelectorAll("optgroup[data-tp]").forEach(function (g) { var esc2 = tp && g.dataset.tp !== tp && g.dataset.tp !== "cofre"; g.hidden = !!esc2; g.disabled = !!esc2; });
+    var op = sel.options[sel.selectedIndex]; if (op && op.parentNode && op.parentNode.disabled) sel.value = "";
+    if (!sel.value && tp) { var um = sel.querySelectorAll('optgroup[data-tp="' + tp + '"] option'); if (um.length === 1) sel.value = um[0].value; }
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.id === "pg-forma") filtrarContas($("pg-conta"), e.target.value);
+    var f = e.target.closest && e.target.closest("form[data-fpg]");
+    if (f && e.target.name === "forma") filtrarContas(f.elements.conta, e.target.value);
+  });
   /* "Pago por" anual mostra o "Mês que lança" */
   document.addEventListener("change", function (e) {
     if (e.target.dataset && e.target.dataset.gzquem && e.target.value) { if (confirm("O número " + e.target.dataset.gzquem + " é de " + e.target.value + "?")) gravarTel(e.target.value, e.target.dataset.gzquem); else e.target.value = ""; return; }
@@ -1211,7 +1225,8 @@ details.ag-como li{margin:4px 0}
     var contasOp = finContas.filter(function (c) { return !c.cofre; });
     var opC = '<option value="">escolha…</option>' + ["cartao", "banco", "dinheiro"].map(function (tp) {
       var l = contasOp.filter(function (c) { return c.tipo === tp; }); if (!l.length) return "";
-      return '<optgroup label="' + (tp === "cartao" ? "💳 Cartões" : tp === "banco" ? "🏦 Bancos" : "💵 Dinheiro") + '">' + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (pg && pg.conta === c.id ? " selected" : "") + ">" + esc(c.nome + (c.final4 ? " ••" + c.final4 : "")) + "</option>"; }).join("") + "</optgroup>";
+      var escG = pg && tpDaForma(FORMAS[pg.forma] || pg.forma) && tpDaForma(FORMAS[pg.forma] || pg.forma) !== tp;
+      return '<optgroup data-tp="' + tp + '"' + (escG ? " hidden disabled" : "") + ' label="' + (tp === "cartao" ? "💳 Cartões" : tp === "banco" ? "🏦 Bancos" : "💵 Dinheiro") + '">' + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (pg && pg.conta === c.id ? " selected" : "") + ">" + esc(c.nome + (c.final4 ? " ••" + c.final4 : "")) + "</option>"; }).join("") + "</optgroup>";
     }).join("");
     var diaV = pg && pg.dia ? pg.dia : (/^(\d{1,2})/.exec(s.vencimento || "") || [])[1] || "";
     var mesV = mesVDe(s);
@@ -2261,7 +2276,7 @@ details.ag-como li{margin:4px 0}
     var g = [["dinheiro", "💵 Dinheiro"], ["banco", "🏦 Bancos"], ["cartao", "💳 Cartões"], ["cofre", "🐷 Cofrinhos"]];
     return '<option value="">— a conta principal da empresa —</option>' + g.map(function (x) {
       var l = finContas.filter(function (c) { return x[0] === "cofre" ? c.cofre : !c.cofre && c.tipo === x[0]; }); if (!l.length) return "";
-      return '<optgroup label="' + x[1] + '">' + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.nome + (c.final4 ? " ••" + c.final4 : "")) + "</option>"; }).join("") + "</optgroup>";
+      return '<optgroup data-tp="' + x[0] + '" label="' + x[1] + '">' + l.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === sel ? " selected" : "") + ">" + esc(c.nome + (c.final4 ? " ••" + c.final4 : "")) + "</option>"; }).join("") + "</optgroup>";
     }).join("");
   }
   function opsQuemP(sel) {
@@ -2287,7 +2302,7 @@ details.ag-como li{margin:4px 0}
     $("pg-contas").innerHTML = '<div><b>' + reais(tot) + "</b><small>total do ano</small></div>" + '<div><b style="color:var(--ok-ink)">' + reais(rec) + "</b><small>já pagou</small></div>" + '<div><b style="color:' + (falta > 0 ? "var(--bad-ink)" : "var(--ok-ink)") + '">' + reais(falta) + "</b><small>falta</small></div>";
     $("pg-dia").value = isoDia(new Date()); $("pg-msg").textContent = "";
     /* 💰 classificação: Para quem = Assinaturas, categoria Assinaturas › <nome da assinatura> */
-    $("pg-conta").innerHTML = opsContaP(""); $("pg-forma").value = "Pix";
+    $("pg-conta").innerHTML = opsContaP(""); $("pg-forma").value = "Pix"; filtrarContas($("pg-conta"), "Pix");
     $("pg-quem").innerHTML = opsQuemP(finEmp.some(function (e) { return e.id === "assinaturas"; }) ? "assinaturas" : "");
     $("pg-cat").innerHTML = opsCatP(catEnt, segP($("pg-quem").value)); $("pg-cat").value = catEnt;
     $("pg-sub").innerHTML = opsSubP(catEnt, subDaAssin(s));
