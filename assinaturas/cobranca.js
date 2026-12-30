@@ -33,10 +33,13 @@
   var TIPO_ALVO = { grupo: "👥 no grupo", pessoa: "👤 no particular" };
   function estadoGeral() {
     if (!C) return "";
-    var rc = C.robos && C.robos.cob, h4 = C.h4 || {};
-    var MOD = { desligado: "⏸️ desligado", teste: "🧪 em teste (vai só para o número de teste)", ligado: "✅ ligado" };
-    if (!rc || !rc.ligado) return '<p class="dica">⏸️ A chave <b>💰 Cobrança das assinaturas</b> está desligada (em 🤖 Robôs das assinaturas). Nada sai até você ligar.</p>';
-    return '<p class="dica">Chave 💰 ligada · H4 ' + (MOD[h4.modo] || h4.modo) + " · horário " + esc(h4.de) + " às " + esc(h4.ate) + "</p>";
+    var c = C.cfg || {}, h4 = C.h4 || {}, md = c.modo || "teste";
+    var txt = md === "ligado" ? "✅ <b>Cobrando de verdade</b> nas assinaturas com 🤖 ligado"
+      : md === "teste" ? "🧪 <b>Em teste</b>: uma mensagem de exemplo por assinatura e passo, só para o seu número (" + esc(c.numeroTeste || "") + "). Nada vai para clientes."
+      : "⏸️ <b>Desligada</b>: nada sai";
+    var bt = function (m, r) { return m === md ? "" : ' <button type="button" class="btn peq" data-cobmodo="' + m + '">' + r + "</button>"; };
+    return '<p class="dica">💰 Cobrança das assinaturas: ' + txt + (c.modoEm ? " (desde " + esc(c.modoEm) + ")" : "") + ". Manda só no horário do H4 (" + esc(h4.de || "") + " às " + esc(h4.ate || "") + ")." +
+      bt("desligado", "⏸️ Desligar") + bt("teste", "🧪 Teste") + bt("ligado", "✅ Cobrar de verdade") + "</p>";
   }
 
   /* ---------- 📺 página de uma assinatura ---------- */
@@ -54,7 +57,7 @@
     h += '<details class="det-g cob-serv"' + ab + ' data-cobdet="' + esc(sid) + '"><summary>🤖 Cobrança automática ' + (cs.robo ? '<span class="tag t-ok">ligada nesta assinatura</span>' : '<span class="tag t-cinza">desligada</span>') + "</summary><div style=\"padding:6px 2px\">";
     h += estadoGeral();
     h += '<form data-cobform="' + esc(sid) + '" style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end">' +
-      '<label style="grid-column:1/-1"><input type="checkbox" name="robo"' + (cs.robo ? " checked" : "") + "> 🤖 O robô cobra esta assinatura (dias 5, 10 e 15)</label>" +
+      '<label style="grid-column:1/-1"><input type="checkbox" name="robo"' + (cs.robo ? " checked" : "") + "> 🤖 O robô cobra esta assinatura de verdade (dias 5, 10 e 15). No 🧪 teste, todas mandam exemplo só para você.</label>" +
       '<label>Onde cobra<select name="modo"><option value="auto"' + (cs.modoEsc === "auto" ? " selected" : "") + ">Automático: " + (cs.modo === "grupo" ? "no grupo" : "no particular") + '</option><option value="grupo"' + (cs.modoEsc === "grupo" ? " selected" : "") + '>👥 No grupo do WhatsApp</option><option value="individual"' + (cs.modoEsc === "individual" ? " selected" : "") + ">👤 No particular (cada pessoa)</option></select></label>" +
       '<label>Depois do dia 15<select name="depois"><option value="auto"' + (cs.depoisEsc === "auto" ? " selected" : "") + ">Automático: " + (cs.depois === "continuar" ? "continua cobrando" : "tarefa para mim") + '</option><option value="tarefa"' + (cs.depoisEsc === "tarefa" ? " selected" : "") + '>📋 Para e cria tarefa para mim</option><option value="continuar"' + (cs.depoisEsc === "continuar" ? " selected" : "") + ">🔁 Continua cobrando no particular</option></select></label>" +
       '<label>Cobrar a cada (dias)<input name="intervalo" type="number" min="1" max="7" value="' + cs.intervalo + '"></label>' +
@@ -64,7 +67,7 @@
       '<div style="grid-column:1/-1"><button type="submit" class="btn peq prim">💾 Salvar</button></div></form>';
     h += '<p class="dica">Padrão: dia 5 lembra que vence dia 10, dia 10 cobra quem não pagou, dia 15 avisa do atraso. Anual: só em janeiro (e 02/01 também). Com grupo, os lembretes vão no grupo sem citar ninguém; ' +
       "depois do 15, a cobrança é no particular (" + cs.intervalo + " em " + cs.intervalo + " dias e, passados " + cs.diarioApos + " dias, todo dia) ou vira tarefa para você. Quem pagou sai da cobrança na hora. Na véspera do vencimento você recebe quem pagou e quem não pagou.</p>";
-    if (cs.robo) {
+    if (cs.robo || (C.cfg && C.cfg.modo === "teste")) {
       h += "<h4 style=\"margin:10px 0 4px\">📅 O que vai sair (próximos 45 dias)</h4>";
       if (!meus.length) h += '<p class="dica">Nada para mandar: todo mundo em dia ou fora das datas.</p>';
       else h += "<ul style=\"margin:0;padding-left:18px\">" + meus.slice(0, 40).map(function (x) {
@@ -139,7 +142,7 @@
     if ((sid = f.dataset.cobform)) {
       e.preventDefault();
       var o = lerForm(f), atual = C.serv[sid] || {};
-      if (o.robo && !atual.robo && !confirm("Ligar a cobrança automática desta assinatura?\n\nSó manda mensagem com a chave 💰 Cobrança das assinaturas ligada e o H4 em teste ou ligado.")) return;
+      if (o.robo && !atual.robo && !confirm("Ligar a cobrança automática desta assinatura?\n\nSó cobra os clientes quando a cobrança das assinaturas estiver em ✅ Cobrar de verdade.")) return;
       api({ acao: "serv", sid: sid, cfg: { robo: o.robo, modo: o.modo, depois: o.depois, intervalo: +o.intervalo, diarioApos: +o.diarioApos, dia: +o.dia, renov: o.renov, div: atual.div } })
         .then(function (d) { C = d; pintar(); aviso("💾 Cobrança salva"); }).catch(function (er) { aviso("⚠️ " + er.message); });
     } else if ((sid = f.dataset.cobdivform)) {
@@ -156,7 +159,13 @@
     }
   }, true);
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-cobdiv],[data-cobdivgeral],[data-cobsimular],[data-cobstatus]"); if (!b) return;
+    var b = e.target.closest("[data-cobdiv],[data-cobdivgeral],[data-cobsimular],[data-cobstatus],[data-cobmodo]"); if (!b) return;
+    if (b.dataset.cobmodo) {
+      var m = b.dataset.cobmodo, cf = "";
+      if (m === "ligado") { cf = prompt("Cobrar DE VERDADE os clientes das assinaturas com 🤖 ligado?\n\nEscreva LIGAR para confirmar:"); if (!cf) return; }
+      api({ acao: "modo", modo: m, confirma: cf }).then(function (d) { C = d; pintar(); aviso(m === "ligado" ? "✅ Cobrança ligada" : m === "teste" ? "🧪 Cobrança em teste (só o seu número)" : "⏸️ Cobrança desligada"); }).catch(function (er) { aviso("⚠️ " + er.message); });
+      return;
+    }
     if (b.dataset.cobdiv) {
       var sid = b.dataset.cobdiv; abertos[sid] = true; pintar();
       var f = document.querySelector('[data-cobdivform="' + sid + '"]'); if (f) f.scrollIntoView({ behavior: "smooth", block: "center" });

@@ -3,6 +3,7 @@
    Só o Farley. Fica numa chave separada (KV "assinaturas:cob"): não briga com o 💾 salvar da página.
      GET                                   { cfg, serv: { sid: cfg com padrões }, previa, log, autov, robos, h4, vagas }
      POST { acao: "serv", sid, cfg }       grava a configuração de uma assinatura (robô cobra, grupo/particular, depois do 15…)
+     POST { acao: "modo", modo: "desligado"|"teste"|"ligado", confirma }   🧪 teste = só para o número do Farley; ligado pede LIGAR
      POST { acao: "cfg", autoVinc, resumo, semanal, avisoZap }   opções gerais
      POST { acao: "div", ligar, confirma: "LIGAR" }               chave geral da divulgação automática (começa desligada)
      POST { acao: "status", sid, texto, robo: "h4"|"bob" }        📲 posta AGORA no status do WhatsApp do robô (clique dele)
@@ -33,7 +34,7 @@ export async function onRequest(context) {
             serv[s.id] = cfgServ(s, cob.serv[s.id]); vagas[s.id] = vagasDe(as, s);
             if (vagas[s.id] > 0) textos[s.id] = textoDiv(as, s, vagas[s.id], (cob.est.div[s.id] || {}).i || 0);
         });
-        return { ok: true, cfg: { autoVinc: cob.cfg.autoVinc !== false, resumo: cob.cfg.resumo !== false, semanal: cob.cfg.semanal !== false, avisoZap: cob.cfg.avisoZap === true, div: cob.cfg.div },
+        return { ok: true, cfg: { modo: cob.cfg.modo, modoEm: cob.cfg.modoEm || "", numeroTeste: "31 99964-6857", autoVinc: cob.cfg.autoVinc !== false, resumo: cob.cfg.resumo !== false, semanal: cob.cfg.semanal !== false, avisoZap: cob.cfg.avisoZap === true, div: cob.cfg.div },
             serv: serv, vagas: vagas, textosDiv: textos, previa: as ? previa(as, cob, hoje, 45) : { itens: [], resumos: [] },
             log: cob.est.log.slice(-60).reverse(), autov: cob.est.autov.slice(-30).reverse(), div: cob.est.div, ultima: cob.est.ultima || 0, res: cob.est.res || null,
             robos: await estadoRobos(env), h4: { modo: cj.modo, dias: cj.dias, de: cj.de, ate: cj.ate, agora: dentroHorario(cj) } };
@@ -60,6 +61,14 @@ export async function onRequest(context) {
     }
     if (acao === "cfg") {
         ["autoVinc", "resumo", "semanal", "avisoZap"].forEach(function (k) { if (typeof corpo[k] === "boolean") cob.cfg[k] = corpo[k]; });
+        await gravarCob(env, cob);
+        return json(await estado());
+    }
+    if (acao === "modo") {
+        var md = String(corpo.modo || "");
+        if (["desligado", "teste", "ligado"].indexOf(md) < 0) return json({ erro: "Escolha desligado, teste ou ligado." }, 400);
+        if (md === "ligado" && String(corpo.confirma || "").trim().toUpperCase() !== "LIGAR") return json({ erro: "Para cobrar de verdade, escreva LIGAR." }, 400);
+        cob.cfg.modo = md; cob.cfg.modoEm = agoraBR();
         await gravarCob(env, cob);
         return json(await estado());
     }
