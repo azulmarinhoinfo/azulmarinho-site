@@ -45,6 +45,16 @@ export async function onRequest(context) {
         try { (await encomendasSports(env)).forEach(function (e) { if (e.status === "cancelado" || e.paraEstoque) return; (e.pagamentos || []).forEach(function (pg) { if (pg.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(pg.data || "")) vendas.push({ numero: e.numero, nome: linha(e.nome, 60), v: Math.round(pg.valor * 100) / 100, dia: pg.data }); }); }); } catch (e) {}
         return comparar(me, j.todos, me.conta, vendas);
     }
+    /* ✏️ o nome que ele já escolheu para um item vale para as outras vezes do mesmo item (Farley, 31/dez/2026: seguro de vida
+       de dezembro com o nome dele, o de janeiro veio de novo do Minhas Economias com o nome de lá) */
+    function propagarNomes() {
+        var por = {}, mudou = false;
+        function ch(x) { return String(x.desc || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "") + "|" + x.tipo + "|" + (x.parteDe ? x.v : ""); }
+        me.itens.slice().sort(function (a, b) { return a.dia < b.dia ? -1 : 1; }).forEach(function (x) { if (x.nome) por[ch(x)] = x.nome; });
+        me.itens.forEach(function (x) { var n = por[ch(x)]; if (!x.nome && n) { x.nome = n; mudou = true; } });
+        return mudou;
+    }
+    if (propagarNomes()) await gravarMe(env, me);
     async function resposta() {
         return json({ ok: true, conta: me.conta, contas: mps, em: me.em || 0, linhas: await linhas(), hoje: hoje });
     }
