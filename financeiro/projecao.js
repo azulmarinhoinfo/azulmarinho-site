@@ -29,9 +29,16 @@
   function card(c, v, t, cl, sub) { return '<div style="--cor:' + c + '"><b' + (cl ? ' class="' + cl + '"' : "") + ">" + esc(reais(v)) + "</b><span>" + t + "</span>" + (sub ? '<small style="display:block;color:var(--muted);font-size:12px;margin-top:2px">' + sub + "</small>" : "") + "</div>"; }
 
   /* ---------- 📊 resumo no Painel ---------- */
+  var pediu = false;
   function resumo() {
     A = window.FinApp; var el = document.getElementById("pn-proj"); if (!el || !A) return;
     var m = padrao(), d = cache[m];
+    /* ⚡ 31/dez/2026: no painel só calcula quando ele pede (a Cloudflare grátis tem pouco tempo de CPU por acesso; o site caiu com muitas contas pesadas juntas) */
+    if (!d && !pediu) {
+      el.innerHTML = '<div class="bloco"><h2>📆 Projeção de ' + esc(nomeMes(m)) + ' <button class="btn peq" type="button" id="proj-ver">Calcular</button></h2></div>';
+      document.getElementById("proj-ver").onclick = function () { pediu = true; resumo(); };
+      return;
+    }
     if (!d) {
       el.innerHTML = '<div class="bloco"><h2>📆 Projeção de ' + esc(nomeMes(m)) + '</h2><div class="vazio">Calculando…</div></div>';
       buscar(m).then(resumo).catch(function (e) { el.innerHTML = '<div class="bloco"><h2>📆 Projeção de ' + esc(nomeMes(m)) + '</h2><div class="vazio">⚠️ ' + esc(e.message) + "</div></div>"; });

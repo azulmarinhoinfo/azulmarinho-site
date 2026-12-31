@@ -67,7 +67,8 @@ export async function onRequest(context) {
                 var r = resumoItem(x); r.link = x.fonte === "tarefa" && x.tarefa ? "/agenda/?seg=financeiro&tf=" + encodeURIComponent(x.tarefa) + "#tarefas" : x.link || ""; return r;
             }).sort(function (a, z) { var da = a.dia || "0", dz = z.dia || "0"; return da < dz ? 1 : da > dz ? -1 : 0; });
             var semBanco = B.cx.lanc.filter(function (l) { return doBanco(l) && !l.junto && !B.cv.porB[l.id]; }).length;
-            return json({ ok: true, pend: pend, bancoSemItem: semBanco });
+            var sgU = []; try { sgU = sugestoesUnir(B.cx.lanc, B.todos, B.v, B.cv.cob); } catch (e) {}
+            return comNomes({ ok: true, pend: pend, bancoSemItem: semBanco, unirSug: sgU });   // ⚡ junto: uma conta pesada só
         }
         if (url.searchParams.get("unirSug")) return comNomes({ ok: true, sug: sugestoesUnir(B.cx.lanc, B.todos, B.v, B.cv.cob) });
         if (url.searchParams.get("unirOp")) {

@@ -81,7 +81,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   function carregar() {
     return fetch("/api/fin-vinculo?pend=1", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json().then(function (d) { if (!r.ok || d.erro) throw new Error(d.erro || "Não carregou (" + r.status + ")."); return d; }); })
       .then(function (d) {
-        P = d.pend || []; $("erro").hidden = true;
+        P = d.pend || []; $("erro").hidden = true; sugestoes(d.unirSug || []);
         var fs = {}; P.forEach(function (x) { fs[x.fonte] = 1; });
         var sel = $("f-fonte").value;
         $("f-fonte").innerHTML = '<option value="">📂 De todo lugar</option>' + Object.keys(fs).map(function (f) { return '<option value="' + esc(f) + '"' + (f === sel ? " selected" : "") + ">" + esc(FONTES[f] || f) + "</option>"; }).join("");
@@ -128,11 +128,11 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   function unirCom(b, ks, btn) {
     if (btn) btn.disabled = true;
     return api("/api/fin-vinculo", { acao: "unir", b: b, ks: ks }).then(function (d) {
-      SEL = {}; $("unir-op").hidden = true; alert("✅ " + d.unidos + " contas unidas a esse Pix."); carregar(); sugestoes();
+      SEL = {}; $("unir-op").hidden = true; alert("✅ " + d.unidos + " contas unidas a esse Pix."); carregar();
     }).catch(function (e) { alert("⚠️ " + e.message); if (btn) btn.disabled = false; });
   }
-  function sugestoes() {
-    api("/api/fin-vinculo?unirSug=1").then(function (d) {
+  function sugestoes(dd) {
+    (dd ? Promise.resolve({ sug: dd }) : api("/api/fin-vinculo?unirSug=1")).then(function (d) {
       var l = d.sug || []; $("unir-sug").hidden = !l.length;
       $("unir-sug-l").innerHTML = l.map(function (s, i) {
         return '<div class="sug"><b>' + esc(reais(s.b.v)) + "</b> · " + esc(s.b.desc) + " · " + esc(s.b.dia.split("-").reverse().join("/")) + (s.b.contaNome ? " · " + esc(s.b.contaNome) : "") +
@@ -163,7 +163,6 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     if (c.checked && x) SEL[k] = x; else delete SEL[k];
     barra();
   });
-  sugestoes();
   ["f-fonte", "f-sit", "f-tipo", "f-de", "f-ate"].forEach(function (id) { $(id).addEventListener("change", desenhar); });
   $("f-q").addEventListener("input", desenhar);
   $("lista").addEventListener("click", function (e) {
