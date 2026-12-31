@@ -12,6 +12,7 @@
      POST { acao: "recorrencia", id, rec, cada } muda de quanto em quanto tempo repete ("mes" + cada 2 = a cada 2 meses)
      POST { acao: "par", id, pluggy }      troca o movimento do banco que faz par com o item (id, "-" = nenhum, "" = automático)
      POST { acao: "sugerir", id }          ✨ 3 nomes sugeridos pela IA (Gemini) no padrão dos nomes que ele já usa; não salva nada
+     POST { acao: "dividir", id, partes: [{nome, v}] }  ✂️ separa um item em partes (a soma tem que dar o valor do item)
      POST { acao: "ignorar", id }           some da lista de pendentes sem mudar nada
      POST { acao: "desfazer", id }          volta o que esta tela fez naquele item
    ========================================================= */
@@ -63,6 +64,8 @@ export async function onRequest(context) {
         var ids = {}, velhos = {}; me.itens.forEach(function (x) { velhos[x.id] = x; });
         lista.forEach(function (x) { ids[x.id] = 1; var o = velhos[x.id]; if (o) { if (o.nome) x.nome = o.nome; if (o.cada && !x.cada) x.cada = o.cada; } });
         Object.keys(me.feitos).forEach(function (k) { if (!ids[k] && me.feitos[k].acao === "ignorar") delete me.feitos[k]; });
+        var dv = me.divididos || {};
+        lista = [].concat.apply([], lista.map(function (x) { var pts = dv[x.id]; return pts ? pts.map(function (pt, i) { return Object.assign({}, x, { id: x.id + "-p" + (i + 1), v: pt.v, nome: pt.nome, parteDe: x.id }); }) : [x]; }));
         me.itens = lista; me.em = Date.now();
         if (c.conta && mps.some(function (x) { return x.id === c.conta; })) me.conta = c.conta;
         await gravarMe(env, me);
@@ -153,6 +156,21 @@ export async function onRequest(context) {
     }
     /* ✏️ só guardar o nome (vale quando ele apertar ➕ Colocar no site, ou já vale nos registros com ✓ Vale o meu nome) */
     if (c.acao === "nome") { item.nome = linha(c.nome, 120); await gravarMe(env, me); return resposta(); }
+    /* ✂️ Separar um item do Minhas Economias em partes (Farley, 31/dez/2026: Tríade R$ 249,70 = 3 faturas: a dele R$ 99,90 e
+       duas de R$ 74,90). As partes ficam com o mesmo dia, a mesma repetição e o nome de cada uma; numa nova leitura do Minhas
+       Economias a separação volta sozinha (me.divididos). */
+    if (c.acao === "dividir") {
+        var partes = (Array.isArray(c.partes) ? c.partes : []).map(function (x) { return { nome: linha(x && x.nome, 120), v: Math.round(Math.abs(Number(x && x.v) || 0) * 100) / 100 }; }).filter(function (x) { return x.nome && x.v > 0; });
+        if (partes.length < 2) return json({ erro: "Escreva pelo menos duas partes." }, 400);
+        var soma = Math.round(partes.reduce(function (a, x) { return a + x.v; }, 0) * 100) / 100;
+        if (Math.abs(soma - item.v) > 0.01) return json({ erro: "As partes somam R$ " + soma.toFixed(2).replace(".", ",") + ", e o item é de R$ " + item.v.toFixed(2).replace(".", ",") + "." }, 400);
+        if (me.feitos[item.id] && me.feitos[item.id].acao) return json({ erro: "Esse item já foi resolvido: use ↩ Desfazer antes." }, 400);
+        me.divididos = me.divididos || {};
+        me.divididos[item.id] = partes;
+        me.itens = me.itens.filter(function (x) { return x.id !== item.id; }).concat(partes.map(function (pt, i) { return Object.assign({}, item, { id: item.id + "-p" + (i + 1), v: pt.v, nome: pt.nome, parteDe: item.id }); }));
+        delete me.feitos[item.id];
+        await gravarMe(env, me); return resposta();
+    }
     if (c.acao === "ignorar") { me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now() }); await gravarMe(env, me); return resposta(); }
 
     if (c.acao === "desfazer") {
