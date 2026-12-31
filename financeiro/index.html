@@ -210,6 +210,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
 <main class="wrap">
   <nav class="abas" role="tablist">
     <button type="button" role="tab" data-aba="painel" aria-selected="true">📊 Painel</button>
+    <button type="button" role="tab" data-aba="proj" aria-selected="false">📆 Projeções</button>
     <button type="button" role="tab" data-aba="lanc" aria-selected="false">💳 Lançamentos</button>
     <button type="button" role="tab" data-aba="contas" aria-selected="false">🏦 Contas</button>
     <button type="button" role="tab" data-aba="empresas" aria-selected="false">🏢 Empresas</button>
@@ -224,6 +225,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   <section id="p-painel" hidden>
     <div id="vinc-sug" hidden></div><!-- 🔗 É isto? (movimento do banco = item em aberto): /assets/js/vinculo.js -->
     <div id="dash"></div><!-- 📊 Dashboard e 👨‍👩‍👧‍👦 pessoas: /financeiro/pessoas.js -->
+    <div id="pn-proj"></div><!-- 📆 resumo da projeção do mês que vem: /financeiro/projecao.js -->
     <div class="bloco" id="cof-bloco" hidden><h2>🐷 Foi para um cofrinho? <small>movimentos do banco que parecem ir ou voltar de um cofrinho</small></h2><ul class="lst" id="cof-lista"></ul>
       <p class="dica" style="margin:6px 0 0">Escolha o cofrinho. <b>Só este</b> muda só este movimento; <b>Sempre igual</b> muda este e os próximos com o mesmo texto do extrato; <b>Não é</b> deixa como entrada ou saída.</p></div>
     <div class="cards" id="pn-cards"></div>
@@ -239,6 +241,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     </div>
     <p class="dica" id="pn-dica"></p>
   </section>
+
+  <!-- 📆 Projeções (30/dez/2026): /financeiro/projecao.js + /api/fin-projecao -->
+  <section id="p-proj" hidden><div id="proj"></div></section>
 
   <!-- 💳 Lançamentos -->
   <section id="p-lanc" hidden>
@@ -402,7 +407,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 2600); }
 
   /* ---------- Dados ---------- */
-  function receber(d) { if (d.erro) throw new Error(d.erro); F = d; mes = d.mes; fatDados = null; if (window.FinPes) FinPes.atualizou(); desenhar(); return d; }
+  function receber(d) { if (d.erro) throw new Error(d.erro); F = d; mes = d.mes; fatDados = null; if (window.FinPes) FinPes.atualizou(); if (window.FinProj) FinProj.limpar(); desenhar(); return d; }
   function carregar(m) {
     mes = m || mes || hojeISO().slice(0, 7);
     return fetch("/api/financeiro?mes=" + mes, { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.json(); }).then(receber)
@@ -490,9 +495,9 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     $("tit-mes").textContent = nomeMes(mes);
     [].forEach.call(document.querySelectorAll(".abas button"), function (b) { b.setAttribute("aria-selected", b.dataset.aba === aba); });
     if (!$("p-" + aba)) aba = "painel";
-    ["painel", "lanc", "contas", "empresas", "metas", "emprest", "cats", "fatura"].forEach(function (a) { $("p-" + a).hidden = a !== aba; });
+    ["painel", "proj", "lanc", "contas", "empresas", "metas", "emprest", "cats", "fatura"].forEach(function (a) { $("p-" + a).hidden = a !== aba; });
     try { if (aba !== "fatura") localStorage.setItem("fin:pref", JSON.stringify({ aba: aba })); } catch (e) {}
-    ({ fatura: dFatura, painel: dPainel, lanc: dLanc, contas: dContas, empresas: dEmpresas, metas: dMetas, emprest: dEmprest, cats: dCats })[aba]();
+    ({ fatura: dFatura, painel: dPainel, proj: function () { if (window.FinProj) FinProj.desenhar(); }, lanc: dLanc, contas: dContas, empresas: dEmpresas, metas: dMetas, emprest: dEmprest, cats: dCats })[aba]();
   }
   function card(cor, v, t, classe) { return '<div style="--cor:' + cor + '"><b' + (classe ? ' class="' + classe + '"' : "") + ">" + esc(reais(v)) + "</b><span>" + t + "</span></div>"; }
   function mesAtual() { return F.meses.filter(function (x) { return x.mes === mes; })[0] || { ent: 0, sai: 0 }; }
@@ -662,6 +667,7 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   function dPainel() {
     dCofPend();
     if (window.FinPes) FinPes.painel();
+    if (window.FinProj) FinProj.resumo();
     if (window.AMVinc) AMVinc.sugestoes($("vinc-sug"), vincFeito);
     var m = mesAtual(), P = F.painel, res = Math.round((m.ent - m.sai) * 100) / 100;
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
@@ -1666,14 +1672,15 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
   });
 
   var q = new URLSearchParams(location.search);
-  if (/^(painel|lanc|contas|empresas|metas|emprest|cats)$/.test(location.hash.slice(1))) aba = location.hash.slice(1);
+  if (/^(painel|proj|lanc|contas|empresas|metas|emprest|cats)$/.test(location.hash.slice(1))) aba = location.hash.slice(1);
   /* Atalhos da 🔐 e da Minha conta (/entrar/) abrem a aba certa mesmo com a página já aberta */
-  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (/^(painel|lanc|contas|empresas|metas|emprest|cats)$/.test(h) && h !== aba) { aba = h; if ($("carregando").hidden) { desenhar(); window.scrollTo(0, 0); } } });
+  window.addEventListener("hashchange", function () { var h = location.hash.slice(1); if (/^(painel|proj|lanc|contas|empresas|metas|emprest|cats)$/.test(h) && h !== aba) { aba = h; if ($("carregando").hidden) { desenhar(); window.scrollTo(0, 0); } } });
   carregar(/^\d{4}-\d{2}$/.test(q.get("mes") || "") ? q.get("mes") : "");
 })();
 </script>
 <script src="/assets/js/vinculo.js?v=20261229a"></script>
 <script src="/financeiro/pessoas.js?v=20261228"></script>
+<script src="/financeiro/projecao.js?v=20261231"></script>
 <script src="/assets/js/site.js"></script>
 </body>
 </html>
