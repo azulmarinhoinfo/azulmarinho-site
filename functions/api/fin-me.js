@@ -1,0 +1,135 @@
+/* =========================================================
+   /api/fin-me — 🧮 Conferir com o Minhas Economias (Farley, 30/dez/2026). Só o administrador. Regras: lib/conferir-me.js.
+     GET                                    itens do Minhas Economias lado a lado com o site e o Pluggy
+     POST { acao: "importar", itens, conta } troca a lista do Minhas Economias (o que já foi decidido fica)
+     POST { acao: "conta", conta }          qual conta do Financeiro é o Mercado Pago do Farley
+     POST { acao: "escolher", id, fonte }   "site" | "pluggy" | "me": o nome (e, no lançado à mão, valor e dia) desse passa
+                                            a valer nos outros registros da linha que dá para mudar aqui (backup antes)
+     POST { acao: "colocar", id }           põe no site: vez futura que repete = tarefa que repete no grupo 💰 Financeiro
+                                            com 💸/💵 (entra nas Projeções todo mês); o resto = lançamento no caixa geral
+                                            (já aconteceu e está consolidado lá = pago; senão, em aberto no dia)
+     POST { acao: "ignorar", id }           some da lista de pendentes sem mudar nada
+     POST { acao: "desfazer", id }          volta o que esta tela fez naquele item
+   ========================================================= */
+
+import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
+import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
+import { lerCaixa, gravarCaixa, novoLanc, CH_CAIXA } from "../../lib/caixa.js";
+import { juntarTudo } from "../../lib/financeiro.js";
+import { lerFin } from "../../lib/fin-config.js";
+import { backupAntes } from "../../lib/backup.js";
+import { lerMe, gravarMe, limparItemMe, comparar, contasMP } from "../../lib/conferir-me.js";
+
+function linha(v, max) { return String(v == null ? "" : v).replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
+
+export async function onRequest(context) {
+    var env = context.env, request = context.request;
+    var acesso = await conferirAcesso(request, env);
+    if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
+    if (soAdmin(acesso)) return json({ erro: "🔒 O Financeiro é só do Farley.", codigo: "operador" }, 403);
+    if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
+    var hoje = hojeBrasilia(), autor = acesso.nome || "Farley";
+    var me = await lerMe(env), cfg = await lerFin(env), mps = contasMP(cfg);
+    if (!me.conta || !mps.some(function (c) { return c.id === me.conta; })) me.conta = mps[0] ? mps[0].id : "";
+
+    async function linhas() {
+        var dados = await lerDados(env), j = await juntarTudo(env, dados, hoje.slice(0, 4));
+        return comparar(me, j.todos, me.conta);
+    }
+    async function resposta() {
+        return json({ ok: true, conta: me.conta, contas: mps, em: me.em || 0, linhas: await linhas(), hoje: hoje });
+    }
+    if (request.method === "GET") return resposta();
+    if (request.method !== "POST") return json({ erro: "Método não permitido." }, 405);
+    var c; try { c = await request.json(); } catch (e) { return json({ erro: "Envio inválido." }, 400); }
+
+    if (c.acao === "importar") {
+        if (!Array.isArray(c.itens) || !c.itens.length) return json({ erro: "Nenhum item para importar." }, 400);
+        var vistos = {}, lista = [];
+        c.itens.slice(0, 800).forEach(function (x, i) {
+            var it = limparItemMe(Object.assign({}, x, { n: 0 }), i); if (!it) return;
+            /* dois itens iguais no mesmo dia (ex.: duas vezes "Supranet vovo"): numera */
+            var base = it.id.replace(/-\d+$/, ""), n = vistos[base] = (vistos[base] || 0) + 1; it.id = base + "-" + n;
+            lista.push(it);
+        });
+        if (!lista.length) return json({ erro: "Nenhum item válido." }, 400);
+        var ids = {}; lista.forEach(function (x) { ids[x.id] = 1; });
+        Object.keys(me.feitos).forEach(function (k) { if (!ids[k] && me.feitos[k].acao === "ignorar") delete me.feitos[k]; });
+        me.itens = lista; me.em = Date.now();
+        if (c.conta && mps.some(function (x) { return x.id === c.conta; })) me.conta = c.conta;
+        await gravarMe(env, me);
+        return json({ ok: true, importados: lista.length });
+    }
+    if (c.acao === "conta") {
+        if (!mps.some(function (x) { return x.id === c.conta; })) return json({ erro: "Conta inválida." }, 400);
+        me.conta = c.conta; await gravarMe(env, me); return resposta();
+    }
+
+    var item = me.itens.filter(function (x) { return x.id === c.id; })[0];
+    if (!item) return json({ erro: "Esse item não existe mais. Atualize a página." }, 404);
+
+    if (c.acao === "ignorar") { me.feitos[item.id] = { acao: "ignorar", em: Date.now() }; await gravarMe(env, me); return resposta(); }
+
+    if (c.acao === "desfazer") {
+        var f = me.feitos[item.id]; if (!f) return resposta();
+        if (f.antes && f.antes.length) {
+            var cxD = await lerCaixa(env);
+            await backupAntes(env, "desfazerME", cxD, CH_CAIXA);
+            f.antes.forEach(function (a) { var l = cxD.lanc.filter(function (x) { return x.id === a.id; })[0]; if (l) { l.desc = a.desc; l.v = a.v; l.dia = a.dia; } });
+            await gravarCaixa(env, cxD);
+        }
+        if (f.lanc) { var cx2 = await lerCaixa(env), n0 = cx2.lanc.length; cx2.lanc = cx2.lanc.filter(function (x) { return !(x.id === f.lanc && x.origem === "me:" + item.id); }); if (cx2.lanc.length !== n0) await gravarCaixa(env, cx2); }
+        if (f.tarefa) { var dd = await lerDados(env), n1 = dd.tarefas.length; dd.tarefas = dd.tarefas.filter(function (t) { return t.id !== f.tarefa; }); if (dd.tarefas.length !== n1) await gravar(env, CH_DADOS, dd); }
+        delete me.feitos[item.id]; await gravarMe(env, me); return resposta();
+    }
+
+    if (c.acao === "escolher") {
+        if (["site", "pluggy", "me"].indexOf(c.fonte) < 0) return json({ erro: "Escolha site, Pluggy ou Minhas Economias." }, 400);
+        var ln = (await linhas()).filter(function (x) { return x.me.id === item.id; })[0];
+        var fonte = c.fonte === "me" ? { desc: item.desc, v: item.v, dia: item.dia } : ln && ln[c.fonte];
+        if (!fonte) return json({ erro: "Esse registro não está nesta linha." }, 400);
+        var alvos = ["site", "pluggy"].filter(function (k) { return k !== c.fonte && ln[k] && ln[k].id && !ln[k].trava; }).map(function (k) { return { k: k, r: ln[k] }; });
+        var cx = await lerCaixa(env), antes = [];
+        if (alvos.length) await backupAntes(env, "conferirME", cx, CH_CAIXA);
+        alvos.forEach(function (a) {
+            var l = cx.lanc.filter(function (x) { return x.id === a.r.id; })[0]; if (!l) return;
+            antes.push({ id: l.id, desc: l.desc || "", v: l.v, dia: l.dia });
+            l.desc = linha(fonte.desc, 120);
+            var doBanco = /^banco:/.test(l.origem || "") || !!l.bco;
+            /* o valor e o dia do banco são os de verdade: só o lançado à mão muda */
+            if (!doBanco && c.fonte !== "site") { if (fonte.v > 0) l.v = fonte.v; if (fonte.dia) l.dia = fonte.dia; }
+        });
+        if (antes.length) await gravarCaixa(env, cx);
+        me.feitos[item.id] = { acao: c.fonte, em: Date.now(), antes: antes };
+        await gravarMe(env, me);
+        return resposta();
+    }
+
+    if (c.acao === "colocar") {
+        if (me.feitos[item.id] && me.feitos[item.id].acao === "colocar") return json({ erro: "Esse já foi colocado no site." }, 400);
+        var nome = item.desc.replace(/\s+/g, " ").trim();
+        if (item.rec && item.dia > hoje) {
+            /* 🔁 repete: tarefa no grupo 💰 Financeiro, com o valor (a projeção conta cada vez) */
+            var dados = await lerDados(env);
+            await backupAntes(env, "conferirME", dados, CH_DADOS);
+            var g = dados.listas.filter(function (l) { return l.id === "financeiro"; })[0] || dados.listas.filter(function (l) { return /financeiro/i.test(l.nome || ""); })[0];
+            var t = limparTarefa({ t: nome, lista: g ? g.id : "geral", resp: "admin", repete: item.rec, prazo: item.dia, tags: ["minhaseconomias"],
+                nota: "Veio do Minhas Economias (conta 11 Farley Mercado Pago, categoria " + (item.cat || "—") + "). Repete " + (item.rec === "ano" ? "todo ano" : "todo mês") + ".",
+                pag: { v: item.v, tipo: item.tipo === "saida" ? "pagar" : "", area: "outro" } });
+            t.id = novoId(); t.criadoPor = "admin"; t.autor = autor; t.criadoEm = Date.now(); t.feito = false;
+            dados.tarefas.push(t); await gravar(env, CH_DADOS, dados);
+            me.feitos[item.id] = { acao: "colocar", em: Date.now(), tarefa: t.id };
+        } else {
+            var cx3 = await lerCaixa(env);
+            await backupAntes(env, "conferirME", cx3, CH_CAIXA);
+            var pago = item.dia <= hoje && item.cons;
+            var nl = novoLanc({ tipo: item.tipo, v: item.v, dia: item.dia, desc: nome, conta: me.conta, pago: pago ? true : false, origem: "me:" + item.id }, autor);
+            nl.verif = "me";   // 🔴 "Verificar itens do Minhas Economias" (até ele conferir)
+            cx3.lanc.push(nl); await gravarCaixa(env, cx3);
+            me.feitos[item.id] = { acao: "colocar", em: Date.now(), lanc: nl.id };
+        }
+        await gravarMe(env, me);
+        return resposta();
+    }
+    return json({ erro: "Ação desconhecida." }, 400);
+}
