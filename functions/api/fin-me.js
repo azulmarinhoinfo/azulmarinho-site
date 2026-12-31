@@ -43,7 +43,12 @@ export async function onRequest(context) {
         /* 👕 pagamentos das vendas da Sports perto das datas (para dar a venda como já ligada ao Pix) */
         var vendas = [];
         try { (await encomendasSports(env)).forEach(function (e) { if (e.status === "cancelado" || e.paraEstoque) return; (e.pagamentos || []).forEach(function (pg) { if (pg.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(pg.data || "")) vendas.push({ numero: e.numero, nome: linha(e.nome, 60), v: Math.round(pg.valor * 100) / 100, dia: pg.data }); }); }); } catch (e) {}
-        return comparar(me, j.todos, me.conta, vendas);
+        /* ⇄ transferências do site que saem ou chegam nesta conta */
+        var nomeC = {}; cfg.contas.forEach(function (c) { nomeC[c.id] = c.nome; });
+        var curto = function (id) { return String(nomeC[id] || id).replace(/\s*\(.*$/, "").replace(/ Conta.*$/i, "").trim(); };
+        var transfs = (cfg.transf || []).filter(function (t) { return t && t.v > 0 && /^\d{4}-\d{2}-\d{2}$/.test(t.dia || "") && (t.de === me.conta || t.para === me.conta); })
+            .map(function (t) { return { dia: t.dia, v: t.v, tipo: t.para === me.conta ? "entrada" : "saida", desc: "⇄ Transferência " + curto(t.de) + " → " + curto(t.para) }; });
+        return comparar(me, j.todos, me.conta, vendas, transfs);
     }
     /* ✏️ o nome que ele já escolheu para um item vale para as outras vezes do mesmo item (Farley, 31/dez/2026: seguro de vida
        de dezembro com o nome dele, o de janeiro veio de novo do Minhas Economias com o nome de lá) */
