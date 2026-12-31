@@ -90,7 +90,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   var $ = function (id) { return document.getElementById(id); };
   var D = null, aba = "parecidos", ocupado = false;
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-  var NOMEF = { site: "🌐 Site", pluggy: "🏦 Pluggy", me: "📒 Minhas Economias" };
+  var NOMEF = { site: "🌐 Site (lançado à mão)", pluggy: "🏦 Pluggy (banco)", me: "📒 Minhas Economias" };
   var FONTES = { caixa: "lançado à mão", tarefa: "tarefa", sports: "loja Sports", eventos: "eventos", assinaturas: "assinaturas", informatica: "Informática", volt: "Volt", vigia: "Vigia", emprestimo: "empréstimo" };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -127,10 +127,10 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     });
     var cont = { parecidos: 0, faltando: 0, iguais: 0, feitos: 0 };
     l.forEach(function (x) { cont[grupo(x)]++; });
-    var ABAS = [["parecidos", "🔀 Parecidos (marcar qual vale)"], ["faltando", "❌ Não entrou no site"], ["iguais", "✅ Já iguais"], ["feitos", "✓ Resolvidos"], ["todos", "Todos"]];
+    var ABAS = [["parecidos", "🔀 Parecidos (marcar qual vale)"], ["faltando", "❌ Não está no site nem no Pluggy"], ["iguais", "✅ Já iguais"], ["feitos", "✓ Resolvidos"], ["todos", "Todos"]];
     $("abas").innerHTML = ABAS.map(function (a) { return '<button type="button" data-aba="' + a[0] + '" aria-pressed="' + (aba === a[0]) + '">' + a[1] + " (" + (a[0] === "todos" ? l.length : cont[a[0]]) + ")</button>"; }).join("");
     var ent = 0, sai = 0; l.filter(function (x) { return grupo(x) === "faltando"; }).forEach(function (x) { if (x.me.tipo === "saida") sai += x.me.v; else ent += x.me.v; });
-    $("cards").innerHTML = "<div><b>" + cont.parecidos + "</b><small>🔀 parecidos para marcar</small></div><div><b>" + cont.faltando + "</b><small>❌ não entraram no site</small></div>" +
+    $("cards").innerHTML = "<div><b>" + cont.parecidos + "</b><small>🔀 parecidos para marcar</small></div><div><b>" + cont.faltando + "</b><small>❌ não estão no site nem no Pluggy</small></div>" +
       "<div><b>" + esc(reais(ent)) + "</b><small>💵 entradas que faltam</small></div><div><b>" + esc(reais(sai)) + "</b><small>💸 saídas que faltam</small></div>";
     var v = l.filter(function (x) { return aba === "todos" || grupo(x) === aba; });
     $("lista").innerHTML = v.length ? v.slice(0, 400).map(cartao).join("") : '<p class="vazio">Nada aqui. 🎉</p>';
@@ -138,11 +138,11 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   function reg(k, r, l) {
     var f = l.feito, vale = f && f.acao === k;
     if (!r) {
-      var txt = k === "pluggy" && futuro(l) ? "Ainda não aconteceu (vez futura)" : "❌ Não entrou no " + (k === "site" ? "site" : k === "pluggy" ? "Pluggy" : "Minhas Economias");
+      var txt = k === "pluggy" && futuro(l) ? "Ainda não aconteceu (vez futura)" : k === "site" ? "❌ Não foi lançado à mão no site" : "❌ Não veio do banco (Pluggy)";
       return '<div class="reg falta"><b class="t">' + NOMEF[k] + "</b><span>" + esc(txt) + "</span></div>";
     }
     var info = k === "me" ? [dTxt(r.dia), r.cat, r.rec ? "🔁 repete " + (r.rec === "ano" ? "todo ano" : "todo mês") : "", r.cons ? "consolidada" : "não consolidada"]
-      : [dTxt(r.dia), FONTES[r.fonte] || r.fonte, r.pago ? "pago" : "em aberto", r.quem, r.trava ? "muda em " + r.trava : ""];
+      : [dTxt(r.dia), k === "pluggy" ? "do banco" : FONTES[r.fonte] || r.fonte, r.pago ? "pago" : "em aberto", r.quem, r.trava ? "muda em " + r.trava : ""];
     var pode = !f && (l.site || l.pluggy);
     return '<div class="reg' + (vale ? " vale" : "") + '"><b class="t">' + NOMEF[k] + '</b><span class="nm">' + esc(r.desc) + '</span><span class="' + (r.tipo === "saida" ? "s" : "e") + '"><b>' + (r.tipo === "saida" ? "− " : "+ ") + esc(reais(r.v)) + "</b></span><small>" + esc(info.filter(Boolean).join(" · ")) + "</small>" +
       (pode ? '<button class="btn" type="button" data-esc="' + esc(l.me.id) + '" data-f="' + k + '">✓ Vale este</button>' : vale ? '<span class="selo g">✓ Vale este</span>' : "") +
@@ -150,7 +150,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   }
   function cartao(l) {
     var m = l.me, g = grupo(l), f = l.feito, sa = m.tipo === "saida";
-    var onde = l.falta === "nenhum" ? "Não está no site nem no Pluggy" : l.falta === "pluggy" ? (futuro(l) ? "Vez futura: ainda não está no banco" : "Não está no Pluggy") : l.falta === "site" ? "Só no Pluggy (não foi lançado à mão)" : "";
+    var onde = l.falta === "nenhum" ? "Não está no site nem no Pluggy" : l.falta === "pluggy" ? (futuro(l) ? "Vez futura: ainda não está no banco" : "Não está no Pluggy") : l.falta === "site" ? "Já está no site pelo banco (Pluggy)" : "";
     var selos = [m.rec ? '<span class="selo">🔁 ' + (m.rec === "ano" ? "todo ano" : "todo mês") + "</span>" : "", futuro(l) ? '<span class="selo a">futuro</span>' : "", onde ? '<span class="selo r">' + esc(onde) + "</span>" : "", l.valorDif ? '<span class="selo a">valor diferente</span>' : "",
       f ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" : f.acao === "ignorar" ? "Ignorado" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
     var ac = "";
