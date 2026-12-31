@@ -116,6 +116,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     return "faltando";
   }
   function futuro(l) { return l.me.dia > D.hoje; }
+  function repTxt(m) { return m.rec === "ano" ? "todo ano" : m.cada > 1 ? "a cada " + m.cada + " meses" : "todo mês"; }
   function desenhar() {
     if (!D) return;
     var m = $("f-mes").value, t = $("f-tipo").value, q = sem($("f-q").value.trim()).replace(/^r\$\s*/, "");
@@ -141,7 +142,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
       var txt = k === "pluggy" && futuro(l) ? "Ainda não aconteceu (vez futura)" : k === "site" ? "❌ Não foi lançado à mão no site" : "❌ Não veio do banco (Pluggy)";
       return '<div class="reg falta"><b class="t">' + NOMEF[k] + "</b><span>" + esc(txt) + "</span></div>";
     }
-    var info = k === "me" ? [dTxt(r.dia), r.cat, r.rec ? "🔁 repete " + (r.rec === "ano" ? "todo ano" : "todo mês") : "", r.cons ? "consolidada" : "não consolidada"]
+    var info = k === "me" ? [dTxt(r.dia), r.cat, r.rec ? "🔁 repete " + repTxt(r) : "", r.cons ? "consolidada" : "não consolidada"]
       : [dTxt(r.dia), k === "pluggy" ? "do banco" : FONTES[r.fonte] || r.fonte, r.pago ? "pago" : "em aberto", r.quem, r.trava ? "muda em " + r.trava : ""];
     var pode = !f && (l.site || l.pluggy);
     return '<div class="reg' + (vale ? " vale" : "") + '"><b class="t">' + NOMEF[k] + '</b><span class="nm">' + esc(r.desc) + '</span><span class="' + (r.tipo === "saida" ? "s" : "e") + '"><b>' + (r.tipo === "saida" ? "− " : "+ ") + esc(reais(r.v)) + "</b></span><small>" + esc(info.filter(Boolean).join(" · ")) + "</small>" +
@@ -151,10 +152,10 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   function cartao(l) {
     var m = l.me, g = grupo(l), f = l.feito, sa = m.tipo === "saida";
     var onde = l.falta === "nenhum" ? "Não está no site nem no Pluggy" : l.falta === "pluggy" ? (futuro(l) ? "Vez futura: ainda não está no banco" : "Não está no Pluggy") : l.falta === "site" ? "Já está no site pelo banco (Pluggy)" : "";
-    var selos = [m.rec ? '<span class="selo">🔁 ' + (m.rec === "ano" ? "todo ano" : "todo mês") + "</span>" : "", futuro(l) ? '<span class="selo a">futuro</span>' : "", onde ? '<span class="selo r">' + esc(onde) + "</span>" : "", l.valorDif ? '<span class="selo a">valor diferente</span>' : "",
+    var selos = [m.rec ? '<span class="selo">🔁 ' + repTxt(m) + "</span>" : "", futuro(l) ? '<span class="selo a">futuro</span>' : "", onde ? '<span class="selo r">' + esc(onde) + "</span>" : "", l.valorDif ? '<span class="selo a">valor diferente</span>' : "",
       f ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" : f.acao === "ignorar" ? "Ignorado" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
     var ac = "";
-    if (!f && !l.site && !l.pluggy) ac = '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + (m.rec === "ano" ? "todo ano" : "todo mês") + ")" : "") + "</button>";
+    if (!f && !l.site && !l.pluggy) ac = '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
     if (!f) ac += '<button class="btn" type="button" data-ign="' + esc(m.id) + '">Ignorar</button>';
     else ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
     return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.desc) + " <small>" + esc(dTxt(m.dia)) + "</small> " + selos + "</h3>" +

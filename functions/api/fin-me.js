@@ -8,6 +8,7 @@
      POST { acao: "colocar", id }           põe no site: vez futura que repete = tarefa que repete no grupo 💰 Financeiro
                                             com 💸/💵 (entra nas Projeções todo mês); o resto = lançamento no caixa geral
                                             (já aconteceu e está consolidado lá = pago; senão, em aberto no dia)
+     POST { acao: "recorrencia", id, rec, cada } muda de quanto em quanto tempo repete ("mes" + cada 2 = a cada 2 meses)
      POST { acao: "ignorar", id }           some da lista de pendentes sem mudar nada
      POST { acao: "desfazer", id }          volta o que esta tela fez naquele item
    ========================================================= */
@@ -68,6 +69,11 @@ export async function onRequest(context) {
     var item = me.itens.filter(function (x) { return x.id === c.id; })[0];
     if (!item) return json({ erro: "Esse item não existe mais. Atualize a página." }, 404);
 
+    /* 🔁 de quanto em quanto tempo repete (ex.: celular da vó a cada 2 meses) */
+    if (c.acao === "recorrencia") {
+        var rec = c.rec === "mes" || c.rec === "ano" ? c.rec : "", cada = rec === "mes" && +c.cada > 1 ? Math.min(12, +c.cada | 0) : 0;
+        item.rec = rec; item.cada = cada; await gravarMe(env, me); return resposta();
+    }
     if (c.acao === "ignorar") { me.feitos[item.id] = { acao: "ignorar", em: Date.now() }; await gravarMe(env, me); return resposta(); }
 
     if (c.acao === "desfazer") {
@@ -113,8 +119,8 @@ export async function onRequest(context) {
             var dados = await lerDados(env);
             await backupAntes(env, "conferirME", dados, CH_DADOS);
             var g = dados.listas.filter(function (l) { return l.id === "financeiro"; })[0] || dados.listas.filter(function (l) { return /financeiro/i.test(l.nome || ""); })[0];
-            var t = limparTarefa({ t: nome, lista: g ? g.id : "geral", resp: "admin", repete: item.rec, prazo: item.dia, tags: ["minhaseconomias"],
-                nota: "Veio do Minhas Economias (conta 11 Farley Mercado Pago, categoria " + (item.cat || "—") + "). Repete " + (item.rec === "ano" ? "todo ano" : "todo mês") + ".",
+            var t = limparTarefa({ t: nome, lista: g ? g.id : "geral", resp: "admin", repete: item.rec, repCada: item.cada || 0, prazo: item.dia, tags: ["minhaseconomias"],
+                nota: "Veio do Minhas Economias (conta 11 Farley Mercado Pago, categoria " + (item.cat || "—") + "). Repete " + (item.rec === "ano" ? "todo ano" : item.cada > 1 ? "a cada " + item.cada + " meses" : "todo mês") + ".",
                 pag: { v: item.v, tipo: item.tipo === "saida" ? "pagar" : "", area: "outro" } });
             t.id = novoId(); t.criadoPor = "admin"; t.autor = autor; t.criadoEm = Date.now(); t.feito = false;
             dados.tarefas.push(t); await gravar(env, CH_DADOS, dados);
