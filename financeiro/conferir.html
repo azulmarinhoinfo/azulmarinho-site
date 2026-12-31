@@ -83,7 +83,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     <div class="abas2" id="abas"></div>
     <div id="lista"><p class="vazio">Carregando…</p></div>
   </section>
-  <p class="dica">✓ <b>Vale este</b>: o nome desse registro passa a valer nos outros da linha (no lançado à mão, também o valor e o dia; o do banco só muda o nome). O que vem das Assinaturas, Empréstimos, tarefas ou da loja muda na página de lá. ➕ <b>Colocar no site</b>: o que repete vira tarefa que repete no grupo 💰 Financeiro (entra nas 📆 Projeções todo mês); o resto vira lançamento na conta do Mercado Pago. ↩ Desfazer volta o que esta tela fez. No Minhas Economias nada é mudado.</p>
+  <p class="dica">✓ <b>Vale este</b>: o nome desse registro passa a valer nos outros da linha (no lançado à mão, também o valor e o dia; o do banco só muda o nome). O que vem das Assinaturas, Empréstimos, tarefas ou da loja muda na página de lá. ✏️ <b>Meu nome</b>: escreva outro nome e aperte ✓ Vale o meu nome (ou ➕ Colocar no site, que já usa esse nome). 🔗 <b>Trocar por outro do banco</b>: quando o par do Pluggy está errado. ➕ <b>Colocar no site</b>: o que repete vira tarefa que repete no grupo 💰 Financeiro (entra nas 📆 Projeções todo mês); o resto vira lançamento na conta do Mercado Pago. ↩ Desfazer volta o que esta tela fez. No Minhas Economias nada é mudado.</p>
 </main>
 <script>
 (function () {
@@ -91,7 +91,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   var $ = function (id) { return document.getElementById(id); };
   var D = null, aba = "parecidos", ocupado = false;
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"], MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-  var NOMEF = { site: "🌐 Site (lançado à mão)", pluggy: "🏦 Pluggy (banco)", me: "📒 Minhas Economias" };
+  var NOMEF = { site: "🌐 Site (lançado à mão)", pluggy: "🏦 Pluggy (banco)", me: "📒 Minhas Economias", meu: "✏️ Meu nome" };
   var FONTES = { caixa: "lançado à mão", tarefa: "tarefa", sports: "loja Sports", eventos: "eventos", assinaturas: "assinaturas", informatica: "Informática", volt: "Volt", vigia: "Vigia", emprestimo: "empréstimo" };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
@@ -139,6 +139,10 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   }
   function reg(k, r, l) {
     var f = l.feito, vale = f && f.acao === k;
+    if (!r && k === "pluggy" && !f && (l.opP || []).length) {
+      return '<div class="reg falta"><b class="t">' + NOMEF[k] + "</b><span>❌ Sem par no banco</span>" + '<select data-par="' + esc(l.me.id) + '" aria-label="Escolher o par do banco" style="font:inherit;font-size:13px;padding:4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="">🔗 Escolher um do banco…</option>' +
+        l.opP.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(dTxt(o.dia) + " · " + o.desc + (o.usado ? " (está em outro item)" : "")) + "</option>"; }).join("") + "</select></div>";
+    }
     if (!r) {
       var txt = k === "pluggy" && futuro(l) ? "Ainda não aconteceu (vez futura)" : k === "site" ? "❌ Não foi lançado à mão no site" : "❌ Não veio do banco (Pluggy)";
       return '<div class="reg falta"><b class="t">' + NOMEF[k] + "</b><span>" + esc(txt) + "</span></div>";
@@ -148,15 +152,19 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     var pode = !f && (l.site || l.pluggy);
     return '<div class="reg' + (vale ? " vale" : "") + '"><b class="t">' + NOMEF[k] + '</b><span class="nm">' + esc(r.desc) + '</span><span class="' + (r.tipo === "saida" ? "s" : "e") + '"><b>' + (r.tipo === "saida" ? "− " : "+ ") + esc(reais(r.v)) + "</b></span><small>" + esc(info.filter(Boolean).join(" · ")) + "</small>" +
       (pode ? '<button class="btn" type="button" data-esc="' + esc(l.me.id) + '" data-f="' + k + '">✓ Vale este</button>' : vale ? '<span class="selo g">✓ Vale este</span>' : "") +
-      (r.link && k !== "me" ? '<a class="btn" href="' + esc(r.link) + '">Abrir</a>' : "") + "</div>";
+      (r.link && k !== "me" ? '<a class="btn" href="' + esc(r.link) + '">Abrir</a>' : "") +
+      (k === "pluggy" && !f && (l.opP || []).length ? '<select data-par="' + esc(l.me.id) + '" aria-label="Trocar o par do banco" style="font:inherit;font-size:13px;padding:4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="">🔗 Trocar por outro do banco…</option>' +
+        l.opP.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(dTxt(o.dia) + " · " + o.desc + (o.usado ? " (está em outro item)" : "")) + "</option>"; }).join("") + '<option value="-">❌ Nenhum destes</option></select>' : "") + "</div>";
   }
   function cartao(l) {
     var m = l.me, g = grupo(l), f = l.feito, sa = m.tipo === "saida";
     var onde = l.falta === "nenhum" ? "Não está no site nem no Pluggy" : l.falta === "pluggy" ? (futuro(l) ? "Vez futura: ainda não está no banco" : "Não está no Pluggy") : l.falta === "site" ? "Já está no site pelo banco (Pluggy)" : "";
     var selos = [m.rec ? '<span class="selo rep">🔁 Repete ' + repTxt(m) + "</span>" : '<span class="selo">1️⃣ Uma vez só</span>', futuro(l) ? '<span class="selo a">futuro</span>' : "", onde ? '<span class="selo r">' + esc(onde) + "</span>" : "", l.valorDif ? '<span class="selo a">valor diferente</span>' : "",
-      f ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" : f.acao === "ignorar" ? "Ignorado" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
+      f && f.acao ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" + (m.nome ? " como " + m.nome : "") : f.acao === "ignorar" ? "Ignorado" : f.acao === "meu" ? "✓ Vale: " + (m.nome || "meu nome") : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
     var ac = "";
-    if (!f && !l.site && !l.pluggy) ac = '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
+    if (!f) ac += '<input type="text" data-nome="' + esc(m.id) + '" value="' + esc(m.nome || "") + '" placeholder="✏️ Ou escreva outro nome" maxlength="120" style="font:inherit;font-size:14px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);flex:1 1 220px">' +
+      (l.site || l.pluggy ? '<button class="btn" type="button" data-meu="' + esc(m.id) + '">✓ Vale o meu nome</button>' : "");
+    if (!f && !l.site && !l.pluggy) ac += '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
     if (!f) ac += '<button class="btn" type="button" data-ign="' + esc(m.id) + '">Ignorar</button>';
     else ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
     return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.desc) + " <small>" + esc(dTxt(m.dia)) + "</small> " + selos + "</h3>" +
@@ -171,12 +179,15 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   }
   $("abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenhar(); } });
   $("lista").addEventListener("click", function (e) {
-    var b = e.target.closest("[data-esc],[data-col],[data-ign],[data-desf]"); if (!b) return;
+    var b = e.target.closest("[data-esc],[data-col],[data-ign],[data-desf],[data-meu]"); if (!b) return;
+    function nomeDe(id) { var i = document.querySelector('[data-nome="' + id + '"]'); return i ? i.value.trim() : ""; }
     if (b.dataset.esc) agir({ acao: "escolher", id: b.dataset.esc, fonte: b.dataset.f }, b);
-    else if (b.dataset.col) agir({ acao: "colocar", id: b.dataset.col }, b);
+    else if (b.dataset.meu) { var nm = nomeDe(b.dataset.meu); if (!nm) { alert("Escreva o nome no campo ao lado."); return; } agir({ acao: "escolher", id: b.dataset.meu, fonte: "meu", nome: nm }, b); }
+    else if (b.dataset.col) agir({ acao: "colocar", id: b.dataset.col, nome: nomeDe(b.dataset.col) }, b);
     else if (b.dataset.ign) agir({ acao: "ignorar", id: b.dataset.ign }, b);
     else if (b.dataset.desf) agir({ acao: "desfazer", id: b.dataset.desf }, b);
   });
+  $("lista").addEventListener("change", function (e) { var s = e.target.closest("[data-par]"); if (s && s.value) agir({ acao: "par", id: s.dataset.par, pluggy: s.value }, s); });
   ["f-mes", "f-tipo"].forEach(function (id) { $(id).addEventListener("change", desenhar); });
   $("f-q").addEventListener("input", desenhar);
   $("f-conta").addEventListener("change", function () { agir({ acao: "conta", conta: $("f-conta").value }); });

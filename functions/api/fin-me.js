@@ -5,10 +5,12 @@
      POST { acao: "conta", conta }          qual conta do Financeiro é o Mercado Pago do Farley
      POST { acao: "escolher", id, fonte }   "site" | "pluggy" | "me": o nome (e, no lançado à mão, valor e dia) desse passa
                                             a valer nos outros registros da linha que dá para mudar aqui (backup antes)
-     POST { acao: "colocar", id }           põe no site: vez futura que repete = tarefa que repete no grupo 💰 Financeiro
+     POST { acao: "escolher", id, fonte: "meu", nome }  ✏️ um nome escrito por ele vale nos registros da linha
+     POST { acao: "colocar", id, nome? }           põe no site: vez futura que repete = tarefa que repete no grupo 💰 Financeiro
                                             com 💸/💵 (entra nas Projeções todo mês); o resto = lançamento no caixa geral
                                             (já aconteceu e está consolidado lá = pago; senão, em aberto no dia)
      POST { acao: "recorrencia", id, rec, cada } muda de quanto em quanto tempo repete ("mes" + cada 2 = a cada 2 meses)
+     POST { acao: "par", id, pluggy }      troca o movimento do banco que faz par com o item (id, "-" = nenhum, "" = automático)
      POST { acao: "ignorar", id }           some da lista de pendentes sem mudar nada
      POST { acao: "desfazer", id }          volta o que esta tela fez naquele item
    ========================================================= */
@@ -54,7 +56,8 @@ export async function onRequest(context) {
             lista.push(it);
         });
         if (!lista.length) return json({ erro: "Nenhum item válido." }, 400);
-        var ids = {}; lista.forEach(function (x) { ids[x.id] = 1; });
+        var ids = {}, velhos = {}; me.itens.forEach(function (x) { velhos[x.id] = x; });
+        lista.forEach(function (x) { ids[x.id] = 1; var o = velhos[x.id]; if (o) { if (o.nome) x.nome = o.nome; if (o.cada && !x.cada) x.cada = o.cada; } });
         Object.keys(me.feitos).forEach(function (k) { if (!ids[k] && me.feitos[k].acao === "ignorar") delete me.feitos[k]; });
         me.itens = lista; me.em = Date.now();
         if (c.conta && mps.some(function (x) { return x.id === c.conta; })) me.conta = c.conta;
@@ -74,10 +77,19 @@ export async function onRequest(context) {
         var rec = c.rec === "mes" || c.rec === "ano" ? c.rec : "", cada = rec === "mes" && +c.cada > 1 ? Math.min(12, +c.cada | 0) : 0;
         item.rec = rec; item.cada = cada; await gravarMe(env, me); return resposta();
     }
-    if (c.acao === "ignorar") { me.feitos[item.id] = { acao: "ignorar", em: Date.now() }; await gravarMe(env, me); return resposta(); }
+    /* 🔗 trocar o par do banco (Pluggy) deste item: id do lançamento do banco, ou "-" = nenhum, ou "" = automático */
+    if (c.acao === "par") {
+        var fp = me.feitos[item.id];
+        if (fp && fp.acao && fp.acao !== "ignorar") return json({ erro: "Esse item já foi resolvido: use ↩ Desfazer antes de trocar o par." }, 400);
+        var par = String(c.pluggy || "").slice(0, 60);
+        if (!par) { if (fp && fp.parP) { delete fp.parP; if (!fp.acao) delete me.feitos[item.id]; } }
+        else me.feitos[item.id] = Object.assign(fp || {}, { parP: par });
+        await gravarMe(env, me); return resposta();
+    }
+    if (c.acao === "ignorar") { me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now() }); await gravarMe(env, me); return resposta(); }
 
     if (c.acao === "desfazer") {
-        var f = me.feitos[item.id]; if (!f) return resposta();
+        var f = me.feitos[item.id]; if (!f || !f.acao) return resposta();
         if (f.antes && f.antes.length) {
             var cxD = await lerCaixa(env);
             await backupAntes(env, "desfazerME", cxD, CH_CAIXA);
@@ -86,15 +98,19 @@ export async function onRequest(context) {
         }
         if (f.lanc) { var cx2 = await lerCaixa(env), n0 = cx2.lanc.length; cx2.lanc = cx2.lanc.filter(function (x) { return !(x.id === f.lanc && x.origem === "me:" + item.id); }); if (cx2.lanc.length !== n0) await gravarCaixa(env, cx2); }
         if (f.tarefa) { var dd = await lerDados(env), n1 = dd.tarefas.length; dd.tarefas = dd.tarefas.filter(function (t) { return t.id !== f.tarefa; }); if (dd.tarefas.length !== n1) await gravar(env, CH_DADOS, dd); }
-        delete me.feitos[item.id]; await gravarMe(env, me); return resposta();
+        if (f.parP) me.feitos[item.id] = { parP: f.parP }; else delete me.feitos[item.id];
+        await gravarMe(env, me); return resposta();
     }
 
     if (c.acao === "escolher") {
-        if (["site", "pluggy", "me"].indexOf(c.fonte) < 0) return json({ erro: "Escolha site, Pluggy ou Minhas Economias." }, 400);
+        if (["site", "pluggy", "me", "meu"].indexOf(c.fonte) < 0) return json({ erro: "Escolha site, Pluggy ou Minhas Economias." }, 400);
+        /* ✏️ "meu": um nome que ele escreveu (nem o do site, nem o do Pluggy, nem o do Minhas Economias) */
+        var meuNome = linha(c.nome, 120);
+        if (c.fonte === "meu") { if (!meuNome) return json({ erro: "Escreva o nome." }, 400); item.nome = meuNome; }
         var ln = (await linhas()).filter(function (x) { return x.me.id === item.id; })[0];
-        var fonte = c.fonte === "me" ? { desc: item.desc, v: item.v, dia: item.dia } : ln && ln[c.fonte];
+        var fonte = c.fonte === "me" ? { desc: item.desc, v: item.v, dia: item.dia } : c.fonte === "meu" ? { desc: meuNome } : ln && ln[c.fonte];
         if (!fonte) return json({ erro: "Esse registro não está nesta linha." }, 400);
-        var alvos = ["site", "pluggy"].filter(function (k) { return k !== c.fonte && ln[k] && ln[k].id && !ln[k].trava; }).map(function (k) { return { k: k, r: ln[k] }; });
+        var alvos = ["site", "pluggy"].filter(function (k) { return k !== c.fonte && ln && ln[k] && ln[k].id && !ln[k].trava; }).map(function (k) { return { k: k, r: ln[k] }; });
         var cx = await lerCaixa(env), antes = [];
         if (alvos.length) await backupAntes(env, "conferirME", cx, CH_CAIXA);
         alvos.forEach(function (a) {
@@ -103,17 +119,18 @@ export async function onRequest(context) {
             l.desc = linha(fonte.desc, 120);
             var doBanco = /^banco:/.test(l.origem || "") || !!l.bco;
             /* o valor e o dia do banco são os de verdade: só o lançado à mão muda */
-            if (!doBanco && c.fonte !== "site") { if (fonte.v > 0) l.v = fonte.v; if (fonte.dia) l.dia = fonte.dia; }
+            if (!doBanco && c.fonte !== "site" && c.fonte !== "meu") { if (fonte.v > 0) l.v = fonte.v; if (fonte.dia) l.dia = fonte.dia; }
         });
         if (antes.length) await gravarCaixa(env, cx);
-        me.feitos[item.id] = { acao: c.fonte, em: Date.now(), antes: antes };
+        me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: c.fonte, em: Date.now(), antes: antes });
         await gravarMe(env, me);
         return resposta();
     }
 
     if (c.acao === "colocar") {
         if (me.feitos[item.id] && me.feitos[item.id].acao === "colocar") return json({ erro: "Esse já foi colocado no site." }, 400);
-        var nome = item.desc.replace(/\s+/g, " ").trim();
+        if (linha(c.nome, 120)) item.nome = linha(c.nome, 120);
+        var nome = (item.nome || item.desc).replace(/\s+/g, " ").trim();
         if (item.rec && item.dia > hoje) {
             /* 🔁 repete: tarefa no grupo 💰 Financeiro, com o valor (a projeção conta cada vez) */
             var dados = await lerDados(env);
