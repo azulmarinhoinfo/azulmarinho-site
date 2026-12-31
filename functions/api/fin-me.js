@@ -171,7 +171,7 @@ export async function onRequest(context) {
         delete me.feitos[item.id];
         await gravarMe(env, me); return resposta();
     }
-    if (c.acao === "ignorar") { me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now() }); await gravarMe(env, me); return resposta(); }
+    if (c.acao === "ignorar") { if (linha(c.nome, 120)) item.nome = linha(c.nome, 120); me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now(), motivo: linha(c.motivo, 80) }); await gravarMe(env, me); return resposta(); }
 
     if (c.acao === "desfazer") {
         var f = me.feitos[item.id]; if (!f || !f.acao) return resposta();
