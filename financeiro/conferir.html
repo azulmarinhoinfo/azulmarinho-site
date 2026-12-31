@@ -141,7 +141,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     var f = l.feito, vale = f && f.acao === k;
     if (!r && k === "pluggy" && !f && (l.opP || []).length) {
       return '<div class="reg falta"><b class="t">' + NOMEF[k] + "</b><span>❌ Sem par no banco</span>" + '<select data-par="' + esc(l.me.id) + '" aria-label="Escolher o par do banco" style="font:inherit;font-size:13px;padding:4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="">🔗 Escolher um do banco…</option>' +
-        l.opP.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(dTxt(o.dia) + " · " + o.desc + (o.usado ? " (está em outro item)" : "")) + "</option>"; }).join("") + "</select></div>";
+        l.opP.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(dTxt(o.dia) + " · " + reais(o.v) + " · " + o.desc + (o.usado ? " (já está em outro item)" : "")) + "</option>"; }).join("") + "</select></div>";
     }
     if (!r) {
       var txt = k === "pluggy" && futuro(l) ? "Ainda não aconteceu (vez futura)" : k === "site" ? "❌ Não foi lançado à mão no site" : "❌ Não veio do banco (Pluggy)";
@@ -150,11 +150,12 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     var info = k === "me" ? [dTxt(r.dia), r.cat, r.rec ? "🔁 repete " + repTxt(r) : "", r.cons ? "consolidada" : "não consolidada"]
       : [dTxt(r.dia), k === "pluggy" ? "do banco" : /^as[rp]:/.test(r.origem || "") ? "📺 cobrança das Assinaturas" : /^ass:/.test(r.origem || "") ? "📺 custo das Assinaturas" : /^emp:/.test(r.origem || "") ? "parcela de empréstimo" : FONTES[r.fonte] || r.fonte, r.pago ? "pago" : "em aberto", r.quem, r.trava ? "muda em " + r.trava : ""];
     var pode = !f && (l.site || l.pluggy);
+    if (k === "pluggy" && Math.abs(r.v - l.me.v) >= 0.01) info.push("💳 pagamento de mais de uma conta");
     return '<div class="reg' + (vale ? " vale" : "") + '"><b class="t">' + NOMEF[k] + '</b><span class="nm">' + esc(r.desc) + '</span><span class="' + (r.tipo === "saida" ? "s" : "e") + '"><b>' + (r.tipo === "saida" ? "− " : "+ ") + esc(reais(r.v)) + "</b></span><small>" + esc(info.filter(Boolean).join(" · ")) + "</small>" +
       (pode ? '<button class="btn" type="button" data-esc="' + esc(l.me.id) + '" data-f="' + k + '">✓ Vale este</button>' : vale ? '<span class="selo g">✓ Vale este</span>' : "") +
       (r.link && k !== "me" ? '<a class="btn" href="' + esc(r.link) + '">Abrir</a>' : "") +
       (k === "pluggy" && !f && (l.opP || []).length ? '<select data-par="' + esc(l.me.id) + '" aria-label="Trocar o par do banco" style="font:inherit;font-size:13px;padding:4px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="">🔗 Trocar por outro do banco…</option>' +
-        l.opP.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(dTxt(o.dia) + " · " + o.desc + (o.usado ? " (está em outro item)" : "")) + "</option>"; }).join("") + '<option value="-">❌ Nenhum destes</option></select>' : "") + "</div>";
+        l.opP.map(function (o) { return '<option value="' + esc(o.id) + '">' + esc(dTxt(o.dia) + " · " + reais(o.v) + " · " + o.desc + (o.usado ? " (já está em outro item)" : "")) + "</option>"; }).join("") + '<option value="-">❌ Nenhum destes</option></select>' : "") + "</div>";
   }
   function cartao(l) {
     var m = l.me, g = grupo(l), f = l.feito, sa = m.tipo === "saida";

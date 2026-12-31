@@ -81,9 +81,24 @@ export async function onRequest(context) {
     if (c.acao === "par") {
         var fp = me.feitos[item.id];
         if (fp && fp.acao && fp.acao !== "ignorar") return json({ erro: "Esse item já foi resolvido: use ↩ Desfazer antes de trocar o par." }, 400);
-        var par = String(c.pluggy || "").slice(0, 60);
+        var par = String(c.pluggy || "").slice(0, 60), antigo = fp && fp.parP;
         if (!par) { if (fp && fp.parP) { delete fp.parP; if (!fp.acao) delete me.feitos[item.id]; } }
         else me.feitos[item.id] = Object.assign(fp || {}, { parP: par });
+        /* 💳 um pagamento do banco para mais de uma conta (Farley, 31/dez/2026: "manter um pagamento só, ligado às duas contas, e na
+           descrição mostrar as duas"): o nome do movimento do banco vira "conta 1 + conta 2". Conta uma vez só (é um movimento).
+           Voltando a ter uma conta só (ou nenhuma), volta o nome que o banco mandou. */
+        me.descOrig = me.descOrig || {};
+        var cxP = await lerCaixa(env), mudouP = false;
+        [antigo, par].filter(function (x, i, l) { return x && x !== "-" && l.indexOf(x) === i; }).forEach(function (bid) {
+            var l = cxP.lanc.filter(function (x) { return x.id === bid; })[0]; if (!l) return;
+            var grupo = me.itens.filter(function (x) { var q = me.feitos[x.id]; return q && q.parP === bid; });
+            if (grupo.length >= 2) {
+                if (me.descOrig[bid] == null) me.descOrig[bid] = l.desc || "";
+                var nd = linha(grupo.map(function (x) { return (x.nome || x.desc).replace(/\s*R\$[\d.,]+.*$/, "").trim(); }).join(" + "), 120);
+                if (l.desc !== nd) { l.desc = nd; mudouP = true; }
+            } else if (me.descOrig[bid] != null) { l.desc = me.descOrig[bid]; delete me.descOrig[bid]; mudouP = true; }
+        });
+        if (mudouP) { await backupAntes(env, "conferirME", await lerCaixa(env), CH_CAIXA); await gravarCaixa(env, cxP); }
         await gravarMe(env, me); return resposta();
     }
     if (c.acao === "ignorar") { me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now() }); await gravarMe(env, me); return resposta(); }
@@ -110,7 +125,8 @@ export async function onRequest(context) {
         var ln = (await linhas()).filter(function (x) { return x.me.id === item.id; })[0];
         var fonte = c.fonte === "me" ? { desc: item.desc, v: item.v, dia: item.dia } : c.fonte === "meu" ? { desc: meuNome } : ln && ln[c.fonte];
         if (!fonte) return json({ erro: "Esse registro não está nesta linha." }, 400);
-        var alvos = ["site", "pluggy"].filter(function (k) { return k !== c.fonte && ln && ln[k] && ln[k].id && !ln[k].trava; }).map(function (k) { return { k: k, r: ln[k] }; });
+        function compartilhado(id) { return me.itens.filter(function (x) { var q = me.feitos[x.id]; return q && q.parP === id; }).length >= 2; }
+        var alvos = ["site", "pluggy"].filter(function (k) { return k !== c.fonte && ln && ln[k] && ln[k].id && !ln[k].trava && !(k === "pluggy" && compartilhado(ln[k].id)); }).map(function (k) { return { k: k, r: ln[k] }; });
         var cx = await lerCaixa(env), antes = [];
         if (alvos.length) await backupAntes(env, "conferirME", cx, CH_CAIXA);
         alvos.forEach(function (a) {
