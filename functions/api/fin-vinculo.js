@@ -4,6 +4,9 @@
      GET ?b=<lançamento do banco>  o movimento do banco, o que já está ligado nele e os itens que podem ser ele
      GET ?sug=1                    💡 "É isto?": movimentos do banco com um item de mesmo valor (em aberto ou pago à mão)
      GET ?pend=1                   🔗 Pendentes de vínculo: tudo do site com valor (em aberto ou pago à mão) ainda sem movimento do banco
+     GET ?unirSug=1                💡 Pix que pagou várias contas da mesma pessoa (soma bate): sugestão para 🔗 Unir
+     GET ?unirOp=1&tipo=&v=&dia=   movimentos do banco sem vínculo para unir itens escolhidos (soma v)
+     POST { acao: "unir", b, ks: [...] }  🔗 Unir pagamentos: vários itens num movimento do banco, cada um com seu valor
      GET ?antigos=1                os itens marcados "✓ Já pago antes" (para desfazer)
      POST { acao: "vincular", k, b }    POST { acao: "desvincular", k } (também desfaz o "Já pago antes")
      POST { acao: "antigo", k }    ✓ Já pago antes (não lançar): sai do em aberto, sem lançar nada    POST { acao: "naoE", k, b } (✕ Não é: não sugere mais)
@@ -19,7 +22,7 @@ import { lerDados } from "../../lib/agenda.js";
 import { lerFin } from "../../lib/fin-config.js";
 import { juntarTudo } from "../../lib/financeiro.js";
 import { atualizarAvisos, abertos as avisosAbertos } from "../../lib/vinc-avisos.js";   /* 📲 pergunta no WhatsApp */
-import { lerV, gravarV, vincular, desvincular, cobertura, opcoesDoItem, opcoesDoBanco, sugestoes, resumoItem, doBanco, marcarAntigo, listaAntigos } from "../../lib/vinculo.js";
+import { lerV, gravarV, vincular, desvincular, cobertura, opcoesDoItem, opcoesDoBanco, sugestoes, resumoItem, doBanco, marcarAntigo, listaAntigos, unir, sugestoesUnir, opcoesUnir } from "../../lib/vinculo.js";
 
 var K_OK = /^(cx|tf|ev|evf|sp|spp|spc|atc|atl):[a-z0-9:~_-]{1,200}$/;
 var ID_OK = /^[a-z0-9]{3,40}$/;
@@ -60,11 +63,16 @@ export async function onRequest(context) {
         var B = await base(), k = String(url.searchParams.get("k") || ""), b = String(url.searchParams.get("b") || "");
         /* 🔗 Pendentes de vínculo (página /financeiro/vincular.html): tudo do site com valor que não está ligado a um movimento do banco */
         if (url.searchParams.get("pend")) {
-            var pend = B.todos.filter(function (x) { return x.k && !x.bco && !x.resumoMes && x.v > 0; }).map(function (x) {
+            var pend = B.todos.filter(function (x) { return x.k && !x.bco && !x.resumoMes && x.v > 0 && !B.cv.cob[x.k] && !B.v.l[x.k]; }).map(function (x) {
                 var r = resumoItem(x); r.link = x.fonte === "tarefa" && x.tarefa ? "/agenda/?seg=financeiro&tf=" + encodeURIComponent(x.tarefa) + "#tarefas" : x.link || ""; return r;
             }).sort(function (a, z) { var da = a.dia || "0", dz = z.dia || "0"; return da < dz ? 1 : da > dz ? -1 : 0; });
             var semBanco = B.cx.lanc.filter(function (l) { return doBanco(l) && !l.junto && !B.cv.porB[l.id]; }).length;
             return json({ ok: true, pend: pend, bancoSemItem: semBanco });
+        }
+        if (url.searchParams.get("unirSug")) return comNomes({ ok: true, sug: sugestoesUnir(B.cx.lanc, B.todos, B.v, B.cv.cob) });
+        if (url.searchParams.get("unirOp")) {
+            var sm = Number(url.searchParams.get("v")) || 0, dU = String(url.searchParams.get("dia") || "");
+            return comNomes({ ok: true, opcoes: opcoesUnir(B.cx.lanc, B.v, url.searchParams.get("tipo") === "saida" ? "saida" : "entrada", sm, /^\d{4}-\d{2}-\d{2}$/.test(dU) ? dU : "") });
         }
         if (url.searchParams.get("antigos")) return json({ ok: true, antigos: listaAntigos(B.v), evAntigos: B.v.evAntigos || null });
         if (url.searchParams.get("sug")) {
@@ -104,6 +112,24 @@ export async function onRequest(context) {
         if (rD.erro) return json({ erro: rD.erro }, 400);
         await gravarCaixa(env, cxD);
         return json({ ok: true, partes: (rD.partes || []).map(function (p) { return { id: p.id, v: p.v }; }) });
+    }
+    if (c.acao === "unir") {
+        if (!ID_OK.test(String(c.b || ""))) return json({ erro: "Escolha o movimento do banco." }, 400);
+        var ks = Array.isArray(c.ks) ? c.ks.map(String).filter(function (x, i, l) { return K_OK.test(x) && l.indexOf(x) === i; }).slice(0, 12) : [];
+        if (ks.length < 1) return json({ erro: "Escolha os itens para unir." }, 400);
+        try {
+            var BU = await base(), its = [];
+            for (var iU = 0; iU < ks.length; iU++) {
+                var lsU = BU.todos.filter(function (x) { return x.k === ks[iU]; }), itU = lsU.filter(function (x) { return !x.pago; })[0] || lsU[0];
+                if (!itU) return json({ erro: "Não achei um dos itens (já foi pago ou apagado?). Atualize a página." }, 404);
+                if (BU.cv.cob[ks[iU]] || BU.v.l[ks[iU]]) return json({ erro: "\"" + linha(itU.desc, 60) + "\" já está vinculado." }, 400);
+                its.push({ k: ks[iU], item: itU });
+            }
+            var nU = await unir(env, String(c.b), its, linha(acesso.nome || "Farley", 40));
+            await sincronizarAssinKV(env, "vinculo");
+            try { await atualizarAvisos(env); } catch (e) {}
+            return json({ ok: true, unidos: nU });
+        } catch (e) { return json({ erro: e.message }, 400); }
     }
     var k2 = String(c.k || "");
     if (!K_OK.test(k2)) return json({ erro: "Item inválido." }, 400);

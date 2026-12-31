@@ -34,6 +34,11 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
 .ac{display:flex;gap:6px;flex-wrap:wrap}
 .vazio{color:var(--muted);font-size:14.5px}.aviso{background:#fde3e3;color:#9b1c1c;border-radius:12px;padding:10px 12px;font-size:14px;margin:10px 0}
 .dica{color:var(--muted);font-size:13.5px;margin:8px 0 0}
+.sel{width:20px;height:20px;accent-color:var(--brand);cursor:pointer}
+#unir-barra{position:sticky;bottom:10px;z-index:5;background:var(--brand);color:#fff;border-radius:14px;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+#unir-barra .btn{background:#fff;color:var(--brand);border-color:#fff}#unir-barra b{font-size:17px}
+.sug{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}.sug .it{font-size:14px;color:var(--muted)}
+.bate{color:#16a34a;font-weight:700}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
@@ -56,16 +61,19 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
       <input type="search" id="f-q" placeholder="🔎 Procurar (nome, cliente, valor)" aria-label="Procurar">
     </div>
     <div class="cards" id="cards"></div>
-    <p class="dica">🔗 Vincular liga ao movimento que já veio do banco (o valor do banco passa a valer). ✓ Já pago antes tira da lista sem lançar nada. 📺 Assinaturas não aparecem aqui: elas entram somadas por mês.</p>
+    <p class="dica">🔗 <b>Unir pagamentos</b>: marque ☑️ as contas que vieram num Pix só (a soma aparece embaixo, e as marcadas ficam mesmo trocando o filtro), depois escolha o Pix. Cada conta fica com o próprio valor e o Pix conta uma vez.<br>🔗 Vincular liga ao movimento que já veio do banco (o valor do banco passa a valer). ✓ Já pago antes tira da lista sem lançar nada. 📺 Assinaturas não aparecem aqui: elas entram somadas por mês.</p>
   </section>
+  <section class="bloco" id="unir-sug" hidden><h2 style="margin:0 0 4px;font-size:17px">💡 Um Pix que pagou várias contas</h2><p class="dica" style="margin:0">O valor do Pix bate com a soma destas contas da mesma pessoa. Confira e aperte 🔗 Unir (nada é unido sozinho).</p><div id="unir-sug-l"></div></section>
   <section class="bloco"><ul class="lst" id="lista"><li class="vazio">Carregando…</li></ul></section>
+  <div id="unir-barra" hidden><span>🔗 Unir pagamentos: <b id="unir-n">0</b> contas · soma <b id="unir-s">R$ 0,00</b></span><button class="btn" type="button" id="unir-ir">Escolher o Pix</button><button class="btn" type="button" id="unir-limpa">Limpar</button></div>
+  <section class="bloco" id="unir-op" hidden><h2 style="margin:0 0 6px;font-size:17px">Qual Pix pagou essas contas?</h2><div id="unir-op-l"></div></section>
 </main>
 <script src="/assets/js/vinculo.js?v=20261228f"></script>
 <script>
 (function () {
   var FONTES = { caixa: "💰 Lançado à mão", tarefa: "📋 Tarefas", eventos: "🎉 Eventos", sports: "👕 Sports", informatica: "💻 Informática", volt: "⚡ Volt", vigia: "🛡️ Vigia" };
   var SEM = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-  var P = [], $ = function (id) { return document.getElementById(id); };
+  var SEL = {}, P = [], $ = function (id) { return document.getElementById(id); };
   function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function reais(v) { return "R$ " + Number(v || 0).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function sem(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
@@ -96,15 +104,66 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     l.slice(0, 500).forEach(function (x) {
       if ((x.dia || "") !== dia) { dia = x.dia || ""; h += '<li class="dia">' + esc(nomeDia(dia)) + "</li>"; }
       var sa = x.tipo === "saida";
-      h += '<li><span class="v ' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "Item") + "<small>" +
+      h += '<li><input type="checkbox" class="sel" data-sel="' + esc(x.k) + '"' + (SEL[x.k] ? " checked" : "") + ' aria-label="Marcar para unir">' + '<span class="v ' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(x.v)) + '</span><span class="d">' + esc(x.desc || x.quem || "Item") + "<small>" +
         esc([FONTES[x.fonte] || x.fonte, x.pago ? "✓ pago à mão" : "⏳ em aberto", x.quem && x.quem !== x.desc ? x.quem : ""].filter(Boolean).join(" · ")) + '</small></span><span class="ac">' +
         '<button class="btn" type="button" data-vk="' + esc(x.k) + '">🔗 Vincular</button>' +
         '<button class="btn" type="button" data-ant="' + esc(x.k) + '" data-desc="' + esc((x.desc || x.quem || "") + " · " + reais(x.v)) + '">✓ Já pago antes</button>' +
         (x.link ? '<a class="btn" href="' + esc(x.link) + '">Abrir</a>' : "") + "</span></li>";
     });
     $("lista").innerHTML = h || '<li class="vazio">Nada pendente nesse filtro. 🎉</li>';
+    barra();
     if (l.length > 500) $("lista").insertAdjacentHTML("beforeend", '<li class="vazio">Mostrando 500 de ' + l.length + ". Use os filtros.</li>");
   }
+  /* ---------- 🔗 Unir pagamentos (31/dez/2026) ---------- */
+  function api(u, corpo) {
+    return fetch(u, corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error("O site não respondeu direito (" + r.status + "). Tente de novo em 1 minuto."); } if (!r.ok || d.erro) throw new Error(d.erro || "Erro " + r.status); return d; }); });
+  }
+  function marcados() { return Object.keys(SEL).map(function (k) { return SEL[k]; }); }
+  function barra() {
+    var m = marcados(), s = m.reduce(function (a, x) { return a + x.v; }, 0);
+    $("unir-n").textContent = m.length; $("unir-s").textContent = reais(s); $("unir-barra").hidden = !m.length;
+    if (!m.length) $("unir-op").hidden = true;
+  }
+  function unirCom(b, ks, btn) {
+    if (btn) btn.disabled = true;
+    return api("/api/fin-vinculo", { acao: "unir", b: b, ks: ks }).then(function (d) {
+      SEL = {}; $("unir-op").hidden = true; alert("✅ " + d.unidos + " contas unidas a esse Pix."); carregar(); sugestoes();
+    }).catch(function (e) { alert("⚠️ " + e.message); if (btn) btn.disabled = false; });
+  }
+  function sugestoes() {
+    api("/api/fin-vinculo?unirSug=1").then(function (d) {
+      var l = d.sug || []; $("unir-sug").hidden = !l.length;
+      $("unir-sug-l").innerHTML = l.map(function (s, i) {
+        return '<div class="sug"><b>' + esc(reais(s.b.v)) + "</b> · " + esc(s.b.desc) + " · " + esc(s.b.dia.split("-").reverse().join("/")) + (s.b.contaNome ? " · " + esc(s.b.contaNome) : "") +
+          '<div class="it">= ' + s.itens.map(function (x) { return esc((x.desc || x.quem) + " " + reais(x.v)); }).join(" + ") + (Math.abs(s.soma - s.b.v) > 0.005 ? " (soma " + esc(reais(s.soma)) + ")" : "") + "</div>" +
+          '<button class="btn" type="button" data-usug="' + i + '" style="margin-top:6px">🔗 Unir</button></div>';
+      }).join("");
+      $("unir-sug-l").onclick = function (e) { var b = e.target.closest("[data-usug]"); if (!b) return; var s = l[+b.dataset.usug]; if (confirm("Unir o Pix de " + reais(s.b.v) + " a " + s.itens.length + " contas?")) unirCom(s.b.id, s.itens.map(function (x) { return x.k; }), b); };
+    }).catch(function () {});
+  }
+  $("unir-ir").addEventListener("click", function () {
+    var m = marcados(); if (!m.length) return;
+    var tipos = {}; m.forEach(function (x) { tipos[x.tipo] = 1; }); if (Object.keys(tipos).length > 1) { alert("Marque só entradas ou só saídas."); return; }
+    var s = Math.round(m.reduce(function (a, x) { return a + x.v; }, 0) * 100) / 100, dias = m.map(function (x) { return x.dia; }).filter(Boolean).sort();
+    $("unir-op").hidden = false; $("unir-op-l").innerHTML = '<p class="vazio">Procurando…</p>';
+    api("/api/fin-vinculo?unirOp=1&tipo=" + m[0].tipo + "&v=" + s + "&dia=" + (dias[0] || "")).then(function (d) {
+      var o = d.opcoes || [];
+      $("unir-op-l").innerHTML = o.length ? '<ul class="lst">' + o.map(function (b) {
+        return '<li><span class="v">' + esc(reais(b.v)) + '</span><span class="d">' + esc(b.desc) + "<small>" + esc(b.dia.split("-").reverse().join("/")) + (b.contaNome ? " · " + esc(b.contaNome) : "") + (b.bate ? ' · <span class="bate">✓ bate com a soma</span>' : "") + '</small></span><span class="ac"><button class="btn" type="button" data-ub="' + esc(b.id) + '">🔗 Unir a este</button></span></li>';
+      }).join("") + "</ul>" : '<p class="vazio">Não achei Pix sem vínculo perto dessa data.</p>';
+      $("unir-op").scrollIntoView({ behavior: "smooth" });
+    }).catch(function (e) { $("unir-op-l").innerHTML = '<p class="aviso">⚠️ ' + esc(e.message) + "</p>"; });
+  });
+  $("unir-op-l").addEventListener("click", function (e) { var b = e.target.closest("[data-ub]"); if (b) unirCom(b.dataset.ub, Object.keys(SEL), b); });
+  $("unir-limpa").addEventListener("click", function () { SEL = {}; desenhar(); });
+  $("lista").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-sel]"); if (!c) return;
+    var k = c.dataset.sel, x = P.filter(function (y) { return y.k === k; })[0];
+    if (c.checked && x) SEL[k] = x; else delete SEL[k];
+    barra();
+  });
+  sugestoes();
   ["f-fonte", "f-sit", "f-tipo", "f-de", "f-ate"].forEach(function (id) { $(id).addEventListener("change", desenhar); });
   $("f-q").addEventListener("input", desenhar);
   $("lista").addEventListener("click", function (e) {
