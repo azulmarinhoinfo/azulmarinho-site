@@ -170,7 +170,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     if (!f && !l.site && !l.pluggy) ac += '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
     if (!f) ac += '<button class="btn" type="button" data-ign="' + esc(m.id) + '">Ignorar</button>';
     else if (!f.auto && f.grupo !== true) ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
-    return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.desc) + " <small>" + esc(dTxt(m.dia)) + "</small> " + selos + "</h3>" +
+    return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.nome || m.desc) + " <small>" + esc(dTxt(m.dia)) + (m.nome && m.nome !== m.desc ? " · no Minhas Economias: " + m.desc + (m.parteDe ? " (separado em partes)" : "") : "") + "</small> " + selos + "</h3>" +
       '<div class="tres">' + reg("site", l.site, l) + reg("pluggy", l.pluggy, l) + reg("me", Object.assign({ tipo: m.tipo }, m), l) + "</div>" +
       ((l.grupoPar || []).length ? '<p class="dica" style="margin:6px 0 0">💳 Este Pix paga também: ' + esc(l.grupoPar.join(" + ")) + ". O que você marcar aqui vale para as duas.</p>" : "") +
       (m.rec && (l.site || l.pluggy) ? '<p class="dica" style="margin:6px 0 0">🔁 ' + esc(l.site && l.site.trava === "Assinaturas" ? "Repete no Minhas Economias, mas aqui no site quem repete esta cobrança é a página das Assinaturas. ✓ Vale este só muda o nome deste lançamento." :
