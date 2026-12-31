@@ -148,7 +148,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
       return '<div class="reg falta"><b class="t">' + NOMEF[k] + "</b><span>" + esc(txt) + "</span></div>";
     }
     var info = k === "me" ? [dTxt(r.dia), r.cat, r.rec ? "🔁 repete " + repTxt(r) : "", r.cons ? "consolidada" : "não consolidada"]
-      : [dTxt(r.dia), k === "pluggy" ? "do banco" : FONTES[r.fonte] || r.fonte, r.pago ? "pago" : "em aberto", r.quem, r.trava ? "muda em " + r.trava : ""];
+      : [dTxt(r.dia), k === "pluggy" ? "do banco" : /^as[rp]:/.test(r.origem || "") ? "📺 cobrança das Assinaturas" : /^ass:/.test(r.origem || "") ? "📺 custo das Assinaturas" : /^emp:/.test(r.origem || "") ? "parcela de empréstimo" : FONTES[r.fonte] || r.fonte, r.pago ? "pago" : "em aberto", r.quem, r.trava ? "muda em " + r.trava : ""];
     var pode = !f && (l.site || l.pluggy);
     return '<div class="reg' + (vale ? " vale" : "") + '"><b class="t">' + NOMEF[k] + '</b><span class="nm">' + esc(r.desc) + '</span><span class="' + (r.tipo === "saida" ? "s" : "e") + '"><b>' + (r.tipo === "saida" ? "− " : "+ ") + esc(reais(r.v)) + "</b></span><small>" + esc(info.filter(Boolean).join(" · ")) + "</small>" +
       (pode ? '<button class="btn" type="button" data-esc="' + esc(l.me.id) + '" data-f="' + k + '">✓ Vale este</button>' : vale ? '<span class="selo g">✓ Vale este</span>' : "") +
@@ -160,13 +160,13 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     var m = l.me, g = grupo(l), f = l.feito, sa = m.tipo === "saida";
     var onde = l.falta === "nenhum" ? "Não está no site nem no Pluggy" : l.falta === "pluggy" ? (futuro(l) ? "Vez futura: ainda não está no banco" : "Não está no Pluggy") : l.falta === "site" ? "Já está no site pelo banco (Pluggy)" : "";
     var selos = [m.rec ? '<span class="selo rep">🔁 Repete ' + repTxt(m) + "</span>" : '<span class="selo">1️⃣ Uma vez só</span>', futuro(l) ? '<span class="selo a">futuro</span>' : "", onde ? '<span class="selo r">' + esc(onde) + "</span>" : "", l.valorDif ? '<span class="selo a">valor diferente</span>' : "",
-      f && f.acao ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" + (m.nome ? " como " + m.nome : "") : f.acao === "ignorar" ? "Ignorado" : f.acao === "meu" ? "✓ Vale: " + (m.nome || "meu nome") : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
+      f && f.acao ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" + (m.nome ? " como " + m.nome : "") : f.acao === "ignorar" ? "Ignorado" : f.acao === "meu" ? "✓ Vale: " + (m.nome || "meu nome") : f.auto ? "✓ Vale o nome da assinatura" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
     var ac = "";
     if (!f) ac += '<input type="text" data-nome="' + esc(m.id) + '" value="' + esc(m.nome || "") + '" placeholder="✏️ Ou escreva outro nome" maxlength="120" style="font:inherit;font-size:14px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);flex:1 1 220px">' +
       (l.site || l.pluggy ? '<button class="btn" type="button" data-meu="' + esc(m.id) + '">✓ Vale o meu nome</button>' : "");
     if (!f && !l.site && !l.pluggy) ac += '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
     if (!f) ac += '<button class="btn" type="button" data-ign="' + esc(m.id) + '">Ignorar</button>';
-    else ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
+    else if (!f.auto) ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
     return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.desc) + " <small>" + esc(dTxt(m.dia)) + "</small> " + selos + "</h3>" +
       '<div class="tres">' + reg("site", l.site, l) + reg("pluggy", l.pluggy, l) + reg("me", Object.assign({ tipo: m.tipo }, m), l) + "</div>" +
       (m.rec && (l.site || l.pluggy) ? '<p class="dica" style="margin:6px 0 0">🔁 ' + esc(l.site && l.site.trava === "Assinaturas" ? "Repete no Minhas Economias, mas aqui no site quem repete esta cobrança é a página das Assinaturas. ✓ Vale este só muda o nome deste lançamento." :
