@@ -668,7 +668,8 @@ button,.btn{transition:transform .08s,opacity .15s}button:active:not(:disabled),
     dCofPend();
     if (window.FinPes) FinPes.painel();
     if (window.FinProj) FinProj.resumo();
-    if (window.AMVinc) AMVinc.sugestoes($("vinc-sug"), vincFeito);
+    /* ⚡ 31/dez/2026: as sugestões "É isto?" só quando ele pede (cada conta dessas é pesada na Cloudflare grátis; o site caiu com várias juntas) */
+    if (window.AMVinc) { var vsg = $("vinc-sug"); if (!vsg.dataset.pediu) { vsg.hidden = false; vsg.innerHTML = '<div class="bloco"><button class="btn peq" type="button" id="vinc-sug-ver">💡 Ver sugestões de vínculo (É isto?)</button></div>'; $("vinc-sug-ver").onclick = function () { vsg.dataset.pediu = "1"; AMVinc.sugestoes(vsg, vincFeito); }; } else AMVinc.sugestoes(vsg, vincFeito); }
     var m = mesAtual(), P = F.painel, res = Math.round((m.ent - m.sai) * 100) / 100;
     $("pn-cards").innerHTML = card("#0F1F47", P.patrimonio, "🏦 Saldo nas contas") + card("#16a34a", P.livre, "✅ Livre (fora das metas)") +
       card("#16a34a", m.ent, "💵 Entrou em " + MESES[+mes.slice(5) - 1], "e") + card("#dc2626", m.sai, "💸 Saiu em " + MESES[+mes.slice(5) - 1], "s") +
