@@ -124,20 +124,32 @@ export async function onRequest(context) {
             (lnS.site ? "Site: " + lnS.site.desc + (lnS.site.quem ? " (" + lnS.site.quem + ")" : "") + "\n" : "") +
             (lnS.pluggy ? "Banco: " + lnS.pluggy.desc + "\n" : "") +
             (item.tipo === "saida" ? "É um gasto" : "É uma entrada") + (item.rec ? ", que repete " + (item.rec === "ano" ? "todo ano" : item.cada > 1 ? "a cada " + item.cada + " meses" : "todo mês") : "") + ".";
-        try {
-            var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 20000);
-            var rg = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + (env.GEMINI_MODEL || "gemini-3.5-flash") + ":generateContent", {
-                method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-                body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: pedido }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 2048, responseMimeType: "application/json" } })
-            });
-            clearTimeout(tm);
-            var dg = await rg.json().catch(function () { return {}; });
-            if (!rg.ok) return json(Object.assign(simples, { aviso: rg.status === 429 ? "A cota grátis da IA está cheia agora." : "A IA não respondeu agora." }));
-            var tx = ((((dg.candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
-            var jg = {}; try { jg = JSON.parse(tx.replace(/^```json|```$/g, "").trim()); } catch (e) {}
-            var sg = (Array.isArray(jg.sugestoes) ? jg.sugestoes : []).map(function (x) { return linha(x, 80); }).filter(Boolean).slice(0, 3);
-            return json(sg.length ? { sugestoes: sg } : simples);
-        } catch (e) { return json(Object.assign(simples, { aviso: "A IA demorou para responder." })); }
+        /* modelo principal e o leve de reserva (como a transcrição dos áudios); cota cheia (429) → espera um pouco e tenta o outro */
+        var modelos = [env.GEMINI_MODEL || "gemini-3.5-flash"]; if (modelos[0] !== "gemini-3.5-flash-lite") modelos.push("gemini-3.5-flash-lite");
+        modelos.push(modelos[modelos.length - 1]);   // uma última tentativa no leve, depois de esperar
+        var aviso = "", fimS = Date.now() + 22000;
+        for (var mi = 0; mi < modelos.length && Date.now() < fimS; mi++) {
+            if (mi === 2) await new Promise(function (ok) { setTimeout(ok, 4000); });
+            try {
+                var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, Math.max(3000, fimS - Date.now()));
+                var rg = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelos[mi] + ":generateContent", {
+                    method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+                    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: pedido }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 2048, responseMimeType: "application/json" } })
+                });
+                clearTimeout(tm);
+                var dg = await rg.json().catch(function () { return {}; });
+                if (!rg.ok) {
+                    var det = String((dg.error && dg.error.message) || "");
+                    aviso = rg.status === 429 ? (/per ?day|PerDay|daily/i.test(det) ? "A IA grátis do Google (Gemini) já usou tudo que pode hoje; volta amanhã." : "A IA grátis do Google (Gemini) recebeu muitos pedidos seguidos; espere um minuto e aperte de novo.") : "A IA não respondeu agora.";
+                    continue;
+                }
+                var tx = ((((dg.candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
+                var jg = {}; try { jg = JSON.parse(tx.replace(/^```json|```$/g, "").trim()); } catch (e) {}
+                var sg = (Array.isArray(jg.sugestoes) ? jg.sugestoes : []).map(function (x) { return linha(x, 80); }).filter(Boolean).slice(0, 3);
+                if (sg.length) return json({ sugestoes: sg });
+            } catch (e) { aviso = "A IA demorou para responder."; }
+        }
+        return json(Object.assign(simples, { aviso: (aviso || "A IA não respondeu agora.") + " Por enquanto, uma sugestão simples." }));
     }
     /* ✏️ só guardar o nome (vale quando ele apertar ➕ Colocar no site, ou já vale nos registros com ✓ Vale o meu nome) */
     if (c.acao === "nome") { item.nome = linha(c.nome, 120); await gravarMe(env, me); return resposta(); }
