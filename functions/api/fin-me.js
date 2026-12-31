@@ -18,7 +18,7 @@
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
-import { lerCaixa, gravarCaixa, novoLanc, CH_CAIXA } from "../../lib/caixa.js";
+import { lerCaixa, gravarCaixa, novoLanc, CH_CAIXA, encomendasSports } from "../../lib/caixa.js";
 import { juntarTudo } from "../../lib/financeiro.js";
 import { lerFin } from "../../lib/fin-config.js";
 import { backupAntes } from "../../lib/backup.js";
@@ -38,7 +38,10 @@ export async function onRequest(context) {
 
     async function linhas() {
         var dados = await lerDados(env), j = await juntarTudo(env, dados, hoje.slice(0, 4));
-        return comparar(me, j.todos, me.conta);
+        /* 👕 pagamentos das vendas da Sports perto das datas (para dar a venda como já ligada ao Pix) */
+        var vendas = [];
+        try { (await encomendasSports(env)).forEach(function (e) { if (e.status === "cancelado" || e.paraEstoque) return; (e.pagamentos || []).forEach(function (pg) { if (pg.valor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(pg.data || "")) vendas.push({ numero: e.numero, nome: linha(e.nome, 60), v: Math.round(pg.valor * 100) / 100, dia: pg.data }); }); }); } catch (e) {}
+        return comparar(me, j.todos, me.conta, vendas);
     }
     async function resposta() {
         return json({ ok: true, conta: me.conta, contas: mps, em: me.em || 0, linhas: await linhas(), hoje: hoje });
@@ -136,6 +139,8 @@ export async function onRequest(context) {
             return json(sg.length ? { sugestoes: sg } : simples);
         } catch (e) { return json(Object.assign(simples, { aviso: "A IA demorou para responder." })); }
     }
+    /* ✏️ só guardar o nome (vale quando ele apertar ➕ Colocar no site, ou já vale nos registros com ✓ Vale o meu nome) */
+    if (c.acao === "nome") { item.nome = linha(c.nome, 120); await gravarMe(env, me); return resposta(); }
     if (c.acao === "ignorar") { me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now() }); await gravarMe(env, me); return resposta(); }
 
     if (c.acao === "desfazer") {
@@ -174,6 +179,9 @@ export async function onRequest(context) {
         });
         if (antes.length) await gravarCaixa(env, cx);
         me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: c.fonte, em: Date.now(), antes: antes });
+        /* 💳 o mesmo Pix pagando outras contas: elas ficam resolvidas junto */
+        var pp = me.feitos[item.id].parP;
+        if (pp && pp !== "-") me.itens.forEach(function (x) { var q = me.feitos[x.id]; if (x.id !== item.id && q && q.parP === pp && !q.acao) me.feitos[x.id] = Object.assign(q, { acao: c.fonte, em: Date.now(), antes: [], grupo: item.id }); });
         await gravarMe(env, me);
         return resposta();
     }

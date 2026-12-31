@@ -161,7 +161,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     var m = l.me, g = grupo(l), f = l.feito, sa = m.tipo === "saida";
     var onde = l.falta === "nenhum" ? "Não está no site nem no Pluggy" : l.falta === "pluggy" ? (futuro(l) ? "Vez futura: ainda não está no banco" : "Não está no Pluggy") : l.falta === "site" ? "Já está no site pelo banco (Pluggy)" : "";
     var selos = [m.rec ? '<span class="selo rep">🔁 Repete ' + repTxt(m) + "</span>" : '<span class="selo">1️⃣ Uma vez só</span>', futuro(l) ? '<span class="selo a">futuro</span>' : "", onde ? '<span class="selo r">' + esc(onde) + "</span>" : "", l.valorDif ? '<span class="selo a">valor diferente</span>' : "",
-      f && f.acao ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" + (m.nome ? " como " + m.nome : "") : f.acao === "ignorar" ? "Ignorado" : f.acao === "meu" ? "✓ Vale: " + (m.nome || "meu nome") : f.auto ? "✓ Vale o nome da assinatura" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
+      f && f.acao ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" + (m.nome ? " como " + m.nome : "") : f.acao === "ignorar" ? "Ignorado" : f.acao === "meu" ? "✓ Vale: " + (m.nome || "meu nome") : f.auto ? (f.venda ? "✅ Já ligado à venda da Sports" : "✓ Vale o nome da assinatura") : f.grupo ? "✓ Resolvido junto (mesmo Pix)" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
     var ac = "";
     if (!f) ac += '<input type="text" data-nome="' + esc(m.id) + '" value="' + esc(m.nome || "") + '" placeholder="✏️ Ou escreva outro nome" maxlength="120" style="font:inherit;font-size:14px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);flex:1 1 220px">' +
       '<button class="btn" type="button" data-sug="' + esc(m.id) + '">✨ Sugerir nome</button>' +
@@ -169,9 +169,10 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
       '<span data-sugs="' + esc(m.id) + '" style="display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%"></span>';
     if (!f && !l.site && !l.pluggy) ac += '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
     if (!f) ac += '<button class="btn" type="button" data-ign="' + esc(m.id) + '">Ignorar</button>';
-    else if (!f.auto) ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
+    else if (!f.auto && f.grupo !== true) ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
     return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.desc) + " <small>" + esc(dTxt(m.dia)) + "</small> " + selos + "</h3>" +
       '<div class="tres">' + reg("site", l.site, l) + reg("pluggy", l.pluggy, l) + reg("me", Object.assign({ tipo: m.tipo }, m), l) + "</div>" +
+      ((l.grupoPar || []).length ? '<p class="dica" style="margin:6px 0 0">💳 Este Pix paga também: ' + esc(l.grupoPar.join(" + ")) + ". O que você marcar aqui vale para as duas.</p>" : "") +
       (m.rec && (l.site || l.pluggy) ? '<p class="dica" style="margin:6px 0 0">🔁 ' + esc(l.site && l.site.trava === "Assinaturas" ? "Repete no Minhas Economias, mas aqui no site quem repete esta cobrança é a página das Assinaturas. ✓ Vale este só muda o nome deste lançamento." :
         futuro(l) ? "Repete " + repTxt(m) + ". ✓ Vale este só muda o nome deste lançamento: não cria nem apaga repetição." : "Este é o de " + m.dia.slice(8) + "/" + m.dia.slice(5, 7) + ", que já aconteceu. ✓ Vale este só muda o nome dele. A repetição dos próximos meses entra pelo item de janeiro, com ➕ Colocar no site.") + "</p>" : "") +
       '<div class="ac2">' + ac + "</div></div>";
