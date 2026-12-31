@@ -11,6 +11,7 @@
                                             (já aconteceu e está consolidado lá = pago; senão, em aberto no dia)
      POST { acao: "recorrencia", id, rec, cada } muda de quanto em quanto tempo repete ("mes" + cada 2 = a cada 2 meses)
      POST { acao: "par", id, pluggy }      troca o movimento do banco que faz par com o item (id, "-" = nenhum, "" = automático)
+     POST { acao: "sugerir", id }          ✨ 3 nomes sugeridos pela IA (Gemini) no padrão dos nomes que ele já usa; não salva nada
      POST { acao: "ignorar", id }           some da lista de pendentes sem mudar nada
      POST { acao: "desfazer", id }          volta o que esta tela fez naquele item
    ========================================================= */
@@ -100,6 +101,40 @@ export async function onRequest(context) {
         });
         if (mudouP) { await backupAntes(env, "conferirME", await lerCaixa(env), CH_CAIXA); await gravarCaixa(env, cxP); }
         await gravarMe(env, me); return resposta();
+    }
+    /* ✨ Sugerir nome (Farley, 31/dez/2026: "eu clico e a IA me sugere o nome... para padronizar"): Gemini, com os nomes que
+       ele já escolheu como exemplo do padrão. Só sugere: nada é salvo até ele apertar ✓ Vale o meu nome ou ➕ Colocar no site. */
+    if (c.acao === "sugerir") {
+        var lnS = (await linhas()).filter(function (x) { return x.me.id === item.id; })[0] || {};
+        var exemplos = me.itens.filter(function (x) { return x.nome; }).map(function (x) { return x.nome; });
+        try { (await lerCaixa(env)).lanc.filter(function (l) { return !l.bco && !/^banco:/.test(l.origem || "") && l.desc && l.dia >= "2026-10-01"; }).slice(-60).forEach(function (l) { exemplos.push(l.desc); }); } catch (e) {}
+        exemplos = exemplos.filter(function (x, i, l) { return l.indexOf(x) === i; }).slice(-50);
+        var base = item.desc.replace(/\s*R\$[\d.,]+/g, "").replace(/\s*-?\s*Vencimento.*$/i, "").replace(/\s+/g, " ").trim();
+        var simples = { sugestoes: [base], simples: true };
+        if (!env.GEMINI_API_KEY) return json(simples);
+        var pedido = "Você ajuda a padronizar os nomes dos lançamentos do controle financeiro de uma família e de uma pequena empresa (Azul Marinho: informática, assinaturas de streaming, camisas, SKY, contas da casa).\n" +
+            "Sugira 3 nomes curtos (no máximo 60 caracteres) para o lançamento abaixo, seguindo o MESMO PADRÃO dos exemplos (ordem das palavras, separadores, maiúsculas). " +
+            "Use só o que está nos dados: não invente pessoas, valores ou serviços. Não coloque valor nem data no nome.\n" +
+            "Responda só com JSON: {\"sugestoes\": [\"...\", \"...\", \"...\"]}\n\n" +
+            "Exemplos de nomes que ele já usa:\n" + (exemplos.join("\n") || "(nenhum ainda)") + "\n\nLançamento:\n" +
+            "Minhas Economias: " + item.desc + " (categoria: " + (item.cat || "-") + ")\n" +
+            (lnS.site ? "Site: " + lnS.site.desc + (lnS.site.quem ? " (" + lnS.site.quem + ")" : "") + "\n" : "") +
+            (lnS.pluggy ? "Banco: " + lnS.pluggy.desc + "\n" : "") +
+            (item.tipo === "saida" ? "É um gasto" : "É uma entrada") + (item.rec ? ", que repete " + (item.rec === "ano" ? "todo ano" : item.cada > 1 ? "a cada " + item.cada + " meses" : "todo mês") : "") + ".";
+        try {
+            var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 20000);
+            var rg = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + (env.GEMINI_MODEL || "gemini-3.5-flash") + ":generateContent", {
+                method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+                body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: pedido }] }], generationConfig: { temperature: 0.3, maxOutputTokens: 2048, responseMimeType: "application/json" } })
+            });
+            clearTimeout(tm);
+            var dg = await rg.json().catch(function () { return {}; });
+            if (!rg.ok) return json(Object.assign(simples, { aviso: rg.status === 429 ? "A cota grátis da IA está cheia agora." : "A IA não respondeu agora." }));
+            var tx = ((((dg.candidates || [])[0] || {}).content || {}).parts || []).map(function (p) { return p.text || ""; }).join("");
+            var jg = {}; try { jg = JSON.parse(tx.replace(/^```json|```$/g, "").trim()); } catch (e) {}
+            var sg = (Array.isArray(jg.sugestoes) ? jg.sugestoes : []).map(function (x) { return linha(x, 80); }).filter(Boolean).slice(0, 3);
+            return json(sg.length ? { sugestoes: sg } : simples);
+        } catch (e) { return json(Object.assign(simples, { aviso: "A IA demorou para responder." })); }
     }
     if (c.acao === "ignorar") { me.feitos[item.id] = Object.assign({}, me.feitos[item.id] && me.feitos[item.id].parP ? { parP: me.feitos[item.id].parP } : {}, { acao: "ignorar", em: Date.now() }); await gravarMe(env, me); return resposta(); }
 

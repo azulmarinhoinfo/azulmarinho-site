@@ -83,7 +83,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     <div class="abas2" id="abas"></div>
     <div id="lista"><p class="vazio">Carregando…</p></div>
   </section>
-  <p class="dica">✓ <b>Vale este</b>: o nome desse registro passa a valer nos outros da linha (no lançado à mão, também o valor e o dia; o do banco só muda o nome). O que vem das Assinaturas, Empréstimos, tarefas ou da loja muda na página de lá. ✏️ <b>Meu nome</b>: escreva outro nome e aperte ✓ Vale o meu nome (ou ➕ Colocar no site, que já usa esse nome). 🔗 <b>Trocar por outro do banco</b>: quando o par do Pluggy está errado. ➕ <b>Colocar no site</b>: o que repete vira tarefa que repete no grupo 💰 Financeiro (entra nas 📆 Projeções todo mês); o resto vira lançamento na conta do Mercado Pago. ↩ Desfazer volta o que esta tela fez. No Minhas Economias nada é mudado.</p>
+  <p class="dica">✓ <b>Vale este</b>: o nome desse registro passa a valer nos outros da linha (no lançado à mão, também o valor e o dia; o do banco só muda o nome). O que vem das Assinaturas, Empréstimos, tarefas ou da loja muda na página de lá. ✏️ <b>Meu nome</b>: escreva outro nome (✨ Sugerir nome pede 3 ideias à IA no padrão dos nomes que você já usa; nada é salvo até você apertar) e aperte ✓ Vale o meu nome (ou ➕ Colocar no site, que já usa esse nome). 🔗 <b>Trocar por outro do banco</b>: quando o par do Pluggy está errado. ➕ <b>Colocar no site</b>: o que repete vira tarefa que repete no grupo 💰 Financeiro (entra nas 📆 Projeções todo mês); o resto vira lançamento na conta do Mercado Pago. ↩ Desfazer volta o que esta tela fez. No Minhas Economias nada é mudado.</p>
 </main>
 <script>
 (function () {
@@ -164,7 +164,9 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
       f && f.acao ? '<span class="selo g">' + esc(f.acao === "colocar" ? "✓ Colocado no site" + (m.nome ? " como " + m.nome : "") : f.acao === "ignorar" ? "Ignorado" : f.acao === "meu" ? "✓ Vale: " + (m.nome || "meu nome") : f.auto ? "✓ Vale o nome da assinatura" : "✓ Vale: " + NOMEF[f.acao]) + "</span>" : ""].join(" ");
     var ac = "";
     if (!f) ac += '<input type="text" data-nome="' + esc(m.id) + '" value="' + esc(m.nome || "") + '" placeholder="✏️ Ou escreva outro nome" maxlength="120" style="font:inherit;font-size:14px;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);flex:1 1 220px">' +
-      (l.site || l.pluggy ? '<button class="btn" type="button" data-meu="' + esc(m.id) + '">✓ Vale o meu nome</button>' : "");
+      '<button class="btn" type="button" data-sug="' + esc(m.id) + '">✨ Sugerir nome</button>' +
+      (l.site || l.pluggy ? '<button class="btn" type="button" data-meu="' + esc(m.id) + '">✓ Vale o meu nome</button>' : "") +
+      '<span data-sugs="' + esc(m.id) + '" style="display:flex;gap:6px;flex-wrap:wrap;flex-basis:100%"></span>';
     if (!f && !l.site && !l.pluggy) ac += '<button class="btn prim" type="button" data-col="' + esc(m.id) + '">➕ Colocar no site' + (m.rec && futuro(l) ? " (repete " + repTxt(m) + ")" : "") + "</button>";
     if (!f) ac += '<button class="btn" type="button" data-ign="' + esc(m.id) + '">Ignorar</button>';
     else if (!f.auto) ac += '<button class="btn" type="button" data-desf="' + esc(m.id) + '">↩ Desfazer</button>';
@@ -180,6 +182,20 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
   }
   $("abas").addEventListener("click", function (e) { var b = e.target.closest("[data-aba]"); if (b) { aba = b.dataset.aba; desenhar(); } });
   $("lista").addEventListener("click", function (e) {
+    var sg = e.target.closest("[data-sug]");
+    if (sg) {
+      var id = sg.dataset.sug, caixa = document.querySelector('[data-sugs="' + id + '"]'); sg.disabled = true; sg.textContent = "✨ Pensando…";
+      fetch("/api/fin-me", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "sugerir", id: id }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          if (d.erro) throw new Error(d.erro);
+          var l = d.sugestoes || [], inp = document.querySelector('[data-nome="' + id + '"]');
+          if (inp && l[0]) inp.value = l[0];
+          caixa.innerHTML = (d.aviso ? '<small class="dica" style="margin:0">' + esc(d.aviso) + "</small>" : "") + l.map(function (x) { return '<button class="btn" type="button" data-usar="' + esc(id) + '" data-txt="' + esc(x) + '">' + esc(x) + "</button>"; }).join("");
+        }).catch(function (er) { caixa.innerHTML = '<small class="dica" style="margin:0">⚠️ ' + esc(er.message) + "</small>"; })
+        .then(function () { sg.disabled = false; sg.textContent = "✨ Sugerir nome"; });
+      return;
+    }
+    var us = e.target.closest("[data-usar]"); if (us) { var ip = document.querySelector('[data-nome="' + us.dataset.usar + '"]'); if (ip) { ip.value = us.dataset.txt; ip.focus(); } return; }
     var b = e.target.closest("[data-esc],[data-col],[data-ign],[data-desf],[data-meu]"); if (!b) return;
     function nomeDe(id) { var i = document.querySelector('[data-nome="' + id + '"]'); return i ? i.value.trim() : ""; }
     if (b.dataset.esc) agir({ acao: "escolher", id: b.dataset.esc, fonte: b.dataset.f }, b);
