@@ -5,7 +5,8 @@
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
-import { lerDados, hojeBrasilia } from "../../lib/agenda.js";
+import { lerDados, hojeBrasilia, usarFeriados } from "../../lib/agenda.js";
+import { feriadosDe, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { juntarTudo } from "../../lib/financeiro.js";
 import { cartoesDoBanco } from "../../lib/bancos.js";
 import { lerFin, painel } from "../../lib/fin-config.js";
@@ -27,6 +28,8 @@ export async function onRequest(context) {
     if (mes > maisMes(hoje.slice(0, 7), 12)) mes = maisMes(hoje.slice(0, 7), 12);
     try {
         var cfg = await lerFin(env), dados = await lerDados(env);
+        /* 🎉 feriados (nacionais + os da agenda), para "cair no dia útil" das tarefas que repetem (ex.: salário dia 10) */
+        try { var cfgAg = JSON.parse((await env.DADOS.get("agenda:config")) || "{}"); usarFeriados(await feriadosDe(env, [+hoje.slice(0, 4), +mes.slice(0, 4)].filter(function (x, i, l) { return l.indexOf(x) === i; }), Array.isArray(cfgAg.feriados) ? cfgAg.feriados : FERIADOS_LOCAIS_PADRAO)); } catch (e) {}
         /* o total em caixa de hoje igual ao painel do Financeiro (mesmo ano de hoje) */
         var j = await juntarTudo(env, dados, hoje.slice(0, 4));
         var pn = painel(cfg, j.todos, hoje.slice(0, 7), hoje);

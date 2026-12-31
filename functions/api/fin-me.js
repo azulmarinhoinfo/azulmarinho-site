@@ -18,7 +18,8 @@
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
-import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
+import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId, usarFeriados, ajustarUtil } from "../../lib/agenda.js";
+import { feriadosDe, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
 import { lerCaixa, gravarCaixa, novoLanc, CH_CAIXA, encomendasSports } from "../../lib/caixa.js";
 import { juntarTudo } from "../../lib/financeiro.js";
 import { lerFin } from "../../lib/fin-config.js";
@@ -225,10 +226,19 @@ export async function onRequest(context) {
             var dados = await lerDados(env);
             await backupAntes(env, "conferirME", dados, CH_DADOS);
             var g = dados.listas.filter(function (l) { return l.id === "financeiro"; })[0] || dados.listas.filter(function (l) { return /financeiro/i.test(l.nome || ""); })[0];
-            var t = limparTarefa({ t: nome, lista: g ? g.id : "geral", resp: "admin", repete: item.rec, repCada: item.cada || 0, prazo: item.dia, tags: ["minhaseconomias"],
+            /* opções (Farley, 31/dez/2026, salário da Futurotec): dia certo do mês (c.dia), cair no dia útil antes/depois se for
+               fim de semana ou feriado (c.util) e horário na agenda (c.hora, ex.: "15:00" = conferir o pagamento às 15h) */
+            var diaT = /^\d{4}-\d{2}-\d{2}$/.test(c.dia || "") ? c.dia : item.dia, horaT = /^\d{2}:\d{2}$/.test(c.hora || "") ? c.hora : "";
+            var fimT = horaT ? (function () { var mn = +horaT.slice(0, 2) * 60 + +horaT.slice(3) + 15; return String(Math.floor(mn / 60) % 24).padStart(2, "0") + ":" + String(mn % 60).padStart(2, "0"); })() : "";
+            var t = limparTarefa({ t: nome, lista: g ? g.id : "geral", resp: "admin", repete: item.rec, repCada: item.cada || 0, prazo: diaT, tags: ["minhaseconomias"],
+                ag: horaT ? { dia: diaT, ini: horaT, fim: fimT } : null, repUtil: c.util === "antes" || c.util === "depois" ? c.util : "",
                 nota: "Veio do Minhas Economias (conta 11 Farley Mercado Pago, categoria " + (item.cat || "—") + "). Repete " + (item.rec === "ano" ? "todo ano" : item.cada > 1 ? "a cada " + item.cada + " meses" : "todo mês") + ".",
                 pag: { v: item.v, tipo: item.tipo === "saida" ? "pagar" : "", area: "outro" } });
             t.id = novoId(); t.criadoPor = "admin"; t.autor = autor; t.criadoEm = Date.now(); t.feito = false;
+            if (t.repUtil) {
+                try { var cfgAg = JSON.parse((await env.DADOS.get("agenda:config")) || "{}"); usarFeriados(await feriadosDe(env, [+diaT.slice(0, 4), +diaT.slice(0, 4) + 1], Array.isArray(cfgAg.feriados) ? cfgAg.feriados : FERIADOS_LOCAIS_PADRAO)); } catch (e) {}
+                ajustarUtil(t);
+            }
             dados.tarefas.push(t); await gravar(env, CH_DADOS, dados);
             me.feitos[item.id] = { acao: "colocar", em: Date.now(), tarefa: t.id };
         } else {
