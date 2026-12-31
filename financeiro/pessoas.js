@@ -321,6 +321,32 @@
     var total = P.patrimonio || 0, proj = Math.round((total + ent - sai - fat) * 100) / 100;
     return { total: total, entrou: entrou, ent: ent, sai: sai, fat: fat, fs: fs, proj: proj, nAtr: nAtr, mh: mh, incompleto: (F.mes || mh) < mh, reservado: P.reservado || 0 };
   }
+  /* 📈 Projeções (Farley, 30/dez/2026: "fim do próximo mês, 3 meses, 6 meses, 12... já contando com os valores parcelados"):
+     projeção do fim deste mês + o que está em aberto para entrar e sair até o mês alvo − as faturas dos cartões ligados ao banco
+     que vencem até lá (fechadas a vencer, aberta e as próximas com as parcelas). Não conta salário nem gasto que ainda não foi lançado. */
+  function maisMesP(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + "-" + String(m + 1).padStart(2, "0"); }
+  function projecoes() {
+    var F = A.F(), c = contaDoMes(), fimH = c.mh + "-31", fut = F.aberFut || {}, out = [{ k: 0, mes: c.mh, v: c.proj, fat: 0, ent: 0, sai: 0 }];
+    [1, 3, 6, 12].forEach(function (n) {
+      var alvo = maisMesP(c.mh, n), fimA = alvo + "-31", ent = 0, sai = 0, fat = 0;
+      Object.keys(fut).forEach(function (k) { if (k > c.mh && k <= alvo) { ent += fut[k].ent || 0; sai += fut[k].sai || 0; } });
+      F.cfg.contas.forEach(function (x) {
+        if (x.tipo !== "cartao" || x.ativa === false) return;
+        var kb = F.cartBco && F.cartBco[x.id]; if (!kb) return;
+        (kb.futuras || []).forEach(function (f) { if (f.venc > fimH && f.venc <= fimA) fat += f.v; });
+      });
+      out.push({ k: n, mes: alvo, v: Math.round((c.proj + ent - sai - fat) * 100) / 100, fat: Math.round(fat * 100) / 100, ent: ent, sai: sai });
+    });
+    return out;
+  }
+  function projHtml(titulo) {
+    var ps = projecoes();
+    var nome = function (p) { var m = MES3[+p.mes.slice(5, 7) - 1] + "/" + p.mes.slice(2, 4); return p.k === 0 ? "Fim deste mês (" + m + ")" : p.k === 1 ? "Fim do próximo mês (" + m + ")" : "Em " + p.k + " meses (" + m + ")"; };
+    return '<div class="bloco"><h2>' + titulo + '</h2><div class="tz">' + ps.map(function (p) {
+      return '<div style="--cor:' + (p.v < 0 ? "#dc2626" : "#16a34a") + '"><b class="' + (p.v < 0 ? "neg" : "pos") + '">' + esc(reais(p.v)) + "</b><span>📈 " + esc(nome(p)) + "</span>" +
+        (p.k ? "<small>faturas dos cartões até lá " + esc(reais(p.fat)) + ((p.ent || p.sai) ? " · contas em aberto " + esc(reais(p.ent - p.sai)) : "") + "</small>" : "<small>com o que vence até o fim do mês</small>") + "</div>";
+    }).join("") + '</div><p class="dica" style="margin:8px 0 0">Conta o dinheiro de hoje, o que está lançado em aberto para entrar e sair e as faturas dos cartões com as parcelas que faltam. Salário e gastos que ainda não foram lançados não entram.</p></div>';
+  }
   function topoHtml() {
     var c = contaDoMes(), mn = MES3[+c.mh.slice(5, 7) - 1];
     return '<div class="bloco"><h2>💰 Seu dinheiro agora e no fim de ' + mn + "</h2>" +
@@ -331,7 +357,8 @@
       '<div style="--cor:#0b7fb0"><b class="pos">' + esc(reais(c.ent)) + "</b><span>⏳ Ainda vai entrar</span></div>" +
       '<div style="--cor:#dc2626"><b class="neg">' + esc(reais(c.sai + c.fat)) + "</b><span>⏳ Ainda vai sair</span>" + (c.fat ? "<small>contas " + esc(reais(c.sai)) + " · faturas deste mês " + esc(reais(c.fat)) + "</small>" : "") +
         (c.fs.prox.length ? "<small>fica para depois: " + c.fs.prox.map(function (x) { return "fatura " + esc(x.nome) + " " + esc(reais(x.v)) + (x.venc ? " vence " + esc(A.dm(x.venc)) : ""); }).join(" · ") + "</small>" : "") + "</div></div>" +
-      (c.incompleto ? '<p class="aviso" style="margin-bottom:0">O mês do topo está antes de ' + mn + ': toque em Hoje para ver as contas deste mês completas.</p>' : "") + "</div>";
+      (c.incompleto ? '<p class="aviso" style="margin-bottom:0">O mês do topo está antes de ' + mn + ': toque em Hoje para ver as contas deste mês completas.</p>' : "") + "</div>" +
+      projHtml("📈 Projeção dos próximos meses");
   }
   /* 🏦 Painel da aba Contas (28/dez/2026: "um dashboard com bancos, outro com cofrinhos e o outro cartões") */
   function contas() {
@@ -351,6 +378,7 @@
       '<div style="--cor:' + (livre < 0 ? "#dc2626" : "#16a34a") + '"><b class="' + (livre < 0 ? "neg" : "pos") + '">' + esc(reais(livre)) + "</b><span>✅ Livre para usar até o fim do mês</span><small>projeção do mês menos o que está guardado nas metas</small></div>" +
       '<div style="--cor:#7C3AED"><b class="neg">' + esc(reais(fatT)) + "</b><span>💳 Fatura a pagar este mês</span>" + (proxF ? "<small>próxima: " + esc(reais(proxF.v)) + " vence " + esc(A.dm(proxF.venc)) + (proxF.estimado ? " (estimativa)" : "") + "</small>" : "") + "</div>" +
       '<div style="--cor:' + (c.proj < 0 ? "#dc2626" : "#16a34a") + '"><b class="' + (c.proj < 0 ? "neg" : "pos") + '">' + esc(reais(c.proj)) + "</b><span>📈 Projeção para o fim do mês</span></div></div></div>" +
+      projHtml("📈 Projeção: este mês, o próximo, 3, 6 e 12 meses") +
       '<div class="cz">' +
       '<div class="bloco" style="--cor:#0B7FB0"><h2>🏦 Bancos</h2><div class="tot">' + esc(reais(sB)) + "</div>" + (linhas(bancos, "saldo") || '<div class="vazio">Nenhum banco.</div>') + (din.length ? "<p><span>💵 Dinheiro</span><b>" + esc(reais(sD)) + "</b></p>" : "") + "</div>" +
       '<div class="bloco" style="--cor:#16a34a"><h2>🐷 Cofrinhos</h2><div class="tot">' + esc(reais(sC)) + "</div>" + (linhas(cofres.filter(function (x) { return Math.abs((pc[x.id] || {}).saldo || 0) > 0.004; }), "saldo") || '<div class="vazio">Nenhum cofrinho com dinheiro.</div>') +
