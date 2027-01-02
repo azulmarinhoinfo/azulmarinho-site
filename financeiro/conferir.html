@@ -135,7 +135,17 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     $("cards").innerHTML = "<div><b>" + cont.parecidos + "</b><small>🔀 parecidos para marcar</small></div><div><b>" + cont.faltando + "</b><small>❌ não estão no site nem no Pluggy</small></div>" +
       "<div><b>" + esc(reais(ent)) + "</b><small>💵 entradas que faltam</small></div><div><b>" + esc(reais(sai)) + "</b><small>💸 saídas que faltam</small></div>";
     var v = l.filter(function (x) { return aba === "todos" || grupo(x) === aba; });
-    $("lista").innerHTML = v.length ? v.slice(0, 400).map(cartao).join("") : '<p class="vazio">Nada aqui. 🎉</p>';
+    /* 💳 contas pagas pelo mesmo Pix ficam num bloco só (Farley, 31/dez/2026) */
+    var html = [], feitosG = {};
+    v.slice(0, 400).forEach(function (x) {
+      if (!x.parId) { html.push(cartao(x)); return; }
+      if (feitosG[x.parId]) return; feitosG[x.parId] = 1;
+      var gl = v.filter(function (y) { return y.parId === x.parId; }), p = x.pluggy;
+      var soma = gl.reduce(function (a, y) { return a + y.me.v; }, 0);
+      html.push('<div class="bloco" style="border:2px solid #0b7fb0;border-radius:14px;padding:8px;margin:10px 0"><p style="margin:2px 4px 8px;font-weight:700">💳 Um Pix só para ' + gl.length + " contas" +
+        (p ? ": " + esc(p.desc) + " · " + esc(reais(p.v)) + " · " + esc(dTxt(p.dia)) : "") + ' <small style="font-weight:400">(as contas somam ' + esc(reais(soma)) + ")</small></p>" + gl.map(cartao).join("") + "</div>");
+    });
+    $("lista").innerHTML = html.length ? html.join("") : '<p class="vazio">Nada aqui. 🎉</p>';
   }
   function reg(k, r, l) {
     var f = l.feito, vale = f && f.acao === k;
@@ -173,6 +183,7 @@ ul.lst li.dia{border-top:0;padding:12px 0 2px;font-size:13px;font-weight:700;col
     return '<div class="it' + (f ? " ok" : "") + '"><h3><span class="' + (sa ? "s" : "e") + '">' + (sa ? "− " : "+ ") + esc(reais(m.v)) + "</span> " + esc(m.nome || m.desc) + " <small>" + esc(dTxt(m.dia)) + (m.nome && m.nome !== m.desc ? " · no Minhas Economias: " + m.desc + (m.parteDe ? " (separado em partes)" : "") : "") + "</small> " + selos + "</h3>" +
       '<div class="tres">' + reg("site", l.site, l) + reg("pluggy", l.pluggy, l) + reg("me", Object.assign({ tipo: m.tipo }, m), l) + "</div>" +
       ((l.grupoPar || []).length ? '<p class="dica" style="margin:6px 0 0">💳 Este Pix paga também: ' + esc(l.grupoPar.join(" + ")) + ". O que você marcar aqui vale para as duas.</p>" : "") +
+      (!f && (l.jaTem || []).length ? '<p class="aviso" style="margin:6px 0 0">⚠️ Você já tem no site: ' + l.jaTem.map(function (j) { return (j.link ? '<a href="' + esc(j.link) + '">' : "") + esc(j.desc) + (j.link ? "</a>" : "") + " (" + esc(j.dia ? dTxt(j.dia) : "sem data") + ", " + esc(reais(j.v)) + ")"; }).join(" · ") + ". Confira antes de ➕ Colocar, para não ficar duas vezes.</p>" : "") +
       (m.rec && (l.site || l.pluggy) ? '<p class="dica" style="margin:6px 0 0">🔁 ' + esc(l.site && l.site.trava === "Assinaturas" ? "Repete no Minhas Economias, mas aqui no site quem repete esta cobrança é a página das Assinaturas. ✓ Vale este só muda o nome deste lançamento." :
         futuro(l) ? "Repete " + repTxt(m) + ". ✓ Vale este só muda o nome deste lançamento: não cria nem apaga repetição." : "Este é o de " + m.dia.slice(8) + "/" + m.dia.slice(5, 7) + ", que já aconteceu. ✓ Vale este só muda o nome dele. A repetição dos próximos meses entra pelo item de janeiro, com ➕ Colocar no site.") + "</p>" : "") +
       '<div class="ac2">' + ac + "</div></div>";

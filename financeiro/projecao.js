@@ -5,7 +5,7 @@
    ========================================================= */
 (function () {
   "use strict";
-  var A = null, cache = {}, mesP = "", carregando = {}, filtro = "tudo", verSem = false, verAntes = false;
+  var A = null, cache = {}, mesP = "", carregando = {}, filtro = "tudo", verSem = false, verAntes = false, verNao = false;
   var MESES_L = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
   var SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
   function esc(s) { return A.esc(s); }
@@ -50,7 +50,8 @@
       card("#dc2626", d.pagar, "💸 Vai sair em " + esc(nomeMesC(m)), "s") +
       card(cor(d.saldoFim), d.saldoFim, "📈 Saldo no fim de " + esc(nomeMesC(m)), d.saldoFim < 0 ? "s" : "e") +
       (d.menor && d.menor.v < 0 ? card("#dc2626", d.menor.v, "⚠️ Mais baixo no dia " + esc(d.menor.dia.slice(8)), "s") : "") +
-      "</div></div>";
+      "</div>" + (d.naoN ? '<p class="aviso">⚠️ ' + d.naoN + (d.naoN > 1 ? " pagamentos previstos já passaram da data e não apareceram" : " pagamento previsto já passou da data e não apareceu") + " no banco (fora do saldo). " +
+        '<button class="btn peq" type="button" data-ir="proj">Ver quais</button></p>' : "") + "</div>";
   }
 
   /* ---------- 📆 aba Projeções ---------- */
@@ -62,9 +63,26 @@
       (info ? "<small>" + esc(info) + "</small>" : "") + "</span>" + (abrir ? '<span class="acoes">' + abrir + "</span>" : "") + "</li>";
   }
   function passa(x) { return filtro === "tudo" || (filtro === "entrada" ? x.tipo === "entrada" : x.tipo === "saida"); }
-  function grupos(l, tot, c) {
+  /* 👆 Farley, 31/dez/2026: "eu queria clicar para onde vai e de onde vem... eu quero saber essas contas que repetem 1.002,05,
+     o que elas são. E talvez até ajustar elas": tocar no grupo abre a lista dos itens dele, cada um com Abrir (onde muda). */
+  var grSel = "";
+  function grupos(l, tot, c, tipo) {
     if (!l.length) return '<div class="vazio">Nada.</div>';
-    return l.map(function (g) { var p = tot ? Math.round(g.v / tot * 100) : 0; return '<div class="hb"><div class="l"><span>' + esc(g.nome) + " <small>(" + g.n + ")</small></span><b>" + esc(reais(g.v)) + '</b></div><div class="t"><i style="width:' + p + "%;--cor:" + c + '"></i></div></div>'; }).join("");
+    return l.map(function (g) {
+      var p = tot ? Math.round(g.v / tot * 100) : 0, k = tipo + ":" + g.id, on = grSel === k;
+      return '<div class="hb" role="button" tabindex="0" data-pj-g="' + esc(k) + '" style="cursor:pointer' + (on ? ";outline:2px solid " + c + ";border-radius:8px" : "") + '" title="Ver os itens"><div class="l"><span>' + (on ? "▼ " : "▶ ") + esc(g.nome) + " <small>(" + g.n + ")</small></span><b>" + esc(reais(g.v)) + '</b></div><div class="t"><i style="width:' + p + "%;--cor:" + c + '"></i></div></div>';
+    }).join("");
+  }
+  function itensDoGrupo(d) {
+    if (!grSel) return "";
+    var tp = grSel.split(":")[0], gid = grSel.slice(tp.length + 1);
+    var l = d.itens.filter(function (x) { return x.tipo === tp && x.grupo === gid; });
+    if (!l.length) return "";
+    var nomes = (tp === "entrada" ? d.gruposRec : d.gruposPag).filter(function (g) { return g.id === gid; })[0];
+    var tot = l.reduce(function (a, x) { return a + x.v; }, 0);
+    return '<div class="bloco" id="pj-grupo"><h2>' + (tp === "entrada" ? "💵 " : "💸 ") + esc(nomes ? nomes.nome : gid) + " <small>" + l.length + " itens · " + esc(reais(tot)) +
+      '</small> <button class="btn peq" type="button" data-pj-g="">Fechar</button></h2><ul class="lst">' + l.map(linha).join("") +
+      '</ul><p class="dica">Para ajustar, toque em Abrir: leva para onde o item nasceu (a tarefa, o lançamento, a assinatura ou a loja).</p></div>';
   }
   function desenhar() {
     A = window.FinApp; var el = document.getElementById("proj"); if (!el || !A) return;
@@ -89,8 +107,8 @@
       "</div>" +
       (d.menor.v < 0 ? '<p class="aviso erro">⚠️ O saldo fica negativo no dia ' + esc(d.menor.dia.slice(8)) + ": " + esc(reais(d.menor.v)) + ". Veja o que dá para receber antes ou pagar depois.</p>" : "") +
       ((d.falhas || []).length ? '<p class="aviso">Não consegui ler: ' + esc(d.falhas.join(", ")) + ". Esses valores podem estar faltando.</p>" : "");
-    var duas = '<div class="duasc"><div class="bloco"><h2>💵 De onde vem <small>' + esc(reais(d.receber)) + "</small></h2>" + grupos(d.gruposRec, d.receber, "#16a34a") + "</div>" +
-      '<div class="bloco"><h2>💸 Para onde vai <small>' + esc(reais(d.pagar)) + "</small></h2>" + grupos(d.gruposPag, d.pagar, "#dc2626") + "</div></div>";
+    var duas = '<div class="duasc"><div class="bloco"><h2>💵 De onde vem <small>' + esc(reais(d.receber)) + "</small></h2>" + grupos(d.gruposRec, d.receber, "#16a34a", "entrada") + "</div>" +
+      '<div class="bloco"><h2>💸 Para onde vai <small>' + esc(reais(d.pagar)) + "</small></h2>" + grupos(d.gruposPag, d.pagar, "#dc2626", "saida") + "</div></div>" + itensDoGrupo(d);
     /* dia a dia */
     var porDia = {}; d.itens.forEach(function (x) { (porDia[x.dia] = porDia[x.dia] || []).push(x); });
     var tipoB = '<div class="mvf-tipo" role="group" aria-label="Mostrar">' + [["tudo", "💸💵 Tudo"], ["entrada", "💵 Vai entrar"], ["saida", "💸 Vai sair"]].map(function (b) { return '<button type="button" data-pj-f="' + b[0] + '" aria-pressed="' + (filtro === b[0]) + '">' + b[1] + "</button>"; }).join("") + "</div>";
@@ -104,16 +122,21 @@
       (verAntes ? '<ul class="lst">' + d.antesItens.filter(passa).map(linha).join("") + "</ul>" : "") + "</div>" : "";
     var sem = d.semData.length ? '<div class="bloco"><h2>❔ Sem data <small>não entra no saldo · a receber ' + esc(reais(d.semEnt)) + (d.semSai ? " · a pagar " + esc(reais(d.semSai)) : "") + '</small> <button class="btn peq" type="button" data-pj-sem>' + (verSem ? "Esconder" : "Ver " + d.semData.length) + "</button></h2>" +
       (verSem ? '<ul class="lst">' + d.semData.filter(passa).map(linha).join("") + "</ul><p class=\"dica\">Ponha uma data nesses itens (na tarefa, na loja ou no lançamento) para eles entrarem no dia certo.</p>" : "") + "</div>" : "";
-    el.innerHTML = nav + topo + duas + diaria + antes + sem +
+    var nao = d.naoN ? '<div class="bloco" style="border:2px solid #f59e0b"><h2>⚠️ Não identificados no banco <small>' + d.naoN + " · já passou da data e não apareceu no Pluggy · fora do saldo" +
+      (d.naoSai ? " · a pagar " + esc(reais(d.naoSai)) : "") + (d.naoEnt ? " · a receber " + esc(reais(d.naoEnt)) : "") + '</small> <button class="btn peq" type="button" data-pj-nao>' + (verNao ? "Esconder" : "Ver") + "</button></h2>" +
+      (verNao ? '<ul class="lst">' + d.naoIdent.filter(passa).map(linha).join("") + '</ul><p class="dica">Se já pagou ou recebeu, ligue ao movimento do banco em <a href="/financeiro/vincular.html">🔗 Vincular</a> (ou marque como pago). Se não vai mais acontecer, apague ou mude a data no lugar de origem (Abrir).</p>' : "") + "</div>" : "";
+    el.innerHTML = nav + topo + nao + duas + diaria + antes + sem +
       '<p class="dica">📆 Começa no total em caixa de hoje e soma o que está em aberto no site inteiro: assinaturas, loja Sports, chamados prontos, tarefas com dinheiro (🔁 as que repetem entram em cada vez), lançamentos em aberto, empréstimos e as faturas dos cartões que vencem no mês. Compra no cartão ligado ao banco não conta duas vezes: ela já está na fatura.</p>';
   }
   document.addEventListener("click", function (e) {
-    var b = e.target.closest("[data-pj-m],[data-pj-rec],[data-pj-f],[data-pj-sem],[data-pj-antes]"); if (!b) return;
-    if (b.dataset.pjM != null) { var n = +b.dataset.pjM; mesP = n ? maisMes(mesP || padrao(), n) : padrao(); if (mesP < hoje().slice(0, 7)) mesP = hoje().slice(0, 7); }
+    var b = e.target.closest("[data-pj-m],[data-pj-rec],[data-pj-f],[data-pj-sem],[data-pj-antes],[data-pj-nao],[data-pj-g]"); if (!b) return;
+    if (b.hasAttribute("data-pj-g")) { var kg = b.getAttribute("data-pj-g"); grSel = grSel === kg ? "" : kg; desenhar(); if (grSel) { var eg = document.getElementById("pj-grupo"); if (eg) eg.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    if (b.dataset.pjM != null) { grSel = ""; var n = +b.dataset.pjM; mesP = n ? maisMes(mesP || padrao(), n) : padrao(); if (mesP < hoje().slice(0, 7)) mesP = hoje().slice(0, 7); }
     else if (b.hasAttribute("data-pj-rec")) { cache = {}; }
     else if (b.dataset.pjF) filtro = b.dataset.pjF;
     else if (b.hasAttribute("data-pj-sem")) verSem = !verSem;
     else if (b.hasAttribute("data-pj-antes")) verAntes = !verAntes;
+    else if (b.hasAttribute("data-pj-nao")) verNao = !verNao;
     desenhar();
   });
   /* depois de lançar, pagar ou mudar algo no Financeiro, a projeção recalcula na próxima vez que abrir */
