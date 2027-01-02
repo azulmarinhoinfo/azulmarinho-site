@@ -7,6 +7,7 @@
    Nunca devolve nome, descrição nem pessoas do grupo.
    ========================================================= */
 
+import { pausado } from "../../../lib/pausa-geral.js";
 import { json } from "../../../lib/acesso.js";
 import { lerCfg, chaveConfere, jidGrupo } from "../../../lib/zap-central.js";
 import { lerGrupos, donoDe } from "../../../lib/zap-grupos.js";
@@ -36,7 +37,7 @@ export async function onRequestGet(context) {
         if (!jid) return json({ erro: "Id de grupo inválido (termina em @g.us)." }, 400);
         var d = donoDe(g, jid);
         var asg = d === "nao" ? null : await assinDoGrupo(env, jid);
-        if (asg && asg.responder) return json({ grupo: jid, dono: d, nao_mexer: false, nao_responder: false, assinatura: { nome: asg.nome, faq: asg.faq } });
+        if (asg && asg.responder && !(await pausado(env))) return json({ grupo: jid, dono: d, nao_mexer: false, nao_responder: false, assinatura: { nome: asg.nome, faq: asg.faq } });
         return json({ grupo: jid, dono: d, nao_mexer: d === "nao", nao_responder: true });
     }
     return json({ itens: Object.keys(g.grupos).filter(function (j) { return donoDe(g, j) !== "nao"; }).map(function (j) { return { grupo: j, dono: donoDe(g, j) }; }) });

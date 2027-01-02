@@ -23,6 +23,7 @@
    Nunca devolve horários nem mensagens.
    ========================================================= */
 
+import { pausado } from "../../../lib/pausa-geral.js";
 import { json } from "../../../lib/acesso.js";
 import { lerConfig } from "../../../lib/pedidos.js";
 import { avisarDepois } from "../../../lib/avisos.js";
@@ -42,6 +43,7 @@ export async function onRequestGet(context) {
     var b = await base(context); if (b.r) return b.r;
     var u = new URL(context.request.url), numero = soNumero(u.searchParams.get("numero"));
     if (!numero) return json({ erro: "Falta o número." }, 400);
+    if (await pausado(context.env)) return json({ humano: false, nao_responder: true, motivo: "⏸️ pausa geral dos envios automáticos", ate: 0, status: "", fila: "", agente: "" });
     var c = await convAberta(b.db, numero, (u.searchParams.get("instancia") || "").slice(0, 60));
     if (!c) return json({ humano: false, nao_responder: false, motivo: "", ate: 0, status: "", fila: "", agente: "" });
     var h = c.status === "humano" || c.status === "aguardando";

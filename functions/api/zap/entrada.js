@@ -28,6 +28,7 @@
    🚫 Não mexer (o padrão, também para grupo que ainda não foi buscado) é ignorado. A resposta traz grupo_robo.
    ========================================================= */
 
+import { pausado } from "../../../lib/pausa-geral.js";
 import { respostaDeCobranca } from "../../../lib/assinaturas-cobranca.js";
 import { json } from "../../../lib/acesso.js";
 import { avisar } from "../../../lib/avisos.js";
@@ -167,12 +168,13 @@ export async function onRequestPost(context) {
     }
     /* 💰 30/dez/2026: cliente respondeu a uma cobrança de assinatura (lib/assinaturas-cobranca.js): vai para o Painel esperando
        o Farley (o robô de IA não responde), vira tarefa na agenda e avisa no celular */
-    if (ultCli && ultCli.status !== "humano" && ultCli.status !== "aguardando" && !bob) {
+    var pausaG = await pausado(env);   /* ⏸️ pausa geral: a mensagem fica guardada, mas ninguém responde sozinho */
+    if (ultCli && ultCli.status !== "humano" && ultCli.status !== "aguardando" && !bob && !pausaG) {
         try { await respostaDeCobranca(env, db, ultCli, ultCliNome, ultCliTx); } catch (eC) {}
     }
     var hum = !!(ultCli && (ultCli.status === "humano" || ultCli.status === "aguardando"));
     var dx = ultExc ? decisao(ultExc.ex, bob ? "bob" : "h4") : null;
     return json({ ok: true, guardadas: n, humano: hum, bob: bob || undefined, ignoradas: (ignoradasBob + ignG) || undefined, grupo: ultGrupo || undefined, grupo_robo: ultGrupo ? donoG : undefined,
-        nao_responder: ultGrupo || hum || !!(dx && dx.nao_responder), status: ultGrupo ? "grupo" : ultCli ? ultCli.status : "",
+        nao_responder: pausaG || ultGrupo || hum || !!(dx && dx.nao_responder), status: ultGrupo ? "grupo" : ultCli ? ultCli.status : "",
         excecao: dx ? { modo: dx.modo, nome: dx.nome, prompt: dx.prompt, nao_responder: dx.nao_responder } : undefined });
 }

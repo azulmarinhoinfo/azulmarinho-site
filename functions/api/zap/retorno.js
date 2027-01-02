@@ -27,6 +27,7 @@
    Tudo o que é mandado e recebido fica na tarefa (📞 Conversa, no bloco de cada robô em /agenda/).
    ========================================================= */
 
+import { pausado } from "../../../lib/pausa-geral.js";
 import { json } from "../../../lib/acesso.js";
 import { bloqueioExcecoes } from "../../../lib/zap-excecoes.js";
 import { CHAVE_CONFIG, lerJSON, configPadrao, chaveConfere } from "../../../lib/zap.js";
@@ -56,6 +57,8 @@ export async function onRequestPost(context) {
     var agente = String(new URL(context.request.url).searchParams.get("agente") || corpo.agente || "").toLowerCase();
     if (agente && ROBOS.indexOf(agente) < 0) return json({ erro: "Agente desconhecido: use sexta ou jarvis." }, 400);
     var op = String(corpo.op || "");
+    /* ⏸️ pausa geral: não dá próximo envio (os outros avisos do n8n continuam sendo anotados) */
+    if (op === "proximo" && await pausado(env)) return json({ ok: true, modo: "pausado", ignorado: true, itens: [] });
     var cfgs = (await lerJ(kv, CH_RCFG, null)) || {};
     /* 🤖 28/dez/2026 (Farley: "Criei uma tarefa lá... e já envia tudo automático para H4. Eu quero já tudo isso ativado"): uma vez só,
        a cobrança de retorno do H4 passa a ✅ Ligado (9h às 18h). Cada tarefa continua pedindo a aprovação da 1ª mensagem. */

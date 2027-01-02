@@ -1619,6 +1619,29 @@ details.bloco>summary::-webkit-details-marker{display:none}
 </script>
 <script src="/whatsapp/robos.js?v=20261227"></script>
 <script src="/whatsapp/grupos.js?v=20261229"></script>
+<script>
+/* ⏸️ Pausa geral dos envios automáticos (02/jan/2027, lib/pausa-geral.js): só aparece para o Farley */
+(function () {
+  var main = document.querySelector("main.wrap"); if (!main) return;
+  var bar = document.createElement("div"); bar.id = "pausa-geral"; bar.hidden = true;
+  bar.style.cssText = "margin:10px 0;padding:10px 12px;border-radius:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:600";
+  main.insertBefore(bar, main.firstChild);
+  function pinta(d) {
+    bar.hidden = false;
+    bar.style.background = d.pausado ? "#fde2e2" : "#e3f5e8"; bar.style.color = d.pausado ? "#8a1c1c" : "#1d5e33";
+    bar.innerHTML = (d.pausado ? "⏸️ Todos os envios automáticos estão PAUSADOS" + (d.em ? " desde " + d.em.slice(8, 10) + "/" + d.em.slice(5, 7) + " " + d.em.slice(11, 16) : "") + ". Os robôs não mandam nada sozinhos e a IA não responde."
+      : "▶️ Envios automáticos ligados (cada robô segue a própria chave).") +
+      ' <button type="button" class="btn peq" id="pausa-bt">' + (d.pausado ? "▶️ Ligar tudo de novo" : "⏸️ Pausar tudo") + "</button>";
+    document.getElementById("pausa-bt").onclick = function () {
+      var p = !d.pausado;
+      if (!confirm(p ? "Pausar TODOS os envios automáticos (H4, Bob, campanhas, cobranças, IA)?" : "Ligar de novo os envios automáticos? Cada robô volta a seguir a própria chave.")) return;
+      fetch("/api/admin/pausa", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pausar: p }) })
+        .then(function (r) { return r.json(); }).then(function (j) { if (j.erro) throw new Error(j.erro); pinta(j); }).catch(function (e) { alert("Não deu certo: " + e.message); });
+    };
+  }
+  fetch("/api/admin/pausa", { credentials: "same-origin", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.ok) pinta(d); }).catch(function () {});
+})();
+</script>
 <script src="/assets/js/site.js"></script>
 </body>
 </html>

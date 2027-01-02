@@ -14,6 +14,7 @@
    mesmo que o n8n não avise o /api/zap/feito. Só volta se o /api/zap/feito disser que falhou (ok = false). Anotação some em 7 dias.
    ========================================================= */
 
+import { pausado } from "../../../lib/pausa-geral.js";
 import { bloqueioExcecoes } from "../../../lib/zap-excecoes.js";
 import { json as jsonBase } from "../../../lib/acesso.js";
 import { CH_JCFG, CH_JEST, NOME_J, configJarvis, estadoJarvis, planoJarvis, mandadasHoje, pausa, diaDaSemana, ehFeriado } from "../../../lib/zap-jarvis.js";
@@ -77,6 +78,8 @@ export async function onRequestPost(context) {
     if (!chaveConfere(context.request.headers.get("x-zap-chave"), cfg.chave)) return jsonBase({ erro: "Chave errada." }, 401);
     var pedido = new URL(context.request.url).searchParams.get("agente") || "";
     if (!pedido) { try { var cp = await context.request.clone().json(); pedido = (cp && cp.agente) || ""; } catch (e) {} }
+    /* ⏸️ pausa geral (lib/pausa-geral.js): nenhum robô manda nada sozinho */
+    if (await pausado(context.env)) { var agP = String(pedido).toLowerCase() === "jarvis" ? "jarvis" : "sexta"; return jsonBase({ agente: agP, modo: agP === "jarvis" ? "pausado" : cfg.modo, itens: [], motivo: "⏸️ pausa geral dos envios automáticos" }); }
     if (String(pedido).toLowerCase() === "jarvis") return jarvis(context, kv);
     if (pedido && String(pedido).toLowerCase() !== "sexta") return jsonBase({ erro: "Agente desconhecido: use sexta ou jarvis." }, 400);
     var resp = await sexta(context, kv, cfg);
