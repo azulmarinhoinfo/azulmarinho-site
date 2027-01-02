@@ -48,7 +48,7 @@
     var vg = C.vagas[sid] || 0, h = "";
     if (vg > 0) {
       h += '<div class="cob-alerta" style="border:2px solid #B91C1C;background:#FEF2F2;color:#7F1D1D;border-radius:12px;padding:10px 14px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
-        "<b style=\"font-size:1.05em\">🎟️ Faltam " + vg + (vg > 1 ? " pessoas" : " pessoa") + " no grupo</b>" +
+        "<b style=\"font-size:1.05em\">🎟️ Faltam " + vg + (C.porEmail && C.porEmail[sid] ? (vg > 1 ? " e-mails" : " e-mail") : (vg > 1 ? " pessoas" : " pessoa")) + " no grupo</b>" +
         '<span style="flex:1"></span><button type="button" class="btn peq prim" data-post="' + esc(sid) + '">📣 Post de vagas</button>' +
         '<button type="button" class="btn peq" data-cobdiv="' + esc(sid) + '">' + (cs.div.ligado ? "🤖 Divulgando sozinho ✓" : "🤖 Divulgar sozinho") + "</button></div>";
     }
@@ -59,17 +59,29 @@
     h += '<form data-cobform="' + esc(sid) + '" style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end">' +
       '<label style="grid-column:1/-1"><input type="checkbox" name="robo"' + (cs.robo ? " checked" : "") + "> 🤖 O robô cobra esta assinatura de verdade (dias 5, 10 e 15). No 🧪 teste, todas mandam exemplo só para você.</label>" +
       '<label>Onde cobra<select name="modo"><option value="auto"' + (cs.modoEsc === "auto" ? " selected" : "") + ">Automático: " + (cs.modo === "grupo" ? "no grupo" : "no particular") + '</option><option value="grupo"' + (cs.modoEsc === "grupo" ? " selected" : "") + '>👥 No grupo do WhatsApp</option><option value="individual"' + (cs.modoEsc === "individual" ? " selected" : "") + ">👤 No particular (cada pessoa)</option></select></label>" +
-      '<label>Depois do dia 15<select name="depois"><option value="auto"' + (cs.depoisEsc === "auto" ? " selected" : "") + ">Automático: " + (cs.depois === "continuar" ? "continua cobrando" : "tarefa para mim") + '</option><option value="tarefa"' + (cs.depoisEsc === "tarefa" ? " selected" : "") + '>📋 Para e cria tarefa para mim</option><option value="continuar"' + (cs.depoisEsc === "continuar" ? " selected" : "") + ">🔁 Continua cobrando no particular</option></select></label>" +
-      '<label>Cobrar a cada (dias)<input name="intervalo" type="number" min="1" max="7" value="' + cs.intervalo + '"></label>' +
-      '<label>Todo dia depois de (dias)<input name="diarioApos" type="number" min="1" max="45" value="' + cs.diarioApos + '"></label>' +
-      '<label>Dia do vencimento<input name="dia" type="number" min="1" max="28" value="' + cs.dia + '"></label>' +
+      '<label>Depois do dia 15 (quem ainda não pagou)<select name="depois">' +
+        '<option value="ambos"' + (cs.depois === "ambos" ? " selected" : "") + ">🔁📋 O H4 continua cobrando no particular E vira tarefa para mim</option>" +
+        '<option value="continuar"' + (cs.depois === "continuar" ? " selected" : "") + ">🔁 Só o H4 continua cobrando no particular (sem tarefa)</option>" +
+        '<option value="tarefa"' + (cs.depois === "tarefa" ? " selected" : "") + ">📋 O H4 para e vira tarefa para mim</option></select></label>" +
+      '<label>No particular, cobrar a cada (dias)<input name="intervalo" type="number" min="1" max="7" value="' + cs.intervalo + '"></label>' +
+      '<label>Passar a cobrar todo dia quando o atraso passar de (dias depois do dia 15)<input name="diarioApos" type="number" min="1" max="45" value="' + cs.diarioApos + '"></label>' +
+      '<label>Dia do vencimento (o dia 10)<input name="dia" type="number" min="1" max="28" value="' + cs.dia + '"></label>' +
       '<label style="grid-column:1/-1"><input type="checkbox" name="renov"' + (cs.renov ? " checked" : "") + "> 📆 Anuais: lembrar da renovação (última semana de novembro, 05/12, 10/12 e 15/12) quem ainda não confirmou</label>" +
       '<div style="grid-column:1/-1"><button type="submit" class="btn peq prim">💾 Salvar</button></div></form>';
-    h += '<p class="dica">Padrão: dia 5 lembra que vence dia 10, dia 10 cobra quem não pagou, dia 15 avisa do atraso. Anual: só em janeiro (e 02/01 também). Com grupo, os lembretes vão no grupo sem citar ninguém; ' +
-      "depois do 15, a cobrança é no particular (" + cs.intervalo + " em " + cs.intervalo + " dias e, passados " + cs.diarioApos + " dias, todo dia) ou vira tarefa para você. Quem pagou sai da cobrança na hora. Na véspera do vencimento você recebe quem pagou e quem não pagou.</p>";
+    var dd = ("0" + cs.dia).slice(-2), d5 = ("0" + Math.max(1, cs.dia - 5)).slice(-2), d15 = ("0" + (cs.dia + 5)).slice(-2);
+    h += '<div class="dica" style="line-height:1.5">' +
+      "<b>Como funciona</b> (" + (cs.modo === "grupo" ? "👥 no grupo do WhatsApp, sem citar ninguém: não expõe quem está devendo" : "👤 no particular, cada pessoa recebe a sua") + "):<br>" +
+      "• <b>Dia " + d5 + "</b>: lembra que vence dia " + dd + ".<br>" +
+      "• <b>Dia " + dd + "</b>: avisa que hoje é o dia do vencimento (a pessoa ainda está em dia).<br>" +
+      "• <b>Dia " + d15 + "</b>: \"não identificamos o pagamento\", um pouco mais firme. Você recebe a lista de quem pagou e de quem não pagou.<br>" +
+      "• <b>Depois do dia " + d15 + "</b>: " + (cs.depois === "tarefa" ? "o H4 para e cada vencimento vira uma tarefa para você." :
+        "o H4 cobra no particular só quem ainda deve, a cada " + cs.intervalo + " dias; passados " + cs.diarioApos + " dias, todo dia (até 60 dias)." + (cs.depois === "ambos" ? " E vira uma tarefa para você acompanhar junto: mude o dia da tarefa quando quiser conferir de novo." : "")) + "<br>" +
+      "• <b>Anual</b>: só em janeiro, e no dia 02/01 também lembra. <b>Mensal</b>: todo mês.<br>" +
+      "• <b>Onde cobra</b>: Automático = no grupo se a assinatura tem grupo do WhatsApp ligado, senão no particular. \"No grupo\" e \"No particular\" forçam um dos dois.<br>" +
+      "• Quem paga sai da cobrança na hora. Na véspera do vencimento você recebe quem pagou e quem não pagou.</div>";
     if (cs.robo || (C.cfg && C.cfg.modo === "teste")) {
       h += "<h4 style=\"margin:10px 0 4px\">📅 O que vai sair (próximos 45 dias)</h4>";
-      if (!meus.length) h += '<p class="dica">Nada para mandar: todo mundo em dia ou fora das datas.</p>';
+      if (!meus.length) h += '<p class="dica">Nada para mandar nos próximos 45 dias: todo mundo em dia' + (cs.robo ? "" : " ou a cobrança desta assinatura está desligada") + ".</p>";
       else h += "<ul style=\"margin:0;padding-left:18px\">" + meus.slice(0, 40).map(function (x) {
         return "<li>" + (x.feito ? "✅ " : "") + "<b>" + dm(x.dia) + "</b> · " + esc(x.nomeTipo) + " · " + (TIPO_ALVO[x.alvo] || "") + (x.nome ? " · " + esc(x.nome) : "") + (x.v ? " · " + reais(x.v) : "") +
           (x.semNumero ? ' <span class="tag t-bad">sem WhatsApp no cadastro</span>' : "") + ' <details style="display:inline"><summary style="display:inline;cursor:pointer">ver texto</summary><pre style="white-space:pre-wrap;font:inherit;background:var(--card,#f8fafc);padding:6px;border-radius:8px">' + esc(x.texto) + "</pre></details></li>";
@@ -81,10 +93,10 @@
       '<label><input type="checkbox" name="ligado"' + (cs.div.ligado ? " checked" : "") + "> Postar no status quando sobrar vaga</label>" +
       '<label><input type="checkbox" name="h4"' + (cs.div.robos.indexOf("h4") >= 0 ? " checked" : "") + "> 💼 Status do H4</label>" +
       '<label><input type="checkbox" name="bob"' + (cs.div.robos.indexOf("bob") >= 0 ? " checked" : "") + "> 🎉 Status do Bob</label>" +
-      '<label>A cada (dias)<input name="cada" type="number" min="1" max="14" value="' + cs.div.cada + '" style="width:70px"></label>' +
+      '<label>Repetir<select name="cada">' + [[1, "todo dia"], [2, "a cada 2 dias"], [3, "a cada 3 dias"], [7, "uma vez por semana"], [15, "a cada 15 dias"], [30, "uma vez por mês"]].concat([1, 2, 3, 7, 15, 30].indexOf(cs.div.cada) < 0 ? [[cs.div.cada, "a cada " + cs.div.cada + " dias"]] : []).map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === cs.div.cada ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></label>" +
       '<button type="submit" class="btn peq">💾 Salvar</button></form>' +
-      '<p class="dica">' + (C.cfg.div && C.cfg.div.ligado ? "✅ Divulgação automática ligada (chave geral)." : "⏸️ A chave geral da divulgação está desligada (no painel de todas as assinaturas). Nada é postado até você ligar.") +
-      " Cada post usa uma frase diferente e a quantidade de vagas do dia. Instagram e Facebook ainda não (precisa de uma conta comercial ligada à Meta).</p>";
+      '<p class="dica">' + (C.cfg.div && C.cfg.div.ligado ? "✅ Chave geral da divulgação: ligada. " : "⏸️ <b>Chave geral da divulgação: desligada</b>. Além de marcar aqui, a chave geral precisa estar ligada: " + '<button type="button" class="btn peq" data-cobdivgeral="1">Ligar a chave geral</button> ') +
+      "💼 H4 posta no status da Azul Marinho; 🎉 Bob, no seu pessoal. Só posta se sobrar vaga (grupo fechado, não posta), no horário do H4, com uma frase diferente a cada vez. Vale também para assinatura que ainda não tem grupo, se o número de vagas estiver preenchido. Instagram e Facebook ainda não (precisa de uma conta comercial ligada à Meta).</p>";
     if (C.textosDiv && C.textosDiv[sid]) h += '<details><summary>Próximo post</summary><pre style="white-space:pre-wrap;font:inherit">' + esc(C.textosDiv[sid]) + "</pre></details>";
     return h + "</div></details>";
   }
@@ -102,6 +114,7 @@
       '<label><input type="checkbox" name="avisoZap"' + (c.avisoZap ? " checked" : "") + "> 📲 Mandar esses avisos também no meu WhatsApp (pelo H4)</label>" +
       '<div><button type="submit" class="btn peq prim">💾 Salvar</button></div></form>';
     h += '<p style="margin:10px 0 4px"><b>📣 Divulgação automática (chave geral):</b> ' + (c.div && c.div.ligado ? "✅ ligada" + (c.div.em ? " desde " + esc(c.div.em) : "") + ' <button type="button" class="btn peq" data-cobdivgeral="0">Desligar</button>' : '⏸️ desligada <button type="button" class="btn peq" data-cobdivgeral="1">Ligar</button>') + "</p>";
+    h += blocoTextos();
     h += '<p><button type="button" class="btn peq" data-cobsimular="1">🧪 Simular a rodada agora</button> <small class="dica">Conta o que sairia agora, sem mandar nada.</small></p>';
     if ((C.autov || []).length) h += "<h4 style=\"margin:10px 0 4px\">🔗 Ligados sozinho</h4><ul style=\"margin:0;padding-left:18px\">" + C.autov.slice(0, 15).map(function (x) { return "<li>" + dm(x.dia) + " · " + esc(x.nome) + " · " + esc(x.serv) + " · " + reais(x.v) + "</li>"; }).join("") + "</ul>";
     var log = (C.log || []).slice(0, 15);
@@ -111,6 +124,50 @@
     if (C.ultima) h += '<p class="dica">Última rodada: ' + quando(C.ultima) + " (roda sozinha às 10h, 12h, 18h e 22h, só manda no horário do H4).</p>";
     return h + "</div></details>";
   }
+
+  /* ---------- ✏️ textos das mensagens (02/jan/2027, Farley: "era pra ter opção de mudar a mensagem que é automática também,
+     que o robô faria outra mensagem") ---------- */
+  var ORDEM_T = ["lembrete2", "lembrete", "vencimento", "atraso", "continua", "ren1", "ren2", "ren3", "ren4"];
+  function blocoTextos() {
+    var tx = (C.cfg && C.cfg.textos) || {}, pd = C.padroes || {}, nt = C.nomesTipo || {};
+    var h = '<details class="det-g"' + (abertos._textos ? " open" : "") + ' data-cobdet="_textos"><summary>✏️ Textos das mensagens de cobrança</summary><div style="padding:6px 2px">' +
+      '<p class="dica">Valem para todas as assinaturas. Marcas que o site troca sozinho: {nome}, {servico}, {valor}, {venc}, {pix}, {ano}. No grupo, nunca use {nome} nem {valor} (não expõe ninguém). Deixe igual ao padrão ou apague para voltar ao padrão. ✨ IA reescreve do jeito que você pedir; só grava quando você apertar 💾.</p>' +
+      '<form data-cobtextos="1">';
+    ORDEM_T.forEach(function (k) {
+      if (!pd[k]) return;
+      h += "<h4 style=\"margin:10px 0 4px\">" + esc(nt[k] || k) + "</h4>";
+      ["grupo", "pessoa"].forEach(function (al) {
+        if (k === "continua" && al === "grupo") return;
+        var v = (tx[k] && tx[k][al]) || pd[k][al] || "";
+        h += '<label style="display:block;margin:4px 0">' + (al === "grupo" ? "👥 No grupo" : "👤 No particular") + (tx[k] && tx[k][al] ? ' <span class="tag t-ok">seu texto</span>' : ' <span class="tag t-cinza">padrão</span>') +
+          '<textarea name="' + k + "|" + al + '" rows="4" style="width:100%;font:inherit">' + esc(v) + "</textarea></label>" +
+          '<p style="margin:0 0 6px;display:flex;gap:6px;flex-wrap:wrap"><input data-iaped="' + k + "|" + al + '" placeholder="✨ pedido para a IA (ex.: mais curto, mais carinhoso)" style="flex:1;min-width:160px">' +
+          '<button type="button" class="btn peq" data-cobia="' + k + "|" + al + '">✨ IA reescrever</button><button type="button" class="btn peq" data-cobpadrao="' + k + "|" + al + '">↩ Padrão</button></p>';
+      });
+    });
+    return h + '<button type="submit" class="btn peq prim">💾 Salvar os textos</button></form></div></details>';
+  }
+  document.addEventListener("submit", function (e) {
+    var f = e.target; if (!f.dataset || !f.dataset.cobtextos) return;
+    e.preventDefault();
+    var pd = C.padroes || {}, out = {};
+    Array.prototype.forEach.call(f.querySelectorAll("textarea"), function (ta) {
+      var p = ta.name.split("|"), v = ta.value.trim(); if (!v || v === (pd[p[0]] || {})[p[1]]) return;
+      if (p[1] === "grupo" && /\{(nome|valor)\}/.test(v) && !confirm("O texto do grupo tem {nome} ou {valor}: no grupo isso expõe a pessoa. Salvar mesmo assim?")) throw new Error("cancelado");
+      (out[p[0]] = out[p[0]] || { grupo: "", pessoa: "" })[p[1]] = v;
+    });
+    abertos._textos = true; abertos._painel = true;
+    api({ acao: "textos", textos: out }).then(function (d) { C = d; pintar(); aviso("💾 Textos salvos"); }).catch(function (er) { aviso("⚠️ " + er.message); });
+  }, true);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cobia],[data-cobpadrao]"); if (!b) return;
+    var k = b.dataset.cobia || b.dataset.cobpadrao, ta = document.querySelector('textarea[name="' + k + '"]'); if (!ta) return;
+    var p = k.split("|");
+    if (b.dataset.cobpadrao) { ta.value = ((C.padroes || {})[p[0]] || {})[p[1]] || ""; return; }
+    var ped = document.querySelector('[data-iaped="' + k + '"]'), t0 = b.textContent; b.disabled = true; b.textContent = "⏳ Pensando…";
+    api({ acao: "iaTexto", alvo: p[1], texto: ta.value, pedido: ped ? ped.value : "" }).then(function (d) { if (d.texto) ta.value = d.texto; })
+      .catch(function (er) { aviso("⚠️ " + er.message); }).then(function () { b.disabled = false; b.textContent = t0; });
+  });
 
   /* ---------- colocar na tela (a página redesenha tudo a cada mudança: põe de novo) ---------- */
   function pintar() {
@@ -192,12 +249,18 @@
     txt = txt.replace(/\*/g, "").trim();
     if (!txt) { aviso("Escreva o texto do post."); return; }
     if (!confirm("Postar AGORA no status do WhatsApp do " + (robo === "bob" ? "🎉 Bob (seu número)" : "💼 H4 (número da empresa)") + "?\n\n" + txt.slice(0, 300))) return;
-    api({ acao: "status", sid: sid, robo: robo, texto: txt }).then(function () { aviso("📲 Postado no status do " + (robo === "bob" ? "Bob" : "H4")); }).catch(function (er) { aviso("⚠️ " + er.message); });
+    /* 02/jan/2027: o aviso (toast) ficava ATRÁS da janela do post, então parecia que nada acontecia. Agora a resposta aparece aqui dentro. */
+    var msg = $("po-status-msg"), nm = robo === "bob" ? "Bob" : "H4";
+    if (msg) { msg.textContent = "⏳ Postando no status do " + nm + "…"; msg.style.color = ""; }
+    api({ acao: "status", sid: sid, robo: robo, texto: txt }).then(function () {
+      var t = "✅ O WhatsApp do " + nm + " aceitou o status. Confira no celular do " + nm + " (Atualizações › Meu status).";
+      if (msg) msg.textContent = t; else aviso(t);
+    }).catch(function (er) { var t = "⚠️ Não postou: " + er.message; if (msg) { msg.textContent = t; msg.style.color = "#B91C1C"; } else aviso(t); });
   }
   function botoesPost() {
     var d = $("d-post"); if (!d || d.querySelector("[data-cobstatus]")) return;
     var ac = d.querySelector(".acoes"); if (!ac) return;
-    ac.insertAdjacentHTML("beforebegin", '<div class="acoes" style="margin-top:6px"><button class="btn" type="button" data-cobstatus="h4">📲 Status do H4</button><button class="btn" type="button" data-cobstatus="bob">📲 Status do Bob</button></div>');
+    ac.insertAdjacentHTML("beforebegin", '<div class="acoes" style="margin-top:6px"><button class="btn" type="button" data-cobstatus="h4">📲 Status do H4 (Azul Marinho)</button><button class="btn" type="button" data-cobstatus="bob">📲 Status do Bob (pessoal)</button></div><p id="po-status-msg" class="dica" style="margin:4px 16px" role="status"></p>');
   }
   /* guarda de qual assinatura é o post (o botão 📣 pode estar no painel de todas) */
   document.addEventListener("click", function (e) { var b = e.target.closest("[data-post],[data-postr]"); if (b) window.__postSid = b.dataset.post || b.dataset.postr; }, true);

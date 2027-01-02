@@ -18,7 +18,7 @@ import { lerJSON, agoraBR } from "../../lib/zap.js";
 import { lerCfg } from "../../lib/zap-central.js";
 import { instDoRobo } from "../../lib/zap-grupos.js";
 import { lerDados as lerAgenda, gravar as gravarAg, CH_DADOS as CH_AG } from "../../lib/agenda.js";
-import { sincronizarTarefaSky, ehSky, lerCob, gravarCob, cfgServ, limparCfgServ, previa, hojeBR, vagasDe, textoDiv, postarStatus, rodarCobAssin, dentroHorario } from "../../lib/assinaturas-cobranca.js";
+import { porLicencaS, textosPadrao, limparTextos, NOME_TIPO, sincronizarTarefaSky, ehSky, lerCob, gravarCob, cfgServ, limparCfgServ, previa, hojeBR, vagasDe, textoDiv, postarStatus, rodarCobAssin, dentroHorario } from "../../lib/assinaturas-cobranca.js";
 
 export async function onRequest(context) {
     var env = context.env, request = context.request;
@@ -29,13 +29,14 @@ export async function onRequest(context) {
     var as = await lerDados(env), cob = await lerCob(env), hoje = hojeBR();
 
     async function estado() {
-        var cj = configJarvis(await lerJSON(env.DADOS, CH_JCFG, null)), serv = {}, vagas = {}, textos = {};
+        var cj = configJarvis(await lerJSON(env.DADOS, CH_JCFG, null)), serv = {}, vagas = {}, textos = {}, porEmail = {};
         ((as && as.servicos) || []).forEach(function (s) {
-            serv[s.id] = cfgServ(s, cob.serv[s.id]); vagas[s.id] = vagasDe(as, s);
+            serv[s.id] = cfgServ(s, cob.serv[s.id]); vagas[s.id] = vagasDe(as, s); porEmail[s.id] = porLicencaS(s);
             if (vagas[s.id] > 0) textos[s.id] = textoDiv(as, s, vagas[s.id], (cob.est.div[s.id] || {}).i || 0);
         });
-        return { ok: true, cfg: { modo: cob.cfg.modo, modoEm: cob.cfg.modoEm || "", numeroTeste: "31 99964-6857", autoVinc: cob.cfg.autoVinc !== false, resumo: cob.cfg.resumo !== false, semanal: cob.cfg.semanal !== false, avisoZap: cob.cfg.avisoZap === true, div: cob.cfg.div },
-            serv: serv, vagas: vagas, textosDiv: textos, previa: as ? previa(as, cob, hoje, 45) : { itens: [], resumos: [] },
+        return { ok: true, cfg: { modo: cob.cfg.modo, modoEm: cob.cfg.modoEm || "", numeroTeste: "31 99964-6857", autoVinc: cob.cfg.autoVinc !== false, resumo: cob.cfg.resumo !== false, semanal: cob.cfg.semanal !== false, avisoZap: cob.cfg.avisoZap === true, div: cob.cfg.div, textos: cob.cfg.textos || {} },
+            padroes: textosPadrao(), nomesTipo: NOME_TIPO,
+            serv: serv, vagas: vagas, porEmail: porEmail, textosDiv: textos, previa: as ? previa(as, cob, hoje, 45) : { itens: [], resumos: [] },
             log: cob.est.log.slice(-60).reverse(), autov: cob.est.autov.slice(-30).reverse(), div: cob.est.div, ultima: cob.est.ultima || 0, res: cob.est.res || null,
             robos: await estadoRobos(env), h4: { modo: cj.modo, dias: cj.dias, de: cj.de, ate: cj.ate, agora: dentroHorario(cj) } };
     }
@@ -92,6 +93,39 @@ export async function onRequest(context) {
         cob.est.log.push({ em: Date.now(), sid: s2.id, tipo: "status", robos: robo, manual: true });
         await gravarCob(env, cob);
         return json({ ok: true, robo: robo });
+    }
+    /* ✏️ textos dele para os passos (vale para todas as assinaturas; vazio = volta o padrão) */
+    if (acao === "textos") {
+        cob.cfg.textos = limparTextos(corpo.textos);
+        await gravarCob(env, cob);
+        return json(await estado());
+    }
+    /* ✨ a IA (Gemini) reescreve um texto de cobrança do jeito que ele pedir; só devolve a sugestão, não grava */
+    if (acao === "iaTexto") {
+        var base = String(corpo.texto || "").slice(0, 900), pedido = String(corpo.pedido || "").slice(0, 400);
+        if (!env.GEMINI_API_KEY) return json({ erro: "A IA (Gemini) não está ligada no site." }, 400);
+        var prompt = corpo.tipo === "post" ? "Você escreve posts curtos para o status do WhatsApp de uma pequena empresa (Azul Marinho) que divide assinaturas de streaming com clientes.\n" +
+            "Reescreva o post abaixo em português do Brasil, atraente e curto (até 6 linhas), com alguns emojis. Não invente preços, datas ou número de vagas: use só o que está no texto. " +
+            (pedido ? "Pedido do dono: " + pedido + ". " : "") + "Responda só com JSON: {\"texto\": \"...\"}\n\nPost:\n" + base :
+            "Você escreve mensagens curtas de WhatsApp para uma pequena empresa (Azul Marinho) que divide assinaturas de streaming com clientes.\n" +
+            "Reescreva a mensagem abaixo em português do Brasil, educada, clara e curta, com no máximo 2 emojis. " + (corpo.alvo === "grupo" ? "Ela vai NUM GRUPO: nunca cite nomes nem valores de ninguém. " : "Ela vai no particular para uma pessoa. ") +
+            "Mantenha exatamente as marcas entre chaves que aparecem ({nome}, {servico}, {valor}, {venc}, {pix}, {ano}) e não invente datas, valores ou dados. " +
+            (pedido ? "Pedido do dono: " + pedido + ". " : "") + "Responda só com JSON: {\"texto\": \"...\"}\n\nMensagem:\n" + base;
+        var modelos = [env.GEMINI_MODEL || "gemini-3.5-flash"]; if (modelos[0] !== "gemini-3.5-flash-lite") modelos.push("gemini-3.5-flash-lite");
+        var aviso = "";
+        for (var mi = 0; mi < modelos.length; mi++) {
+            try {
+                var rg = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelos[mi] + ":generateContent", {
+                    method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+                    body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.6, maxOutputTokens: 1024, responseMimeType: "application/json" } }) });
+                var dg = await rg.json().catch(function () { return {}; });
+                if (!rg.ok) { aviso = rg.status === 429 ? "A IA grátis do Google recebeu muitos pedidos; espere um minuto." : "A IA não respondeu agora."; continue; }
+                var tx = ((((dg.candidates || [])[0] || {}).content || {}).parts || []).map(function (q) { return q.text || ""; }).join("");
+                var jg = {}; try { jg = JSON.parse(tx.replace(/^```json|```$/g, "").trim()); } catch (e) {}
+                if (jg.texto) return json({ ok: true, texto: String(jg.texto).slice(0, 900) });
+            } catch (e) { aviso = "A IA demorou para responder."; }
+        }
+        return json({ erro: aviso || "A IA não respondeu agora." }, 502);
     }
     if (acao === "rodar") {
         var r = await rodarCobAssin(env, { simular: corpo.simular !== false });

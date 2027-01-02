@@ -648,6 +648,7 @@ details.ag-como li{margin:4px 0}
       <label>Preço<input id="po-preco" inputmode="decimal" maxlength="10"></label>
     </div>
     <textarea id="po-texto" aria-label="Texto do post"></textarea>
+    <div class="po-campos"><label style="flex:1">✨ Pedir à IA outro texto<input id="po-ia-pedido" maxlength="300" placeholder="ex.: mais divertido, falar da lista de espera"></label><button class="btn peq" type="button" id="po-ia">✨ Pedir à IA</button></div>
     <div class="acoes">
       <button class="btn" type="button" data-fechar>Fechar</button>
       <button class="btn" type="button" id="po-copiar">📋 Copiar texto</button>
@@ -699,7 +700,8 @@ details.ag-como li{margin:4px 0}
   var ROBOS = { cob: { ligado: false, em: "", h4: "desligado" }, grupo: { ligado: false, em: "" } }, marcaH4Atual = null;
   /* 👥 Grupos da Central marcados 💼 H4 ou 🎉 Bob (WhatsApp › ⚙ Gestão › 👥 Grupos, 29/dez/2026): o grupo da assinatura sai daqui */
   var ZGRUPOS = null, zgPedindo = false;
-  function pedirGrupos() {
+  function pedirGrupos(denovo) {
+    if (denovo && !zgPedindo) ZGRUPOS = null;
     if (ZGRUPOS || zgPedindo) return; zgPedindo = true;
     fetch("/api/zap-grupos?v=escolha", { credentials: "same-origin" }).then(function (r) { return r.json(); }).then(function (d) { ZGRUPOS = d.grupos || []; })
       .catch(function () { ZGRUPOS = []; }).then(function () { zgPedindo = false; desenhar(); });
@@ -1084,7 +1086,8 @@ details.ag-como li{margin:4px 0}
     return t;
   }
   /* Vagas ocupadas: pessoas (Office por licença: quantos e-mails) */
-  function ocupadas(s, c) { c = c || doAno()[s.id]; if (!c) return 0; return porLicenca(s) ? c.membros.reduce(function (a, m) { return a + qtdDe(m, c, s); }, 0) : c.membros.length; }
+  /* 02/jan/2027: Office com mais de uma pessoa conta também 1 e-mail do dono da conta (a mesma conta de lib/assinaturas-cobranca.js ocupadasDe) */
+  function ocupadas(s, c) { c = c || doAno()[s.id]; if (!c) return 0; return porLicenca(s) ? c.membros.reduce(function (a, m) { return a + qtdDe(m, c, s); }, 0) + (c.membros.length > 1 ? 1 : 0) : c.membros.length; }
   /* 💳 Quanto EU pago ao serviço (mesma conta de lib/assinaturas-custo.js valorCusto): mensal = por mês; anual = o ano */
   function custoAnoS(s) { var c = doAno()[s.id]; return c ? c.custo || 0 : 0; }
   /* Netflix, YouTube, Apple... não têm plano anual (assinaturas/precos.js): eu pago por mês, mesmo que as pessoas paguem por ano */
@@ -1155,6 +1158,7 @@ details.ag-como li{margin:4px 0}
       "<p>" + esc([s.plano, s.login ? "conta " + s.login : "", f ? "📁 " + f : ""].filter(Boolean).join(" · ")) + "</p>" + (s.obs ? "<p>📝 " + esc(s.obs) + "</p>" : "") + "</div>" +
       '<div class="bts"><button class="btn peq prim" type="button" data-novo-membro="' + s.id + '">➕ Pessoa</button><button class="btn peq" type="button" data-serv="' + s.id + '">✏️ Editar</button><button class="btn peq" type="button" data-post="' + s.id + '">📣 Post</button></div></section>';
     /* 🚀 assinatura sem ninguém (Farley, 29/dez/2026: "Brasil Paralelo não tem grupo, não tem pessoas, criar do zero") */
+    h += alertaCruz(s, c);
     if (!ms.length) {
       var zz = s.zap || {}, passos = [
         [!!s.valorPessoa, "Pôr o valor que cada pessoa paga", '<button type="button" class="btn peq" data-serv="' + s.id + '">✏️ Editar</button>'],
@@ -1173,7 +1177,7 @@ details.ag-como li{margin:4px 0}
        linha 3 o dinheiro (eu pago, recebido, falta receber, sobra para mim) */
     var devemD = ms.filter(function (m) { return Math.max(0, r2(esperado(m) - recebido(m))) > 0; });
     h += '<div class="dest">' +
-      dVagas(s.vagas || 0, ocupadas(s, c), porLicenca(s) ? "aqui cada vaga é um e-mail" : livres > 0 && media ? "🔴 cada vaga livre vale cerca de " + reais(media) + " por ano" : "", true) +
+      dVagas(s.vagas || 0, ocupadas(s, c), porLicenca(s) ? "aqui cada vaga é um e-mail" + (c.membros.length > 1 ? " (conta 1 do dono da conta)" : "") : livres > 0 && media ? "🔴 cada vaga livre vale cerca de " + reais(media) + " por ano" : "", true) +
       dCard("🔴 Falta pagar", devemD.length ? devemD.length + (devemD.length === 1 ? " pessoa" : " pessoas") : "Ninguém",
         (devemD.length ? devemD.map(function (m) { return esc(m.nome) + " " + reais(Math.max(0, r2(esperado(m) - recebido(m)))); }).join(" · ") : "todos em dia") +
         '<button type="button" class="btn peq" data-cobabre="' + esc(s.id) + '" style="margin-top:6px">🤖 Cobrança automática</button>', devemD.length ? "bad" : "ok", true) + "</div>";
@@ -1219,7 +1223,8 @@ details.ag-como li{margin:4px 0}
   document.addEventListener("keydown", function (e) { var c = e.target.closest && e.target.closest("[data-msgabre]"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); c.click(); } });
   /* "Pago por" anual mostra o "Mês que lança" */
   document.addEventListener("change", function (e) {
-    if (e.target.dataset && e.target.dataset.gzquem && e.target.value) { if (confirm("O número " + e.target.dataset.gzquem + " é de " + e.target.value + "?")) gravarTel(e.target.value, e.target.dataset.gzquem); else e.target.value = ""; return; }
+    if (e.target.dataset && e.target.dataset.gzquem && e.target.value) {
+      if (telDe(e.target.value) && !confirm(e.target.value + " já tem outro WhatsApp no cadastro (" + fmtTel(telDe(e.target.value)) + "). Trocar pelo número do grupo?")) { e.target.value = ""; return; } if (confirm("O número " + e.target.dataset.gzquem + " é de " + e.target.value + "?")) gravarTel(e.target.value, e.target.dataset.gzquem); else e.target.value = ""; return; }
     var f = e.target.closest && e.target.closest("form[data-fpg]");
     /* 🔗 Incluída em outra assinatura: só fica o "Incluída em" (sem dia, mês, valor, recorrência e banco) */
     if (f && (e.target.name === "freq" || e.target.name === "forma")) {
@@ -1425,13 +1430,28 @@ details.ag-como li{margin:4px 0}
   }
   /* 👥 Quem está no grupo × quem paga: os números do grupo (buscados na Central) com o telefone de cada pessoa */
   var ROBO_NUMS = ["31988836857", "31999646857"];
-  function cruzarGrupo(s, c, zg) {
-    if (!zg || !Array.isArray(zg.parts)) return zg ? '<p class="dica">👥 Para eu cruzar quem está no grupo com quem paga, toque em 🔄 Buscar grupos em WhatsApp › ⚙ Gestão › 👥 Grupos.</p>' : "";
+  function dadosCruz(s, c, zg) {
+    if (!zg || !Array.isArray(zg.parts)) return null;
     var noG = {}; zg.parts.forEach(function (n) { var k = chaveTelA(n); if (k && ROBO_NUMS.map(chaveTelA).indexOf(k) < 0) noG[k] = n; });
     var dentro = [], fora = [], semTel = [], usados = {};
     c.membros.forEach(function (m) { var k = chaveTelA(telDe(m.nome)); if (!k) semTel.push(m); else if (noG[k]) { dentro.push(m); usados[k] = 1; } else fora.push(m); });
     var sobra = Object.keys(noG).filter(function (k) { return !usados[k]; });
-    var h = '<div class="gz-cruz"><b>👥 Grupo × quem paga</b> <small>(' + Object.keys(noG).length + " números no grupo" + (zg.lids ? ", " + zg.lids + " sem número visível" : "") + ")</small><ul>";
+    return { noG: noG, dentro: dentro, fora: fora, semTel: semTel, sobra: sobra };
+  }
+  /* 🚨 02/jan/2027 (Farley, 30/12: "essa mensagem deveria aparecer em vermelho lá em cima... Tem nomes aqui que não achou... e
+     não tem opção de eu vincular"): alerta no topo da assinatura quando o grupo não bate com quem paga */
+  function alertaCruz(s, c) {
+    if (semGrupo(s) || !s.zap || !s.zap.grupo) return "";
+    var d = dadosCruz(s, c, zgrupo(s.zap.grupo)); if (!d || !(d.sobra.length || d.fora.length)) return "";
+    var l = [];
+    if (d.sobra.length) l.push(d.sobra.length + (d.sobra.length > 1 ? " números estão no grupo e não achei na assinatura" : " número está no grupo e não achei na assinatura"));
+    if (d.fora.length) l.push(d.fora.length + (d.fora.length > 1 ? " pessoas pagam e não achei no grupo: " : " pessoa paga e não achei no grupo: ") + d.fora.map(function (m) { return m.nome; }).join(", "));
+    return '<div style="border:2px solid #B91C1C;background:#FEF2F2;color:#7F1D1D;border-radius:12px;padding:10px 14px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>🚨 Grupo × quem paga não bate</b><span style="flex:1 1 100%">' + esc(l.join(" · ")) + '</span><button type="button" class="btn peq prim" data-gzcruzir="1">🔗 Vincular agora</button></div>';
+  }
+  function cruzarGrupo(s, c, zg) {
+    if (!zg || !Array.isArray(zg.parts)) return zg ? '<p class="dica">👥 Para eu cruzar quem está no grupo com quem paga, toque em 🔄 Buscar grupos em WhatsApp › ⚙ Gestão › 👥 Grupos.</p>' : "";
+    var dd = dadosCruz(s, c, zg), noG = dd.noG, dentro = dd.dentro, fora = dd.fora, semTel = dd.semTel, sobra = dd.sobra;
+    var h = '<div class="gz-cruz" id="gz-cruz"><b>👥 Grupo × quem paga</b> <small>(' + Object.keys(noG).length + " números no grupo" + (zg.lids ? ", " + zg.lids + " sem número visível" : "") + ")</small><ul>";
     if (dentro.length) h += "<li>✅ No grupo e pagando: " + dentro.map(function (m) { return esc(m.nome); }).join(", ") + "</li>";
     if (fora.length) h += "<li>➕ Pagando e fora do grupo: " + fora.map(function (m) { return esc(m.nome); }).join(", ") + "</li>";
     sobra.forEach(function (k) {
@@ -1439,7 +1459,9 @@ details.ag-como li{margin:4px 0}
       var parec = ct ? semTel.filter(function (m) { return parecido(m.nome, ct.nome); })[0] : null;
       h += "<li>" + (ct ? "👤 <b>" + esc(ct.nome) + "</b>" : "📱 " + esc(num)) + " está no grupo e não achei na assinatura. ";
       if (parec) h += 'É a mesma pessoa que <b>' + esc(parec.nome) + '</b>? <button type="button" class="btn peq" data-gztel="' + esc(parec.nome) + "|" + esc(num) + '">✓ É</button>';
-      else if (semTel.length) h += '<select data-gzquem="' + esc(num) + '"><option value="">Quem é?</option>' + semTel.map(function (m) { return '<option value="' + esc(m.nome) + '">' + esc(m.nome) + "</option>"; }).join("") + "</select>";
+      /* 🔗 vincular: quem está sem WhatsApp e também quem paga e não achei no grupo (pode ter trocado de número) */
+      var cand = semTel.concat(fora);
+      if (!parec && cand.length) h += '<select data-gzquem="' + esc(num) + '"><option value="">🔗 Quem é?</option>' + cand.map(function (m) { return '<option value="' + esc(m.nome) + '">' + esc(m.nome) + (fora.indexOf(m) >= 0 ? " (troca o WhatsApp dele)" : "") + "</option>"; }).join("") + "</select>";
       h += "</li>";
     });
     if (semTel.length) h += "<li>❔ Sem WhatsApp no cadastro (não dá para cruzar): " + semTel.map(function (m) { return esc(m.nome); }).join(", ") + "</li>";
@@ -1502,7 +1524,8 @@ details.ag-como li{margin:4px 0}
       '<label class="tudo">Anotação do grupo <small>(lembrete só seu: fica no site, nunca vai para o WhatsApp' + (z.obs ? "" : "; 💡 sugestão") + ')</small><textarea name="obs" rows="2" maxlength="300">' + esc(z.obs || sugAnot(s, zg)) + "</textarea></label>" +
       '<label class="tudo"><span><input type="checkbox" name="responder"' + (z.responder ? " checked" : "") + '> 🤖 O robô responde dúvidas no grupo (se não souber, te avisa no celular)</span><small>Começa desmarcado. Precisa também do 💬 Robô manda ligado e da parte do n8n.</small></label>' +
       '<label class="tudo">Respostas que o robô pode usar' + (z.faq ? "" : " <small>(💡 sugestão)</small>") + '<textarea name="faq" rows="4" maxlength="2000">' + esc(z.faq || sugFaq(s)) + "</textarea></label>" +
-      '<div class="tudo"><button type="submit" class="btn prim">💾 Salvar grupo</button></div></form></details></div></section>';
+      '<div class="tudo"><button type="submit" class="btn prim">💾 Salvar grupo</button>' + (z.grupo ? ' <button type="button" class="btn" data-gzaplicar="' + esc(s.id) + '">📲 Aplicar no grupo do WhatsApp</button>' : "") +
+        '<small class="dica" style="display:block;margin-top:4px">💾 Salvar grava só no site. 📲 Aplicar leva o nome, a descrição e as 2 primeiras opções para o grupo de verdade, pelo robô dono do grupo (ele precisa ser administrador). Aprovar quem entra e a anotação você muda no seu WhatsApp.</small></div></form></details></div></section>';
     return h;
   }
 
@@ -2211,6 +2234,22 @@ details.ag-como li{margin:4px 0}
     if (d.cobabre) { var cl = $("cob-lugar"); if (cl) { cl.hidden = !cl.hidden; if (!cl.hidden) { var dc = cl.querySelector("details"); if (dc) dc.open = true; cl.scrollIntoView({ behavior: "smooth", block: "start" }); } } return; }
     if (d.cliok) { var pc = d.cliok.split("|"); gravarTel(pc[0], pc[1]); return; }
     if (d.gztel) { var pt2 = d.gztel.split("|"); gravarTel(pt2[0], pt2[1]); return; }
+    /* 📲 02/jan/2027 (Farley, 30/12: "não tem um botão de eu clicar aqui e já mudar o grupo"): aplica no grupo pelo robô dono,
+       primeiro mostra o que muda e pede a confirmação (usa o ✏️ Editar grupos da Central: desligado, só simula) */
+    if (d.gzaplicar) {
+      var fz = document.querySelector('form[data-fzap="' + d.gzaplicar + '"]'), sz = servico(d.gzaplicar); if (!fz || !sz || !sz.zap || !sz.zap.grupo) return;
+      var oz = { nome: fz.elements.nome.value.trim(), desc: fz.elements.desc.value, anuncio: fz.elements.soAdmMsg.checked, trancado: fz.elements.soAdmEdit.checked };
+      if (!oz.nome) delete oz.nome;
+      var pz = function (sim) { return fetch("/api/zap-grupos", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acao: "aplicar", id: sz.zap.grupo, o: oz, simular: sim }) }).then(function (r) { return r.json(); }); };
+      pz(true).then(function (r1) {
+        if (r1.erro) { alert("⚠️ " + r1.erro); return; }
+        if (!r1.ligado) { alert("O que mudaria no grupo:\n• " + (r1.mudaria || []).join("\n• ") + "\n\nPara o robô mudar de verdade, ligue ✏️ Editar grupos pelo site em WhatsApp › ⚙ Gestão › 👥 Grupos (pede LIGAR) e aperte 📲 Aplicar de novo."); return; }
+        if (!confirm("Mudar AGORA no grupo do WhatsApp, pelo " + (r1.robo === "bob" ? "🎉 Bob" : "💼 H4") + "?\n\n• " + (r1.mudaria || []).join("\n• "))) return;
+        return pz(false).then(function (r2) { if (r2.erro) alert("⚠️ " + r2.erro); else { toast("📲 Mudou no grupo: " + (r2.feitos || []).join(", ") + ((r2.falhas || []).length ? " · ⚠️ não deu: " + r2.falhas.join(", ") : "")); pedirGrupos(true); } });
+      }).catch(function () { alert("⚠️ Não consegui falar com a Central do WhatsApp."); });
+      return;
+    }
+    if (d.gzcruzir) { var gc = $("gz-cruz"); if (gc) { gc.scrollIntoView({ behavior: "smooth", block: "center" }); gc.style.outline = "3px solid #B91C1C"; setTimeout(function () { gc.style.outline = ""; }, 2500); } return; }
     if (d.gzdescatual) { var sa = servico(d.gzdescatual), za = sa && zgrupo((sa.zap || {}).grupo), ta = document.querySelector('form[data-fzap="' + d.gzdescatual + '"] textarea[name="desc"]'); if (za && ta) { ta.value = za.desc; toast("↩ Pus a descrição de hoje. Toque em 💾 Salvar grupo."); } return; }
     if (d.gzlinkabre) {
       var dg = document.querySelector("#grupo-z details.det-g"); if (dg) { dg.open = true; dg.scrollIntoView({ behavior: "smooth", block: "center" }); }
@@ -4036,13 +4075,20 @@ details.ag-como li{margin:4px 0}
       cob = r.s.cobranca === "mensal" ? "mensal" : "anual"; preco = r.padrao || 0; vagas = Math.max(0, (r.n || 0) - f); anoT = novoAno;
     } else {
       var c = doAno()[sid], ms = c ? c.membros : [];
-      cob = s.cobranca === "mensal" ? "mensal" : "anual"; preco = valorComum(ms, cob) || (ms[0] && ms[0].valor) || 0; vagas = Math.max(0, (s.vagas || 0) - ms.length); anoT = ano;
+      cob = s.cobranca === "mensal" ? "mensal" : "anual"; preco = valorComum(ms, cob) || (ms[0] && ms[0].valor) || 0; vagas = Math.max(0, (s.vagas || 0) - ocupadas(s, c)); anoT = ano;
+    }
+    /* 02/jan/2027 (Farley, 30/12: "Não era para dar sugestão de criar post de vaga se o grupo estiver fechado... Deseja criar
+       um outro tipo de post?"): grupo fechado não abre post de vaga; oferece um post de divulgação (lista de espera) */
+    var fechado = !!(s.vagas && vagas <= 0), outro = false;
+    if (fechado) {
+      if (!confirm("O grupo da " + s.nome + " já está fechado: não tem vaga, então não dá para fazer post de vagas.\n\nQuer criar outro tipo de post (ex.: lista de espera, divulgar a assinatura)? Depois dá para pedir à IA ✨ um texto do seu jeito.")) return;
+      outro = true;
     }
     var fs = frasesDe(s);
-    post = { s: s, cob: cob, ano: anoT, frases: fs, i: 0 };
-    $("po-titulo").textContent = "📣 Post de vagas: " + s.nome;
+    post = { s: s, cob: cob, ano: anoT, frases: fs, i: 0, outro: outro };
+    $("po-titulo").textContent = (outro ? "📣 Post: " : "📣 Post de vagas: ") + s.nome;
     $("po-frase").value = (dados.frases || {})[sid] || fs[0];
-    $("po-vagas").value = vagas || 1;
+    $("po-vagas").value = outro ? 0 : (vagas || 1);
     $("po-preco").value = preco ? numTexto(preco) : "";
     refazPost();
     $("d-post").showModal();
@@ -4053,6 +4099,8 @@ details.ag-como li{margin:4px 0}
   }
   function textoPost() {
     var s = post.s, n = parseInt($("po-vagas").value, 10) || 1, pr = precoTxt();
+    if (post.outro || parseInt($("po-vagas").value, 10) === 0) return "📣 *" + s.nome + " com a Azul Marinho* " + (s.icone || "") + "\n\n" + $("po-frase").value.trim() + "\n\n" +
+      (pr ? "💰 " + pr + "\n" : "") + "📝 O grupo está completo agora, mas você pode entrar na lista de espera e garantir a próxima vaga.\n\nQuer entrar na lista? Me chama aqui! 😉";
     return "📣 *Vaga aberta: " + s.nome + "* " + (s.icone || "") + "\n\n" + $("po-frase").value.trim() + "\n\n" +
       (pr ? "💰 " + pr + "\n" : "") + "🎟️ " + n + (n > 1 ? " vagas disponíveis" : " vaga disponível") + (post.ano ? " para " + post.ano : "") + "\n" +
       (s.plano ? "📺 " + s.plano + "\n" : "") + "\nQuer entrar? Me chama aqui! 😉";
@@ -4068,7 +4116,7 @@ details.ag-como li{margin:4px 0}
     var gr = g.createLinearGradient(0, 0, W, W); gr.addColorStop(0, "#0F1F47"); gr.addColorStop(1, "#00ADEF");
     g.fillStyle = gr; g.fillRect(0, 0, W, W);
     g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
-    g.font = "bold 64px system-ui,sans-serif"; g.fillText("VAGA ABERTA", W / 2, 110);
+    g.font = "bold 64px system-ui,sans-serif"; g.fillText(post.outro || parseInt($("po-vagas").value, 10) === 0 ? "AZUL MARINHO" : "VAGA ABERTA", W / 2, 110);
     g.font = "230px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.fillText(s.icone || "📺", W / 2, 320);
     var tam = 96; g.font = "bold " + tam + "px system-ui,sans-serif";
     while (g.measureText(s.nome).width > 960 && tam > 40) { tam -= 6; g.font = "bold " + tam + "px system-ui,sans-serif"; }
@@ -4083,7 +4131,9 @@ details.ag-como li{margin:4px 0}
       g.fillStyle = "#0F1F47"; g.fillText(pt, W / 2, 787);
     }
     var n = parseInt($("po-vagas").value, 10) || 1;
-    g.fillStyle = "#fff"; g.font = "bold 54px system-ui,sans-serif"; g.fillText("🎟️ " + n + (n > 1 ? " vagas" : " vaga") + (post.ano ? " para " + post.ano : ""), W / 2, 920);
+    g.fillStyle = "#fff"; g.font = "bold 54px system-ui,sans-serif";
+    if (post.outro || parseInt($("po-vagas").value, 10) === 0) g.fillText("📝 Lista de espera aberta", W / 2, 920);
+    else g.fillText("🎟️ " + n + (n > 1 ? " vagas" : " vaga") + (post.ano ? " para " + post.ano : ""), W / 2, 920);
     if (logoPost.complete && logoPost.naturalWidth) { var lh = 70, lw2 = logoPost.naturalWidth * lh / logoPost.naturalHeight; g.drawImage(logoPost, (W - lw2) / 2, 975, lw2, lh); }
     else { g.font = "600 36px system-ui,sans-serif"; g.fillText("Azul Marinho", W / 2, 1010); }
   }
@@ -4095,6 +4145,14 @@ details.ag-como li{margin:4px 0}
     if (f && fr[post.s.id] !== f) { fr[post.s.id] = f; salvar(); }
   }
   $("po-copiar").onclick = function () { guardaFrase(); copiar($("po-texto").value, "📋 Texto copiado"); };
+  /* ✨ a IA (Gemini) escreve outro texto para o post; só preenche a caixa, nada é postado */
+  $("po-ia").onclick = function () {
+    var b = this; b.disabled = true; var t0 = b.textContent; b.textContent = "⏳ Pensando…";
+    fetch("/api/assinaturas-cob", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ acao: "iaTexto", tipo: "post", alvo: "post", texto: $("po-texto").value, pedido: $("po-ia-pedido").value }) })
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.texto) $("po-texto").value = d.texto; else alert("⚠️ " + (d.erro || "A IA não respondeu.")); })
+      .catch(function () { alert("⚠️ A IA não respondeu."); }).then(function () { b.disabled = false; b.textContent = t0; });
+  };
   $("po-compart").onclick = function () {
     guardaFrase();
     var txt = $("po-texto").value, nome = "vaga-" + post.s.id + ".png";
@@ -4122,7 +4180,7 @@ details.ag-como li{margin:4px 0}
   carregar();
 })();
 </script>
-<script src="/assinaturas/cobranca.js?v=20261230b"></script>
+<script src="/assinaturas/cobranca.js?v=20270102a"></script>
 <script src="/assets/js/site.js"></script>
 </body>
 </html>

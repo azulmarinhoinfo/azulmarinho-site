@@ -220,7 +220,11 @@ table.its td{border-bottom:1px solid var(--line);padding:5px 6px}
     $("avisos").innerHTML = av;
     var l = D.campanhas || [];
     $("lista").innerHTML = l.length ? l.map(cardCamp).join("") : '<div class="card"><p class="sub" style="margin:0">Nenhuma campanha ainda. Toque em ＋ Nova campanha.</p></div>';
-    $("cobranca").innerHTML = D.cobranca ? cardCob(D.cobranca) : "";
+    /* 02/jan/2027 (Farley, 31/12: "Tenho uma campanha aqui de cobrança, eu não sei se ela tem a ver com aquelas configurações
+       a gente fez na assinatura"): esta é a cobrança ANTIGA (25/12, dias 5 e 10) e não manda nada; a que vale é a das Assinaturas */
+    $("cobranca").innerHTML = D.cobranca ? '<details style="margin:8px 0"><summary>💰 Cobrança de assinatura (antiga, não manda nada)</summary>' +
+      '<p class="dica" style="border:2px solid #B45309;border-radius:10px;padding:8px 12px;background:#FFFBEB;color:#78350F">⚠️ Esta é a cobrança antiga (dias 5 e 10), que ficou parada. A cobrança que vale agora fica em <a href="/assinaturas/#servicos">📺 Assinaturas › 🤖 Cobrança automática</a>, com os dias 5, 10 e 15, no grupo ou no particular, e os textos que você pode mudar lá. Não precisa ligar esta.</p>' +
+      cardCob(D.cobranca) + "</details>" : "";
   }
   function contaTxt(c) {
     var k = c.conta || {}, p = [];

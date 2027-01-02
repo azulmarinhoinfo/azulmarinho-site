@@ -14,6 +14,7 @@ import { json } from "../../../lib/acesso.js";
 import { lerConfig, lerPedidos, gravarPedidos, limparPedido, chaveConfere, normal } from "../../../lib/pedidos.js";
 import { lerClientes } from "../../../lib/clientes.js";
 import { avisarDepois } from "../../../lib/avisos.js";
+import { tarefaDoPedido } from "../../../lib/pedidos-tarefa.js";
 
 function fimTel(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d.slice(-10); }
 
@@ -54,6 +55,8 @@ export async function onRequestPost(context) {
     if (!p.cliId) delete p.cliId;
     lista.unshift(p);
     await gravarPedidos(env, lista);
+    /* 📥 vira tarefa na agenda dele (02/jan/2027), para o pedido não ficar perdido */
+    try { await tarefaDoPedido(env, p); } catch (e) {}
     /* 🔔 Aviso no celular do Farley (só para ele; sem telefone do cliente). Liga/desliga em /avisos/ */
     avisarDepois(context, "pedidoIA", { title: "🤖 Pedido novo" + (p.nome ? " — " + p.nome : ""),
         message: String(p.servico || "").slice(0, 200) + (p.cidade ? "\n📍 " + p.cidade : "") + (p.dias || p.turno ? "\n🗓️ " + [p.dias, p.turno].filter(Boolean).join(" · ") : ""),

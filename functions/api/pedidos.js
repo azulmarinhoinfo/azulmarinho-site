@@ -26,6 +26,7 @@ import { atualizarGas, talvezGas } from "../../lib/gasolina.js";
 import { lerDados, itensDasTarefas, itensExternos, ler as lerA, CH_CONFIG, RESERVAS_PADRAO } from "../../lib/agenda.js";
 import { lerRotas, chaveEnd } from "../../lib/rotas.js";
 import { lerClientes } from "../../lib/clientes.js";
+import { fecharTarefaPedido } from "../../lib/pedidos-tarefa.js";
 
 var DIA_OK = /^\d{4}-\d{2}-\d{2}$/, HORA_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -131,6 +132,7 @@ export async function onRequest(context) {
         else if (corpo.ag === null) delete p.ag;
         if (typeof corpo.msg === "string") p.msg = corpo.msg.slice(0, 2000);
         p.mudou = new Date().toISOString();
+        try { await fecharTarefaPedido(env, p); } catch (e) {}
     } else if (acao === "editar") {
         var e = limparPedido(Object.assign({}, corpo.pedido || {}), p);
         ["cliId", "status", "ag", "msg", "origem", "ext", "em", "id"].forEach(function (k) { if (p[k] !== undefined) e[k] = p[k]; });
