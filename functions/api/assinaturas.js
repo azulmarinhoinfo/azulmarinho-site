@@ -21,6 +21,7 @@
      POST { acao: "grupoRobo", sid, texto, simular }   o H4/Bob manda (ou só simula) no grupo da assinatura, pelo n8n
    ========================================================= */
 
+import { respostaGuardada } from "../../lib/memo.js";
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, gravarDados, limparDados } from "../../lib/assinaturas.js";
 import { lerAcessos, gravarAcessos, limparSegredo, novoCodigo, codigoDe, chaveNome } from "../../lib/assinaturas-acessos.js";
@@ -79,7 +80,12 @@ function membrosAgora(d) {
     return r;
 }
 
+/* ⚡ 02/jan/2027: o que só mostra (GET) fica guardado enquanto nada mudar no KV (lib/memo.js, plano grátis da Cloudflare) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request;
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);

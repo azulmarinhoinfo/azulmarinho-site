@@ -81,7 +81,7 @@ export async function onRequest(context) {
             cob.rodadas = (await db.prepare("SELECT rodada, status, COUNT(*) AS n FROM camp_itens WHERE camp = ?1 AND rodada NOT LIKE 't%' GROUP BY rodada, status ORDER BY rodada DESC LIMIT 60").bind(COBRANCA_ID).all()).results || [];
         }
         var uso = { r2: !!r2De(env), limiteR2: LIMITE_R2, limiteKV: LIMITE_KV };
-        try { if (uso.r2) uso.r2Bytes = await usoR2(env); } catch (e) {}
+        try { if (uso.r2) uso.r2Bytes = await usoR2(env, false, context.waitUntil ? function (p) { context.waitUntil(p); } : null); } catch (e) {}
         var kvb = await db.prepare("SELECT COALESCE(SUM(bytes),0) AS b FROM camp_midia WHERE onde = 'kv'").first(); uso.kvBytes = (kvb && kvb.b) || 0;
         return json({ ligado: true, agentes: AGENTES_C, modos: { sexta: await modoDe(env, "sexta"), jarvis: await modoDe(env, "jarvis") },
             testes: { sexta: !!(await numeroTesteDe(env, "sexta")), jarvis: !!(await numeroTesteDe(env, "jarvis")) }, campanhas: lista, cobranca: cob, uso: uso, agora: agoraBR() });
