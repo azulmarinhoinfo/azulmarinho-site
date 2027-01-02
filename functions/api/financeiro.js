@@ -31,10 +31,11 @@
    que também cuida das tarefas ligadas a eles. Responde sempre o mês inteiro de novo.
    ========================================================= */
 
+import { respostaGuardada } from "../../lib/memo.js";
 import { conferirAcesso, json, soAdmin, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
 import { sincronizarMetas, grupoMetas } from "../../lib/metas-tarefas.js";
 import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId } from "../../lib/agenda.js";
-import { lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
+import { lerCaixaLeitura, lerCaixa, gravarCaixa, valor, AREAS, novoLanc } from "../../lib/caixa.js";
 import { juntarTudo, resumir, movsAssinaturas } from "../../lib/financeiro.js";
 import { puxarSeVelho, cartoesDoBanco } from "../../lib/bancos.js";
 import { semearHeitor3, semearEventosAntigos } from "../../lib/vinculo.js";
@@ -44,7 +45,12 @@ import { lerFin, gravarFin, limparConta, limparEmpresa, limparCat, limparMeta, l
 var MES_OK = /^\d{4}-\d{2}$/, DIA_OK = /^\d{4}-\d{2}-\d{2}$/;
 var LISTA = { conta: "contas", empresa: "empresas", cat: "cats", meta: "metas", compra: "compras" };
 
+/* ⚡ 02/jan/2027: o que só mostra (GET) fica guardado enquanto nada mudar no KV (lib/memo.js, plano grátis da Cloudflare) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
@@ -88,7 +94,7 @@ export async function onRequest(context) {
         var eventosLista = [];
         try { var evs = JSON.parse((await env.DADOS.get("eventos")) || "[]"); if (Array.isArray(evs)) eventosLista = evs.filter(function (e) { return e && e.id; }).map(function (e) { return { id: String(e.id).slice(0, 60), t: String(e.titulo || e.id).slice(0, 60), d: /^\d{4}-\d{2}-\d{2}$/.test(e.data || "") ? e.data : "" }; }).sort(function (a, z) { return a.d < z.d ? 1 : -1; }).slice(0, 40); } catch (e) {}
         var cofrPend = [];
-        try { cofrPend = pendentesCofre(cfg, (await lerCaixa(env)).lanc); } catch (e) {}
+        try { cofrPend = pendentesCofre(cfg, (await lerCaixaLeitura(env)).lanc); } catch (e) {}
         return json(Object.assign(r, { eventosLista: eventosLista, cofrPend: cofrPend, listasAg: listasAg, cartBco: cartBco, cfg: cfg, painel: pn, sobra: sobraMetas(cfg, todosS, mes, hoje, pn.metas), hoje: hoje, areasTodas: AREAS, emprestimos: resumoEmp(cfg, j.todos, hoje) }));
     }
     if (request.method === "GET") {

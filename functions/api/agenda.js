@@ -44,6 +44,7 @@
    Regras: lib/agenda.js. Tarefa 🔒 particular do Farley aparece para os outros só como "Ocupado".
    ========================================================= */
 
+import { respostaGuardada } from "../../lib/memo.js";
 import { tarefasAssinaturas } from "../../lib/assinaturas-tarefas.js";
 import { sincronizarAssinKV } from "../../lib/assinaturas-fin.js";
 import { conferirAcesso, json, lerUsuarios, nomeAdmin } from "../../lib/acesso.js";
@@ -134,7 +135,12 @@ function refsAssinAbertas(dados) {
 }
 function somaDias(dia, n) { var p = dia.split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) + n * 86400000).toISOString().slice(0, 10); }
 
+/* ⚡ 02/jan/2027: o que só mostra (GET) fica guardado enquanto nada mudar no KV (lib/memo.js, plano grátis da Cloudflare) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     setFundo(context.waitUntil ? context.waitUntil.bind(context) : null);
     /* ⏱️ 27/dez/2026: quanto cada parte levou (cabeçalho Server-Timing), para achar o que deixa a agenda lenta */

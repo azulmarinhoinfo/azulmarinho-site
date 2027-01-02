@@ -17,6 +17,7 @@
      POST { acao: "desfazer", id }          volta o que esta tela fez naquele item
    ========================================================= */
 
+import { respostaGuardada } from "../../lib/memo.js";
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, hojeBrasilia, gravar, CH_DADOS, limparTarefa, novoId, usarFeriados, ajustarUtil } from "../../lib/agenda.js";
 import { feriadosDe, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
@@ -28,7 +29,12 @@ import { lerMe, gravarMe, limparItemMe, comparar, contasMP } from "../../lib/con
 
 function linha(v, max) { return String(v == null ? "" : v).replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
 
+/* ⚡ 02/jan/2027: o que só mostra (GET) fica guardado enquanto nada mudar no KV (lib/memo.js, plano grátis da Cloudflare) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request;
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);

@@ -10,7 +10,8 @@
    ========================================================= */
 
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
-import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
+import { lerCaixa, lerCaixaLeitura, gravarCaixa, hoje } from "../../lib/caixa.js";
+import { respostaGuardada, derivado } from "../../lib/memo.js";
 import { lerDados } from "../../lib/agenda.js";
 import { juntarTudo, movsAssinaturas } from "../../lib/financeiro.js";
 import { backupAntes } from "../../lib/backup.js";
@@ -49,8 +50,11 @@ async function movsDash(env) {
     for (var i = 0; i < lista.length; i++) {
         try { todos = todos.concat((await movsAssinaturas(env, lista[i])).movs.filter(function (x) { return x.pago; })); } catch (e) {}
     }
-    var cx = await lerCaixa(env), pesDe = {}, pqDe = {};
-    cx.lanc.forEach(function (l) { if (l.pes && l.pes.length) pesDe[l.id] = l.pes.join(","); if (l.pq) pqDe[l.id] = 1; });
+    var cx = await lerCaixaLeitura(env), pp = derivado(cx, "pesDe", function () {
+        var a = {}, b = {};
+        cx.lanc.forEach(function (l) { if (l.pes && l.pes.length) a[l.id] = l.pes.join(","); if (l.pq) b[l.id] = 1; });
+        return { pesDe: a, pqDe: b };
+    }), pesDe = pp.pesDe, pqDe = pp.pqDe;
     /* [dia, tipo (1 = saída), valor, conta, pessoas, categoria, empresa, área, fonte, descrição, id, subcategoria, quem, origem, forma, parcela, para quem escolhido, veio do banco ou ligado a ele] */
     return todos.filter(function (x) { return x.pago && x.dia && x.dia <= hj && x.v > 0; }).map(function (x) {
         return [x.dia, x.tipo === "saida" ? 1 : 0, x.v, x.conta || "", x.fonte === "caixa" ? (pesDe[x.id] || "") : "", x.cat || "", x.empresa || "", x.area || "",
@@ -58,7 +62,12 @@ async function movsDash(env) {
     });
 }
 
+/* ⚡ 02/jan/2027: a tela só mostra (GET) → resposta guardada enquanto nada mudar (lib/memo.js) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
@@ -66,7 +75,7 @@ export async function onRequest(context) {
     if (!env.DADOS) return json({ erro: "O KV DADOS não está ligado ao projeto." }, 503);
 
     async function resposta(extra) {
-        var p = await lerP(env), cx = await lerCaixa(env);
+        var p = await lerP(env), cx = await lerCaixaLeitura(env);
         var r = { ok: true, pessoas: PESSOAS, grupos: GRUPOS, regras: p.regras, sug: sugestoes(p.regras, cx.lanc), hoje: hoje() };
         return json(Object.assign(r, extra || {}));
     }

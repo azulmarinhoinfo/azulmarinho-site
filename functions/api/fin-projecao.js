@@ -4,6 +4,7 @@
                         Sem mês: o mês que vem.
    ========================================================= */
 
+import { respostaGuardada } from "../../lib/memo.js";
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
 import { lerDados, hojeBrasilia, usarFeriados } from "../../lib/agenda.js";
 import { feriadosDe, FERIADOS_LOCAIS_PADRAO } from "../../lib/feriados.js";
@@ -15,7 +16,12 @@ import { projecaoMes } from "../../lib/projecao.js";
 var MES_OK = /^\d{4}-\d{2}$/;
 function maisMes(m, n) { return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + n, 1)).toISOString().slice(0, 7); }
 
+/* ⚡ 02/jan/2027: o que só mostra (GET) fica guardado enquanto nada mudar no KV (lib/memo.js, plano grátis da Cloudflare) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);

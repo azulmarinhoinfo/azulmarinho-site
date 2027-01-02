@@ -13,9 +13,10 @@
    Regras e o que muda em cada lugar: lib/vinculo.js.
    ========================================================= */
 
+import { respostaGuardada } from "../../lib/memo.js";
 import { sincronizarAssinKV } from "../../lib/assinaturas-fin.js";   /* 📺 conta a receber de assinatura vinculada: a pessoa fica paga na hora */
 import { conferirAcesso, json, soAdmin } from "../../lib/acesso.js";
-import { lerCaixa, gravarCaixa, hoje } from "../../lib/caixa.js";
+import { lerCaixa, lerCaixaLeitura, gravarCaixa, hoje } from "../../lib/caixa.js";
 import { dividirLanc, juntarLanc } from "../../lib/dividir.js";
 import { backupAntes } from "../../lib/backup.js";
 import { lerDados } from "../../lib/agenda.js";
@@ -28,7 +29,12 @@ var K_OK = /^(cx|tf|ev|evf|sp|spp|spc|atc|atl):[a-z0-9:~_-]{1,200}$/;
 var ID_OK = /^[a-z0-9]{3,40}$/;
 function linha(v, max) { return String(v == null ? "" : v).replace(/[\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max); }
 
+/* ⚡ 02/jan/2027: o que só mostra (GET) fica guardado enquanto nada mudar no KV (lib/memo.js, plano grátis da Cloudflare) */
 export async function onRequest(context) {
+    if (context.request.method === "GET") return respostaGuardada(context, calcular);
+    return calcular(context);
+}
+async function calcular(context) {
     var env = context.env, request = context.request, url = new URL(request.url);
     var acesso = await conferirAcesso(request, env);
     if (acesso.erro) return json({ erro: acesso.erro, codigo: acesso.codigo }, acesso.status);
@@ -37,7 +43,8 @@ export async function onRequest(context) {
 
     /* todos os movimentos do site (sem tirar os vinculados: o item vinculado também precisa ser achado) */
     async function base() {
-        var dados = await lerDados(env), cx = await lerCaixa(env), v = await lerV(env);
+        var soLer = request.method === "GET";   /* ⚡ 02/jan/2027: só mostrar → caixa já lido (lib/memo.js) */
+        var dados = await lerDados(env), cx = soLer ? await lerCaixaLeitura(env) : await lerCaixa(env), v = await lerV(env);
         var j = await juntarTudo(env, dados, hoje().slice(0, 4));
         return { cx: cx, v: v, todos: j.todos, cv: cobertura(v, cx.lanc) };
     }
