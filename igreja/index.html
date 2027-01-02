@@ -56,7 +56,7 @@ details.ora p{ white-space:pre-line; margin:8px 0 2px; }
 <section class="ig-topo">
     <div class="wrap">
         <h1>⛪ Igreja</h1>
-        <p>A liturgia de cada dia, o terço com as orações, o Catecismo e os canais que você acompanha.</p>
+        <p>A liturgia de cada dia com as leituras e a homilia, o terço com as orações, a Bíblia, o Catecismo com busca e um lugar para marcar e comentar em família.</p>
     </div>
 </section>
 
@@ -150,6 +150,41 @@ Meu Jesus, misericórdia!</p></details>
             <a href="https://liturgia.cancaonova.com/pb/" target="_blank" rel="noopener">📖 Liturgia diária <small>Canção Nova</small></a>
             <a href="https://www.cnbb.org.br/" target="_blank" rel="noopener">⛪ CNBB <small>Conferência Nacional dos Bispos do Brasil</small></a>
         </div>
+
+        <!-- 📖 Bíblia (02/jan/2027): abre o capítulo na Bíblia Ave-Maria do site bibliacatolica.com.br (o texto não fica aqui: direitos autorais) -->
+        <div class="ig-card" style="--c:#7C3AED">
+            <h2>📖 Bíblia</h2>
+            <div class="ig-nav">
+                <select id="bib-livro" class="ig-b" aria-label="Livro"></select>
+                <input id="bib-cap" class="ig-b" type="number" min="1" value="1" style="width:84px" aria-label="Capítulo">
+                <a class="ig-b cheio" id="bib-abrir" href="#" target="_blank" rel="noopener">Abrir</a>
+                <button class="ig-b" type="button" id="bib-com">💬 Comentar</button>
+            </div>
+            <p style="font-size:13px;color:var(--texto-claro)">Abre a Bíblia Ave-Maria no site Bíblia Católica Online. O comentário fica aqui embaixo, em família.</p>
+        </div>
+
+        <!-- 🔎 Catecismo com busca: procura só nas páginas do Catecismo no site do Vaticano (o texto não é copiado para cá) -->
+        <div class="ig-card" style="--c:#0E7490">
+            <h2>🔎 Procurar no Catecismo</h2>
+            <form id="cat-f" class="ig-nav"><input id="cat-q" class="ig-b" style="flex:1;min-width:180px" placeholder="Ex.: batismo, perdão, § 1213"><button class="ig-b cheio">Procurar</button></form>
+            <p style="font-size:13px;color:var(--texto-claro)">A busca abre o Google só dentro do Catecismo e do Compêndio no site do Vaticano. Número (ex.: 1213) procura o parágrafo.</p>
+            <div class="ig-nav"><button class="ig-b" type="button" id="cat-com">💬 Comentar um trecho</button></div>
+        </div>
+
+        <!-- 👨‍👩‍👧 Em família: marcar e comentar (KV igreja:notas, /api/igreja) -->
+        <div class="ig-card" style="--c:#BE185D; grid-column:1 / -1" id="fam">
+            <h2>👨‍👩‍👧 Em família: marcar e comentar</h2>
+            <form id="fam-f">
+                <div class="ig-nav">
+                    <input id="fam-ref" class="ig-b" style="flex:1;min-width:200px" maxlength="120" placeholder="Trecho: Jo 3,16 · Leituras de hoje · Catecismo § 1213">
+                    <select id="fam-quem" class="ig-b" aria-label="Quem"><option>Farley</option><option>Nayane</option><option>Helena</option><option>Família</option></select>
+                    <label class="ig-b"><input type="checkbox" id="fam-marca"> ⭐ Marcar</label>
+                </div>
+                <textarea id="fam-txt" rows="3" maxlength="3000" placeholder="O que tocou vocês nesse trecho?" style="width:100%;margin-top:8px;font:inherit;padding:10px;border:1px solid var(--borda);border-radius:12px"></textarea>
+                <div class="ig-nav"><button class="ig-b cheio">Salvar</button><input id="fam-busca" class="ig-b" style="flex:1;min-width:160px" placeholder="🔎 Procurar nos comentários"><button class="ig-b" type="button" id="fam-so">⭐ Só marcados</button></div>
+            </form>
+            <ul class="ig-dom" id="fam-lista"></ul>
+        </div>
     </div>
 </section>
 
@@ -171,7 +206,9 @@ Meu Jesus, misericórdia!</p></details>
         $("c-lit").style.setProperty("--c", lt.corHex);
         $("lit").innerHTML = '<p>' + (dia === hoje() ? "Hoje · " : "") + esc(longo(dia)) + '</p><b class="nome">' + esc(lt.nome) + '</b>' +
             '<p><span class="ig-cor" style="--lc:' + lt.corHex + '"><i></i>Cor ' + esc(lt.cor) + '</span> · ' + esc(lt.tempo) + (lt.domingo ? " · Ano " + lt.ano : " · ano " + lt.par) + '</p>' +
-            '<div class="ig-nav"><a class="ig-b cheio" href="' + esc(lt.link) + '" target="_blank" rel="noopener">📖 Leituras do dia</a><a class="ig-b" href="' + esc(lt.linkCN) + '" target="_blank" rel="noopener">Liturgia diária</a></div>' +
+            '<div class="ig-nav"><a class="ig-b cheio" href="' + esc(lt.link) + '" target="_blank" rel="noopener">📖 Leituras do dia</a><a class="ig-b" href="' + esc(lt.linkCN) + '" target="_blank" rel="noopener">Liturgia diária</a>' +
+                '<a class="ig-b" href="https://www.youtube.com/results?search_query=' + encodeURIComponent("homilia diária " + dia.slice(8) + "/" + dia.slice(5, 7) + "/" + dia.slice(0, 4)) + '" target="_blank" rel="noopener">🎙️ Homilia do dia</a>' +
+                '<button class="ig-b" type="button" id="lit-com">💬 Comentar as leituras</button></div>' +
             '<p style="font-size:13px;color:var(--texto-claro)">As leituras abrem na Palavra do Dia do Vatican News. Festas que no Brasil passam para o domingo (São Pedro e São Paulo, Assunção, Todos os Santos) confira lá.</p>';
         var d = hoje(), h = "";
         for (var i = 0; i < 5; i++) { d = proxDom(i ? d : L.mais(hoje(), -1)); var x = L.dia(d); h += '<li style="--lc:' + x.corHex + '"><i></i><small>' + esc(d.slice(8) + "/" + d.slice(5, 7)) + '</small><span>' + esc(x.nome) + '</span></li>'; }
@@ -202,6 +239,51 @@ Meu Jesus, misericórdia!</p></details>
     });
     $("b-prox-mist").addEventListener("click", function () { if (est.m < 5) { est.m++; est.c = 0; guardar(); desenharMist(); } });
     $("b-zerar").addEventListener("click", function () { est = { dia: hoje(), m: 0, c: 0 }; guardar(); desenharMist(); });
+
+    /* 📖 Bíblia, 🔎 Catecismo e 👨‍👩‍👧 comentários em família (02/jan/2027) */
+    var LIVROS = "Gênesis|genesis|50;Êxodo|exodo|40;Levítico|levitico|27;Números|numeros|36;Deuteronômio|deuteronomio|34;Josué|josue|24;Juízes|juizes|21;Rute|rute|4;I Samuel|i-samuel|31;II Samuel|ii-samuel|24;I Reis|i-reis|22;II Reis|ii-reis|25;I Crônicas|i-cronicas|29;II Crônicas|ii-cronicas|36;Esdras|esdras|10;Neemias|neemias|13;Tobias|tobias|14;Judite|judite|16;Ester|ester|16;Jó|jo|42;Salmos|salmos|150;I Macabeus|i-macabeus|16;II Macabeus|ii-macabeus|15;Provérbios|proverbios|31;Eclesiastes|eclesiastes|12;Cântico dos Cânticos|cantico-dos-canticos|8;Sabedoria|sabedoria|19;Eclesiástico|eclesiastico|51;Isaías|isaias|66;Jeremias|jeremias|52;Lamentações|lamentacoes|5;Baruc|baruc|6;Ezequiel|ezequiel|48;Daniel|daniel|14;Oséias|oseias|14;Joel|joel|4;Amós|amos|9;Abdias|abdias|1;Jonas|jonas|4;Miquéias|miqueias|7;Naum|naum|3;Habacuc|habacuc|3;Sofonias|sofonias|3;Ageu|ageu|2;Zacarias|zacarias|14;Malaquias|malaquias|4;São Mateus|sao-mateus|28;São Marcos|sao-marcos|16;São Lucas|sao-lucas|24;São João|sao-joao|21;Atos dos Apóstolos|atos-dos-apostolos|28;Romanos|romanos|16;I Coríntios|i-corintios|16;II Coríntios|ii-corintios|13;Gálatas|galatas|6;Efésios|efesios|6;Filipenses|filipenses|4;Colossenses|colossenses|4;I Tessalonicenses|i-tessalonicenses|5;II Tessalonicenses|ii-tessalonicenses|3;I Timóteo|i-timoteo|6;II Timóteo|ii-timoteo|4;Tito|tito|3;Filêmon|filemon|1;Hebreus|hebreus|13;São Tiago|sao-tiago|5;I São Pedro|i-sao-pedro|5;II São Pedro|ii-sao-pedro|3;I São João|i-sao-joao|5;II São João|ii-sao-joao|1;III São João|iii-sao-joao|1;São Judas|sao-judas|1;Apocalipse|apocalipse|22".split(";").map(function (x) { var p = x.split("|"); return { n: p[0], s: p[1], c: +p[2] }; });
+    $("bib-livro").innerHTML = LIVROS.map(function (l, i) { return '<option value="' + i + '">' + esc(l.n) + "</option>"; }).join("");
+    try { var bg = JSON.parse(localStorage.getItem("igreja:biblia") || "null"); if (bg) { $("bib-livro").value = bg.l; $("bib-cap").value = bg.c; } } catch (e) {}
+    function bib() { var l = LIVROS[+$("bib-livro").value] || LIVROS[0], c = Math.max(1, Math.min(l.c, +$("bib-cap").value || 1)); $("bib-cap").max = l.c; return { l: l, c: c }; }
+    function bibLink() { var b = bib(); $("bib-abrir").href = "https://www.bibliacatolica.com.br/biblia-ave-maria/" + b.l.s + "/" + b.c + "/"; try { localStorage.setItem("igreja:biblia", JSON.stringify({ l: $("bib-livro").value, c: b.c })); } catch (e) {} }
+    $("bib-livro").addEventListener("change", function () { $("bib-cap").value = 1; bibLink(); });
+    $("bib-cap").addEventListener("input", bibLink); bibLink();
+    function comentar(ref, tipo) { $("fam-ref").value = ref; $("fam-ref").dataset.tipo = tipo; $("fam").scrollIntoView({ behavior: "smooth" }); $("fam-txt").focus(); }
+    $("bib-com").addEventListener("click", function () { var b = bib(); comentar(b.l.n + " " + b.c, "biblia"); });
+    $("cat-com").addEventListener("click", function () { comentar("Catecismo § ", "catecismo"); });
+    document.addEventListener("click", function (e) { if (e.target.closest("#lit-com")) comentar("Leituras de " + dia.slice(8) + "/" + dia.slice(5, 7) + " · " + L.dia(dia).nome, "leitura"); });
+    $("cat-f").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var q = $("cat-q").value.trim(); if (!q) return;
+        var n = q.replace(/[^0-9]/g, ""), termo = /^\D*\d{1,4}\D*$/.test(q) ? '"' + n + '"' : q;
+        window.open("https://www.google.com/search?q=" + encodeURIComponent(termo + " (site:vatican.va/archive/cathechism_po OR site:vatican.va/archive/compendium_ccc)"), "_blank", "noopener");
+    });
+    var NOTAS = [], soMarca = false;
+    function api(corpo) {
+        return fetch("/api/igreja", corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" })
+            .then(function (r) { return r.json(); }).then(function (d) { if (d.erro) throw new Error(d.erro); return d; });
+    }
+    function desenharNotas() {
+        var q = $("fam-busca").value.trim().toLowerCase();
+        var l = NOTAS.filter(function (n) { return (!soMarca || n.marca) && (!q || (n.ref + " " + n.txt + " " + n.quem).toLowerCase().indexOf(q) >= 0); });
+        $("fam-lista").innerHTML = l.length ? l.slice(0, 100).map(function (n) {
+            var d = new Date(n.em - 3 * 36e5).toISOString();
+            return '<li style="align-items:flex-start"><small>' + d.slice(8, 10) + "/" + d.slice(5, 7) + '</small><span style="flex:1">' + (n.marca ? "⭐ " : "") + "<b>" + esc(n.ref) + "</b> · " + esc(n.quem) + (n.txt ? '<br><span style="white-space:pre-line">' + esc(n.txt) + "</span>" : "") +
+                '</span><button class="ig-b" type="button" data-apg="' + esc(n.id) + '" aria-label="Apagar">🗑️</button></li>';
+        }).join("") : '<li>Nada ainda. Marque ou comente um trecho acima.</li>';
+    }
+    api().then(function (d) { NOTAS = d.notas || []; desenharNotas(); }).catch(function (e) { $("fam-lista").innerHTML = "<li>Não consegui abrir os comentários: " + esc(e.message) + "</li>"; });
+    $("fam-f").addEventListener("submit", function (e) {
+        e.preventDefault();
+        api({ acao: "nova", ref: $("fam-ref").value, tipo: $("fam-ref").dataset.tipo || "outro", quem: $("fam-quem").value, txt: $("fam-txt").value, marca: $("fam-marca").checked, dia: hoje() })
+            .then(function (d) { NOTAS = d.notas; $("fam-txt").value = ""; $("fam-marca").checked = false; desenharNotas(); }).catch(function (er) { alert(er.message); });
+    });
+    $("fam-busca").addEventListener("input", desenharNotas);
+    $("fam-so").addEventListener("click", function () { soMarca = !soMarca; this.classList.toggle("cheio", soMarca); desenharNotas(); });
+    $("fam-lista").addEventListener("click", function (e) {
+        var b = e.target.closest("[data-apg]"); if (!b || !confirm("Apagar este comentário?")) return;
+        api({ acao: "apagar", id: b.dataset.apg }).then(function (d) { NOTAS = d.notas; desenharNotas(); }).catch(function (er) { alert(er.message); });
+    });
     desenharLit();
 })();
 </script>

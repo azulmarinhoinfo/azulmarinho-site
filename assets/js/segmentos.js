@@ -100,6 +100,8 @@ window.SEG_GERAL.splice(2, 0, ["/whatsapp/", "💬", "WhatsApp (conversas e rob�
 [["informatica", "Vendas da Informática"], ["seguranca", "Vendas do Vigia"], ["automacao", "Vendas do Volt"], ["sports", "Vendas da Sports"], ["eventos", "Vendas dos Eventos"], ["assinaturas", "Vendas das Assinaturas"]].forEach(function (x) {
     (window.SEG_RESTRITO[x[0]] = window.SEG_RESTRITO[x[0]] || []).push(["/agenda/?seg=" + x[0] + "&vendas=1#tarefas", "🛒", x[1], true]);
 });
+/* 👥 Pessoas (02/jan/2027, só o administrador): clientes, convidados, assinantes e os grupos dele num cadastro só */
+window.SEG_GERAL.splice(3, 0, ["/pessoas/", "👥", "Pessoas", true]);
 /* 📣 Campanhas do WhatsApp (25/dez/2026, só o administrador): criar, escolher ou importar contatos, mídia e disparo manual */
 window.SEG_GERAL.splice(3, 0, ["/whatsapp/campanhas/", "📣", "Campanhas do WhatsApp", true]);
 /* 🔑 Acessos (28/dez/2026, só o administrador): endereços, usuários e o guia de cada serviço, para todas as empresas */

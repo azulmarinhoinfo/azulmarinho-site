@@ -24,7 +24,7 @@ import { COBRANCAS_H4 } from "../../lib/zap-jarvis.js";
 import { textoDe } from "../../lib/zap-avulsa.js";
 import { bancoC, novoIdC, limparTextos, limparLista, linhaParaPagina, horaOk, montarItens, garantirCobranca, COBRANCA_ID, limparCobranca,
     devedoresPorTel, montarRodada, etapaDeHoje, textoCobranca, numeroTesteDe, modoDe, r2De, usoR2, somaUso, tipoMidia,
-    LIMITE_R2, LIMITE_KV, MAX_MIDIA, ID_CAMP, AGENTES_C } from "../../lib/zap-campanhas.js";
+    LIMITE_R2, LIMITE_KV, MAX_MIDIA, ID_CAMP, AGENTES_C, midiasDe } from "../../lib/zap-campanhas.js";
 
 function linha(v, max) { return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max); }
 function js(t, p) { try { var v = JSON.parse(t || "null"); return v == null ? p : v; } catch (e) { return p; } }
@@ -121,7 +121,9 @@ export async function onRequest(context) {
     var corpo; try { corpo = await request.json(); } catch (e) { return json({ erro: "Dados inválidos." }, 400); }
     var acao = corpo && corpo.acao, t = Date.now();
 
-    if (acao === "midia-apagar") return json({ ok: await apagarMidia(env, db, String(corpo.id || "")) });
+    if (acao === "midia-apagar") return json({ ok: await apagarMidia(env, db, String(corpo.id || ""), "") });
+    /* ✨ A IA (Gemini) cria as 5 versões da mensagem a partir da instrução dele. Só devolve para a tela; não grava nem envia. */
+    if (acao === "ia") return json.apply(null, await criarComIA(env, corpo));
 
     if (!COBRANCAS_H4 && (acao === "cobranca-disparar" || (acao === "cobranca" && corpo.ligada === true)))
         return json({ erro: "💰 As cobranças de pagamento estão desligadas no H4 por enquanto (fora da fila dele)." }, 400);
@@ -153,13 +155,17 @@ export async function onRequest(context) {
         if (!textos.length) return json({ erro: "Escreva a mensagem." }, 400);
         var agente = corpo.agente === "jarvis" ? "jarvis" : "sexta";
         var publico = corpo.publico === "todos" ? "todos" : "lista";
-        var lista = publico === "lista" ? limparLista(corpo.lista) : [];
-        if (publico === "lista" && !lista.length) return json({ erro: "Escolha ou importe pelo menos um contato com WhatsApp." }, 400);
-        var midia = null;
-        if (corpo.midia) {
-            var mm = await db.prepare("SELECT id, nome, tipo, mime, bytes FROM camp_midia WHERE id = ?1").bind(String(corpo.midia)).first();
-            if (mm) midia = mm;
+        /* 💬 Grupos do WhatsApp (02/jan/2027) ficam na lista também no "todos" */
+        var lista = limparLista(corpo.lista).filter(function (x) { return publico === "lista" || x.grupo; });
+        if (publico === "lista" && !lista.length) return json({ erro: "Escolha ou importe pelo menos um contato com WhatsApp (ou um grupo)." }, 400);
+        /* 📎 Até 5 mídias: cada pessoa recebe uma, sorteada */
+        var ids = (Array.isArray(corpo.midias) ? corpo.midias : corpo.midia ? [corpo.midia] : []).map(String).filter(function (x, i, a) { return /^[a-f0-9]{32}$/.test(x) && a.indexOf(x) === i; }).slice(0, 5);
+        var ms = [];
+        for (var mi2 = 0; mi2 < ids.length; mi2++) {
+            var mm = await db.prepare("SELECT id, nome, tipo, mime, bytes FROM camp_midia WHERE id = ?1").bind(ids[mi2]).first();
+            if (mm) ms.push(mm);
         }
+        var midia = ms.length > 1 ? ms : ms[0] || null;
         var tit = linha(corpo.titulo, 80) || "Campanha de " + agoraBR().slice(8, 10) + "/" + agoraBR().slice(5, 7);
         var de = horaOk(corpo.de, "08:00"), ate = horaOk(corpo.ate, "20:30");
         if (!antes) {
@@ -167,14 +173,14 @@ export async function onRequest(context) {
             await db.prepare("INSERT INTO camp (id, titulo, agente, tipo, status, textos, midia, publico, lista, de, ate, cobranca, criada, atualizada) VALUES (?1,?2,?3,'manual','rascunho',?4,?5,?6,?7,?8,?9,'null',?10,?10)")
                 .bind(id, tit, agente, JSON.stringify(textos), JSON.stringify(midia), publico, JSON.stringify(lista), de, ate, t).run();
         } else {
-            var velha = js(antes.midia, null);
+            var velhas = midiasDe(antes.midia);
             await db.prepare("UPDATE camp SET titulo = ?2, agente = ?3, textos = ?4, midia = ?5, publico = ?6, lista = ?7, de = ?8, ate = ?9, atualizada = ?10 WHERE id = ?1")
                 .bind(id, tit, agente, JSON.stringify(textos), JSON.stringify(midia), publico, JSON.stringify(lista), de, ate, t).run();
             /* Quem ainda não recebeu fica com o texto novo */
             var pend = (await db.prepare("SELECT rodada, k, nome, msg FROM camp_itens WHERE camp = ?1 AND status = 'fila' AND rodada NOT LIKE 't%'").bind(id).all()).results || [];
-            var up = pend.map(function (it) { return db.prepare("UPDATE camp_itens SET texto = ?4 WHERE camp = ?1 AND rodada = ?2 AND k = ?3").bind(id, it.rodada, it.k, textoDe(textos[(it.msg - 1) % textos.length], it.nome)); });
+            var up = pend.map(function (it) { return db.prepare("UPDATE camp_itens SET texto = ?4 WHERE camp = ?1 AND rodada = ?2 AND k = ?3").bind(id, it.rodada, it.k, textoDe(textos[(it.msg - 1) % textos.length], it.k.charAt(0) === "g" ? "" : it.nome)); });
             for (var i = 0; i < up.length; i += 50) await db.batch(up.slice(i, i + 50));
-            if (velha && velha.id && (!midia || midia.id !== velha.id)) await apagarMidia(env, db, velha.id, id);
+            for (var vi = 0; vi < velhas.length; vi++) if (ids.indexOf(velhas[vi].id) < 0) await apagarMidia(env, db, velhas[vi].id, id);
         }
         return json({ ok: true, id: id });
     }
@@ -211,7 +217,7 @@ export async function onRequest(context) {
 
     if (acao === "disparar") {
         if (corpo.confirmar !== true) return json({ erro: "Confirme na página." }, 400);
-        var contatos = c.publico === "todos" ? limparLista(await todosContatos(env)) : limparLista(js(c.lista, []));
+        var contatos = c.publico === "todos" ? limparLista((await todosContatos(env)).concat(js(c.lista, []).filter(function (x) { return x && x.grupo; }))) : limparLista(js(c.lista, []));
         if (!contatos.length) return json({ erro: "Nenhum contato com WhatsApp nesta campanha." }, 400);
         var n = await montarItens(db, c, contatos, "manual");
         await db.prepare("UPDATE camp SET status = 'disparando', disparada = ?2, atualizada = ?2 WHERE id = ?1").bind(cid, t).run();
@@ -222,9 +228,9 @@ export async function onRequest(context) {
         return json({ ok: true });
     }
     if (acao === "apagar") {
-        var mi = js(c.midia, null);
+        var mis = midiasDe(c.midia);
         await db.batch([db.prepare("DELETE FROM camp_itens WHERE camp = ?1").bind(cid), db.prepare("DELETE FROM camp WHERE id = ?1").bind(cid)]);
-        if (mi && mi.id) await apagarMidia(env, db, mi.id, cid);
+        for (var ai = 0; ai < mis.length; ai++) await apagarMidia(env, db, mis[ai].id, cid);
         return json({ ok: true });
     }
     return json({ erro: "Ação desconhecida." }, 400);
@@ -243,4 +249,36 @@ async function apagarMidia(env, db, id, menos) {
     if (m.onde === "kv") await env.DADOS.delete("cmidia:" + id);
     await db.prepare("DELETE FROM camp_midia WHERE id = ?1").bind(id).run();
     return true;
+}
+
+async function criarComIA(env, corpo) {
+    var instr = String(corpo.instrucao || "").slice(0, 1500).trim();
+    if (!instr) return [{ erro: "Escreva o que a campanha deve dizer." }, 400];
+    if (!env.GEMINI_API_KEY) return [{ erro: "A IA (Gemini) não está ligada no site." }, 400];
+    var quem = corpo.agente === "jarvis" ? "o H4, assistente virtual da Azul Marinho (informática, câmeras, elétrica, camisas e assinaturas)" : "o Bob, assistente virtual dos eventos da Azul Marinho";
+    var base = String(corpo.exemplo || "").slice(0, 900).trim();
+    var prompt = "Você escreve mensagens de WhatsApp para uma campanha de uma pequena empresa. Quem manda é " + quem + ".\n" +
+        "Crie 5 versões DIFERENTES da mesma mensagem, em português do Brasil, curtas (até 6 linhas), naturais e educadas, com no máximo 2 emojis cada. " +
+        "Cada versão deve começar falando com a pessoa pelo nome usando exatamente a marca {nome} (ela é trocada pelo primeiro nome). " +
+        (corpo.grupo ? "Algumas vão para grupos: escreva de um jeito que sirva também sem o nome. " : "") +
+        "Não invente preços, datas, links, telefones ou promoções que não estejam na instrução. " +
+        "Responda só com JSON: {\"textos\": [\"...\", \"...\", \"...\", \"...\", \"...\"]}\n\nInstrução do dono:\n" + instr + (base ? "\n\nMensagem que ele já tinha escrito (use como base):\n" + base : "");
+    var modelos = [env.GEMINI_MODEL || "gemini-3.5-flash"]; if (modelos[0] !== "gemini-3.5-flash-lite") modelos.push("gemini-3.5-flash-lite");
+    var aviso = "";
+    for (var i = 0; i < modelos.length; i++) {
+        try {
+            var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 25000);
+            var r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + modelos[i] + ":generateContent", {
+                method: "POST", signal: ctl.signal, headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+                body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.8, maxOutputTokens: 2048, responseMimeType: "application/json" } }) });
+            clearTimeout(tm);
+            var d = await r.json().catch(function () { return {}; });
+            if (!r.ok) { aviso = r.status === 429 ? "A IA grátis do Google recebeu muitos pedidos; espere um minuto." : "A IA não respondeu agora."; continue; }
+            var s = ((((d.candidates || [])[0] || {}).content || {}).parts || []).map(function (q) { return q.text || ""; }).join("");
+            var j = {}; try { j = JSON.parse(s.replace(/^```json|```$/g, "").trim()); } catch (e) {}
+            var tx = limparTextos(Array.isArray(j.textos) ? j.textos : []);
+            if (tx.length) return [{ ok: true, textos: tx }, 200];
+        } catch (e) { aviso = "A IA demorou para responder."; }
+    }
+    return [{ erro: aviso || "A IA não respondeu agora." }, 502];
 }

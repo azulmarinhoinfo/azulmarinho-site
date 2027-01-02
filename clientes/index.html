@@ -244,7 +244,7 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <div class="busca">
       <input id="q" type="search" placeholder="🔎 Procurar cliente" autocomplete="off">
       <button class="btn prim" type="button" id="b-novo">➕ Novo cliente</button>
-      <button class="btn" type="button" id="b-conv" aria-pressed="false" title="Procurar entre os convidados dos eventos">🎉 Buscar convidado</button>
+      <button class="btn" type="button" id="b-conv" aria-pressed="false" title="Procurar nos outros grupos de Pessoas (convidados, amigos, faculdade...)">👥 Outros grupos</button>
     </div>
     <!-- 👥 Cadastro único (28/dez/2026): aviso de uma vez, com o que foi ligado e o que ficou sem par claro -->
     <div class="bloco" id="unico-box" hidden style="margin-bottom:10px"></div>
@@ -253,8 +253,8 @@ details.bloco>summary::-webkit-details-marker{display:none}
     <!-- Achados em outros segmentos: ➕ põe o cliente neste segmento também -->
     <div class="bloco" id="outros-box" hidden style="margin-top:10px"><h2>🔁 De outros segmentos <small>toque em ➕ para pôr neste segmento também</small></h2><div id="outros"></div></div>
     <!-- 🎉 Convidados dos eventos (botão Buscar convidado) -->
-    <div class="bloco" id="conv-box" hidden style="margin-top:10px"><h2>🎉 Convidados dos eventos <small id="conv-n"></small></h2>
-      <p class="dica" style="margin-top:0">Digite o nome na busca acima. ➕ cadastra o convidado como cliente<span id="conv-seg"></span>.</p>
+    <div class="bloco" id="conv-box" hidden style="margin-top:10px"><h2>👥 Outros grupos <select id="conv-g" aria-label="Grupo" style="font:inherit;font-size:15px;padding:4px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></select> <small id="conv-n"></small></h2>
+      <p class="dica" style="margin-top:0">Digite o nome na busca acima. ➕ cadastra a pessoa como cliente<span id="conv-seg"></span>. Os grupos ficam em <a href="/pessoas/">👥 Pessoas</a>.</p>
       <div id="conv"></div></div>
     <details class="bloco" id="at-box" hidden style="margin-top:14px">
       <summary>📥 Trazer dos Atendimentos <small id="at-n" style="font-weight:500;color:var(--muted)"></small></summary>
@@ -512,19 +512,18 @@ details.bloco>summary::-webkit-details-marker{display:none}
   /* ---------- 🎉 Buscar convidado: os convidados de todos os eventos (painel do organizador) ---------- */
   var CONV = null, convOn = false;
   function chaveTel(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); if (d.length === 11 && d[2] === "9") d = d.slice(0, 2) + d.slice(3); return d.length >= 8 ? d : ""; }
+  /* 👥 02/jan/2027: procura em qualquer grupo de Pessoas (o padrão continua sendo os 🎉 Convidados) */
+  var PES = null, convG = "convidados";
   function carregarConv() {
-    return api("/api/admin/dados").then(function (d) {
-      var mapa = {}, conv = d.convidados || {};
-      Object.keys(conv).forEach(function (evId) {
-        (Array.isArray(conv[evId]) ? conv[evId] : []).forEach(function (p) {
-          var k = normal(p && p.nome); if (!k) return;
-          var c = mapa[k] || (mapa[k] = { nome: String(p.nome).trim(), whats: "", n: 0 });
-          if (!c.whats && p.whats) c.whats = String(p.whats).trim();
-          c.n++;
-        });
-      });
-      CONV = Object.keys(mapa).map(function (k) { return mapa[k]; }).sort(function (a, b) { return a.nome.localeCompare(b.nome, "pt-BR"); });
+    return api("/api/pessoas").then(function (d) {
+      PES = d;
+      $("conv-g").innerHTML = (d.grupos || []).filter(function (g) { return g.id !== "clientes"; }).map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === convG ? " selected" : "") + ">" + esc(g.ic + " " + g.nome + " (" + g.n + ")") + "</option>"; }).join("") + '<option value=""' + (convG ? "" : " selected") + ">Todas as pessoas</option>";
+      montarConv();
     });
+  }
+  function montarConv() {
+    CONV = (PES.pessoas || []).filter(function (p) { return !convG || p.gs.indexOf(convG) >= 0; })
+      .map(function (p) { return { nome: p.nome, whats: p.tel || "", n: p.ev || 0, gs: p.gs }; });
   }
   function desenharConv() {
     $("conv-box").hidden = !convOn;
@@ -537,19 +536,20 @@ details.bloco>summary::-webkit-details-marker{display:none}
     $("conv").innerHTML = l.length ? l.slice(0, 60).map(function (p) {
       var ja = nomes[normal(p.nome)] || tels[chaveTel(p.whats)];
       var jaAqui = ja && (!SEG_FIX || segsDe(ja).indexOf(SEG_FIX) >= 0);
-      return '<div class="tl"><span><b>' + esc(p.nome) + "</b><small>" + esc((p.whats ? "📱 " + p.whats + " · " : "") + p.n + (p.n === 1 ? " evento" : " eventos") + (ja ? " · já é cliente" : "")) + "</small></span>" +
+      return '<div class="tl"><span><b>' + esc(p.nome) + "</b><small>" + esc([p.whats ? "📱 " + p.whats : "", p.n ? p.n + (p.n === 1 ? " evento" : " eventos") : "", ja ? "já é cliente" : ""].filter(Boolean).join(" · ")) + "</small></span>" +
         '<span class="bts">' + (jaAqui ? '<button class="btn peq" type="button" data-c="' + esc(ja.id) + '">Abrir</button>'
           : ja ? '<button class="btn peq" type="button" data-add="' + esc(ja.id) + '">➕ ' + esc(seg(SEG_FIX).nome) + "</button>"
           : '<button class="btn peq" type="button" data-convc="' + esc(p.nome) + '" data-tel="' + esc(p.whats) + '">➕ Cadastrar como cliente</button>') + "</span></div>";
     }).join("") + (l.length > 60 ? '<p class="dica">Mostrando 60 de ' + l.length + '. Digite mais do nome para achar.</p>' : "")
-      : '<p class="vazio">Nenhum convidado com esse nome.</p>';
+      : '<p class="vazio">Ninguém desse grupo com esse nome.</p>';
   }
   $("b-conv").addEventListener("click", function () {
     convOn = !convOn; this.setAttribute("aria-pressed", String(convOn));
     desenharConv();
-    if (convOn && !CONV) carregarConv().then(desenharConv).catch(function (er) { $("conv").innerHTML = '<p class="aviso erro">Não consegui abrir os convidados: ' + esc(er.message) + "</p>"; });
+    if (convOn && !CONV) carregarConv().then(desenharConv).catch(function (er) { $("conv").innerHTML = '<p class="aviso erro">Não consegui abrir as pessoas: ' + esc(er.message) + "</p>"; });
     if (convOn) $("q").focus();
   });
+  $("conv-g").addEventListener("change", function () { convG = this.value; montarConv(); desenharConv(); });
   $("conv").addEventListener("click", function (e) {
     var b = e.target.closest("[data-c]"); if (b) { location.hash = "c=" + b.dataset.c; return; }
     b = e.target.closest("[data-add]");

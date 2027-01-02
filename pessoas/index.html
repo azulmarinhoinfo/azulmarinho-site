@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<title>Pessoas | Azul Marinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
+  --brand:#0F1F47; --brand-soft:#E6F7FE; --ciano:#00ADEF;
+  --ok:#e3f4e6; --ok-ink:#1e6b33; --warn:#fff6d6; --warn-ink:#7a5a00; --bad:#fde3e3; --bad-ink:#9b1c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+    --brand:#00ADEF; --brand-soft:#1A2C5A;
+    --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+  --brand:#00ADEF; --brand-soft:#1A2C5A;
+  --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:36px 48px}
+.barra{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--brand)}
+.btn.prim{background:#0F1F47;border-color:#0F1F47;color:#fff}
+.btn.perigo{color:var(--bad-ink)}
+.btn.peq{font-size:13.5px;padding:5px 10px;border-radius:10px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.prim{background:var(--ciano);border-color:var(--ciano);color:#08122E}}
+dialog{border:0;border-radius:18px;padding:0;width:min(640px,calc(100% - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35);max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:rgba(8,18,46,.55)}
+dialog form{padding:20px}
+dialog h3{margin:0 0 12px;font-size:20px}
+.campo{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:14px;font-weight:600}
+.campo small{font-weight:400;color:var(--muted)}
+.campo input,.campo textarea,.campo select{font:inherit;font-weight:400;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+.campo textarea{min-height:64px;resize:vertical}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:calc(100% - 32px);text-align:center}
+.toast.on{opacity:1}
+.h-volta{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.h-volta:empty{display:none}
+.h-volta a{display:inline-flex;align-items:center;gap:6px;color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);padding:6px 14px;border-radius:999px}
+.h-volta a:hover{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.6)}
+.h-volta a.volta{background:#fff;color:#0F1F47;border-color:#fff}
+header.hero h1{margin:0 0 4px;font-size:clamp(26px,5vw,36px);letter-spacing:-.02em}
+header.hero p{margin:0;opacity:.9;max-width:660px;font-size:15px}
+/* 👥 Pessoas (02/jan/2027) */
+.busca{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 10px}
+.busca input{flex:1 1 220px;font:inherit;font-size:16px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 11px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:#fff}
+.chip small{font-weight:500;opacity:.75}
+.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:10px 0}
+.bloco h2{margin:0 0 8px;font-size:17px}
+.dica{font-size:13.5px;color:var(--muted);margin:4px 0}
+.vazio{color:var(--muted);padding:14px 0}
+.aviso{padding:10px 14px;border-radius:12px;margin:10px 0}
+.aviso.erro{background:var(--bad);color:var(--bad-ink)}
+.pl{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-top:1px solid var(--line)}
+.pl:first-child{border-top:0}
+.pl input[type=checkbox]{width:20px;height:20px;margin-top:3px;flex:none}
+.pl .nm{flex:1;min-width:0}
+.pl .nm b{display:block}
+.pl .nm small{color:var(--muted)}
+.gs{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.g{font-size:12px;font-weight:600;background:var(--brand-soft);color:var(--ink);padding:1px 8px;border-radius:999px}
+.acoes{position:sticky;bottom:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 -6px 20px rgba(0,0,0,.08)}
+.acoes select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.grlista .tl{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.grlista .tl span{flex:1}
+</style>
+</head>
+<body data-pagina="pessoas" data-sem-whats>
+<div id="topo"></div>
+<header class="hero">
+  <div class="wrap">
+    <h1>👥 Pessoas</h1>
+    <p>Todo mundo num lugar só: clientes, convidados, assinantes e os seus grupos (Amigos, Colegas, Faculdade, ⭐ Elite…). Uma pessoa pode estar em vários grupos. Nada dos cadastros de Clientes e Convidados é apagado aqui.</p>
+  </div>
+</header>
+<main class="wrap">
+  <div id="carregando" class="vazio" style="margin-top:16px">Carregando…</div>
+  <div id="erro" class="aviso erro" hidden></div>
+  <section id="v" hidden>
+    <div class="busca">
+      <input id="q" type="search" placeholder="🔎 Procurar nome ou WhatsApp" autocomplete="off">
+      <button class="btn prim" type="button" id="b-nova">➕ Nova pessoa</button>
+      <button class="btn" type="button" id="b-grupos">🏷️ Grupos</button>
+      <a class="btn" href="/clientes/">👥 Tela de Clientes</a>
+    </div>
+    <div class="chips" id="chips"></div>
+    <p class="dica" id="resumo"></p>
+    <div class="bloco" id="lista"></div>
+    <div class="acoes" id="acoes" hidden>
+      <b id="sel-n"></b>
+      <select id="a-grupo" aria-label="Grupo"></select>
+      <button class="btn peq prim" type="button" id="a-por">➕ Pôr no grupo</button>
+      <button class="btn peq" type="button" id="a-tirar">➖ Tirar do grupo</button>
+      <button class="btn peq" type="button" id="a-camp">📣 Campanha com estes</button>
+      <button class="btn peq" type="button" id="a-limpar">Desmarcar</button>
+    </div>
+  </section>
+</main>
+
+<dialog id="d-nova"><form method="dialog" id="f-nova">
+  <h3>➕ Nova pessoa</h3>
+  <label class="campo">Nome<input name="nome" required maxlength="60"></label>
+  <div class="duas">
+    <label class="campo">WhatsApp <small>com DDD</small><input name="tel" inputmode="tel" maxlength="20"></label>
+    <label class="campo">E-mail <small>opcional</small><input name="email" type="email" maxlength="120"></label>
+  </div>
+  <div class="campo">Grupos<div class="chips" id="n-gs"></div><small>Se ela já existir (mesmo WhatsApp ou mesmo nome), só ganha os grupos marcados. 👥 Clientes cria o cliente na tela de Clientes.</small></div>
+  <div class="barra"><button class="btn prim" value="ok">Salvar</button><button class="btn" value="cancel" formnovalidate>Cancelar</button></div>
+</form></dialog>
+
+<dialog id="d-grupos"><form method="dialog" id="f-grupos">
+  <h3>🏷️ Grupos</h3>
+  <p class="dica">👥 Clientes, 🎉 Convidados e 📺 Assinantes são automáticos (vêm das páginas deles). Os outros são seus: crie, mude o nome ou apague.</p>
+  <div class="grlista" id="gr-lista"></div>
+  <div class="duas" style="margin-top:12px">
+    <label class="campo">Novo grupo<input id="g-nome" maxlength="40" placeholder="Ex.: Faculdade 2015"></label>
+    <label class="campo">Ícone<input id="g-ic" maxlength="8" placeholder="🎓"></label>
+  </div>
+  <div class="barra"><button class="btn prim" type="button" id="g-criar">➕ Criar grupo</button><button class="btn" value="cancel">Fechar</button></div>
+</form></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="/assets/js/segmentos.js?v=20261224b" data-seg="pessoas"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function normal(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(); }
+  var toastT; function toast(t) { var el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove("on"); }, 3200); }
+  function api(url, corpo) {
+    var o = corpo ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : { credentials: "same-origin", cache: "no-store" };
+    return fetch(url, o).then(function (r) { return r.json(); }).then(function (d) { if (d && d.erro) throw new Error(d.erro); return d; });
+  }
+  function fone(t) { var d = String(t || "").replace(/\D/g, ""); if (d.length >= 12 && d.slice(0, 2) === "55") d = d.slice(2); return d.length === 11 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7) : d.length === 10 ? "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6) : d; }
+  var D = { grupos: [], pessoas: [] }, filtro = {}, sel = {};
+  /* #g=elite abre já filtrado */
+  var h0 = (location.hash.match(/g=([a-z0-9,]+)/) || [])[1]; if (h0) h0.split(",").forEach(function (g) { filtro[g] = 1; });
+  function grupo(id) { return D.grupos.filter(function (g) { return g.id === id; })[0] || { id: id, nome: id, ic: "🏷️" }; }
+  function carregar() {
+    return api("/api/pessoas").then(function (d) { D = d; $("carregando").hidden = true; $("v").hidden = false; desenhar(); })
+      .catch(function (e) { $("carregando").hidden = true; $("erro").hidden = false; $("erro").textContent = "Não consegui abrir: " + e.message; });
+  }
+  function visiveis() {
+    var q = normal($("q").value), fs = Object.keys(filtro);
+    return D.pessoas.filter(function (p) {
+      if (fs.length && !p.gs.some(function (g) { return filtro[g]; })) return false;
+      return !q || normal(p.nome + " " + p.tel + " " + fone(p.tel)).indexOf(q) >= 0;
+    });
+  }
+  function desenhar() {
+    $("chips").innerHTML = '<button class="chip" type="button" data-f="" aria-pressed="' + (!Object.keys(filtro).length) + '">Todos <small>' + D.pessoas.length + "</small></button>" +
+      D.grupos.map(function (g) { return '<button class="chip" type="button" data-f="' + esc(g.id) + '" aria-pressed="' + !!filtro[g.id] + '">' + esc(g.ic + " " + g.nome) + " <small>" + g.n + "</small></button>"; }).join("");
+    var l = visiveis(), max = 300;
+    var fs = Object.keys(filtro);
+    $("resumo").textContent = l.length + (l.length === 1 ? " pessoa" : " pessoas") + (fs.length > 1 ? " (quem está em mais de um grupo aparece uma vez só)" : "") + ".";
+    $("lista").innerHTML = l.length ? l.slice(0, max).map(function (p) {
+      var info = [p.tel ? "📱 " + fone(p.tel) + (p.semZap ? " (sem WhatsApp)" : "") : "sem WhatsApp", p.email || "", p.ev ? p.ev + (p.ev === 1 ? " evento" : " eventos") : ""].filter(Boolean).join(" · ");
+      return '<label class="pl"><input type="checkbox" data-k="' + esc(p.k) + '"' + (sel[p.k] ? " checked" : "") + '><span class="nm"><b>' + esc(p.nome) + "</b><small>" + esc(info) + '</small><span class="gs">' +
+        p.gs.map(function (g) { var x = grupo(g); return '<span class="g">' + esc(x.ic + " " + x.nome) + "</span>"; }).join("") + "</span></span>" +
+        (p.cli ? '<a class="btn peq" href="/clientes/#c=' + encodeURIComponent(p.cli) + '">Abrir</a>' : "") + "</label>";
+    }).join("") + (l.length > max ? '<p class="dica">Mostrando ' + max + " de " + l.length + ". Procure pelo nome para achar os outros.</p>" : "")
+      : '<p class="vazio">Ninguém aqui com essa busca.</p>';
+    var n = Object.keys(sel).length;
+    $("acoes").hidden = !n;
+    $("sel-n").textContent = n + (n === 1 ? " marcada" : " marcadas");
+    $("a-grupo").innerHTML = D.grupos.filter(function (g) { return g.id !== "assinantes"; }).map(function (g) { return '<option value="' + esc(g.id) + '">' + esc(g.ic + " " + g.nome) + "</option>"; }).join("");
+  }
+  $("chips").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-f]"); if (!b) return;
+    var f = b.dataset.f;
+    if (!f) filtro = {}; else if (filtro[f]) delete filtro[f]; else filtro[f] = 1;
+    desenhar();
+  });
+  $("q").addEventListener("input", desenhar);
+  $("lista").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-k]"); if (!c) return;
+    if (c.checked) sel[c.dataset.k] = 1; else delete sel[c.dataset.k];
+    var n = Object.keys(sel).length; $("acoes").hidden = !n; $("sel-n").textContent = n + (n === 1 ? " marcada" : " marcadas");
+  });
+  $("a-limpar").addEventListener("click", function () { sel = {}; desenhar(); });
+  function mexer(tirar) {
+    var g = $("a-grupo").value, ks = Object.keys(sel), x = grupo(g);
+    if (!ks.length) return;
+    if (!tirar && g === "clientes" && !confirm("Cadastrar " + ks.length + (ks.length === 1 ? " pessoa" : " pessoas") + " como cliente na tela de Clientes? Quem já é cliente fica como está.")) return;
+    api("/api/pessoas", { acao: "por", ks: ks, g: g, tirar: tirar }).then(function (d) {
+      toast("✓ " + d.n + (tirar ? " saíram de " : " entraram em ") + x.ic + " " + x.nome + (d.avisos && d.avisos.length ? ". " + d.avisos[0] : ""));
+      sel = {}; return carregar();
+    }).catch(function (e) { toast(e.message); });
+  }
+  $("a-por").addEventListener("click", function () { mexer(false); });
+  $("a-tirar").addEventListener("click", function () { mexer(true); });
+  /* 📣 Campanha com as marcadas: leva para a página de campanhas com a lista pronta (nada é enviado) */
+  $("a-camp").addEventListener("click", function () {
+    var l = D.pessoas.filter(function (p) { return sel[p.k] && p.tel && !p.semZap; }).map(function (p) { return { nome: p.nome, tel: p.tel, gs: p.gs }; });
+    if (!l.length) { toast("Nenhuma das marcadas tem WhatsApp."); return; }
+    try { sessionStorage.setItem("camp:pessoas", JSON.stringify(l)); } catch (e) {}
+    location.href = "/whatsapp/campanhas/#pessoas";
+  });
+
+  /* ➕ Nova pessoa */
+  $("b-nova").addEventListener("click", function () {
+    $("f-nova").reset();
+    $("n-gs").innerHTML = D.grupos.filter(function (g) { return g.id !== "assinantes"; }).map(function (g) { return '<label class="chip"><input type="checkbox" value="' + esc(g.id) + '"' + (filtro[g.id] ? " checked" : "") + "> " + esc(g.ic + " " + g.nome) + "</label>"; }).join("");
+    $("d-nova").showModal();
+  });
+  $("f-nova").addEventListener("submit", function (e) {
+    if (e.submitter && e.submitter.value === "cancel") return;
+    e.preventDefault();
+    var f = e.target, gs = Array.prototype.map.call($("n-gs").querySelectorAll("input:checked"), function (i) { return i.value; });
+    api("/api/pessoas", { acao: "nova", nome: f.nome.value, tel: f.tel.value, email: f.email.value, gs: gs }).then(function (d) {
+      $("d-nova").close(); toast(d.ja ? "✓ Já existia: ganhou os grupos marcados" : "✓ Pessoa salva" + (d.avisos && d.avisos.length ? ". " + d.avisos[0] : "")); return carregar();
+    }).catch(function (er) { toast(er.message); });
+  });
+
+  /* 🏷️ Grupos */
+  function desenharGrupos() {
+    $("gr-lista").innerHTML = D.grupos.map(function (g) {
+      return '<div class="tl"><span>' + esc(g.ic + " " + g.nome) + " <small>(" + g.n + ")</small></span>" + (g.auto ? "<small>automático</small>"
+        : '<button class="btn peq" type="button" data-ren="' + esc(g.id) + '">✏️</button><button class="btn peq perigo" type="button" data-apg="' + esc(g.id) + '">🗑️</button>') + "</div>";
+    }).join("");
+  }
+  $("b-grupos").addEventListener("click", function () { desenharGrupos(); $("d-grupos").showModal(); });
+  $("g-criar").addEventListener("click", function () {
+    var nome = $("g-nome").value.trim(); if (!nome) { toast("Escreva o nome do grupo."); return; }
+    api("/api/pessoas", { acao: "grupo", nome: nome, ic: $("g-ic").value.trim() }).then(function () { $("g-nome").value = ""; $("g-ic").value = ""; toast("✓ Grupo criado"); return carregar(); }).then(desenharGrupos).catch(function (e) { toast(e.message); });
+  });
+  $("gr-lista").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ren]");
+    if (b) {
+      var g = grupo(b.dataset.ren), n = prompt("Nome do grupo", g.nome); if (!n) return;
+      var ic = prompt("Ícone (emoji)", g.ic) || g.ic;
+      api("/api/pessoas", { acao: "grupo", id: g.id, nome: n, ic: ic }).then(carregar).then(desenharGrupos).catch(function (er) { toast(er.message); });
+      return;
+    }
+    b = e.target.closest("[data-apg]"); if (!b) return;
+    var x = grupo(b.dataset.apg);
+    if (!confirm("Apagar o grupo " + x.nome + "? As " + x.n + " pessoas continuam no cadastro; só sai a marca deste grupo.")) return;
+    api("/api/pessoas", { acao: "apagarGrupo", id: x.id }).then(carregar).then(desenharGrupos).catch(function (er) { toast(er.message); });
+  });
+  carregar();
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+</body>
+</html>

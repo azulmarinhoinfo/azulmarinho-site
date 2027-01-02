@@ -17,7 +17,7 @@
    Os Atendimentos da Informática (/atendimentos/) também (admin e operador).
    📋 Tarefas e agenda (/agenda/) também (admin e operador).
    🧾 Notas fiscais (/nota/) também (admin e operador).
-   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 🔑 Acessos (/acessos/), os 👥 Clientes (/clientes/), a 👕 Gestão da Sports (/loja/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
+   Minhas assinaturas (/assinaturas/), o 💰 Financeiro (/financeiro/), a 🤖 Automação (/automacao/), os 🔑 Acessos (/acessos/), os 👥 Clientes (/clientes/), as 👥 Pessoas (/pessoas/), a 👕 Gestão da Sports (/loja/), a 🏠 Casa (/casa/) e a ⛪ Igreja (/igreja/) só abrem para o ADMINISTRADOR (Farley).
    A página do cliente (/cliente/#código) é aberta: ela só mostra algo se o Farley ligou o acesso daquele cliente.
    ========================================================= */
 
@@ -119,6 +119,12 @@ async function rotear(context) {
         var acessoL = await conferirAcesso(context.request, context.env);
         if (acessoL.erro) return paginaSenha(acessoL.codigo === "sem-login", { titulo: "Gestão da Sports", icone: "👕", aberto: "" });
         if (acessoL.papel === "operador") return paginaSenha(false, { titulo: "Gestão da Sports", icone: "👕", aberto: "", soAdmin: true });
+    }
+    /* 👥 Pessoas (02/jan/2027): o cadastro de todo mundo com grupos; só o administrador, como os Clientes */
+    if (caminho === "/pessoas" || caminho.indexOf("/pessoas/") === 0) {
+        var acessoPe = await conferirAcesso(context.request, context.env);
+        if (acessoPe.erro) return paginaSenha(acessoPe.codigo === "sem-login", { titulo: "Pessoas", icone: "👥", aberto: "" });
+        if (acessoPe.papel === "operador") return paginaSenha(false, { titulo: "Pessoas", icone: "👥", aberto: "", soAdmin: true });
     }
     if (caminho === "/clientes" || caminho.indexOf("/clientes/") === 0) {
         var acessoC = await conferirAcesso(context.request, context.env);
