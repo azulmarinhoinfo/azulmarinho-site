@@ -29,3 +29,25 @@ export async function onRequestGet(context) {
     try { out = JSON.stringify(limpar(JSON.parse(t))); } catch (e) {}
     return new Response(out, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 }
+
+/* POST { fix: "crunchyBreno" } — uma vez (02/jan/2027): o Crunchyroll do Breno (R$ 33,40) veio no Pix de 30/12 junto com a
+   internet (R$ 83,40 = 50 + 33,40) e estava contando duas vezes (o Pix no banco + "Assinaturas recebidas no mês").
+   Liga o pagamento dele a esse Pix (pags[].lanc), como o site faz quando a cobrança é vinculada ao banco. Cópia antes no R2. */
+import { backupAntes } from "../../../lib/backup.js";
+export async function onRequestPost(context) {
+    var a = await conferirAcesso(context.request, context.env);
+    if (a.erro || (a.papel && a.papel !== "admin")) return json({ erro: "Só o administrador." }, 403);
+    var env = context.env, c = {}; try { c = await context.request.json(); } catch (e) {}
+    if (c.fix !== "crunchyBreno") return json({ erro: "fix desconhecido" }, 400);
+    var as = JSON.parse((await env.DADOS.get("assinaturas")) || "null");
+    var cx = JSON.parse((await env.DADOS.get("caixa:geral")) || "null");
+    var pix = cx && cx.lanc.filter(function (l) { return l.id === "myavwhn6hx8b"; })[0];
+    var sv = as && as.anos && as.anos["2027"] && as.anos["2027"].crunchyroll;
+    var m = sv && (sv.membros || []).filter(function (x) { return x.id === "mmyaqcdg4edpx"; })[0];
+    if (!pix || !m) return json({ erro: "não achei o Pix ou a pessoa", pix: !!pix, m: !!m }, 404);
+    if (Array.isArray(m.pags) && m.pags.some(function (p) { return p.lanc === pix.id; })) return json({ ok: true, ja: true });
+    await backupAntes(env, "crunchyBreno", as, "assinaturas");
+    m.pags = [{ v: m.recebido || 33.4, dia: pix.dia, em: m.pagoEm || Date.now(), forma: "banco", lanc: pix.id }];
+    await env.DADOS.put("assinaturas", JSON.stringify(as));
+    return json({ ok: true, membro: m.nome, pags: m.pags });
+}
