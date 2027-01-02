@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0F1F47">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/assets/app/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Azul Marinho">
+<title>Contas da casa | Azul Marinho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F4F7FC; --card:#ffffff; --ink:#0F1F47; --muted:#5b6b82; --line:#dbe4ee;
+  --brand:#0F1F47; --brand-soft:#E6F7FE; --ciano:#00ADEF;
+  --ok:#e3f4e6; --ok-ink:#1e6b33; --warn:#fff6d6; --warn-ink:#7a5a00; --bad:#fde3e3; --bad-ink:#9b1c1c;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+    --brand:#00ADEF; --brand-soft:#1A2C5A;
+    --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#08122E; --card:#0F1F47; --ink:#e7eef7; --muted:#9aabc0; --line:#24376B;
+  --brand:#00ADEF; --brand-soft:#1A2C5A;
+  --ok:#173a24; --ok-ink:#8fe0a6; --warn:#3a3214; --warn-ink:#f2d67a; --bad:#3d1717; --bad-ink:#f3a3a3;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+header.hero{background:radial-gradient(circle at 85% 20%,rgba(0,173,239,.35),transparent 45%),linear-gradient(135deg,#08122E,#0F1F47 60%,#24376B);color:#fff;padding-block:28px 52px}
+header.hero .wrap{padding-block:0}
+header.hero h1{margin:0 0 6px;font-size:clamp(26px,5vw,34px);letter-spacing:-.02em}
+header.hero p{margin:0;opacity:.92;max-width:640px}
+.voltar{display:inline-flex;gap:6px;color:#fff;font-weight:700;text-decoration:none;border:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.08);padding:5px 13px;border-radius:999px;margin-bottom:12px;font-size:14px}
+.resumo{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:-30px 0 14px;position:relative}
+.resumo div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 4px 14px rgba(15,40,80,.08)}
+.resumo b{display:block;font-size:20px}
+.resumo span{font-size:13px;color:var(--muted)}
+.resumo .ok b{color:var(--ok-ink)} .resumo .bad b{color:var(--bad-ink)}
+@media (max-width:700px){.resumo{grid-template-columns:1fr 1fr}}
+section.bloco{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+section.bloco h2{margin:0 0 10px;font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+section.bloco h2 small{font-weight:500;font-size:13.5px;color:var(--muted)}
+.btn{font:inherit;font-weight:600;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:12px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--brand)}
+.btn.prim{background:#0F1F47;border-color:#0F1F47;color:#fff}
+.btn.perigo{color:var(--bad-ink)}
+.btn.peq{font-size:13.5px;padding:5px 10px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:default}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.prim{background:var(--ciano);border-color:var(--ciano);color:#08122E}}
+.chip{font:inherit;font-size:13.5px;font-weight:700;border:2px solid var(--line);background:var(--bg);color:var(--muted);padding:4px 11px;border-radius:999px;cursor:pointer}
+.chip.sim{background:var(--ok);border-color:#1e9b4a;color:var(--ok-ink)}
+.chip.meio{background:var(--warn);border-color:#c9a227;color:var(--warn-ink)}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.lista li:first-child{border-top:0}
+.lista .nome{font-weight:700;flex:1 1 180px}
+.lista .nome small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+.lista .acoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lista li.pago{background:linear-gradient(90deg,var(--ok),transparent 70%);border-radius:10px;padding-left:8px}
+.lista li.falta{background:linear-gradient(90deg,var(--warn),transparent 70%);border-radius:10px;padding-left:8px}
+.slots{display:grid;grid-template-columns:repeat(16,1fr);gap:4px;margin:4px 0 12px}
+.slots i{display:block;height:22px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
+.slots i.p{background:#22a352;border-color:#1e9b4a}
+.slots i.r{background:#e7c14a;border-color:#c9a227}
+.slots i.u{background:var(--line);border-color:var(--line);opacity:.6}
+.slots i.l{background:var(--brand-soft);border-color:var(--ciano)}
+@media (max-width:560px){.slots{grid-template-columns:repeat(8,1fr)}}
+.pac{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+.pac .tt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pac .tt b{font-size:17px}
+.pac .tt small{color:var(--muted)}
+.barra-acoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.dica{font-size:13.5px;color:var(--muted);margin:6px 0}
+.vazio{color:var(--muted);text-align:center;padding:14px}
+.aviso{margin:12px 0;padding:10px 14px;border-radius:12px;background:var(--warn);color:var(--warn-ink);font-size:14px}
+.aviso.erro{background:var(--bad);color:var(--bad-ink)}
+details>summary{cursor:pointer;font-weight:700}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px;width:min(520px,94vw)}
+dialog::backdrop{background:rgba(8,18,46,.55)}
+dialog h3{margin:0 0 10px}
+label.campo{display:block;margin:8px 0;font-weight:600;font-size:14px}
+label.campo input,label.campo select,label.campo textarea{display:block;width:100%;font:inherit;font-weight:400;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);margin-top:4px}
+label.chk{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line);font-size:15px}
+dialog .acoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(120px);background:#0F1F47;color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;transition:transform .25s;z-index:50}
+.toast.on{transform:translateX(-50%) translateY(0)}
+/* Menu do topo, igual ao do portal (gerado por /assets/js/site.js). Só o necessário
+   do site.css, para não mexer no resto desta página. */
+.topo{--marinho:#0F1F47;--ciano:#00ADEF;position:relative;z-index:6;background:#fff;border-bottom:3px solid var(--ciano)}
+.topo .wrap{max-width:1180px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding-block:14px}
+.topo .logo{text-decoration:none}
+.logo-grupo{display:flex;align-items:center;font-family:Montserrat,sans-serif;font-weight:700;font-size:30px;color:var(--marinho);letter-spacing:-.01em;white-space:nowrap;line-height:1}
+.logo-grupo .ls-icone{width:.8em;height:.8em;margin-left:.03em;color:var(--ciano)}
+.topo .menu{display:flex;align-items:center;gap:26px;list-style:none;margin:0;padding:0}
+.topo .menu a{text-decoration:none;font-weight:500;color:var(--marinho);font-size:16px;transition:color .2s}
+.topo .menu a:hover{color:var(--ciano)}
+.menu .selo-marca{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1;background:var(--marinho);border:2px solid var(--marinho);border-radius:12px;padding:7px 14px 6px;transition:border-color .2s,transform .2s}
+.menu .selo-marca:hover{border-color:var(--ciano);transform:translateY(-1px)}
+.menu .selo-marca[data-ativo]{border-color:var(--ciano);box-shadow:0 0 0 2px rgba(0,173,239,.25)}
+.ls-palavra{display:flex;align-items:center;font-family:Montserrat,sans-serif;font-weight:800;font-size:15px;color:#fff;white-space:nowrap;letter-spacing:-.01em}
+.sports-bola,.selo-marca .ls-icone{width:.84em;height:.84em;margin-left:.04em;color:var(--ciano);flex:none}
+.ls-sub{margin-top:2px;font-size:8.5px;font-weight:500;letter-spacing:.32em;text-transform:uppercase;color:var(--ciano);margin-right:-.32em}
+.btn-menu{display:none;background:none;border:0;cursor:pointer;width:42px;height:42px;color:var(--marinho)}
+.btn-menu svg{width:28px;height:28px}
+@media (max-width:1060px) and (min-width:901px){.topo .menu{gap:14px}.logo-grupo{font-size:24px}.menu .selo-marca{padding:6px 10px 5px}.ls-palavra{font-size:13px}.ls-sub{font-size:7.5px}}
+@media (max-width:900px){
+  .btn-menu{display:grid;place-items:center}
+  .topo .menu{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;background:#fff;border-bottom:3px solid var(--ciano);box-shadow:0 12px 24px rgba(15,31,71,.12)}
+  .topo .menu.aberto{display:flex}
+  .topo .menu li{width:100%;text-align:center;border-top:1px solid #EEF2F8}
+  .topo .menu a{display:block;padding:14px}
+  .topo .menu .selo-marca{display:flex;align-items:center;border:0;border-radius:0;padding:12px}
+  .menu .selo-marca:hover{transform:none}
+  .menu .selo-marca[data-ativo]{box-shadow:none;border-left:4px solid var(--ciano)}
+  .ls-palavra{font-size:18px}.ls-sub{font-size:10px}
+}
+@media (max-width:560px){.topo .logo-grupo{font-size:24px}}
+.menu .menu-manut span{display:none}
+@media (max-width:900px){.menu .menu-manut span{display:inline}}
+.menu .menu-entrar{background:var(--marinho);color:#fff!important;border-radius:999px;padding:7px 16px;font-size:14px!important;font-weight:600;white-space:nowrap}
+.menu .menu-entrar:hover,.menu .menu-entrar.ativo{background:var(--ciano);color:var(--marinho)!important}
+@media (max-width:900px){.menu .menu-entrar{border-radius:0;display:block}}
+/* Quem entrou tem 🔧 e 📺 a mais no menu: aperta um pouco para caber (logado = site.js) */
+@media (min-width:901px){html.logado .topo .menu{gap:16px}}
+@media (max-width:1320px) and (min-width:901px){html.logado .topo .menu{gap:10px}html.logado .logo-grupo{font-size:24px}html.logado .menu .selo-marca{padding:6px 10px 5px}html.logado .ls-palavra{font-size:13px}html.logado .ls-sub{font-size:7.5px}html.logado .menu .menu-entrar{padding:6px 12px}}
+
+/* ===== 🏠 Contas da casa (02/jan/2027) ===== */
+.contas{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:6px}
+.conta{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.conta .tt{display:flex;gap:10px;align-items:flex-start}
+.conta .ic{font-size:30px;line-height:1}
+.conta .tt b{display:block;font-size:17.5px;line-height:1.25}
+.conta .tt small{color:var(--muted);font-size:13.5px}
+.conta .tt .btn{margin-left:auto}
+.conta .ln{font-size:14.5px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.conta .ln span{color:var(--muted)}
+.conta .nota{font-size:13.5px;color:var(--muted);white-space:pre-wrap}
+.conta .div{border-top:1px dashed var(--line);padding-top:6px;font-size:14px}
+.conta .div .sua{font-weight:700;color:var(--ok-ink)}
+.conta .div .rec{font-weight:700;color:var(--warn-ink)}
+.pre{border-radius:12px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);font-size:14px}
+.pre.alerta{background:var(--bad);border-color:#d66;color:var(--bad-ink)}
+.pre .btn{margin-top:6px}
+.hist{font-size:13.5px}
+.hist ul{list-style:none;margin:6px 0 0;padding:0}
+.hist li{display:flex;gap:8px;justify-content:space-between;border-top:1px solid var(--line);padding:4px 0}
+.hist li span{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.partes .pt{display:grid;grid-template-columns:1fr 90px 64px auto;gap:6px;align-items:center;margin:4px 0}
+.partes .pt input,.partes .pt select{font:inherit;font-size:15px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-width:0}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:6px 12px 10px}
+fieldset legend{font-weight:700;font-size:14px;padding:0 6px}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+</style>
+</head>
+<body data-pagina="assinaturas" data-sem-whats>
+<div id="topo"></div>
+<header class="hero">
+  <div class="wrap">
+    <a class="voltar" href="/assinaturas/">← Assinaturas</a>
+    <h1>🏠 Contas da casa</h1>
+    <p>Água, luz, internet e telefones: vencimento, valor, quem divide e, no pré-pago, quando recarregar. O histórico vem dos movimentos do banco (💰 Financeiro).</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="carregando" class="vazio" style="margin-top:40px">Carregando…</div>
+  <div id="tudo" hidden>
+    <div class="resumo" aria-live="polite">
+      <div><b id="r-total">–</b><span>contas no mês</span></div>
+      <div class="ok"><b id="r-sua">–</b><span>parte sua</span></div>
+      <div class="bad"><b id="r-receber">–</b><span>a receber</span></div>
+      <div><b id="r-recarga">–</b><span id="r-recarga-l">próxima recarga</span></div>
+    </div>
+    <div id="aviso"></div>
+    <div class="barra-acoes">
+      <button class="btn prim" type="button" id="b-nova">➕ Nova conta</button>
+      <button class="btn" type="button" id="b-comecar" hidden>➕ Começar com as contas da casa</button>
+    </div>
+    <div class="contas" id="contas"></div>
+    <p class="dica">O valor de cada conta: o que você escrever; sem ele, o último que veio do banco. Para o histórico aparecer, escreva no cartão as palavras que aparecem no extrato (ex.: cemig).</p>
+  </div>
+</main>
+
+<dialog id="d-conta">
+  <form method="dialog" id="f-conta">
+    <h3 id="f-titulo">Conta</h3>
+    <div class="duas">
+      <label class="campo">Nome<input id="c-nome" maxlength="60" required></label>
+      <label class="campo">Ícone<input id="c-icone" maxlength="8"></label>
+      <label class="campo">Empresa<input id="c-empresa" maxlength="60"></label>
+      <label class="campo">Tipo<select id="c-tipo">
+        <option value="agua">💧 Água</option><option value="luz">⚡ Luz</option><option value="internet">🌐 Internet</option>
+        <option value="telefone">📱 Telefone</option><option value="outro">🏠 Outro</option></select></label>
+      <label class="campo">Dia do vencimento<input id="c-dia" type="number" min="0" max="31" inputmode="numeric" placeholder="ex.: 10"></label>
+      <label class="campo">Valor médio (R$)<input id="c-valor" inputmode="decimal" placeholder="0,00"></label>
+    </div>
+    <label class="campo">Forma de pagar<input id="c-forma" maxlength="40" placeholder="ex.: débito automático, boleto, Pix"></label>
+    <label class="campo">Palavras para achar no extrato<input id="c-busca" maxlength="200" placeholder="separe por vírgula: cemig, energia"></label>
+    <label class="campo">Anotações<textarea id="c-nota" rows="2" maxlength="1000"></textarea></label>
+    <fieldset class="partes">
+      <legend>👥 Quem divide</legend>
+      <div id="c-partes"></div>
+      <button class="btn peq" type="button" id="c-mais-parte">➕ Pessoa</button>
+      <p class="dica">A parte de cada pessoa em R$ ou em % do valor. O resto é a sua parte.</p>
+    </fieldset>
+    <fieldset>
+      <legend>📶 Pré-pago</legend>
+      <label class="chk" style="border-top:0"><input type="checkbox" id="c-pre"> Recarga com lembrete na agenda</label>
+      <div class="duas" id="c-pre-campos">
+        <label class="campo">Recarga a cada (dias)<input id="c-cada" type="number" min="1" max="365" inputmode="numeric"></label>
+        <label class="campo">Valor da recarga (R$)<input id="c-pre-valor" inputmode="decimal" placeholder="0,00"></label>
+        <label class="campo">Última recarga<input id="c-ultima" type="date"></label>
+      </div>
+    </fieldset>
+    <div class="acoes">
+      <button class="btn perigo" type="button" id="f-apagar" hidden>🗑️ Apagar</button>
+      <button class="btn" type="button" data-fechar>Cancelar</button>
+      <button class="btn prim" type="submit">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var CONTAS = [], ACH = {}, INFO = {}, HOJE = "", ocupado = false, editando = null;
+  var TIPO = { agua: "Água", luz: "Luz", internet: "Internet", telefone: "Telefone", outro: "Outro" };
+
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function reais(n) { return "R$ " + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function numTxt(n) { return n ? String(n).replace(".", ",") : ""; }
+  function dataBR(d) { return d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(2, 4) : ""; }
+  function toast(t) { var e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove("on"); }, 2600); }
+  function aviso(t, erro) { $("aviso").innerHTML = t ? '<div class="aviso' + (erro ? " erro" : "") + '">' + esc(t) + "</div>" : ""; }
+  function faltamTxt(n) { return n < 0 ? "passou " + (-n) + (n === -1 ? " dia" : " dias") : n === 0 ? "é hoje" : "faltam " + n + (n === 1 ? " dia" : " dias"); }
+  document.querySelectorAll("[data-fechar]").forEach(function (b) { b.onclick = function (e) { e.target.closest("dialog").close(); }; });
+
+  /* ---------- servidor ---------- */
+  function receber(j) {
+    CONTAS = j.contas || []; ACH = j.achados || {}; INFO = j.info || {}; HOJE = j.hoje || new Date().toISOString().slice(0, 10);
+    $("carregando").hidden = true; $("tudo").hidden = false;
+    desenhar();
+  }
+  function pedir(corpo, msg) {
+    if (ocupado) return Promise.resolve(false);
+    ocupado = true;
+    var op = corpo ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) } : {};
+    return fetch("/api/contas-casa", Object.assign({ credentials: "same-origin" }, op)).then(function (r) { return r.json(); }).then(function (j) {
+      ocupado = false;
+      if (j.erro) { aviso(j.erro, true); $("carregando").hidden = true; return false; }
+      aviso(""); receber(j); if (msg) toast(msg);
+      return true;
+    }).catch(function () { ocupado = false; aviso("Não consegui falar com o servidor. Confira a internet e tente de novo.", true); return false; });
+  }
+
+  /* ---------- cartões ---------- */
+  function desenhar() {
+    $("b-comecar").hidden = CONTAS.length > 0;
+    var total = 0, sua = 0, rec = 0, prox = null;
+    var h = CONTAS.map(function (c) {
+      var inf = INFO[c.id] || {}, dv = inf.div || { base: 0, partes: [], receber: 0, sua: 0 }, ach = ACH[c.id] || [];
+      total += dv.base; sua += dv.sua; rec += dv.receber;
+      if (inf.prox && (!prox || inf.prox.dia < prox.p.dia)) prox = { p: inf.prox, c: c };
+      var s = '<article class="conta"><div class="tt"><span class="ic">' + esc(c.icone) + '</span><div><b>' + esc(c.nome) + '</b><small>' +
+        esc([c.empresa, TIPO[c.tipo]].filter(Boolean).join(" · ")) + '</small></div><button class="btn peq" type="button" data-editar="' + esc(c.id) + '">✏️</button></div>';
+      var l1 = [];
+      if (c.dia) l1.push("<span>vence dia</span> <b>" + c.dia + "</b>");
+      if (c.valor) l1.push("<span>valor</span> <b>" + reais(c.valor) + "</b>");
+      if (c.forma) l1.push("<span>paga:</span> " + esc(c.forma));
+      if (l1.length) s += '<div class="ln">' + l1.join(" ") + "</div>";
+      if (inf.ultimo) s += '<div class="ln"><span>🏦 último</span> <b>' + reais(inf.ultimo) + "</b> <span>em " + dataBR(inf.ultimoDia) + "</span> <span>· média dos 3:</span> <b>" + reais(inf.media3) + "</b></div>";
+      else if (c.busca && c.busca.length) s += '<div class="ln"><span>🏦 nada no extrato com: ' + esc(c.busca.join(", ")) + "</span></div>";
+      if (c.nota) s += '<div class="nota">' + esc(c.nota) + "</div>";
+      if (dv.partes.length) {
+        s += '<div class="div">' + dv.partes.map(function (p) { return "👥 " + esc(p.nome || "Outra pessoa") + ": " + reais(p.v) + (p.pct ? " (" + numTxt(p.pct) + "%)" : ""); }).join("<br>") +
+          '<br><span class="sua">Parte sua: ' + reais(dv.sua) + '</span> · <span class="rec">A receber: ' + reais(dv.receber) + "</span></div>";
+      }
+      if (c.pre) {
+        var pp = inf.prox;
+        s += '<div class="pre' + (pp && pp.alerta ? " alerta" : "") + '">📶 Recarga a cada ' + c.pre.cada + " dias" + (c.pre.valor ? " · " + reais(c.pre.valor) : "") +
+          (c.pre.ligado ? "" : " · <i>lembrete desligado</i>") +
+          (c.pre.ultima ? "<br>Última: " + dataBR(c.pre.ultima) : "<br>Última recarga: não marcada") +
+          (pp ? " → próxima <b>" + dataBR(pp.dia) + "</b> (" + faltamTxt(pp.faltam) + ")" : "") +
+          '<br><button class="btn peq" type="button" data-recarga="' + esc(c.id) + '">✓ Recarreguei hoje</button></div>';
+      }
+      if (ach.length) {
+        s += '<details class="hist"><summary>🏦 Do banco (' + ach.length + ")</summary><ul>" + ach.map(function (a) {
+          return "<li><b>" + dataBR(a.dia) + "</b><span>" + esc(a.desc) + "</span><b>" + reais(a.v) + "</b></li>";
+        }).join("") + "</ul></details>";
+      }
+      return s + "</article>";
+    }).join("");
+    $("contas").innerHTML = h || '<div class="vazio">Nenhuma conta ainda. Comece com as contas da casa ou crie uma.</div>';
+    $("r-total").textContent = reais(total); $("r-sua").textContent = reais(sua); $("r-receber").textContent = reais(rec);
+    $("r-recarga").textContent = prox ? dataBR(prox.p.dia) : "–";
+    $("r-recarga-l").textContent = prox ? "recarga " + prox.c.nome + " (" + faltamTxt(prox.p.faltam) + ")" : "próxima recarga";
+  }
+
+  $("contas").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.editar) { var c = CONTAS.filter(function (x) { return x.id === b.dataset.editar; })[0]; if (c) abrir(c); return; }
+    if (b.dataset.recarga) {
+      var r = CONTAS.filter(function (x) { return x.id === b.dataset.recarga; })[0]; if (!r) return;
+      if (!confirm("Marcar a recarga de " + r.nome + " como feita hoje (" + dataBR(HOJE) + ")?")) return;
+      pedir({ acao: "recarreguei", id: r.id, dia: HOJE }, "📶 Recarga marcada");
+    }
+  });
+  $("b-comecar").onclick = function () { pedir({ acao: "comecar" }, "🏠 Contas criadas: preencha cada uma"); };
+  $("b-nova").onclick = function () { abrir(null); };
+
+  /* ---------- formulário ---------- */
+  function linhaParte(p) {
+    p = p || {};
+    var d = document.createElement("div"); d.className = "pt";
+    d.innerHTML = '<input class="p-nome" maxlength="40" placeholder="Nome" value="' + esc(p.nome || "") + '">' +
+      '<input class="p-val" inputmode="decimal" placeholder="0" value="' + esc(numTxt(p.pct || p.v || "")) + '">' +
+      '<select class="p-tipo"><option value="v">R$</option><option value="pct"' + (p.pct ? " selected" : "") + '>%</option></select>' +
+      '<button class="btn peq perigo" type="button" title="Tirar">✕</button>';
+    d.querySelector("button").onclick = function () { d.remove(); };
+    $("c-partes").appendChild(d);
+  }
+  $("c-mais-parte").onclick = function () { linhaParte(null); };
+  function mostrarPre() { $("c-pre-campos").style.opacity = $("c-pre").checked ? "1" : ".55"; }
+  $("c-pre").onchange = mostrarPre;
+
+  function abrir(c) {
+    editando = c;
+    $("f-titulo").textContent = c ? "✏️ " + c.nome : "➕ Nova conta";
+    $("c-nome").value = c ? c.nome : ""; $("c-icone").value = c ? c.icone : "🏠"; $("c-empresa").value = c ? c.empresa : "";
+    $("c-tipo").value = c ? c.tipo : "outro"; $("c-dia").value = c && c.dia ? c.dia : ""; $("c-valor").value = c ? numTxt(c.valor) : "";
+    $("c-forma").value = c ? c.forma : ""; $("c-busca").value = c ? (c.busca || []).join(", ") : ""; $("c-nota").value = c ? c.nota : "";
+    $("c-partes").innerHTML = ""; (c && c.partes || []).forEach(linhaParte);
+    var p = c && c.pre;
+    $("c-pre").checked = !!(p && p.ligado); $("c-cada").value = p ? p.cada : ""; $("c-pre-valor").value = p ? numTxt(p.valor) : ""; $("c-ultima").value = p ? p.ultima : "";
+    mostrarPre();
+    $("f-apagar").hidden = !c;
+    $("d-conta").showModal();
+  }
+  $("f-conta").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var partes = Array.prototype.map.call($("c-partes").querySelectorAll(".pt"), function (d) {
+      var nome = d.querySelector(".p-nome").value, val = d.querySelector(".p-val").value, tipo = d.querySelector(".p-tipo").value;
+      return tipo === "pct" ? { nome: nome, pct: val } : { nome: nome, v: val };
+    });
+    var conta = { id: editando ? editando.id : "", nome: $("c-nome").value, icone: $("c-icone").value, empresa: $("c-empresa").value, tipo: $("c-tipo").value,
+      dia: $("c-dia").value, valor: $("c-valor").value, forma: $("c-forma").value, busca: $("c-busca").value, nota: $("c-nota").value, partes: partes };
+    var ligado = $("c-pre").checked, cada = $("c-cada").value, pv = $("c-pre-valor").value, ult = $("c-ultima").value;
+    if (ligado || cada || pv || ult || (editando && editando.pre)) conta.pre = { ligado: ligado, cada: cada, valor: pv, ultima: ult };
+    pedir({ acao: "salvar", conta: conta }, "💾 Salvo").then(function (ok) { if (ok) $("d-conta").close(); });
+  });
+  $("f-apagar").onclick = function () {
+    if (!editando || !confirm("Apagar a conta " + editando.nome + "? O histórico do banco continua no Financeiro.")) return;
+    pedir({ acao: "apagar", id: editando.id }, "🗑️ Conta apagada").then(function (ok) { if (ok) $("d-conta").close(); });
+  };
+
+  pedir(null);
+})();
+</script>
+<script src="/assets/js/site.js"></script>
+</body>
+</html>
